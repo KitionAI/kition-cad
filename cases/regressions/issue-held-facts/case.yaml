@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-held-facts
+feature: cad.agent.premises
+intent: Snapshot, discarded payload, library units, assigned setting and newly connected constraint facts remain necessary.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premise_held.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: premise_held }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

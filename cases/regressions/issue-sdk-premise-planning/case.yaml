@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-sdk-premise-planning
+feature: cad.agent.premises
+intent: Public SDK planning, opaque membership IDs, historical attribute regions and incremental derived refresh guard the consumed facts while independent edits merge.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premise_sdk_adoption.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: premise_sdk_adoption }
+  - cargo-test: { package: kition-cad, test: premise_find }
+  - cargo-test: { package: kition-cad, test: guard_matrix }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields }
+  - cargo-test: { package: kition-cad, test: premise_classes }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

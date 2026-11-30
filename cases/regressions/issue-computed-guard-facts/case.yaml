@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-computed-guard-facts
+feature: cad.agent.premises
+intent: Computed guard facts are described so same-server receipts include assigned dimension overrides, boundary outlines and viewport choices.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/premise_derived.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: premise_derived }
+  - cargo-test: { package: kition-cad, test: premise_dimension_fields, filter: assigned_arrow_override }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-sdk-membership
+feature: cad.agent.premises
+intent: Public SDK membership, planned FIND consumers and incremental boundary guards pass with independent same-server and outside-file writers.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premise_sdk_adoption.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: premise_sdk_adoption }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

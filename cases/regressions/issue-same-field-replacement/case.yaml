@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-same-field-replacement
+feature: cad.agent.premises
+intent: Replacing an observed field refuses a colleague's same-field change and merges unrelated field changes, including settings and positional table text; a command default such as the circle radius is each person's own, so a colleague's does not block mine.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premise_same_field.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: premise_same_field }
+  - cargo-test: { package: kition-cad, test: premise_fields }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

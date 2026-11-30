@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-field-setters
+feature: cad.agent.premises
+intent: Field setters merge independent edits to other fields while protecting the assigned field, named identity and draw order.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premise_setters.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: premise_setters }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

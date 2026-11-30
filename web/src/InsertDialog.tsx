@@ -1,0 +1,95 @@
+import { useEffect, useState } from 'react'
+import { Button, Checkbox, Dialog, Select, useKitEditor, useKitTools } from '@kition/sdk/editor'
+import { describe, gripping } from './cad'
+import { DialogNumber, plainNumber, useBadEntries } from './PropertiesPanel'
+
+/** A block the drawing defines, as `block.list` answers it. */
+type BlockEntry = { name: string; entities: number; description?: string }
+
+/** What the insert dialog was opened with: the block chosen last, the scale and rotation used last. */
+export type InsertChoice = { name: string; scale: string; rotation: string }
+
+/**
+ * The Insert dialog: the drawing's blocks, a uniform scale, a rotation, and where the
+ * block goes. With "Specify on-screen" (the default) OK starts INSERT with the block, the scale
+ * and the rotation answered at its prompts (the history shows them), so the person clicks the
+ * insertion point next with the block's ghost following the cursor (INSERT's own preview). With
+ * an X and a Y typed instead, OK runs `block.insert` there, one undo step. Typed INSERT and
+ * Home › Insert open it; the command line itself never starts INSERT (it may read a file).
+ */
+export function InsertDialog({ last, onClose, onChosen }: { last: InsertChoice | null; onClose: () => void; onChosen: (choice: InsertChoice) => void }) {
+  const { phrase, query, run, session } = useKitEditor()
+  const tools = useKitTools()
+  const [blocks, setBlocks] = useState<BlockEntry[] | null>(null)
+  const [name, setName] = useState(last?.name ?? '')
+  const [onScreen, setOnScreen] = useState(true)
+  const [x, setX] = useState<number | null>(0)
+  const [y, setY] = useState<number | null>(0)
+  const [scaleValue, setScale] = useState<number | null>(plainNumber(last?.scale ?? '1'))
+  const [rotationValue, setRotation] = useState<number | null>(plainNumber(last?.rotation ?? '0'))
+  useEffect(() => {
+    let gone = false
+    void query<{ blocks?: BlockEntry[] }>('block.list', {}).then((answer) => {
+      if (gone) return
+      const list = (answer?.blocks ?? []).filter((block) => block.name && !block.name.startsWith('*')).sort((a, b) => a.name.localeCompare(b.name))
+      setBlocks(list)
+      setName((chosen) => (list.some((block) => block.name === chosen) ? chosen : list[0]?.name ?? ''))
+    })
+    return () => { gone = true }
+  }, [query])
+  const [typingBad, mark] = useBadEntries()
+  const valid = name !== '' && scaleValue != null && rotationValue != null && (onScreen || (x != null && y != null)) && !typingBad
+  const ok = () => {
+    if (!valid) return
+    const at = [x ?? 0, y ?? 0]
+    onClose()
+    onChosen({ name, scale: String(scaleValue), rotation: String(rotationValue) })
+    if (!onScreen) {
+      void run('block.insert', { name, at, scale: scaleValue, rotation: rotationValue }).then(() => tools?.refresh())
+      return
+    }
+    // A command running (or a hot grip) is cancelled first, as a menu does; then INSERT starts as
+    // the engine's tool and its prompts are answered: the block, then Scale and Rotate before the
+    // insertion point, which the person clicks.
+    const now = session.doc ? describe(session.doc.info) : null
+    if (now && (now.running != null || gripping(now))) tools?.keyDown({ key: 'Escape', shiftKey: false, altKey: false, metaKey: false, ctrlKey: false })
+    tools?.select('block.insert')
+    const entries = [name, 's', String(scaleValue), 'r', String(rotationValue)]
+    void entries.reduce<Promise<unknown>>((done, text) => done.then(() => run('command.runLine', { text })), Promise.resolve()).then(() => tools?.refresh())
+  }
+  const notZero = (text: string) => { const value = plainNumber(text); return value != null && value !== 0 ? value : null }
+  return (
+    <Dialog
+      title={phrase('Insert')}
+      onClose={onClose}
+      testId="cad-insert-dialog"
+      actions={<>
+        <Button variant="secondary" onClick={onClose}>{phrase('Cancel')}</Button>
+        <Button variant="primary" disabled={!valid} onClick={ok} data-testid="cad-insert-ok">{phrase('OK')}</Button>
+      </>}
+    >
+      <div className="cad-dialog-fields">
+        <label className="cad-property"><span>{phrase('Name')}</span>
+          <Select size="xs" value={name} disabled={!blocks?.length} onChange={(event) => setName(event.target.value)} data-testid="cad-insert-name">
+            {blocks?.map((block) => <option key={block.name} value={block.name}>{block.name}</option>)}
+          </Select>
+        </label>
+        {blocks && !blocks.length ? <div className="kui-muted cad-dialog-note" data-testid="cad-insert-none">{phrase('This drawing has no blocks yet: make one with Block first.')}</div> : null}
+        <div className="cad-property-group-title">{phrase('Insertion point')}</div>
+        <Checkbox label={phrase('Specify On-screen')} checked={onScreen} onChange={setOnScreen} testId="cad-insert-on-screen" />
+        <label className="cad-property"><span>X</span>
+          <DialogNumber label="X" value={x} read={plainNumber} onValue={setX} onBad={(bad) => mark('x', bad)} onEnter={ok} disabled={onScreen} testId="cad-insert-x" />
+        </label>
+        <label className="cad-property"><span>Y</span>
+          <DialogNumber label="Y" value={y} read={plainNumber} onValue={setY} onBad={(bad) => mark('y', bad)} onEnter={ok} disabled={onScreen} testId="cad-insert-y" />
+        </label>
+        <label className="cad-property"><span>{phrase('Scale')}</span>
+          <DialogNumber label={phrase('Scale')} value={scaleValue} read={notZero} onValue={setScale} onBad={(bad) => mark('scale', bad)} onEnter={ok} testId="cad-insert-scale" />
+        </label>
+        <label className="cad-property"><span>{phrase('Rotation')}</span>
+          <DialogNumber label={phrase('Rotation')} value={rotationValue} read={plainNumber} onValue={setRotation} onBad={(bad) => mark('rotation', bad)} onEnter={ok} testId="cad-insert-rotation" />
+        </label>
+      </div>
+    </Dialog>
+  )
+}

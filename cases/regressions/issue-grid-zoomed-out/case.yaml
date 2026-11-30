@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-grid-zoomed-out
+feature: cad.editor.cursor
+intent: >-
+  Zoomed far out, the grid stays a grid. Before, the editor showed the grid the drawing was rendered
+  with, shrunk with the drawing, so the paper turned grey, and outside the drawing's area there was
+  none, so at 1% it was gone. The editor now gives its canvas colour, the drawing's pixels carry no
+  grid at any zoom, and the editor draws the grid over its whole canvas at the size shown, its
+  spacing times 5 until lines are 8 pixels apart; a render without that colour (a preview) keeps its
+  grid, lines at least 8 pixels apart. The editor's side is checked in a browser by
+  cad.editor.cursor/cursor-by-hand.
+layer: gate
+source:
+  kind: issue
+  from: a hand walkthrough of the editor
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-kit", filter: "issue_grid_zoomed_out" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-26"

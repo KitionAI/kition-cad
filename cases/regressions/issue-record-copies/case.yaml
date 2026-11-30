@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-record-copies
+feature: cad.agent.premises
+intent: Stored copied members ignore source layer locks, and group deletion ignores the list positions of unrelated groups.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premise_record_copies.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: premise_record_copies }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

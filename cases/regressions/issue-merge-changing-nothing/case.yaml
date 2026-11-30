@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-merge-changing-nothing
+feature: cad.collab.drafts
+intent: >-
+  A draft whose merge the drawing's repair takes back entirely records nothing. The agent's draft
+  puts the drawing's line on layer Walls while the person deletes Walls; the merge leaves the line
+  on a layer that is gone, the repair moves it back to layer 0, and the drawing is as it was. The
+  merge answers no scope and no damage; the state (the replica's hash and the engine's view), the
+  version, the replica's undo depth, the history with its labels and the person's selection are
+  unchanged (before: a "Merge Draft" entry over a step that changed nothing); the person's next Undo
+  is their deletion and gives back the exact state before it.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/src/collab.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-kit", filter: "a_merge_the_repair_takes_back_records_nothing" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-11-28"

@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-handleless-identity-loss
+feature: cad.agent.ids
+intent: Pin the waiting SDK defect where a handleless file with no identity metadata swaps equal named records and a stale name write applies instead of answering unknown.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/guard_independent_writers.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: guard_independent_writers, filter: handleless_name_swaps_refuse_unknown }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

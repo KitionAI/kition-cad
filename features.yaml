@@ -1,0 +1,603 @@
+format: 1
+kit: cad
+updated: "2026-11-26"
+gate_budget_s: 600
+protected: []
+features:
+  - id: cad.agent.environment
+    title: "Hosted repairs precede observation; typed owning-map snapshots and deterministic field, text and creation replay"
+    dimension: [function, conversion, collab]
+    priority: P0
+    status: partial
+    paths: [crates/kdm/kdm-model/model/schema.json, bindings/headless/tests/env_receipts.rs, bindings/headless/tests/env_inventory.rs]
+    cases: [regressions/issue-sdk-model-contracts, regressions/issue-environment-snapshots]
+    since: "2026-11-17"
+  - id: cad.agent.premises
+    title: "Public SDK premise planning, refreshed boundary facts and typed name gaps; conservative declarations remain"
+    gap: "Some declarations remain conservative; nested union name/type roles remain unsupported."
+    dimension: [function, collab]
+    priority: P0
+    status: partial
+    paths: [bindings/wasm/src/place.rs, bindings/wasm/src/read_fields.rs, bindings/wasm/src/acts.rs, bindings/wasm/src/query.rs, bindings/wasm/src/scan.rs, bindings/wasm/src/context.rs, bindings/wasm/src/params.rs, bindings/wasm/tests/declarations_independent.rs, bindings/wasm/tests/premise_derived.rs, crates/kdm/kdm-model/model/schema.json, crates/engine/engine/src/sysvars.rs, bindings/headless/tests]
+    cases: [regressions/issue-definition-consumer-premises, regressions/issue-narrowed-declarations, regressions/issue-replacement-plans-null-regions, regressions/issue-private-guard-facts, regressions/issue-view-roundtrip-no-phantom-write, regressions/issue-audited-premise-witnesses, regressions/issue-sdk-premise-planning, regressions/issue-outside-reread-keeps-state, regressions/issue-layout-dispatch, regressions/issue-line-footprints, regressions/issue-sdk-membership, regressions/issue-referenced-definitions, regressions/issue-held-facts, regressions/issue-polyline-flags, regressions/issue-annotation-roles, regressions/issue-remeasured-dimensions, regressions/issue-copy-propagation, regressions/issue-record-names, regressions/issue-dimension-spacing, regressions/issue-layout-destination-names, regressions/issue-layer-merge, regressions/issue-leader-creation, regressions/issue-computed-guard-facts, regressions/issue-record-copies, regressions/issue-dimension-fields, regressions/issue-chspace, regressions/issue-session-setvar, regressions/issue-common-color, regressions/issue-wipeout-and-offset-sources, regressions/issue-find-selections, regressions/issue-dimension-font-metrics, regressions/issue-referenced-block-definitions, regressions/issue-copies-and-arrays, regressions/issue-constraint-writes, regressions/issue-field-setters, regressions/issue-source-sampling, regressions/issue-unused-drawing-defaults, regressions/issue-untouched-row-audit, regressions/issue-boundary-source-writes, regressions/issue-boundary-scans, regressions/issue-same-field-replacement, regressions/issue-dimension-explicit-sources, regressions/issue-header-eligibility-conflict, regressions/issue-absolute-settings-merge, regressions/issue-named-object-space, regressions/issue-typed-name-replay, regressions/issue-cutter-visibility-premises, regressions/issue-table-cell-writes, regressions/issue-locked-entity-writes, regressions/issue-deletion-eligibility, regressions/issue-declared-call-premises, regressions/issue-spatial-premises, regressions/issue-draws-on-own-current-layer, regressions/issue-independent-writer-scenarios, regressions/issue-query-holds-matching-set, regressions/issue-destructive-scans, regressions/issue-clipboard-and-history-writes, regressions/issue-continuation-and-fence-writes, regressions/issue-associative-dimension-writes, regressions/issue-query-witness-receipts, regressions/issue-address-matrix, regressions/issue-derived-geometry-writes, regressions/issue-stored-settings-writes, regressions/issue-library-and-base-writes, regressions/issue-forwarded-declarations, regressions/issue-declaration-drift, regressions/issue-resolver-defects, regressions/issue-absolute-field-edits, regressions/issue-editor-read-scanning]
+    since: "2026-11-17"
+  - id: cad.agent.observe
+    title: An agent reads the geometry and dimensions it
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [cad.agent.observe/dim-bottom]
+    since: "2026-11-17"
+  - id: cad.agent.act
+    title: An agent organizes objects on layers
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [cad.agent.act/walls-layer, regressions/issue-param-types, regressions/issue-read-only-fields]
+    since: "2026-11-17"
+  - id: cad.agent.recover
+    title: An agent fixes what the check reports
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [cad.agent.recover/dangling-group, regressions/issue-unknown-params]
+    since: "2026-11-17"
+  - id: cad.agent.draft
+    title: An agent works in a draft over a conversation
+    dimension: [ai]
+    priority: P1
+    status: has
+    requirements: [AX13]
+    cases: [cad.agent.draft/diagonal]
+    since: "2026-11-17"
+  - id: cad.agent.context
+    title: "Explicit call context: steps name their space and entities (at.part, on), nothing carries over between calls, a failing command changes nothing"
+    dimension: [ai, collab]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    paths: [crates/engine/engine/src/context.rs, crates/engine/engine/src/lib.rs, bindings/wasm/src/context.rs, bindings/wasm/src/acts.rs, bindings/wasm/src/lib.rs]
+    cases: [cad.agent.context/check-context, cad.agent.context/create-then-act, cad.agent.context/editor-state-hidden, cad.agent.context/entities-by-layout, cad.agent.context/explicit-layer-layout, cad.agent.context/failed-command, cad.agent.context/failed-run, cad.agent.context/hooks-no-edit, cad.agent.context/inspect-layouts, cad.agent.context/on-drives-selection, cad.agent.context/pick-tolerance, cad.agent.context/published-commands, cad.agent.context/reads-declared, cad.agent.context/refused-contexts, cad.agent.context/run-two-layouts, cad.agent.context/saved-navigation, cad.agent.context/two-layouts, cad.agent.context/two-spaces-one-run, regressions/issue-partial-change, regressions/issue-lazy-replica-identity]
+    since: "2026-11-17"
+  - id: cad.agent.ids
+    title: "Typed entity handles, named identities preserved on rename and saved constraint ids; full resolver audit pending"
+    dimension: [ai, collab]
+    priority: P0
+    status: partial
+    requirements: [AX13]
+    paths: [crates/kdm/kdm-model/model/schema.json, crates/kdm/kdm-model/src/write.rs, crates/kdm/kdm-model/src/repair.rs]
+    cases: [cad.agent.ids/guard-conflicts, cad.agent.ids/guard-others, cad.agent.ids/kdm-tool-ids, cad.agent.ids/new-server, cad.agent.ids/receipts, regressions/issue-session-entity-ids, regressions/issue-entity-param-types, regressions/issue-saved-values-reopen, regressions/issue-handleless-identity-loss]
+    since: "2026-11-17"
+  - id: cad.agent.measure
+    title: "Measurements in one read-only command (object.measure): bounds, minimum distance, intersections, duplicate objects"
+    dimension: [ai, function]
+    priority: P1
+    status: has
+    commands: [object.measure]
+    paths: [crates/engine/engine/src/cmd/measure.rs]
+    cases: [cad.agent.measure/report, cad.agent.measure/through-run]
+    since: "2026-11-17"
+  - id: cad.agent.preview
+    title: "A preview by explicit view (file.render, agent.render): a space, a window, an entity or a named view, pure and deterministic, with the window and units per pixel to read coordinates off it"
+    dimension: [ai, fidelity]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    commands: [file.render]
+    paths: [bindings/wasm/src/render.rs]
+    cases: [cad.agent.preview/default-view, cad.agent.preview/deterministic, cad.agent.preview/explicit-view, cad.agent.preview/object-view-layers, cad.agent.preview/pixel-to-drawing, cad.agent.preview/scale-size, cad.agent.preview/typed-refusals]
+    since: "2026-11-17"
+  - id: cad.file.drawings
+    title: "New, open, save, close drawings, and audit or recover them"
+    dimension: [conversion, function]
+    priority: P1
+    status: partial
+    commands: [file.new, file.open, file.close, file.closeAll, file.save, file.saveAs, file.switch, file.bytes, file.audit, file.recover]
+    paths: [crates/engine/engine/src/cmd/file.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/audit.rs, crates/engine/engine/src/cmd/modify2.rs, bindings/wasm/src/links.rs]
+    target: "AutoCAD"
+    gap: "Drawings made with the core drawing, text, layer, block, dimension and modify commands save to DXF and reopen unchanged (the cad.*/dxf-save-reopen cases); other entities and tables are not yet proved, and reading DWG is proved only for the data its regression cases cover."
+    cases: [regressions/issue-4, regressions/issue-writes-outside-workspace, regressions/issue-reads-outside-workspace]
+    since: "2026-11-17"
+  - id: cad.file.export
+    title: "Export the drawing as PDF, SVG or PNG, framed to its extents (file.export; the agent's cad_export)"
+    dimension: [conversion, ai]
+    priority: P1
+    status: has
+    commands: [file.export]
+    paths: [bindings/wasm/src/lib.rs, crates/formats/io/src/lib.rs, crates/formats/io/src/pdf.rs, crates/formats/io/src/svg.rs]
+    gap: "Model space only (a layout prints with plot or exportpdf in the editor); the PNG is 2400 x 1600 whatever the drawing's shape; DWG is not an export, since the web build cannot write it."
+    cases: [regressions/issue-export]
+    since: "2026-11-17"
+  - id: cad.document.text
+    title: "The drawing's words as plain text for search (file.text): TEXT, MTEXT, attribute values and dimension text overrides, model space then each layout"
+    dimension: [ai, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/wasm/src/document_text.rs, bindings/wasm/src/lib.rs]
+    cases: [cad.document.text/words-by-space]
+    since: "2026-11-17"
+  - id: cad.collab.constraint-lease
+    title: "Solving constraints while the drawing is co-edited takes its constraint lease (collaboration.leases `constraints`): a constraint command someone else's lease covers is refused with who holds it; an agent's constraint step takes the same lease"
+    dimension: [collab]
+    priority: P1
+    status: has
+    paths: [web/src/constraintLease.ts, web/src/App.tsx, web/tests/lease.mjs, kit.json]
+    since: "2026-11-22"
+  - id: cad.collab.drafts
+    title: "Drafts merge in and earlier versions restore as one undo step"
+    dimension: [collab, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src/session.rs, web/tests/drafts.mjs]
+    target: "Kit UI protocol section 7 (replica/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
+    cases: [cad.collab.drafts/editor, regressions/issue-undo-passed-over-history, regressions/issue-agent-draft-person-undo, regressions/issue-draft-merge-mid-command, regressions/issue-file-caches-person-step, regressions/issue-draft-preview-repaired, regressions/issue-agent-command-mid-command, regressions/issue-merge-changing-nothing]
+    since: "2026-11-25"
+  - id: cad.document.identity
+    title: "A host asks the document id a .dxf carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .dxf embeds no replica, so it carries none and forks into the same bytes"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [bindings/headless/src/main.rs, kit.json]
+    cases: [cad.document.identity/no-replica]
+    since: "2026-11-20"
+  - id: cad.edit.clipboard
+    title: "Undo, redo, clipboard, paste variants and erase"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.undoStep, edit.undoMany, edit.redoStep, edit.cut, edit.copy, edit.copyWithBasePoint, edit.paste, edit.pasteAsBlock, edit.pasteToOriginalCoordinates, edit.delete, object.delete, edit.undo, edit.redo]
+    paths: [crates/engine/engine/src/cmd/edit.rs, crates/engine/engine/src/cmd/machines.rs, bindings/wasm/src/collab.rs, crates/engine/engine/src/cmd/modify2.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.select.objects
+    title: "Select, select all, select similar, quick select, find, groups picked as one, and grips"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [edit.selectAll, edit.deselectAll, select.set, select.quick, select.quickInfo, select.similar, grip.move, grip.stretch, grip.rotate, grip.scale, grip.mirror, drafting.selectionCycling, edit.find]
+    paths: [crates/engine/engine/src/cmd/gripcmds.rs, crates/engine/engine/src/grips.rs, crates/engine/engine/src/cmd/edit.rs, crates/engine/engine/src/cmd/qselect.rs, crates/engine/engine/src/select.rs, crates/engine/engine/src/lib.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/tests/picking.rs, bindings/wasm/src/selection.rs, bindings/wasm/src/handling_tests.rs, web/src/CadCanvas.tsx]
+    target: "AutoCAD"
+    gap: "In the editor (the cases of cad.editor.cursor, cad.editor.drafting-input and cad.editor.grips): the pick box at PICKBOX, hover highlight, window and crossing by drag direction, Shift to remove, select all, Select Similar (type and layer) on the drawing menu, a group picked as one (PICKSTYLE 1) with its members highlighted together, \"Select objects\" offering ALL, Last, Previous, Add and Remove, grips with modes, options, several hot grips and the grip menu. Not yet: selection cycling, the selection keywords W, C, F, WP, CP, BOX, AU, SI, M and G (the engine has none of them), lasso, Ctrl+Shift+A to switch group selection (PICKSTYLE is set as a variable), SELECTSIMILAR typed or its settings (type and layer only); Quick Select and Find are parameter dialogs."
+    cases: [regressions/issue-webkit-block-pick, cad.select.objects/select-similar, cad.select.objects/select-objects-modes, cad.select.objects/groups-picked-as-one]
+    since: "2026-11-17"
+  - id: cad.view.navigation
+    title: "Zoom, pan, regenerate, redraw and saved views"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [view.zoomRealtime, view.zoomPrevious, view.zoomWindow, view.zoomIn, view.zoomOut, view.zoomAll, view.zoomToFit, view.zoomObject, view.pan, view.panLeft, view.panRight, view.panUp, view.panDown, view.regen, view.regenAll, view.redraw, view.set, view.get]
+    paths: [crates/engine/engine/src/cmd/view.rs, bindings/wasm/src/interaction.rs, crates/engine/engine/src/cmd/machines.rs, web/src/ribbon/HomeTab.tsx]
+    target: "AutoCAD"
+    gap: "In the editor (the cases of cad.editor.drafting-input and cad.editor.cursor): wheel zoom about the cursor, middle-drag pan, a double middle click to the extents, trackpad pan and pinch zoom, Zoom Extents on the ribbon and the status bar, transparent zoom and pan inside a command. Not yet: realtime zoom by dragging, ZOOMFACTOR, a Named Views dialog (view.set and view.get are commands only)."
+    since: "2026-11-17"
+  - id: cad.draw.lines
+    title: "Lines, polylines, construction lines, rays, multilines and 3D polylines"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [line.add, polyline.add, constructionLine.add, ray.add, "polyline.add3d", multiline.add]
+    paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/draw2.rs, crates/kdm/kdm-model/src/repair.rs, web/src/ribbon/HomeTab.tsx]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.draw.curves
+    title: "Circles, arcs, ellipses, splines, donuts and helices"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [circle.add, arc.add, ellipse.add, spline.add, donut.add, arc.addStartCenterEnd, arc.addStartCenterAngle, arc.addStartCenterLength, arc.addStartEndAngle, arc.addStartEndDirection, arc.addStartEndRadius, arc.addCenterStartEnd, arc.addCenterStartAngle, arc.addCenterStartLength, arc.addContinue, circle.addCenterDiameter, circle.addTwoPoints, circle.addThreePoints, circle.addTanTanRadius, circle.addTanTanTan, ellipse.addAxisEnd, ellipse.addArc, helix.add, spline.addControlVertices]
+    paths: [crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/draw.rs, crates/kdm/kdm-model/src/repair.rs, web/src/ribbon/HomeTab.tsx]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.draw.shapes
+    title: "Rectangles, polygons, revision clouds and wipeouts"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [rectangle.add, polygon.add, revisionCloud.add, revisionCloud.addPolygonal, revisionCloud.addFreehand, wipeout.add]
+    paths: [crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/src/cmd/hatch.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.draw.points
+    title: "Points, divide and measure"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [point.add, point.addMultiple, point.divide, point.measure, point.style]
+    paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/props.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.draw.text
+    title: "Single-line and multiline text, and text styles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [text.add, multilineText.add, text.edit, textStyle.open, textStyle.list, textStyle.rename, textStyle.delete, textStyle.setCurrent]
+    paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/layout/plotstyle.rs, crates/support/fonts/src/mtext.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-1]
+    since: "2026-11-17"
+  - id: cad.draw.centers
+    title: "Center marks and center lines"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [centerMark.add, centerLine.add]
+    paths: [crates/engine/engine/src/cmd/draw2.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.draw.hatch
+    title: "Hatch, gradient fill, boundary and region"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [hatch.add, hatch.addGradient, boundary.add, region.add, hatch.edit]
+    paths: [crates/engine/engine/src/cmd/hatch.rs, bindings/wasm/src/conformance.rs, crates/engine/engine/src/cmd/machines.rs, crates/kdm/kdm-model/src/repair.rs, crates/engine/doc/src/library.rs, crates/render/render/src/hatch.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-2]
+    since: "2026-11-17"
+  - id: cad.dimension.create
+    title: "Linear, aligned, radius, diameter, angular, arc, ordinate, continue, baseline and quick dimensions"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [dimension.addLinear, dimension.addAligned, dimension.addRadius, dimension.addDiameter, dimension.addAngular, dimension.addArcLength, dimension.addOrdinate, dimension.addContinue, dimension.addBaseline, dimension.addQuick, dimension.add]
+    paths: [crates/engine/engine/src/cmd/annotate.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-3]
+    since: "2026-11-17"
+  - id: cad.dimension.edit
+    title: "Dimension text, spacing, overrides and association"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [dimension.override, dimension.reassociate, dimension.disassociate, dimension.textHome, dimension.textAngle, dimension.textLeft, dimension.textCenter, dimension.textRight, dimension.editText, dimension.space]
+    paths: [crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/props.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.dimension.styles
+    title: "Dimension styles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [dimension.updateStyle, dimensionStyle.open, dimensionStyle.openManager, dimensionStyle.list, dimensionStyle.rename, dimensionStyle.delete, dimensionStyle.setCurrent, dimensionStyle.override]
+    paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/props/rename.rs]
+    cases: [regressions/issue-cad-own-dimscale]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.dimension.leaders
+    title: "Leaders, multileaders and multileader styles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [multileader.add, leader.add, multileaderStyle.open]
+    paths: [crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/mleader_content.rs, crates/engine/engine/src/cmd/props.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.block.manage
+    title: "Blocks, attributes, insert, write block and purge"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [block.addDialog, "block.add", block.insert, attribute.define, attribute.edit, "attribute.editGlobal", block.write, block.setBase, file.purge, block.list, attribute.manage, attribute.display, attribute.sync]
+    paths: [crates/engine/engine/src/cmd/blocks.rs, crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/blocks/attedit.rs, crates/engine/engine/src/cmd/blocks/attribs.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.modify.transform
+    title: "Move, copy, rotate, scale, mirror, stretch and align"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [object.move, object.copy, object.rotate, object.scale, object.mirror, object.stretch, object.align, object.copyNested]
+    paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/gripcmds.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.modify.shape
+    title: "Offset, trim, extend, fillet, chamfer, break, join, lengthen, blend and reverse"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [object.offset, object.trim, object.extend, object.fillet, object.chamfer, object.explode, object.break, object.breakAtPoint, object.join, object.deleteDuplicates, polyline.edit, spline.edit, object.lengthen, object.blend, object.reverse, object.flatten]
+    paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/machines.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.modify.array
+    title: "Rectangular, polar and path arrays"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [object.array, object.arrayRectangular, object.arrayPolar, object.arrayPath]
+    paths: [crates/engine/engine/src/cmd/array.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/modify2.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.modify.order-groups
+    title: "Draw order and groups"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [arrange.bringToFront, arrange.sendToBack, arrange.group, arrange.ungroup, group.edit, group.list]
+    paths: [crates/engine/engine/src/cmd/groups.rs, crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/machines.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.layer.manage
+    title: "Layers, layer tools and layer states"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layer.open, layer.add, layer.set, layer.setCurrent, layer.delete, layer.makeObjectCurrent, layer.match, layer.changeToCurrent, layer.isolate, layer.unisolate, layer.freeze, layer.off, layer.lock, layer.unlock, layer.allOn, layer.thawAll, layer.previous, layerState.save, layerState.restore, layerState.list, layerState.delete, layerState.rename, layer.merge, layer.deleteWithObjects, layout.manage, viewport.freezeLayer]
+    paths: [crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/src/cmd/layer/prompts.rs, crates/engine/engine/src/cmd/layout.rs]
+    target: "AutoCAD"
+    gap: "In the editor (cad.editor.properties): the Layers list makes current, turns on and off, freezes, locks, sets colour, linetype and lineweight, renames and deletes with a reason; the ribbon's layer field. Layer tools (isolate, match, merge, states) run from the Format tab as commands with prompts or parameter dialogs; no case yet proves them end to end in the editor and through save and reopen."
+    since: "2026-11-17"
+  - id: cad.layout.paper
+    title: "Layouts, viewports, model and paper space"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [layout.set, object.changeSpace, layout.add, layout.delete, layout.rename, layout.duplicate, layout.list, viewport.add, viewport.new, viewport.one, viewport.two, viewport.three, viewport.four, viewport.set, viewport.modelSpace, viewport.paperSpace, viewport.sync]
+    paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/layout/prompts.rs, crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/modify2.rs]
+    target: "AutoCAD"
+    gap: "In the editor (cad.editor.layout-tabs): Model and layout tabs switch spaces and a line drawn in a layout goes into it. \"+\" adds a layout and a tab's menu renames (in place), copies and deletes it; viewports run as commands; no case yet proves layouts through save and reopen in the editor."
+    since: "2026-11-17"
+  - id: cad.output.plot
+    title: "Page setup, plot, export to PDF and plot styles"
+    dimension: [conversion, function]
+    priority: P1
+    status: partial
+    commands: [plot.pageSetup, file.print, file.exportPdf, plot.style, plot.styleManager]
+    paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/layout/plotstyle.rs, crates/engine/engine/src/cmd/layer.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.properties.edit
+    title: "Properties, match properties, colour, linetype, lineweight and linetype scale"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [object.properties, object.setProperties, object.matchProperties, property.color, property.linetype, property.lineweight, property.linetypeScale, namedObject.rename]
+    paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/qselect.rs, crates/engine/engine/src/cmd/inquiry.rs, crates/engine/engine/src/cmd/layer.rs]
+    target: "AutoCAD"
+    gap: "In the editor (cad.editor.properties): the Properties panel describes and edits colour, layer, linetype, linetype scale, lineweight and each kind's geometry, text and pattern in one undo step. Match Properties runs as a command with prompts; no case yet proves the edited properties through save and reopen."
+    since: "2026-11-17"
+  - id: cad.drawing.settings
+    title: "Units, limits, drafting settings, object snaps and status-bar modes"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [file.setUnits, file.setLimits, drafting.ortho, drafting.grid, drafting.snap, drafting.polar, drafting.objectSnapTracking, drafting.dynamicInput, drafting.lineweightDisplay, drafting.isometric, drafting.transparencyDisplay, drafting.quickProperties, drafting.objectSnap, drafting.settings]
+    paths: [crates/engine/engine/src/cmd/settings.rs, crates/engine/engine/src/cmd/props.rs, crates/engine/doc/src/tables.rs, crates/engine/engine/src/cmd/array.rs]
+    target: "AutoCAD"
+    gap: "In the editor (cad.editor.status-bar, cad.editor.drafting-input): the status bar's modes with their keys, the running object snap modes and the polar angle from their menus, F-keys inside commands. Lineweight and Transparency are drawn while they are on, and the gear opens the Drafting Settings dialog (snap and grid, polar, object snap, dynamic input). Units and limits are parameter dialogs; no case yet proves the settings through save and reopen."
+    since: "2026-11-17"
+  - id: cad.tools.inquiry
+    title: "Inquiry: distance, ID point, list, area, mass properties, time, status, count, calculator and system variables"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [measure.distance, measure.point, object.list, measure.area, file.time, file.status, file.inspect, object.query, object.count, variable.set, variable.get, variable.list, calculator.open, measure.massProperties, measure.geometry, measure.radius, measure.angle]
+    paths: [crates/engine/engine/src/cmd/inquiry.rs, crates/engine/engine/src/cmd/utility.rs, crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/settings.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.table.edit
+    title: "Tables and table styles"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [tableStyle.open, table.add, table.set, table.insertRow, table.deleteRow, table.insertColumn, table.deleteColumn, table.merge, table.unmerge]
+    paths: [crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/props/rename.rs, crates/engine/engine/src/cmd/blocks/purge.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.constraint.parametric
+    title: "Geometric and dimensional constraints, parameters and constraint display"
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [constraint.addGeometric, constraint.coincident, constraint.perpendicular, constraint.parallel, constraint.tangent, constraint.horizontal, constraint.vertical, constraint.collinear, constraint.concentric, constraint.smooth, constraint.symmetric, constraint.equal, constraint.fix, constraint.auto, constraint.bars, constraint.showAllBars, constraint.hideAllBars, constraint.addDimensional, constraint.dimensionAligned, constraint.dimensionHorizontal, constraint.dimensionVertical, constraint.dimensionAngular, constraint.dimensionRadius, constraint.dimensionDiameter, constraint.dimensionLinear, constraint.dynamicDimensions, constraint.showAllDynamicDimensions, constraint.hideAllDynamicDimensions, constraint.delete, constraint.parameters, constraint.settings, constraint.inspect]
+    paths: [crates/engine/engine/src/cmd/constraints.rs]
+    target: "AutoCAD"
+    gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    since: "2026-11-17"
+  - id: cad.app.command-line
+    title: "Command line"
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [command.runLine]
+    target: "AutoCAD"
+    gap: "In the editor (the cases of cad.editor.command-line): the history (three lines, drag for twelve, F2), the prompt's options and default as buttons, completion by name and alias, command-line errors in the history, ribbon and menu buttons starting their prompts, Space and a quick right-click as Enter. Picked points are written beside their prompts and the history window's menu has Copy, Copy History and Clear History. Not yet: the rest of the history's menu (Recent Commands, Lines), scripts (SCRIPT), UNDO's Mark/Back/BEgin/End, most system variables (about 60 by name); the area has no data of its own to survive save and reopen."
+    since: "2026-11-17"
+  - id: cad.editor.display-modes
+    title: "The editor in each display mode: Classic gives way before stepping down, Focus shows only the drawing, letters pick tools and Escape cancels first in Focus"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/CommandLine.tsx, web/src/ribbon/HomeTab.tsx, web/tests/modes.mjs, web/tests/focus.mjs]
+    cases: [cad.editor.display-modes/mode-smoke, regressions/issue-focus-keys]
+    since: "2026-11-17"
+  - id: cad.editor.drafting-input
+    title: "Drafting by hand in the editor: the cursor pipeline in commands (object snap, grid snap, polar and object snap tracking with their guides, Ortho; a corner opposite another, such as RECTANG's, by object snap and grid snap alone), direct distance toward the cursor, Space and a quick right-click as Enter, the command and object snap menus, double middle click to the extents, trackpad pan"
+    gap: "Shift does not invert Ortho while held (no modifier event reaches the engine without a pointer move); the in-command menu has no Recent Input; Tab does not cycle snap candidates."
+    dimension: [function]
+    priority: P1
+    status: partial
+    paths: [bindings/wasm/src/interaction.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/drafting_tests.rs, bindings/wasm/src/handling_tests.rs, web/src/App.tsx, web/src/CadCanvas.tsx, web/src/CommandLine.tsx, web/tests/drafting.mjs]
+    cases: [cad.editor.drafting-input/drafting-by-hand, cad.editor.drafting-input/tracking, regressions/issue-direct-distance-cursor, regressions/issue-command-cursor-pipeline, regressions/issue-enter-with-selection, regressions/issue-space-and-right-click-enter, regressions/issue-rectangle-corner-ortho]
+    since: "2026-11-26"
+  - id: cad.editor.cursor
+    title: "The cursor and the canvas in the editor: a drawn crosshair and pick box by prompt, the rollover highlight, the coordinate readout, the pick box as the pick range, the canvas colour with colour 7 against it, an adaptive grid over the whole canvas, the UCS icon, filled selection windows, preview guides in their own colour"
+    gap: "TRIM and EXTEND highlight the whole object under the pick box, not only the part that changes (the engine has no such hook); there is no selection cycling; the status bar keeps the zoom percentage beside Zoom Extents (existing browser tests read it); the crosshair is not drawn along isometric axes."
+    dimension: [function]
+    priority: P1
+    status: partial
+    paths: [bindings/wasm/src/interaction.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/cursor_tests.rs, crates/engine/engine/src/select.rs, web/src/cursor.ts, web/src/CadCanvas.tsx, web/src/App.tsx, web/tests/cursor.mjs]
+    cases: [cad.editor.cursor/cursor-and-highlight, cad.editor.cursor/cursor-by-hand, regressions/issue-grid-zoomed-out]
+    since: "2026-11-26"
+  - id: cad.editor.command-line
+    title: "The command line in the editor: the history of what commands write (results, the command started, *Cancel*, refused entries) above the input and in a scrollable window (F2), the prompt above the input with its options and default as buttons, a placeholder saying what the prompt waits for, completion of typed names (Enter, Tab, a click), errors on the history instead of a card; every ribbon, menu and context-menu button of a command with prompts starts them; Classic is the default display mode; points clicked on the drawing (and a grip placed by a click) are written beside the prompt they answer, in the drawing's units; the history window's menu copies the lines selected or the whole history, and Clear History empties the window"
+    gap: "The prompt structure and the history reach the editor under inspect's /drafting/commandLine, because the editor-state inventory (EDITOR_STATE, pinned by its test) has no /commandLine entry; the history window's menu has Copy, Copy History and Clear History (no Recent Commands or Lines; Clear empties what the editor shows, the engine keeps its log) and its lines are not clickable; objects picked at \"Select objects\" write no point (as typed picks do not); buttons whose titles end in an ellipsis (Table...) still ask their parameters first, except Hatch..., Drafting Settings... and the Insert dialog, which are the editor's own; the prompts are in English."
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [command.list, command.runLine]
+    paths: [bindings/wasm/src/command_line.rs, bindings/wasm/src/command_line_tests.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/tools.rs, crates/engine/engine/src/prompt.rs, crates/engine/engine/src/lib.rs, web/src/CommandLine.tsx, web/src/commands.ts, web/src/ribbon/CommandTab.tsx, web/src/ribbon/HomeTab.tsx, web/src/CadCanvas.tsx, web/src/App.tsx, web/tests/command-line.mjs, kit.json, web/src/keyboardHome.ts, web/tests/keys.mjs, web/src/app.css, web/src/strings.ts, web/tests/shell.mjs]
+    cases: [cad.editor.command-line/command-line-by-hand, cad.editor.command-line/history-and-prompt, regressions/issue-buttons-start-prompts, regressions/issue-keys-after-ribbon, cad.editor.command-line/clicked-points-in-history, cad.editor.command-line/clicked-points-and-copy, regressions/issue-history-clear]
+    since: "2026-11-26"
+  - id: cad.editor.dynamic-input
+    title: "Dynamic input in the editor (F12): the prompt and value boxes beside the cursor, X and Y at a first point and distance and angle after it with live values, typing on the canvas filling them, Tab and the separators locking a value that holds the cursor, Enter sending the point measured from the last point, one box for a value prompt, Down Arrow listing the options, F12 and a status bar button; a hot grip's boxes (distance and angle from the grip for STRETCH, MOVE and MIRROR, an angle for ROTATE, a factor for SCALE, a plain number as direct distance toward the cursor)"
+    gap: "No DYNPIFORMAT, DYNPICOORDS or DYNPROMPT settings (later points are always polar and relative, the prompt always shows); no grip dimension fields beside the object (a line's length and angle while an end is stretched); a hot grip lists no options under Down Arrow (its menu and Space have them), as CAD; the angle box is a box, not drawn on an arc; Tab does not cycle object snap candidates; a coordinate pasted or typed after a click in the command line goes as typed (absolute), as a command window does."
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [drafting.setDynamicEntry, drafting.dynamicInput]
+    paths: [bindings/wasm/src/dynamic_input.rs, bindings/wasm/src/dynamic_input_tests.rs, bindings/wasm/src/handling_tests.rs, bindings/wasm/src/grip_edit.rs, bindings/wasm/src/interaction.rs, bindings/wasm/src/command_line.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/lib.rs, web/src/dynamicInput.ts, web/src/DynamicTooltip.tsx, web/src/cursor.ts, web/src/CadCanvas.tsx, web/src/CommandLine.tsx, web/src/App.tsx, web/tests/dynamic-input.mjs]
+    cases: [cad.editor.dynamic-input/dynamic-input-by-hand, cad.editor.dynamic-input/entry-and-live-values, cad.editor.dynamic-input/hot-grip-boxes]
+    since: "2026-11-26"
+  - id: cad.editor.grips
+    title: "Grips and the right-click menus by state in the editor: the grip under the pointer warm and a hot grip red, a drag from a grip clicking it, Space and Enter cycling STRETCH, MOVE, ROTATE, SCALE and MIRROR with Base point, Copy, Undo, Reference and eXit, Ctrl to place copies, Shift for several hot grips, the grip menu with the modes and the grip's own options (Lengthen, Radius at an arc's midpoint, Add vertex, Remove vertex, Convert to Line at a polyline arc segment's midpoint), one undo step per placement (several hot grips together, a STRETCH copy), and the drawing menu by selection (Erase, Move, Copy, Scale, Rotate, Mirror, Draw Order, Group, the object's edit, Deselect All, Properties; or Repeat, Recent Commands, Undo, Redo, Paste, Select All, Pan, Zoom)"
+    gap: "Each copy is its own undo step, as in CAD; the one-line prompt says STRETCH, not ** STRETCH ** (the command line shows ** STRETCH **); no Convert to Arc at a straight polyline segment and no Lengthen at a polyline's end (the engine's grip_options_preview_what_they_commit pins those grips' options to Add vertex alone); no grip dimension fields beside the object (a hot grip has the dynamic input boxes, cad.editor.dynamic-input); Ctrl changes the preview only at the next pointer move; no Add Selected, Quick Select or Find in the drawing menu (Select Similar is there, cad.select.objects); a command an agent runs, a read included, ends a person's hot grip."
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [grip.edit, grip.move, grip.rotate, grip.scale, grip.mirror, object.lengthen, polyline.edit, object.setProperties]
+    paths: [bindings/wasm/src/grip_edit.rs, bindings/wasm/src/grip_edit_tests.rs, bindings/wasm/src/handling_tests.rs, bindings/wasm/src/interaction.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/command_line.rs, bindings/wasm/src/acts.rs, bindings/wasm/agent-commands.json, crates/engine/engine/src/grips.rs, crates/engine/engine/src/grips_tests.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/lib.rs, web/src/CadCanvas.tsx, web/src/cursor.ts, web/src/cad.ts, web/src/commands.ts, web/src/CommandLine.tsx, web/src/App.tsx, web/src/strings.ts, web/tests/grips.mjs, web/tests/handling.mjs]
+    cases: [cad.editor.grips/grips-by-hand, cad.editor.grips/hot-grip-modes, cad.editor.grips/grip-options, regressions/issue-drag-from-a-grip, cad.editor.grips/one-undo-per-placement, cad.editor.grips/radius-and-convert-to-line, cad.editor.grips/handling-by-hand]
+    since: "2026-11-26"
+  - id: cad.editor.properties
+    title: "Properties, layers, text in place and hatch in the editor: the Properties panel describes the selection by group (colour, layer, linetype, linetype scale, lineweight, transparency, then each kind's geometry, text or pattern) with values rounded to the drawing's units, *Varies* where several objects disagree, arithmetic, feet and inches and units typed, Enter, Tab or leaving a field writing it in one undo step and Escape giving it back, and the current properties new objects get when nothing is selected; colour, linetype and lineweight choices (Select Color…, library linetypes loaded on choosing); the layer list with colour, linetype and lineweight, renaming by double-click, deleting with a reason when a layer cannot go, and the ribbon's Layer Properties showing the panel instead of hiding it; double-click or Edit Text editing a text, a paragraph or a dimension's text in place, TEXT and MTEXT typing where the text goes; Hatch… asking pattern, scale and angle before picking points with the area under the cursor previewed, and a hatch's dialog by double-click or Edit Hatch; a polyline's vertices one by one (the current vertex with the buttons to the one before and after, its X and Y moving it alone), the positions of an ellipse, a point, a paragraph and a block reference, and a block reference's scale and rotation, all through object.setProperties"
+    gap: "Properties and Layers are two parts of one panel, not two tabs (web/tests/precision.mjs locks a layer while objects are selected and reads the selection's layer field at the same time); numbers drop trailing zeros (precision.mjs reads a radius of 30 as 30); no transparency among the current properties (no CETRANSPARENCY); a multileader's text, attribute values and table cells are not edited in place; the paragraph box is plain text (no formatting toolbar or ruler, codes such as \\f stay as typed); a turned text's box is placed at its start, not along its baseline; a patterned hatch is picked (double-clicked) by its boundary only, as before; the area under the cursor is previewed only in drawings of at most 2000 objects; Edit Text on several texts starts TEXTEDIT's prompts."
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [object.describeProperties, object.setProperties, property.color, property.linetype, property.lineweight, variable.set, layer.set, layer.setCurrent, layer.delete, text.edit, text.add, multilineText.add, hatch.add, hatch.edit]
+    paths: [bindings/wasm/src/properties.rs, bindings/wasm/src/properties_tests.rs, bindings/wasm/src/in_place.rs, bindings/wasm/src/in_place_tests.rs, bindings/wasm/src/command_line.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/acts.rs, bindings/wasm/agent-commands.json, crates/engine/engine/src/prompt.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/hatch.rs, web/src/PropertiesPanel.tsx, web/src/LayersPanel.tsx, web/src/properties.ts, web/src/InPlaceText.tsx, web/src/HatchDialog.tsx, web/src/CadCanvas.tsx, web/src/App.tsx, web/src/ribbon/CommandTab.tsx, web/src/cad.ts, web/src/strings.ts, web/src/app.css, web/tests/properties.mjs, crates/render/render/src/dim.rs, crates/engine/engine/src/cmd/props.rs, crates/engine/engine/tests/set_properties_places.rs, web/tests/shell.mjs]
+    cases: [cad.editor.properties/properties-by-hand, cad.editor.properties/describe-properties, cad.editor.properties/in-place-text, regressions/issue-layer-properties-hides-panel, regressions/issue-unrounded-properties, regressions/issue-in-place-focus, regressions/issue-dimension-measurement-zero, cad.editor.properties/vertices-and-positions, cad.editor.properties/set-properties-places]
+    since: "2026-11-26"
+  - id: cad.editor.translation
+    title: "The editor in Chinese: every label it shows has its zh-CN text (the engine's command titles and menu groups on every ribbon tab, menu and completion, the editor's own labels and menus, the status bar, the Properties rows and object types, the grip menu), checked by a test that names any label left in English"
+    gap: "Command prompts and their options stay English (\"Specify next point or [Close/Undo]\") by design; option letters are typed as in English. Layer, style and block names are the drawing's own and are shown as they are."
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/strings.ts, web/tests/phrases.mjs]
+    cases: [cad.editor.translation/every-label-in-chinese]
+    since: "2026-11-26"
+  - id: cad.editor.status-bar
+    title: "The status bar's drafting modes: each mode's tooltip names it and its key (F3, F7, F8, F9, F10, F11, F12); a small arrow beside Osnap lists the running object snap modes with the ones on checked (choosing one changes OSMODE and turns object snaps on; Select All, Clear All), and one beside Polar sets polar tracking's increment angle; both work in the middle of a command without ending it; Lineweight and Transparency draw the objects' lineweights and transparency on the canvas while they are on; the gear (and Tools › Drafting Settings...) opens Drafting Settings with Snap and Grid, Polar Tracking, Object Snap and Dynamic Input pages, which read the drawing's settings and write what changed through the same transparent commands"
+    gap: "No toggles for isometric drafting or quick properties; no annotation scale (the engine has no CANNOSCALE); Drafting Settings has no polar additional angles or relative-to-last-segment, no object snap tracking settings, no Dynamic Input pointer and dimension input formats (the engine has no DYNPIFORMAT, DYNPICOORDS or DYNPROMPT) and no snap type (rectangular only); lineweights are drawn in screen pixels as hairlines are (0.25 mm one hairline), with no lineweight scale; no right-click menus on the toggles."
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [drafting.objectSnap, drafting.polar, variable.set, drafting.lineweightDisplay, drafting.transparencyDisplay, drafting.snap, drafting.grid, drafting.objectSnapTracking, drafting.dynamicInput, drafting.settings, variable.get]
+    paths: [web/src/StatusBar.tsx, web/src/DraftingSettings.tsx, web/src/ribbon/CommandTab.tsx, web/src/App.tsx, web/src/cad.ts, web/src/app.css, web/src/strings.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/status_bar_tests.rs, crates/engine/engine/src/cmd/settings.rs, crates/render/render/src/lib.rs, crates/render/render/src/raster.rs, crates/formats/io/src/pdf.rs, web/tests/status-bar.mjs, web/tests/shell.mjs]
+    cases: [cad.editor.status-bar/modes-and-menus, cad.editor.status-bar/drafting-settings, cad.editor.status-bar/lineweight-and-transparency]
+    since: "2026-11-26"
+  - id: cad.editor.ribbon
+    title: "Every command on the ribbon has an icon of its own (none draws the neutral command mark, no two commands of a group share one; Tessera's CAD icons for the ways to draw a circle, an arc, an ellipse, a point and a revision cloud), and the Classic ribbon keeps its labels when it runs out of room: Home fits whole at 1600 px and keeps every label narrower (Delete Duplicate Objects left Home for the Modify tab); a Home group short of room shows its first commands labelled with a More button that opens the rest with their labels; a menu tab's first group does the same and its later groups give way first, each as one labelled button that opens the group; no button is an icon alone at 1600, 1440, 1165 or 1024 px; Home's Hatch... opens the hatch dialog, as Draw › Hatch... does"
+    gap: "The frame's order of giving way is the shared editor's (from the last group); a group's More is a panel, not a menu with keys of its own. Commands with the same meaning in different groups share an icon (Copy on Edit and Modify, Radius on Dimension and Parametric); the arc variants tell their points apart by small dots, crosses and arrows, which read best at the large size. A command whose title ends in \"...\" opens the shared parameter dialog, which puts every optional field under More options and takes points as [x, y] (Insert › Block... still does: web/tests/ribbon.mjs fills it); Hatch... and Drafting Settings... open the editor's own dialogs, and Home › Insert the Insert dialog (cad.editor.insert-block)."
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/ribbon/FitGroup.tsx, web/src/ribbon/HomeTab.tsx, web/src/ribbon/CommandTab.tsx, web/src/commandIcons.ts, docs/attribution.md, web/src/app.css, web/tests/ribbon.mjs, web/src/App.tsx, web/tests/shell.mjs]
+    cases: [cad.editor.ribbon/labels-when-short-of-room, cad.editor.ribbon/every-command-its-icon, regressions/issue-dialog-commands-run-bare, regressions/issue-home-hatch-dialog]
+    since: "2026-11-26"
+  - id: cad.editor.layout-tabs
+    title: "Model and layout tabs at the status bar's left: Model, then each layout in the drawing's tab order; choosing one shows that space (layout.set), a line drawn there goes into it, and Model comes back to the model; \"+\" adds a layout, and a tab's right-click menu has New Layout and, for a layout, Rename (in place on the tab), Copy and Delete"
+    gap: "No From Template, Page Setup or Print on the tab menu (Page Setup and Print are on the File tab); a long list of layouts does not fold into an overflow list; switching ends a command running in the space left (the running command's points belong to that space; kept as it was); the paper is drawn on the canvas colour, not as a white sheet; the describe command and double-click editing work in the shown space only."
+    dimension: [function]
+    priority: P2
+    status: partial
+    commands: [layout.set, layout.add, layout.rename, layout.duplicate, layout.delete]
+    paths: [web/src/StatusBar.tsx, web/src/App.tsx, web/src/cad.ts, web/src/app.css, web/tests/layouts.mjs, web/tests/shell.mjs]
+    cases: [cad.editor.layout-tabs/switch-spaces, cad.editor.layout-tabs/new-rename-delete]
+    since: "2026-11-26"
+  - id: cad.editor.insert-block
+    title: "The insert dialog in the editor: Home › Insert and typed INSERT open it with the drawing's blocks listed, a scale and a rotation; with the insertion point specified on-screen OK starts INSERT with the block, the scale and the rotation answered at its prompts and the block's ghost follows the cursor until the click places it, and with an X and a Y typed it inserts the block at once (one undo step); a block reference is picked, and highlighted, by what it draws and the boxes of its texts, not by its bounding box"
+    gap: "One uniform scale in the dialog (INSERT's own prompts take separate X and Y factors); no preview image of the block, no Explode option, no Blocks palette; Insert › Block... on the menu tab still opens the shared parameter dialog (web/tests/ribbon.mjs, regression issue-dialog-commands-run-bare, clicks it and fills its fields); the command line itself still refuses INSERT (bindings/wasm the_command_line_cannot_read_or_write_files), so the page opens the dialog for a typed INSERT; text inside a nested block is not hit."
+    dimension: [function]
+    priority: P1
+    status: partial
+    commands: [block.insert, block.list]
+    paths: [web/src/InsertDialog.tsx, web/src/ribbon/HomeTab.tsx, web/src/CommandLine.tsx, web/src/App.tsx, web/src/app.css, web/src/strings.ts, crates/engine/engine/src/select.rs, crates/engine/engine/tests/picking.rs, web/tests/shell.mjs]
+    cases: [cad.editor.insert-block/insert-dialog, regressions/issue-block-pick-outline]
+    since: "2026-11-26"
+  - id: cad.draw.basic-geometry
+    title: "Lines, circles, arcs, closed polylines and rectangles"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [line.add, circle.add, arc.add, polyline.add, rectangle.add, file.saveAs, file.open]
+    paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/draw2.rs, crates/formats/io/src/dxf_write.rs, crates/formats/io/src/dxf_read.rs]
+    target: "AutoCAD"
+    cases: [cad.draw.basic-geometry/dxf-save-reopen]
+    since: "2026-11-17"
+  - id: cad.draw.text-labels
+    title: "Single-line and multiline text"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [text.add, multilineText.add, file.saveAs, file.open]
+    paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/props.rs, crates/formats/io/src/dxf_write.rs, crates/formats/io/src/dxf_read.rs]
+    target: "AutoCAD"
+    cases: [cad.draw.text-labels/dxf-save-reopen, regressions/issue-dwg-style-font]
+    since: "2026-11-17"
+  - id: cad.layer.basics
+    title: "New layers with a colour, the current layer and frozen layers"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [layer.add, layer.set, layer.setCurrent, line.add, circle.add, file.saveAs, file.open]
+    paths: [crates/engine/engine/src/cmd/layer.rs, crates/formats/io/src/dxf_write.rs, crates/formats/io/src/dxf_read.rs]
+    target: "AutoCAD"
+    cases: [cad.layer.basics/dxf-save-reopen]
+    since: "2026-11-17"
+  - id: cad.block.define-insert
+    title: "Define a block from objects and insert it"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [block.addDialog, block.insert, line.add, circle.add, file.saveAs, file.open]
+    paths: [crates/engine/engine/src/cmd/blocks.rs, crates/formats/io/src/dxf_write.rs, crates/formats/io/src/dxf_read.rs]
+    target: "AutoCAD"
+    cases: [cad.block.define-insert/dxf-save-reopen]
+    since: "2026-11-17"
+  - id: cad.dimension.basic
+    title: "Linear, aligned and radius dimensions"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [dimension.addLinear, dimension.addAligned, dimension.addRadius, line.add, circle.add, file.saveAs, file.open]
+    paths: [crates/engine/engine/src/cmd/annotate.rs, crates/formats/io/src/dxf_write.rs, crates/formats/io/src/dxf_read.rs]
+    target: "AutoCAD"
+    cases: [cad.dimension.basic/dxf-save-reopen, regressions/issue-dimension-extents]
+    since: "2026-11-17"
+  - id: cad.modify.transform-hatch
+    title: "Move, rotate, scale, copy, mirror, polar array and hatch"
+    dimension: [function, conversion]
+    priority: P0
+    status: has
+    commands: [object.move, object.rotate, object.scale, object.copy, object.mirror, object.array, rectangle.add, hatch.add, file.saveAs, file.open]
+    paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/array.rs, crates/engine/engine/src/cmd/hatch.rs, crates/formats/io/src/dxf_write.rs, crates/formats/io/src/dxf_read.rs]
+    target: "AutoCAD"
+    cases: [cad.modify.transform-hatch/dxf-save-reopen, regressions/issue-dwg-hatch-associative]
+    since: "2026-11-17"

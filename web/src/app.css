@@ -1,0 +1,555 @@
+/* The CAD editor's own layout. Interface colours, radii, shadows and font sizes come only from the
+   host's theme tokens (--kit-*) and Tessera's scales (--kui-font-size-*, --kui-radius-*); its
+   controls are Tessera's components. Content colours (a layer's or an object's colour swatch) are
+   set inline from the drawing. */
+
+.cad-side {
+  width: 232px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Properties above, layers below, each scrolling on its own: the layer list stays put whatever is
+   selected. */
+.cad-side-part {
+  min-height: 0;
+  overflow: auto;
+}
+
+.cad-side-properties {
+  flex: 0 0 48%;
+  border-bottom: 1px solid var(--kit-border);
+}
+
+/* The panel's body holds both parts; each scrolls on its own. */
+.cad-side-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cad-side-layers {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The Layers section fills its part; its list scrolls under its header. */
+.cad-side-layers > .kui-panel-section {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 0;
+}
+
+.cad-side-layers .kui-panel-section-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.cad-layer-list {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.cad-properties {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 10px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.cad-properties-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cad-property-group-title {
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--kit-text-muted);
+}
+
+.cad-property {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.cad-property > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tessera's fields fill the value column (TextInput and Textarea already do; Select's box is block). */
+.cad-property .kui-select {
+  min-width: 0;
+}
+
+.cad-choice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cad-choice .kui-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.cad-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-xs);
+}
+
+.cad-color-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: var(--kui-font-size-sm);
+}
+
+.cad-dialog-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 260px;
+}
+
+/* A layer's row (a ListBox row with a detail): its line, then its colour, linetype and lineweight. */
+.kui-list-row.cad-layer {
+  border-bottom: 1px solid var(--kit-border);
+  border-radius: 0;
+}
+
+.cad-layer .kui-list-line {
+  gap: 2px;
+  padding: 0 6px 0 4px;
+}
+
+.cad-layer .kui-list-detail {
+  padding: 0 6px 4px 22px;
+}
+
+.cad-layer-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cad-layer-details .kui-select {
+  min-width: 0;
+}
+
+.cad-layer-message {
+  padding: 2px 0;
+  font-size: var(--kui-font-size-xs);
+  color: var(--kit-danger);
+}
+
+.kui-list-row.cad-layer[aria-current] {
+  background: var(--kit-primary-soft);
+}
+
+.cad-layer-fill {
+  flex: 1;
+  align-self: stretch;
+}
+
+.cad-layer-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+/* Make current (an IconButton on every row): its check shows on the current layer's row only. */
+.cad-layer-current {
+  flex: none;
+  color: var(--kit-primary);
+}
+
+.cad-layer:not([aria-current]) .cad-layer-current svg {
+  visibility: hidden;
+}
+
+/* The text box typed in place over the drawing: a real input, so it takes the pointer. */
+.cad-in-place {
+  z-index: 30;
+  margin: 0;
+  padding: 0 2px;
+  border: 1px solid var(--kit-primary);
+  border-radius: var(--kui-radius-xs);
+  background: color-mix(in srgb, var(--kit-canvas) 88%, transparent);
+  color: var(--kit-text);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  outline: none;
+  pointer-events: auto;
+  box-sizing: content-box;
+}
+
+textarea.cad-in-place {
+  resize: both;
+}
+
+.cad-command-line {
+  gap: 8px;
+  border-top: 1px solid var(--kit-border);
+  border-bottom: 0;
+}
+
+/* Above the command line, floating over the bottom of the canvas (it takes no height from the
+   canvas): the commands a typed name may mean, the history and the prompt. Only its controls take
+   the pointer; a click through the history lines reaches the drawing. */
+.cad-command-line {
+  position: relative;
+}
+
+.cad-command-float {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(360px, 48%, 760px);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  font-size: var(--kui-font-size-sm);
+  z-index: 2;
+}
+
+.cad-prompt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1px solid var(--kit-border);
+  border-bottom: 0;
+  border-radius: var(--kit-radius-control) var(--kit-radius-control) 0 0;
+  background: var(--kit-surface);
+  color: var(--kit-text);
+}
+
+.cad-prompt-command {
+  font-weight: 600;
+}
+
+.cad-prompt-option {
+  pointer-events: auto;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--kui-radius-sm);
+  background: transparent;
+  color: var(--kit-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cad-prompt-option:hover:not(:disabled) {
+  background: var(--kit-primary-soft);
+}
+
+.cad-history {
+  position: relative;
+  overflow: hidden;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--kit-surface) 82%, transparent);
+  color: var(--kit-text-muted);
+  font-family: var(--kit-font-mono);
+  line-height: 17px;
+}
+
+.cad-history[data-open='true'] {
+  max-height: 204px;
+  overflow-y: auto;
+  pointer-events: auto;
+  /* Its lines can be selected and copied (its menu's Copy). */
+  user-select: text;
+  -webkit-user-select: text;
+  border: 1px solid var(--kit-border);
+  border-bottom: 0;
+  background: var(--kit-surface);
+}
+
+.cad-history-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cad-history-line[data-error='true'] {
+  color: var(--kit-danger);
+}
+
+.cad-history-grip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  cursor: ns-resize;
+  pointer-events: auto;
+}
+
+/* The completions (Tessera's SuggestionList) over the floating history: they take the pointer. */
+.kui-list.cad-completions {
+  margin: 0 0 2px;
+  padding: 2px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+  pointer-events: auto;
+}
+
+.cad-completion-name {
+  font-family: var(--kit-font-mono);
+}
+
+.cad-history-toggle {
+  flex: none;
+}
+
+.cad-command-line[data-shake='true'] .cad-command-input {
+  animation: cad-shake 0.35s ease-in-out;
+  border-color: var(--kit-danger);
+}
+
+@keyframes cad-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+/* The command line's TextInput: typed in the history's monospace, at its size. */
+.cad-command-line .cad-command-input {
+  flex: 1;
+  font-family: var(--kit-font-mono);
+  font-size: var(--kui-font-size-sm);
+}
+
+.cad-drafting {
+  display: flex;
+  gap: 2px;
+}
+
+.cad-mode-pair {
+  display: inline-flex;
+  align-items: center;
+}
+
+.cad-editor-root { display: contents; }
+
+/* The canvas draws its own crosshair and pick box (cursor.ts): no system cursor over it. Menus and
+   panels keep theirs. */
+.cad-canvas[data-cursor='drawn'] canvas {
+  cursor: none !important;
+}
+
+.cad-coordinates {
+  min-width: 22ch;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dynamic input tooltip beside the cursor (F12, DynamicTooltip.tsx), styled like the command
+   line. The canvas places it (fixed, page pixels); only its options list takes the pointer. */
+.cad-dynamic {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  font-size: var(--kui-font-size-sm);
+  color: var(--kit-text);
+}
+
+.cad-dynamic-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+  white-space: nowrap;
+}
+
+.cad-dynamic-message {
+  margin-right: 2px;
+  color: var(--kit-text-muted);
+}
+
+.cad-dynamic-label {
+  color: var(--kit-text-muted);
+  font-family: var(--kit-font-mono);
+}
+
+.cad-dynamic-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 56px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-canvas);
+  font-family: var(--kit-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-dynamic-box[data-active='true'] {
+  border-color: var(--kit-primary);
+}
+
+.cad-dynamic-typed {
+  color: var(--kit-text);
+}
+
+.cad-dynamic-live {
+  color: var(--kit-text-muted);
+  opacity: 0.8;
+}
+
+.cad-dynamic-caret {
+  width: 1px;
+  height: 12px;
+  background: var(--kit-text);
+}
+
+.cad-dynamic-lock {
+  margin-left: auto;
+  color: var(--kit-primary);
+}
+
+.cad-dynamic-more {
+  flex: none;
+  color: var(--kit-text-muted);
+}
+
+.cad-dynamic-options {
+  margin: 2px 0 0;
+  padding: 2px;
+  list-style: none;
+  border: 1px solid var(--kit-border);
+  border-radius: var(--kit-radius-control);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+  pointer-events: auto;
+}
+
+.cad-dynamic-option {
+  display: block;
+  width: 100%;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: var(--kui-radius-sm);
+  background: transparent;
+  color: var(--kit-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cad-dynamic-option[data-current='true'],
+.cad-dynamic-option:hover {
+  background: var(--kit-primary-soft);
+}
+
+/* A compact ribbon group's More button (ribbon/FitGroup.tsx): a small button in the group's last column. */
+.cad-ribbon-more {
+  display: inline-flex;
+}
+
+/* Drafting Settings (DraftingSettings.tsx): the object snap modes in two columns. */
+.cad-settings {
+  min-width: 360px;
+}
+
+/* Its labels are longer than the panel's ("Snap X spacing", "Major line every"). */
+.cad-settings .cad-property {
+  grid-template-columns: 130px minmax(0, 1fr);
+}
+
+.cad-settings-snaps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 12px;
+}
+
+.cad-settings-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cad-dialog-note {
+  font-size: var(--kui-font-size-sm);
+  max-width: 280px;
+}
+
+/* A polyline's current vertex in the Properties panel, with the buttons to the one before and after. */
+.cad-vertex {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cad-vertex-number {
+  min-width: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Short of room (the status bar's modes include Transparency and the gear): the mode
+   buttons keep their words with less padding. */
+@media (max-width: 1440px) {
+  .cad-drafting .cad-mode {
+    padding: 0 3px;
+  }
+}
+
+@media (max-width: 1366px) {
+  .cad-drafting {
+    gap: 0;
+  }
+
+  .cad-layout-tabs .kui-tabs-tab {
+    padding: 0 5px;
+  }
+
+  .cad-drafting .cad-mode {
+    padding: 0 2px;
+  }
+}
+
+/* The Model and layout tabs (Tessera's 3xs Tabs, StatusBar.tsx) with "+" after them. */
+.cad-layout-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}

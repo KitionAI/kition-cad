@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-absolute-field-edits
+feature: cad.agent.premises
+intent: Absolute field edits accept unrelated outside edits on their targets while geometry edits hold the geometry they compute from.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premise_absolute_fields.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: assigning_text_does_not_hold_its_placement }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: assigning_plot_style_does_not_hold_geometry }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: grouping_does_not_hold_member_geometry }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: a_dimension_text_angle_does_not_hold_its_color }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: a_dimension_text_override_does_not_hold_geometry }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: reversing_a_line_does_not_hold_its_color }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: lengthening_a_line_does_not_hold_its_color }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: flattening_a_line_does_not_hold_its_xy_placement }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: attribute_values_do_not_hold_insert_placement }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: a_dimension_override_does_not_hold_other_override_keys }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: a_center_mark_does_not_copy_source_common_properties }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: selecting_a_layer_through_an_object_does_not_hold_geometry }
+  - cargo-test: { package: kition-cad, test: premise_absolute_fields, filter: copying_properties_does_not_hold_source_geometry }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

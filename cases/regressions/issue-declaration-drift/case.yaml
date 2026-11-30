@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-declaration-drift
+feature: cad.agent.premises
+intent: Blind handler readings gate declaration drift and outside file rewrites exercise each audited premise class; a colleague's centre mark extension is theirs, so a centre mark rests on its circle.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/declarations_independent.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: declarations_independent }
+  - cargo-test: { package: kition-cad, test: premise_classes }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

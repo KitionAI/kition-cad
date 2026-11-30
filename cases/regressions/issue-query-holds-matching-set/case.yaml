@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-query-holds-matching-set
+feature: cad.agent.premises
+intent: A query followed by a write holds the observed matching set; added, removed or newly matching objects refuse while unrelated objects may change.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/guard_independent_writers.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: guard_independent_writers, filter: query_ }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

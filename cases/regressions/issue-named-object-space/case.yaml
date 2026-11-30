@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-named-object-space
+feature: cad.agent.premises
+intent: Reassociation, draw order, viewport projection and sheet setup resolve the named object's space; hatch editing cannot act on another kind or an unrelated active viewport.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/premise_targets.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: premise_targets }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-11-17"

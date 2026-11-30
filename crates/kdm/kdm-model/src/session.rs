@@ -1,0 +1,320 @@
+//! [`CadSession`]: one drawing's replica and its [`CadModel`] view, for the engine's command
+//! bridge.
+//!
+//! It is `kition_kit::session::KitSession<CadModel>`'s flow (transactions, per-actor undo, the
+//! change exchange, the post-merge repair through [`KitModel::validate`], the view patched
+//! through [`KitModel::apply`]), with the undo steps the engine's history can still reach counted
+//! here, as Kition Slide's `SlideSession` does. Edits are diff-bridged: the engine changes its
+//! own [`Drawing`], and [`CadSession::record`] writes what changed as one transaction
+//! ([`write_changes`]), then adopts it as the view. A drawing has no blobs (raster images are
+//! referenced by path). Everything here is `Send`.
+
+use kition_cad_doc::Drawing;
+use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, OriginKind, Replica, UndoOutcome, UndoScope, Version};
+use kition_kit::session::{Damage, KitModel, KitSession, MemoryBlobs};
+
+use crate::{CadModel, Ids, Result, canonical, handle_range, identify_cells, kit_err, next_handle, read_document, write_changes, write_document};
+
+/// One open drawing as a KDM replica and the engine's view of it. See the module docs.
+pub struct CadSession {
+    inner: KitSession<CadModel>,
+    /// This replica's undo and redo steps the engine's history can still take
+    /// ([`CadSession::retain_steps`]): the replica keeps more.
+    undo_steps: usize,
+    redo_steps: usize,
+}
+
+impl std::fmt::Debug for CadSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CadSession")
+            .field("doc", &self.inner.replica().doc_id())
+            .field("actor", &self.inner.replica().actor())
+            .finish_non_exhaustive()
+    }
+}
+
+impl CadSession {
+    /// A new replica holding `drawing`, written in its creating transaction (not an undo step).
+    /// The view is `drawing` itself (its table cells given ids where they had none).
+    pub fn create(drawing: &Drawing) -> Result<Self> {
+        let mut drawing = drawing.clone();
+        identify_cells(&mut drawing);
+        let drawing = &drawing;
+        let mut ids = Ids::default();
+        let (replica, ()) = Replica::create_with(CadModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
+            write_document(tx, drawing, &mut ids).map(|_| ())
+        })
+        .map_err(kit_err)?;
+        let mut inner: KitSession<CadModel> = KitSession::from_replica(replica, Box::new(MemoryBlobs::default()))?;
+        // `from_replica` read the view back; put back the exact drawing and the ids
+        // `write_document` minted for it.
+        inner.model_mut().adopt(drawing.clone(), ids);
+        Ok(Self { inner, undo_steps: 0, redo_steps: 0 })
+    }
+
+    /// Opens a snapshot (or a full change export) of another replica as a new replica of a fresh
+    /// actor. The view's current properties are the defaults: they are each person's own
+    /// ([`crate::CURRENT_VARS`]).
+    pub fn open_snapshot(bytes: &[u8]) -> Result<Self> {
+        let inner = KitSession::open_snapshot(bytes, Box::new(MemoryBlobs::default()), ActorId::random())?;
+        Ok(Self { inner, undo_steps: 0, redo_steps: 0 })
+    }
+
+    /// The view: the drawing as of the last record, undo, redo or import. Its next handle is this
+    /// replica's own ([`handle_range`]).
+    pub fn drawing(&self) -> &Drawing {
+        &self.inner.model().drawing
+    }
+
+    pub fn model(&self) -> &CadModel {
+        self.inner.model()
+    }
+
+    /// The handles this replica mints new entities from.
+    pub fn handle_range(&self) -> (u64, u64) {
+        handle_range(self.inner.replica().actor())
+    }
+
+    /// The next handle this replica mints in `d`.
+    pub fn next_handle(&self, d: &Drawing) -> u64 {
+        next_handle(self.inner.replica().actor(), d)
+    }
+
+    /// Writes what differs between the view and `after` as one transaction of `origin`, then
+    /// makes `after` the view. Answers how many undo steps that made: 1, or 0 when nothing
+    /// replicated changed or `origin` is a `system`/`import` one (never an undo step). On failure
+    /// nothing is written and the view is the replica's.
+    pub fn record(&mut self, origin: &Origin, after: &Drawing) -> Result<u32> {
+        let mut identified = after.clone();
+        identify_cells(&mut identified);
+        let after = &identified;
+        let before = self.inner.model().drawing.clone();
+        let mut ids = self.inner.model_mut().take_ids();
+        let version = self.inner.version();
+        let result = self.inner.record(origin, |tx| write_changes(tx, &before, after, &mut ids).map(|_| ()).map_err(Into::into));
+        if let Err(error) = result {
+            // The id maps may name objects the failed transaction never made: read them again.
+            let model = CadModel::load(self.inner.replica(), &MemoryBlobs::default())?;
+            *self.inner.model_mut() = model;
+            return Err(error);
+        }
+        self.inner.model_mut().adopt(after.clone(), ids);
+        let wrote = self.inner.version() != version;
+        let undoable = wrote && !matches!(origin.kind, OriginKind::System | OriginKind::Import);
+        if undoable {
+            self.undo_steps = self.undo_steps.saturating_add(1);
+            self.redo_steps = 0;
+        }
+        Ok(u32::from(undoable))
+    }
+
+    /// Import only the file difference, without adding or replacing either undo history.
+    /// `before` is the saved-file form, so regenerated DXF caches do not become outside edits.
+    /// The file's entities pair with the replica's by handle (the ids map), never by object id.
+    pub fn reread(&mut self, before: &Drawing, after: &Drawing) -> Result<Damage> {
+        let mut ids = self.inner.model().ids.clone();
+        self.inner.reread(|_, tx| write_changes(tx, before, after, &mut ids).map(|_| ()).map_err(Into::into))
+    }
+
+    /// Whether the replica holds `drawing`'s content, compared id-blind ([`canonical`]) as
+    /// [`read_document`] reads both back. Errs if `drawing` cannot be written to a replica.
+    pub fn holds(&self, drawing: &Drawing) -> Result<bool> {
+        let mut ids = Ids::default();
+        let (scratch, ()) = Replica::create_with(CadModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
+            write_document(tx, drawing, &mut ids).map(|_| ())
+        })
+        .map_err(kit_err)?;
+        let (theirs, _) = read_document(&scratch).map_err(kit_err)?;
+        let (mine, _) = read_document(self.inner.replica()).map_err(kit_err)?;
+        Ok(canonical(&theirs) == canonical(&mine))
+    }
+
+    /// Whether the replica holds what a file saved from it holds: `file` (a drawing read from
+    /// DXF) against this replica's view saved as DXF and read back the same way, so what DXF does
+    /// not keep (or writes from the next handle, `$HANDSEED`) does not count, nor do the current
+    /// properties, which are each person's own. A host reopening a
+    /// file with the replica it stored beside it asks this before recording the file on top.
+    pub fn holds_file(&self, file: &Drawing) -> Result<bool> {
+        let bytes = kition_cad_io::write(self.drawing(), "drawing.dxf").map_err(kit_err)?;
+        let mine = crate::decode("drawing.dxf", &bytes)?;
+        Ok(file_form(&mine) == file_form(file))
+    }
+
+    /// Undoes this replica's last step of the person (never an import or a repair), repairs the
+    /// result and patches the view. Answers whether there was one, and the damage.
+    pub fn undo(&mut self) -> Result<(bool, Damage)> {
+        self.undo_in(UndoScope::Person).map(|(outcome, damage)| (outcome.is_done(), damage))
+    }
+
+    pub fn redo(&mut self) -> Result<(bool, Damage)> {
+        self.redo_in(UndoScope::Person).map(|(outcome, damage)| (outcome.is_done(), damage))
+    }
+
+    /// [`CadSession::undo`] in `scope` (KitModel M12a): the person's and the agents' steps on this
+    /// replica are separate histories. Answers which steps the replica took off its stack
+    /// ([`UndoOutcome`]: those it passed over, with nothing left to change, and the one it took
+    /// back; together they become one redo step) and the damage. The steps counted here
+    /// ([`CadSession::steps`]) follow: every step taken off leaves, one comes onto the other stack.
+    pub fn undo_in(&mut self, scope: UndoScope) -> Result<(UndoOutcome, Damage)> {
+        self.step_in(scope, true)
+    }
+
+    /// Redoes the last undone step of `scope`, answering like [`CadSession::undo_in`].
+    pub fn redo_in(&mut self, scope: UndoScope) -> Result<(UndoOutcome, Damage)> {
+        self.step_in(scope, false)
+    }
+
+    fn step_in(&mut self, scope: UndoScope, undo: bool) -> Result<(UndoOutcome, Damage)> {
+        let can = if undo { self.can_undo_in(scope) } else { self.can_redo_in(scope) };
+        if !can {
+            return Ok((UndoOutcome::default(), Damage::None));
+        }
+        let (outcome, damage) = if undo { self.inner.undo_in_outcome(scope)? } else { self.inner.redo_in_outcome(scope)? };
+        let (from, to) = if undo { (&mut self.undo_steps, &mut self.redo_steps) } else { (&mut self.redo_steps, &mut self.undo_steps) };
+        *from = from.saturating_sub(outcome.steps());
+        if outcome.is_done() {
+            *to = to.saturating_add(1);
+        }
+        Ok((outcome, damage))
+    }
+
+    /// Whether the person has an undo step to take: one of this replica's, not trimmed by
+    /// [`CadSession::retain_steps`].
+    pub fn can_undo(&self) -> bool {
+        self.can_undo_in(UndoScope::Person)
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.can_redo_in(UndoScope::Person)
+    }
+
+    pub fn can_undo_in(&self, scope: UndoScope) -> bool {
+        self.inner.can_undo_in(scope) && self.undo_steps > 0
+    }
+
+    pub fn can_redo_in(&self, scope: UndoScope) -> bool {
+        self.inner.can_redo_in(scope) && self.redo_steps > 0
+    }
+
+    /// Keeps only the newest `undo` undo steps and the next `redo` redo steps reachable (the
+    /// engine history's own).
+    pub fn retain_steps(&mut self, undo: usize, redo: usize) {
+        self.undo_steps = self.undo_steps.min(undo);
+        self.redo_steps = self.redo_steps.min(redo);
+    }
+
+    /// Undo and redo steps reachable, as [`CadSession::retain_steps`] left them.
+    pub fn steps(&self) -> (usize, usize) {
+        (self.undo_steps, self.redo_steps)
+    }
+
+    /// Takes a draft's changes (made on a replica forked from this one) in as one transaction of
+    /// `origin` (`KitSession::merge_changes`), repaired inside it (one undo step), with the edits
+    /// made here since the fork kept and the view patched as an import does. Answers the undo
+    /// steps it made (1, or 0 when nothing changed or `origin` is a `system`/`import` one) and the
+    /// scope the replica put the step in (the person's who accepts it, whoever made the draft:
+    /// data model D9) with the damage. A refused merge (a collision, or a repair that fails)
+    /// changes nothing, and so does a merge the repair takes back entirely (the draft's only
+    /// change an entity put on a layer deleted here meanwhile, which the repair moves back to
+    /// `0`): the replica records no step and answers no scope and `Damage::None`.
+    pub fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> (u32, Result<(Option<UndoScope>, Damage)>) {
+        let before = self.inner.version();
+        let result = self.inner.merge_changes(bytes, origin);
+        let scope = result.as_ref().ok().and_then(|(scope, _)| *scope);
+        (self.took_in(&before, scope), result)
+    }
+
+    /// What merging a draft's changes would change in the replica now, the drawing's repair
+    /// included as [`CadSession::merge_changes`] runs it (`KitSession::compare_changes`), so a
+    /// draft's preview is what accepting it gives; nothing changes.
+    pub fn compare_changes(&self, bytes: &[u8]) -> Result<kition_kit::kdm::diff::StateDiff> {
+        self.inner.compare_changes(bytes)
+    }
+
+    /// The replicated state merging a draft's changes would give, the drawing's repair included
+    /// (`KitSession::merged_state`); nothing changes.
+    pub fn merged_state(&self, bytes: &[u8]) -> Result<serde_json::Value> {
+        self.inner.merged_state(bytes)
+    }
+
+    /// Writes the state `snapshot` holds (a checkpoint's snapshot of this document) over the
+    /// replica by object id as one transaction of `origin` (`KitSession::restore_state`), so every
+    /// object the two share keeps its id; answers as [`CadSession::merge_changes`] does, the step
+    /// in `origin`'s scope. Nothing changes when the states are equal, nor when the drawing's
+    /// repair takes back all the restore wrote (`KitSession::restore_state` writes through
+    /// `Replica::transact_unless_unchanged`): the version stays, no step is recorded, and the
+    /// answer names no scope. Another document's snapshot is refused.
+    pub fn restore_state(&mut self, snapshot: &[u8], origin: &Origin) -> (u32, Result<(Option<UndoScope>, Damage)>) {
+        let before = self.inner.version();
+        let result = self.inner.restore_state(snapshot, origin);
+        // `KitSession::restore_state` answers only its damage: the restore recorded a step of
+        // `origin`'s scope (none for a `system` or `import` origin) only when it changed the replica.
+        let scope = if self.inner.version() == before { None } else { UndoScope::of(origin.kind) };
+        let result = result.map(|damage| (scope, damage));
+        (self.took_in(&before, scope), result)
+    }
+
+    /// After a merge or a restore since `before`: counts what it wrote as one undo step when it
+    /// went to an undo scope, as [`CadSession::record`] does.
+    fn took_in(&mut self, before: &Version, scope: Option<UndoScope>) -> u32 {
+        let undoable = self.inner.version() != *before && scope.is_some();
+        if undoable {
+            self.undo_steps = self.undo_steps.saturating_add(1);
+            self.redo_steps = 0;
+        }
+        u32::from(undoable)
+    }
+
+    /// Imports remote or stored changes, repairs the merged state and patches the view. An
+    /// import whose repair or view load fails has still imported its changes:
+    /// [`CadSession::view_loaded`] tells whether the view followed.
+    pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
+        self.inner.import_changes(bytes)
+    }
+
+    /// Whether the replica as it is now reads into a view.
+    pub fn view_loaded(&self) -> bool {
+        read_document(self.inner.replica()).is_ok()
+    }
+
+    pub fn export_changes(&self, since: &Version) -> Result<Vec<u8>> {
+        self.inner.export_changes(since)
+    }
+
+    pub fn version(&self) -> Version {
+        self.inner.version()
+    }
+
+    pub fn snapshot(&self) -> Result<Vec<u8>> {
+        self.inner.snapshot()
+    }
+
+    pub fn state_hash(&self) -> Result<String> {
+        self.inner.state_hash()
+    }
+
+    pub fn doc_id(&self) -> DocId {
+        self.inner.replica().doc_id()
+    }
+
+    pub fn actor(&self) -> ActorId {
+        self.inner.replica().actor()
+    }
+
+    pub fn replica(&self) -> &Replica {
+        self.inner.replica()
+    }
+
+    /// The object of the entity with handle `h` in the view, for tests and tools.
+    pub fn entity_object(&self, h: kition_cad_doc::Handle) -> Option<ObjectId> {
+        self.inner.model().ids().entities.object(h).cloned()
+    }
+}
+
+/// A drawing read from DXF, compared id-blind and without `$HANDSEED` (the writer numbers its
+/// structural handles from the drawing's next handle, which is each replica's own).
+fn file_form(d: &Drawing) -> serde_json::Value {
+    let mut d = d.clone();
+    d.header.vars.remove("HANDSEED");
+    canonical(&d)
+}
