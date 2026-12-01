@@ -71,6 +71,13 @@ try {
   step('Export closes the dialog', await until(async () => (await dialog.count()) === 0, 200))
   const written = await page.evaluate((known) => [...window.devHost.files.keys()].filter((name) => !known.includes(name)), before)
   step('and writes one file beside the drawing', written.length === 1 && /\.(pdf|svg|png)$/.test(written[0]), JSON.stringify(written))
+  // 5. Keys that tests/focus.mjs held besides Focus itself (the mode is gone): a letter typed on
+  //    the editor starts a command-line entry.
+  await kit.locator('.kui-app').first().focus()
+  await page.keyboard.press('l')
+  const line = kit.getByTestId('cad-command-line')
+  step('a letter typed on the editor goes to the command line', await until(async () => (await line.inputValue()) === 'l'), await line.inputValue())
+  await line.press('Escape')
   step('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 } finally {
   await browser.close()

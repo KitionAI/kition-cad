@@ -4,7 +4,7 @@ import {
   KitEditorProvider,
   EditorFrame,
   ZOOM_TOOL,
-  fileMenu,
+  fileTab,
   createKitStrings,
   kitLeases,
   toast,
@@ -52,6 +52,10 @@ function StartBridge({ to }: { to: { current: ((id: string) => void) | null } })
   }
   return null
 }
+
+/** The papers and plot style tables the export dialog suggests for a PDF (any the engine knows may be typed). */
+const PAPERS = ['A4', 'A3', 'A2', 'A1', 'A0', 'Letter', 'Legal', 'ANSI B', 'ANSI C', 'ANSI D', 'ARCH D']
+const PLOT_STYLE_TABLES = ['monochrome.ctb', 'grayscale.ctb', 'None']
 
 /** The view tools are the host's; the engine's other tools run in the engine. */
 const HOST_TOOLS = { hand: HAND_TOOL, zoom: ZOOM_TOOL }
@@ -124,35 +128,58 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The File menu (KitCommon CM-S1): Export…, Print… and Properties… are the shared rows; the
   // drawing's own (page setup, plot styles, drawing utilities) come between them. New, Open, Save
   // and Close are the host's.
-  const fileRows = useMemo(() => {
-    const own: FileMenuRow[] = editor.commands
-      .filter((command) => command.menu?.[0] === 'File' && !HOST_FILE_COMMANDS.includes(command.id) && !SHARED_FILE_COMMANDS.includes(command.id))
-      .map((command) => ({ label: phrase(command.title), command: command.id }))
-    return fileMenu(editor, { own })
-  }, [editor, phrase])
   const startRow = useRef<((id: string) => void) | null>(null)
   const runRow = useCallback((id: string) => (startRow.current ? startRow.current(id) : void editor.run(id)), [editor])
-  // Fit, Cmd+0 and Zoom Extents fit the drawing's extents, as ZOOM Extents does (the engine's view).
+  // The File tab (KitCommon CM-S1): the drawing's own rows (page setup, plot styles, and Drawing
+  // Utilities as its submenu) come between Print… and Properties…; New, Open, Save and Close are
+  // the host's. A row with prompts starts them on the command line.
+  const fileTabOf = useMemo(() => {
+    const own: FileMenuRow[] = []
+    const submenus = new Map<string, Array<{ label: string; command: string }>>()
+    for (const command of editor.commands) {
+      const menu = command.menu ?? []
+      if (menu[0] !== 'File' || HOST_FILE_COMMANDS.includes(command.id) || SHARED_FILE_COMMANDS.includes(command.id)) continue
+      const row = { label: phrase(command.title), command: command.id }
+      if (menu.length > 2) {
+        const rows = submenus.get(menu[1]) ?? []
+        if (!rows.length) {
+          submenus.set(menu[1], rows)
+          own.push({ label: phrase(menu[1]), rows })
+        }
+        rows.push(row)
+      } else own.push(row)
+    }
+    return fileTab(editor, { own, onCommand: runRow })
+  }, [editor, phrase, runRow])
+  // Fit (the status bar, Cmd+0) and Zoom Extents fit the drawing's extents with the engine's ZOOM
+  // Extents: a call with parameters reaches the engine.
   const fitExtents = useCallback(() => {
-    void session.run('view.zoomToFit', {}).then(() => tools.refresh())
-  }, [session, tools])
+    void editor.run('view.zoomToFit', {}).then(() => tools.refresh())
+  }, [editor, tools])
   const tabs: FrameTab[] = [
     { id: 'home', label: phrase('Home'), ribbon: state ? <HomeTab info={state} onFit={fitExtents} onLayers={() => showPanel('layers')} onInsert={() => setInserting(true)} onHatch={() => setHatch({ mode: 'new' })} /> : null },
-    { id: 'File', label: phrase('File'), menu: { rows: fileRows, onCommand: runRow } },
+    fileTabOf,
     ...MENU_TABS.map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} /> })),
   ]
   // The export dialog (KitCommon CM-F8): its scope is a space of the drawing, Model or a layout
-  // (`file.export`'s `layout`), the space shown first; a layout's file is named after it. A PDF is
-  // plotted on the space's page setup (File › Page Setup Manager...): its fit, orientation,
-  // lineweights and scale default by space (a layout 1:1, model space fitted), which a check box
-  // cannot show, so the dialog leaves them to the page setup. A PNG's scale is 2× unless chosen.
+  // (`file.export`'s `layout`), the space shown first; a layout's file is named after it. A PDF's
+  // page setup is its options: paper and plot style table typed (suggested), fit, orientation and
+  // lineweights left unset follow the space's page setup (a layout 1:1, model space fitted).
   const spaces = state?.layouts.join('\n') ?? 'Model'
   const shownSpace = state?.space ?? 'Model'
   const exportOptions = useMemo<ExportOptions>(
     () => ({
       scopes: spaces.split('\n').map((space) => ({ id: space, label: space === 'Model' ? phrase('Model') : space, params: () => ({ layout: space }) })),
       defaultScope: shownSpace,
-      fields: { layout: null, fit: null, landscape: null, lineweights: null, plotScale: null, scale: { default: 2, max: 4 } },
+      fields: {
+        layout: null,
+        scale: { default: 2, max: 4 },
+        paper: { kind: 'text', name: 'paper', label: phrase('Paper'), formats: ['pdf'], options: PAPERS },
+        plotStyleTable: { kind: 'text', name: 'plotStyleTable', label: phrase('Plot style table'), formats: ['pdf'], options: PLOT_STYLE_TABLES },
+        fit: { optional: true },
+        landscape: { optional: true },
+        lineweights: { optional: true },
+      },
       baseName: (_value, scope) => {
         const name = (host.init.document.path.split('/').pop() ?? '').replace(/\.[^.]+$/, '') || 'Drawing'
         return scope && scope !== 'Model' ? `${name} ${scope}` : name
