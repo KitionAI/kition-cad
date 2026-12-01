@@ -1,0 +1,26 @@
+format: 1
+id: cad.editor.common/common-smoke
+feature: cad.editor.common
+intent: >-
+  The editor has the actions every kit shares (KitCommon 1.0) on the sample drawing: kition-sdk's shared editor test
+  (the export button, Mod+Shift+E and the export dialog with the kit's three formats and Cancel before Export, the File
+  menu's rows in their order, the command palette, Mod+F and the find bar, the zoom control in the status bar); the find
+  bar finds the drawing's text and selects its object, File › Properties… shows the drawing's facts, and Export writes
+  the file beside the drawing.
+layer: gate
+source:
+  kind: probe
+  from: the editor's shared actions
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/common.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 90
+since: "2026-12-01"

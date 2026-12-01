@@ -3,8 +3,8 @@ import {
   HAND_TOOL,
   KitEditorProvider,
   EditorFrame,
-  FrameChrome,
   ZOOM_TOOL,
+  fileMenu,
   createKitStrings,
   kitLeases,
   toast,
@@ -12,19 +12,21 @@ import {
   useEngineTools,
   useKitEditorState,
   useKitSession,
+  useKitEditor,
+  type ExportOptions,
+  type FileMenuRow,
   type FrameTab,
   type HostConnection,
-  type KitCommand,
   type KitCanvasHandle,
   type Phrases,
   type RasterView,
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
 import { CATALOGS } from './strings'
-import { CAD_PRIMARY, HOST_FILE_COMMANDS, MENU_TABS, describe, gripping } from './cad'
+import { HOST_FILE_COMMANDS, MENU_TABS, SHARED_FILE_COMMANDS, describe, gripping } from './cad'
 import { HomeTab } from './ribbon/HomeTab'
 import { CadCommandTab } from './ribbon/CommandTab'
-import { CatalogProvider } from './commands'
+import { CatalogProvider, startsPrompt, useCatalog, useStartCommand } from './commands'
 import { LayersPanel, type PanelPart } from './LayersPanel'
 import { HatchDialog, type HatchEdit } from './HatchDialog'
 import { InsertDialog, type InsertChoice } from './InsertDialog'
@@ -35,7 +37,21 @@ import { ConstraintLease, constraintLeaseScope, withConstraintLease } from './co
 import { CadCursor } from './cursor'
 import { DraftingStatus, LayoutTabs } from './StatusBar'
 import { useKeyboardHome } from './keyboardHome'
-import { withExport } from './exportFile'
+
+/**
+ * How a menu row runs inside the editor: a command that asks for its input in prompts starts them
+ * on the command line, as the ribbon's buttons do (File › Drawing Utilities › Audit); the rest run.
+ */
+function StartBridge({ to }: { to: { current: ((id: string) => void) | null } }) {
+  const catalog = useCatalog()
+  const start = useStartCommand()
+  const editor = useKitEditor()
+  to.current = (id) => {
+    if (startsPrompt(catalog.byId.get(id))) start(id)
+    else void editor.run(id)
+  }
+  return null
+}
 
 /** The view tools are the host's; the engine's other tools run in the engine. */
 const HOST_TOOLS = { hand: HAND_TOOL, zoom: ZOOM_TOOL }
@@ -61,13 +77,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   useEffect(() => () => constraintLease.release(), [constraintLease])
   useEffect(() => constraintLease.follow(), [constraintLease, session.state?.running])
   const leasedRun = useMemo(() => withConstraintLease(session.run, constraintLease), [session.run, constraintLease])
-  // File › Export...: the file `file.export` answers is written through the host (exportFile.ts).
-  const exportingRun = useMemo(() => withExport(leasedRun, host, t), [leasedRun, host, t])
-  // Export's dialog starts on the space shown (Model or the current layout).
-  const shownSpace = useRef('Model')
-  shownSpace.current = session.state?.space ?? 'Model'
-  const dialogDefaults = useCallback((command: KitCommand): Record<string, unknown> => (command.id === 'file.export' ? { layout: shownSpace.current } : {}), [])
-  const editor = useKitEditorState({ ...session, run: exportingRun }, host, t, 'cad', phrase, dialogDefaults)
+  const editor = useKitEditorState({ ...session, run: leasedRun }, host, t, 'cad', phrase)
   const { doc, change, state } = session
   // The crosshair, pick box and coordinate readout CAD draws from the engine's cursor overlays.
   const cursor = useMemo(() => new CadCursor(), [])
@@ -111,15 +121,48 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // F2 opens the command line's whole history, scrollable, and closes it.
   const [historyOpen, setHistoryOpen] = useState(false)
 
+  // The File menu (KitCommon CM-S1): Export…, Print… and Properties… are the shared rows; the
+  // drawing's own (page setup, plot styles, drawing utilities) come between them. New, Open, Save
+  // and Close are the host's.
+  const fileRows = useMemo(() => {
+    const own: FileMenuRow[] = editor.commands
+      .filter((command) => command.menu?.[0] === 'File' && !HOST_FILE_COMMANDS.includes(command.id) && !SHARED_FILE_COMMANDS.includes(command.id))
+      .map((command) => ({ label: phrase(command.title), command: command.id }))
+    return fileMenu(editor, { own })
+  }, [editor, phrase])
+  const startRow = useRef<((id: string) => void) | null>(null)
+  const runRow = useCallback((id: string) => (startRow.current ? startRow.current(id) : void editor.run(id)), [editor])
+  // Fit, Cmd+0 and Zoom Extents fit the drawing's extents, as ZOOM Extents does (the engine's view).
+  const fitExtents = useCallback(() => {
+    void session.run('view.zoomToFit', {}).then(() => tools.refresh())
+  }, [session, tools])
   const tabs: FrameTab[] = [
-    { id: 'home', label: phrase('Home'), ribbon: state ? <HomeTab info={state} onFit={() => { void editor.run('view.zoomToFit', {}) }} onLayers={() => showPanel('layers')} onInsert={() => setInserting(true)} onHatch={() => setHatch({ mode: 'new' })} /> : null },
-    ...MENU_TABS.map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} exclude={menu === 'File' ? HOST_FILE_COMMANDS : []} primary={CAD_PRIMARY[menu]} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} /> })),
+    { id: 'home', label: phrase('Home'), ribbon: state ? <HomeTab info={state} onFit={fitExtents} onLayers={() => showPanel('layers')} onInsert={() => setInserting(true)} onHatch={() => setHatch({ mode: 'new' })} /> : null },
+    { id: 'File', label: phrase('File'), menu: { rows: fileRows, onCommand: runRow } },
+    ...MENU_TABS.map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} /> })),
   ]
+  // The export dialog (KitCommon CM-F8): its scope is a space of the drawing, Model or a layout
+  // (`file.export`'s `layout`), the space shown first; a layout's file is named after it.
+  const spaces = state?.layouts.join('\n') ?? 'Model'
+  const shownSpace = state?.space ?? 'Model'
+  const exportOptions = useMemo<ExportOptions>(
+    () => ({
+      scopes: spaces.split('\n').map((space) => ({ id: space, label: space === 'Model' ? phrase('Model') : space, params: () => ({ layout: space }) })),
+      defaultScope: shownSpace,
+      fields: { layout: null },
+      baseName: (_value, scope) => {
+        const name = (host.init.document.path.split('/').pop() ?? '').replace(/\.[^.]+$/, '') || 'Drawing'
+        return scope && scope !== 'Model' ? `${name} ${scope}` : name
+      },
+    }),
+    [host, phrase, shownSpace, spaces],
+  )
   const activeTab = tabs.some((item) => item.id === tab) ? tab : 'home'
 
   return (
     <KitEditorProvider editor={editor} tools={tools}>
       <CatalogProvider>
+      <StartBridge to={startRow} />
       <div className="cad-editor-root" onKeyDownCapture={(event) => {
         if (event.key === 'F2' && !event.metaKey && !event.ctrlKey && !event.altKey && commandInput.current) {
           event.preventDefault()
@@ -161,8 +204,6 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           if (!sent) void editor.run('command.runLine', { text: '' }).then(() => tools.refresh())
           return
         }
-        // In Focus the command line is not drawn (it is in FrameChrome), so its input is unmounted
-        // and this capture is off: a letter then picks its tool, as everywhere else.
         if (event.key.length !== 1 || (event.key === ' ' && !freeText) || !commandInput.current) return
         // Capture before the shared engine tool queues single-letter shortcuts during pointer work.
         // CAD collects a whole command in its input, even immediately after a canvas click.
@@ -182,6 +223,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           onTab={setTab}
           canvas={canvas}
           zoom={zoom}
+          onFit={fitExtents}
+          exportOptions={exportOptions}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey || !editor.enabled('command.runLine')) return false
             if (!(event.target instanceof Element) || !event.target.matches('.kui-app, canvas, .kui-text-sink')) return false
@@ -207,20 +250,18 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           {settings && state ? <DraftingSettings info={state} onClose={() => setSettings(false)} /> : null}
           {inserting ? <InsertDialog last={lastInsert} onClose={() => setInserting(false)} onChosen={setLastInsert} /> : null}
           {state ? (
-            <FrameChrome>
-              <CommandLine
-                prompt={state.prompt}
-                line={state.drafting.commandLine}
-                running={state.running}
-                input={commandInput}
-                history={history}
-                onCommand={(text) => setHistory((items) => [...items.filter((item) => item !== text), text].slice(-100))}
-                expanded={historyOpen}
-                onExpanded={setHistoryOpen}
-                dynamic={cursor.dynamic}
-                onInsert={() => setInserting(true)}
-              />
-            </FrameChrome>
+            <CommandLine
+              prompt={state.prompt}
+              line={state.drafting.commandLine}
+              running={state.running}
+              input={commandInput}
+              history={history}
+              onCommand={(text) => setHistory((items) => [...items.filter((item) => item !== text), text].slice(-100))}
+              expanded={historyOpen}
+              onExpanded={setHistoryOpen}
+              dynamic={cursor.dynamic}
+              onInsert={() => setInserting(true)}
+            />
           ) : null}
         </EditorFrame>
       </div>

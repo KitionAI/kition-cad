@@ -123,21 +123,11 @@ export function describe(info: KitEngineInfo): CadInfo {
 /** File commands the host's own Save, Open, and Close already cover. */
 export const HOST_FILE_COMMANDS = ['file.new', 'file.open', 'file.close', 'file.closeAll', 'file.save', 'file.saveAs']
 
-/** The ribbon's tabs after Home, each the engine's menu of that name. */
-export const MENU_TABS = ['File', 'Edit', 'Insert', 'Format', 'Tools', 'Draw', 'Dimension', 'Modify', 'View']
+/** The File menu's rows the editor frame draws itself (KitCommon CM-S1): Export…, Print…, Properties…. */
+export const SHARED_FILE_COMMANDS = ['file.export', 'file.print', 'file.properties']
 
-/** The engine commands each menu tab shows in Single line's row (the most-used), by menu. */
-export const CAD_PRIMARY: Record<string, readonly string[]> = {
-  File: ['file.export', 'file.print', 'plot.pageSetup'],
-  Edit: ['edit.cut', 'edit.copy', 'edit.paste', 'edit.delete', 'edit.selectAll', 'edit.find'],
-  Insert: ['block.insert', 'layout.add'],
-  Format: ['layer.open', 'property.color', 'property.linetype', 'property.lineweight', 'textStyle.open', 'dimensionStyle.open', 'file.setUnits'],
-  Tools: ['measure.distance', 'measure.area', 'object.list', 'arrange.group', 'arrange.ungroup', 'arrange.bringToFront', 'arrange.sendToBack'],
-  Draw: ['line.add', 'polyline.add', 'circle.add', 'arc.add', 'rectangle.add', 'polygon.add', 'ellipse.add', 'spline.add', 'hatch.add', 'multilineText.add'],
-  Dimension: ['dimension.addLinear', 'dimension.addAligned', 'dimension.addAngular', 'dimension.addRadius', 'dimension.addDiameter', 'dimension.addContinue', 'dimension.addBaseline', 'multileader.add', 'dimension.addQuick'],
-  Modify: ['object.move', 'object.copy', 'object.rotate', 'object.scale', 'object.mirror', 'object.offset', 'object.trim', 'object.extend', 'object.fillet', 'object.delete', 'object.explode', 'object.arrayRectangular'],
-  View: ['view.zoomToFit', 'view.zoomWindow', 'view.zoomIn', 'view.zoomOut', 'view.zoomPrevious', 'view.pan', 'view.regen'],
-}
+/** The ribbon's tabs after Home and File, each the engine's menu of that name. */
+export const MENU_TABS = ['Edit', 'Insert', 'Format', 'Tools', 'Draw', 'Dimension', 'Modify', 'View']
 
 /** The status bar's drafting modes, in the classic order: the key of each in `Drafting` and the command that sets it. */
 export const DRAFTING: Array<{ id: DraftingMode; command: string; label: string }> = [

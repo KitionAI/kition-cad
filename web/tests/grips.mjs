@@ -262,10 +262,14 @@ try {
     const menu = kit.getByTestId('cad-context-menu')
     await rightClick(empty)
     step('a right-click with a selection opens the drawing menu', await until(async () => (await menu.count()) === 1))
+    // Delete is the shared clipboard row (KitCommon CM-S4), drawn with the editor's command ids.
     for (const id of ['edit.delete', 'object.move', 'object.copy', 'object.scale', 'object.rotate', 'object.mirror', 'edit.deselectAll', 'properties', 'draworder', 'edit.undo']) {
-      step(`it offers ${id}`, (await kit.getByTestId(`cad-context-${id}`).count()) === 1)
+      const item = id === 'edit.delete' ? menu.getByTestId(`cad-cmd-${id}`) : kit.getByTestId(`cad-context-${id}`)
+      step(`it offers ${id}`, (await item.count()) === 1)
     }
-    step('no Paste or Select All with a selection', (await kit.getByTestId('cad-context-edit.paste').count()) === 0)
+    step('no Paste or Select All with a selection', (await kit.getByTestId('cad-context-edit.paste').count()) === 0 && (await menu.getByTestId('cad-cmd-edit.paste').count()) === 0)
+    const rows = await menu.locator('[role^=menuitem]').evaluateAll((items) => items.slice(0, 3).map((item) => item.getAttribute('data-testid')))
+    step('Cut, Copy and Delete come first', JSON.stringify(rows) === JSON.stringify(['cad-cmd-edit.cut', 'cad-cmd-edit.copy', 'cad-cmd-edit.delete']), JSON.stringify(rows))
     await screenshot('selection-menu')
     await kit.getByTestId('cad-context-object.move').click()
     step('Move starts with the selection: it asks for the base point', await until(async () => (await details()).running === 'object.move' && /base point/i.test((await prompt()).message ?? '')), JSON.stringify(await prompt()))

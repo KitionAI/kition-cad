@@ -25,6 +25,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'file.audit': T.ShieldCheckIcon,
   'file.recover': T.LifeBuoyIcon,
   'file.status': T.InfoIcon,
+  'file.properties': T.InfoIcon,
   'file.time': T.ClockIcon,
   'file.setUnits': T.RulerIcon,
   'file.setLimits': T.FrameIcon,
@@ -43,6 +44,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'edit.selectAll': T.SquareCheckBigIcon,
   'select.quick': T.FunnelIcon,
   'edit.find': T.SearchIcon,
+  'edit.replace': T.ReplaceIcon,
   // Insert
   'block.insert': T.BoxesIcon,
   'layout.add': T.LayoutTemplateIcon,
@@ -261,6 +263,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'view.zoomOut': T.ZoomOutIcon,
   'view.zoomAll': T.FullscreenIcon,
   'view.zoomToFit': T.MaximizeIcon,
+  'view.zoomToActual': T.RatioIcon,
   'view.zoomObject': T.FocusIcon,
   // The status bar's modes (no ribbon button; for menus that list them).
   'drafting.dynamicInput': T.TextCursorInputIcon,

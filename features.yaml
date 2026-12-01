@@ -107,8 +107,8 @@ features:
     priority: P1
     status: has
     commands: [file.export]
-    paths: [bindings/wasm/src/lib.rs, crates/formats/io/src/lib.rs, crates/formats/io/src/pdf.rs, crates/formats/io/src/svg.rs, web/src/exportFile.ts]
-    gap: "The PNG is 2400 x 1600 whatever the drawing's shape and has no scale or resolution; SVG and PNG take no paper (a PDF's page setup is PDF only); the editor asks the options in the shared parameter dialog until the shared export dialog; DWG is not an export, since the web build cannot write it."
+    paths: [bindings/wasm/src/lib.rs, crates/formats/io/src/lib.rs, crates/formats/io/src/pdf.rs, crates/formats/io/src/svg.rs, web/src/App.tsx]
+    gap: "The PNG is 3:2 (1200 x 800 pixels times its `scale`, 2400 x 1600 by default) whatever the drawing's shape, and has no resolution in ppi (a model space has no physical size); SVG and PNG take no paper (a PDF's page setup is PDF only); the shared export dialog draws no paper or plot style table (free text); DWG is not an export, since the web build cannot write it."
     cases: [regressions/issue-export]
     since: "2026-11-17"
   - id: cad.document.text
@@ -428,13 +428,23 @@ features:
     gap: "In the editor (the cases of cad.editor.command-line): the history (three lines, drag for twelve, F2), the prompt's options and default as buttons, completion by name and alias, command-line errors in the history, ribbon and menu buttons starting their prompts, Space and a quick right-click as Enter. Picked points are written beside their prompts and the history window's menu has Copy, Copy History and Clear History. Not yet: the rest of the history's menu (Recent Commands, Lines), scripts (SCRIPT), UNDO's Mark/Back/BEgin/End, most system variables (about 60 by name); the area has no data of its own to survive save and reopen."
     since: "2026-11-17"
   - id: cad.editor.display-modes
-    title: "The editor in each display mode: Classic gives way before stepping down, Focus shows only the drawing, letters pick tools and Escape cancels first in Focus"
+    title: "The editor in each display mode, Menus and Classic: Classic gives way before stepping down"
     dimension: [function]
     priority: P1
     status: has
-    paths: [web/src/App.tsx, web/src/CommandLine.tsx, web/src/ribbon/HomeTab.tsx, web/tests/modes.mjs, web/tests/focus.mjs]
-    cases: [cad.editor.display-modes/mode-smoke, regressions/issue-focus-keys]
+    paths: [web/src/App.tsx, web/src/CommandLine.tsx, web/src/ribbon/HomeTab.tsx, web/tests/modes.mjs]
+    cases: [cad.editor.display-modes/mode-smoke]
     since: "2026-11-17"
+  - id: cad.editor.common
+    title: "The actions every kit shares (KitCommon 1.0): File › Export… (and the top bar's export button, Mod+Shift+E) opens the shared export dialog over `file.export` (PDF, SVG and PNG, the space as its scope, a PDF's page setup and a PNG's scale), Print… prints the PDF `file.print` answers through the host, Properties… shows `file.properties`' facts; Mod+F and Mod+Alt+F open the shared find bar over `edit.find` and `edit.replace`; the status bar's zoom control drives the drawing's view (`view.zoom`, `view.zoomToActual`); the drawing menu starts with Cut, Copy and Delete"
+    gap: "A drawing keeps no title, author or comments here, so Properties… has facts and no metadata; a print is one space (`layout`) per call, not a range of pages; the export dialog offers no paper or plot style table (free text the dialog does not draw)."
+    dimension: [function]
+    priority: P1
+    status: has
+    commands: [file.print, file.properties, edit.find, edit.replace, view.zoom, view.zoomToActual]
+    paths: [web/src/App.tsx, web/src/main.tsx, web/src/CadCanvas.tsx, web/src/cad.ts, web/src/strings.ts, web/src/commandIcons.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/interaction.rs, bindings/wasm/agent-commands.json, bindings/wasm/tests/export.rs, crates/engine/engine/src/cmd/utility.rs, crates/engine/engine/src/cmd/inquiry.rs, crates/engine/engine/src/cmd/layout.rs, crates/formats/io/src/pdf.rs, web/tests/common.mjs, web/tests/grips.mjs]
+    cases: [cad.editor.common/common-smoke]
+    since: "2026-12-01"
   - id: cad.editor.drafting-input
     title: "Drafting by hand in the editor: the cursor pipeline in commands (object snap, grid snap, polar and object snap tracking with their guides, Ortho; a corner opposite another, such as RECTANG's, by object snap and grid snap alone), direct distance toward the cursor, Space and a quick right-click as Enter, the command and object snap menus, double middle click to the extents, trackpad pan"
     gap: "Shift does not invert Ortho while held (no modifier event reaches the engine without a pointer move); the in-command menu has no Recent Input; Tab does not cycle snap candidates."

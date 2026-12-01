@@ -36,8 +36,6 @@ const enUS: Catalog = {
   'layoutName.reserved': 'Model is the model tab\'s name',
   'layoutName.chars': 'A layout name cannot hold < > / \\ " : ; ? * | , = `',
   'layoutName.taken': 'A layout named {name} already exists',
-  exported: 'Exported {name}',
-  exportFailed: 'Export failed: {reason}',
 }
 
 const zhCN: Catalog = {
@@ -75,8 +73,6 @@ const zhCN: Catalog = {
   'layoutName.reserved': 'Model 是模型选项卡的名称',
   'layoutName.chars': '布局名不能含有 < > / \\ " : ; ? * | , = `',
   'layoutName.taken': '已有名为 {name} 的布局',
-  exported: '已导出 {name}',
-  exportFailed: '导出失败：{reason}',
   // Tessera's own strings that its components in this editor can draw (the SDK passes this
   // catalog to Tessera with no locale, so a key missing here would show Tessera's English):
   // NumberField, ListBox, Tabs, RenameField, Dialog, ContextMenu, the frame's Sheet and fields.
@@ -394,6 +390,17 @@ export const PHRASES: Record<string, Record<string, string>> = {
     Equal: '相等',
     'Export...': '导出…',
     'Find...': '查找…',
+    'Actual Size': '实际大小',
+    Blocks: '块',
+    'Current layer': '当前图层',
+    Layouts: '布局',
+    'Model space extents': '模型空间范围',
+    'Model space limits': '模型空间界限',
+    Objects: '对象',
+    'Properties...': '属性…',
+    'Replace...': '替换…',
+    Units: '单位',
+    'Zoom to Percent': '按百分比缩放',
     Fix: '固定',
     'Flatten Objects': '展平对象',
     Freehand: '徒手画',

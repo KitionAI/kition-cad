@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, useKitEditor, useKitTools, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
+import { ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, useKitEditor, useKitTools, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
 import { describe, gripping as isGripping, type CadInfo } from './cad'
 import { cursorState, gridDecoration, ucsDecoration, type CadCursor, type GripUnder } from './cursor'
 import { startsPrompt, useCatalog, useStartCommand } from './commands'
@@ -331,12 +331,15 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       <DynamicTooltip dynamic={dynamic} />
       {inPlace && info ? <InPlaceText edit={inPlace} info={info} canvas={canvas} region={region} onDone={() => setEditing(null)} /> : null}
       <ContextMenu at={menu?.kind === 'drawing' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Drawing')} testId="cad-context-menu">
+        {/* Selected objects can be cut and copied: Cut, Copy and Delete come first (KitCommon CM-S4).
+            Paste does not act on a selection; the menu without one has it, with its prompt. */}
+        {selected.length ? clipboardItems({ paste: false }) : null}
         <MenuItem label={recent[0] ? `${editor.phrase('Repeat')} ${recent[0]}` : editor.phrase('Repeat last command')} disabled={!editor.enabled('command.runLine')} onSelect={() => typeLine('')} testId="cad-context-repeat" />
         <MenuItem label={editor.phrase('Recent Commands')} disabled={!recent.length || !editor.enabled('command.runLine')} onSelect={() => open('recent')} testId="cad-context-recent" submenu />
         <MenuSeparator />
         {selected.length ? (
           <>
-            {command('edit.delete', 'Erase')}{command('object.move', 'Move')}{command('object.copy', 'Copy Selection')}
+            {command('object.move', 'Move')}{command('object.copy', 'Copy Selection')}
             {command('object.scale', 'Scale')}{command('object.rotate', 'Rotate')}{command('object.mirror', 'Mirror')}
             <MenuItem label={editor.phrase('Draw Order')} onSelect={() => open('drawOrder')} testId="cad-context-draworder" submenu />
             {command('arrange.group', 'Group')}{command('arrange.ungroup', 'Ungroup')}
