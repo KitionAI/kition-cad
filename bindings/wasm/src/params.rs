@@ -58,7 +58,7 @@ fn names(id: &str) -> &'static [(&'static str, &'static [&'static str])] {
         "property.linetype" => &[("current", &["Linetype"])],
         "multilineText.add" => &[("style", &["TextStyle"])],
         "multileader.add" => &[("block", &["Block"])],
-        "plot.pageSetup" | "file.print" | "file.exportPdf" => &[("layout", &["Layout"])],
+        "plot.pageSetup" | "file.print" | "file.export" => &[("layout", &["Layout"])],
         "viewport.set" | "viewport.freezeLayer" | "vports.set" => &[("freeze[]", &["Layer"]), ("thaw[]", &["Layer"])],
         "object.changeSpace" => &[("to", &["Layout"])],
         _ => &[],

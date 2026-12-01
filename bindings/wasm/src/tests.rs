@@ -573,7 +573,7 @@ fn keeps_the_kit_contract() {
 #[test]
 fn the_command_line_cannot_read_or_write_files() {
     let mut doc = CadDocument::create("New.dxf", 0, 0).unwrap();
-    for entry in ["saveas", "w", "open", "insert", "exportpdf {\"path\": \"/tmp/x.pdf\"}", "recover"] {
+    for entry in ["saveas", "w", "open", "insert", "print {\"path\": \"/tmp/x.pdf\"}", "recover"] {
         assert!(doc.command_line(entry).is_err(), "{entry}");
         assert_eq!(doc.tool(), "select", "{entry}");
     }
@@ -618,7 +618,7 @@ fn the_catalog_flags_as_mutating_exactly_what_changes_the_drawing() {
         assert!(mutates(id), "{id} changes the drawing");
     }
     for id in
-        ["edit.selectAll", "view.zoomIn", "view.panLeft", "drafting.grid", "object.list", "file.print", "file.exportPdf", "file.bytes", "edit.copy"]
+        ["edit.selectAll", "view.zoomIn", "view.panLeft", "drafting.grid", "object.list", "file.print", "file.export", "file.bytes", "edit.copy"]
     {
         assert!(!mutates(id), "{id} does not change the drawing");
     }

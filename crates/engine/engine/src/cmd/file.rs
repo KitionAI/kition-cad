@@ -17,7 +17,7 @@ pub type PlotHook = fn(&Drawing, &kition_cad_doc::Space, &Value) -> std::result:
 pub struct IoHooks {
     pub read: fn(&[u8], &str) -> std::result::Result<Drawing, String>,
     pub write: fn(&Drawing, &str) -> std::result::Result<Vec<u8>, String>,
-    /// PLOT / EXPORTPDF (optional: builds without a plotter report "not available").
+    /// PLOT (optional: builds without a plotter report "not available").
     pub plot: Option<PlotHook>,
 }
 

@@ -144,7 +144,6 @@ pub const TYPED: &[(&str, &str)] = &[
     ("file.bytes", "document.bytes"),
     ("file.close", "close"),
     ("file.closeAll", "closeall"),
-    ("file.exportPdf", "exportpdf"),
     ("file.inspect", "drawing.inspect"),
     ("file.new", "new"),
     ("file.open", "open"),

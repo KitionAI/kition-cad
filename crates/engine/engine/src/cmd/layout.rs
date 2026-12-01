@@ -1,5 +1,6 @@
 //! Layouts, paper-space viewports, page setup and plotting: LAYOUT (new/delete/rename/copy),
-//! MVIEW / VPORTS, viewport scale/lock/layer settings, PAGESETUP, PLOT and EXPORTPDF.
+//! MVIEW / VPORTS, viewport scale/lock/layer settings, PAGESETUP and PLOT (exports are the
+//! binding's `file.export`).
 //!
 //! Plotting goes through the host's [`super::file::IoHooks::plot`] hook so the engine stays
 //! I/O-agnostic.
@@ -69,10 +70,6 @@ pub fn specs() -> Vec<CommandSpec> {
             .key("Cmd+P")
             .alias(&["print"])
             .params("{path? (else returns base64 `data`), layout?: current|\"Model\", paper?, landscape?, fit?: bool, scale?, lineweights?: bool}")
-            .noundo(),
-        CommandSpec::new("file.exportPdf", "Export to PDF...", |s, p| run_plot(s, p, "file.exportPdf"))
-            .menu(&["File", "Export to PDF..."])
-            .params("{path? (else returns base64 `data`), layout?, paper?, landscape?, fit?, lineweights?}")
             .noundo(),
         CommandSpec::new("viewport.modelSpace", "Model Space (in viewport)", run_mspace)
             .alias(&["ms"])
@@ -1046,7 +1043,7 @@ mod tests {
         let data = super::super::file::base64_decode(r["data"].as_str().unwrap()).unwrap();
         let text = String::from_utf8(data).unwrap();
         assert!(text.starts_with("%PDF") && text.contains("Paper(\"Layout1\")") && text.contains("A4"));
-        let r = s.execute("file.exportPdf", &json!({})).unwrap();
+        let r = s.execute("file.print", &json!({})).unwrap();
         assert_eq!(r["layout"], "Model");
         assert!(s.execute("file.print", &json!({"layout": "Nope"})).is_err());
         #[cfg(not(target_arch = "wasm32"))]

@@ -36,6 +36,8 @@ const enUS: Catalog = {
   'layoutName.reserved': 'Model is the model tab\'s name',
   'layoutName.chars': 'A layout name cannot hold < > / \\ " : ; ? * | , = `',
   'layoutName.taken': 'A layout named {name} already exists',
+  exported: 'Exported {name}',
+  exportFailed: 'Export failed: {reason}',
 }
 
 const zhCN: Catalog = {
@@ -73,6 +75,8 @@ const zhCN: Catalog = {
   'layoutName.reserved': 'Model 是模型选项卡的名称',
   'layoutName.chars': '布局名不能含有 < > / \\ " : ; ? * | , = `',
   'layoutName.taken': '已有名为 {name} 的布局',
+  exported: '已导出 {name}',
+  exportFailed: '导出失败：{reason}',
   // Tessera's own strings that its components in this editor can draw (the SDK passes this
   // catalog to Tessera with no locale, so a key missing here would show Tessera's English):
   // NumberField, ListBox, Tabs, RenameField, Dialog, ContextMenu, the frame's Sheet and fields.
@@ -388,7 +392,7 @@ export const PHRASES: Record<string, Record<string, string>> = {
     'Edit Text...': '编辑文字…',
     'Elliptical Arc': '椭圆弧',
     Equal: '相等',
-    'Export to PDF...': '输出为 PDF…',
+    'Export...': '导出…',
     'Find...': '查找…',
     Fix: '固定',
     'Flatten Objects': '展平对象',

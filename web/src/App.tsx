@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   HAND_TOOL,
   KitEditorProvider,
@@ -14,6 +14,7 @@ import {
   useKitSession,
   type FrameTab,
   type HostConnection,
+  type KitCommand,
   type KitCanvasHandle,
   type Phrases,
   type RasterView,
@@ -34,6 +35,7 @@ import { ConstraintLease, constraintLeaseScope, withConstraintLease } from './co
 import { CadCursor } from './cursor'
 import { DraftingStatus, LayoutTabs } from './StatusBar'
 import { useKeyboardHome } from './keyboardHome'
+import { withExport } from './exportFile'
 
 /** The view tools are the host's; the engine's other tools run in the engine. */
 const HOST_TOOLS = { hand: HAND_TOOL, zoom: ZOOM_TOOL }
@@ -59,7 +61,13 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   useEffect(() => () => constraintLease.release(), [constraintLease])
   useEffect(() => constraintLease.follow(), [constraintLease, session.state?.running])
   const leasedRun = useMemo(() => withConstraintLease(session.run, constraintLease), [session.run, constraintLease])
-  const editor = useKitEditorState({ ...session, run: leasedRun }, host, t, 'cad', phrase)
+  // File › Export...: the file `file.export` answers is written through the host (exportFile.ts).
+  const exportingRun = useMemo(() => withExport(leasedRun, host, t), [leasedRun, host, t])
+  // Export's dialog starts on the space shown (Model or the current layout).
+  const shownSpace = useRef('Model')
+  shownSpace.current = session.state?.space ?? 'Model'
+  const dialogDefaults = useCallback((command: KitCommand): Record<string, unknown> => (command.id === 'file.export' ? { layout: shownSpace.current } : {}), [])
+  const editor = useKitEditorState({ ...session, run: exportingRun }, host, t, 'cad', phrase, dialogDefaults)
   const { doc, change, state } = session
   // The crosshair, pick box and coordinate readout CAD draws from the engine's cursor overlays.
   const cursor = useMemo(() => new CadCursor(), [])

@@ -20,7 +20,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'file.save': T.SaveIcon,
   'plot.pageSetup': T.FileTextIcon,
   'file.print': T.PrinterIcon,
-  'file.exportPdf': T.FileOutputIcon,
+  'file.export': T.FileOutputIcon,
   'plot.styleManager': T.SwatchBookIcon,
   'file.audit': T.ShieldCheckIcon,
   'file.recover': T.LifeBuoyIcon,

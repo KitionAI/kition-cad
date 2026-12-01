@@ -1,6 +1,6 @@
 format: 1
 kit: cad
-updated: "2026-11-26"
+updated: "2026-12-01"
 gate_budget_s: 600
 protected: []
 features:
@@ -102,13 +102,13 @@ features:
     cases: [regressions/issue-4, regressions/issue-writes-outside-workspace, regressions/issue-reads-outside-workspace]
     since: "2026-11-17"
   - id: cad.file.export
-    title: "Export the drawing as PDF, SVG or PNG, framed to its extents (file.export; the agent's cad_export)"
+    title: "Export the drawing as PDF, SVG or PNG, framed to its extents, from File › Export... (file.export; the agent's cad_export)"
     dimension: [conversion, ai]
     priority: P1
     status: has
     commands: [file.export]
-    paths: [bindings/wasm/src/lib.rs, crates/formats/io/src/lib.rs, crates/formats/io/src/pdf.rs, crates/formats/io/src/svg.rs]
-    gap: "Model space only (a layout prints with plot or exportpdf in the editor); the PNG is 2400 x 1600 whatever the drawing's shape; DWG is not an export, since the web build cannot write it."
+    paths: [bindings/wasm/src/lib.rs, crates/formats/io/src/lib.rs, crates/formats/io/src/pdf.rs, crates/formats/io/src/svg.rs, web/src/exportFile.ts]
+    gap: "The PNG is 2400 x 1600 whatever the drawing's shape and has no scale or resolution; SVG and PNG take no paper (a PDF's page setup is PDF only); the editor asks the options in the shared parameter dialog until the shared export dialog; DWG is not an export, since the web build cannot write it."
     cases: [regressions/issue-export]
     since: "2026-11-17"
   - id: cad.document.text
@@ -363,7 +363,7 @@ features:
     dimension: [conversion, function]
     priority: P1
     status: partial
-    commands: [plot.pageSetup, file.print, file.exportPdf, plot.style, plot.styleManager]
+    commands: [plot.pageSetup, file.print, file.export, plot.style, plot.styleManager]
     paths: [bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/layout/plotstyle.rs, crates/engine/engine/src/cmd/layer.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."

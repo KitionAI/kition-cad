@@ -128,7 +128,7 @@ export const MENU_TABS = ['File', 'Edit', 'Insert', 'Format', 'Tools', 'Draw', '
 
 /** The engine commands each menu tab shows in Single line's row (the most-used), by menu. */
 export const CAD_PRIMARY: Record<string, readonly string[]> = {
-  File: ['file.exportPdf', 'file.print', 'plot.pageSetup'],
+  File: ['file.export', 'file.print', 'plot.pageSetup'],
   Edit: ['edit.cut', 'edit.copy', 'edit.paste', 'edit.delete', 'edit.selectAll', 'edit.find'],
   Insert: ['block.insert', 'layout.add'],
   Format: ['layer.open', 'property.color', 'property.linetype', 'property.lineweight', 'textStyle.open', 'dimensionStyle.open', 'file.setUnits'],

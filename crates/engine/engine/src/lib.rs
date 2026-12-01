@@ -563,7 +563,7 @@ pub struct Session {
     pub layer_override: Option<String>,
     /// A host owns every file (KHP A29, section 10.6): no command reaches a file by its path
     /// ([`Session::files_by_path`]). OPEN, RECOVER and INSERT read files only from `data`; SAVE,
-    /// SAVEAS, WBLOCK, PLOT, EXPORTPDF and STYLESMANAGER write none (their bytes or text come back
+    /// SAVEAS, WBLOCK, PLOT, the binding's `file.export` and STYLESMANAGER write none (their bytes or text come back
     /// in the answer); the kit sets it for every session a host serves.
     pub host_files_only: bool,
     /// What may run from typed text ([`Session::cmdline`], scripts, a transparent `'command`), asked

@@ -153,7 +153,6 @@ pub fn reads(id: &str) -> &'static [EditorState] {
         | "view.zoomWindow" => SELECTION_AND_PART,
         "object.chamfer"
         | "object.query"
-        | "file.exportPdf"
         | "object.fillet"
         | "edit.find"
         | "layout.delete"

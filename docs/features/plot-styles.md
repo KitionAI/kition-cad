@@ -49,7 +49,8 @@ prints as `Normal`. A colour-dependent table ignores the property.
 
 - `plot.pageSetup {layout, plotStyleTable, displayPlotStyles}` sets the layout's table and the
   Display plot styles flag. Without a layout, it reports the built-in tables in `plotStyleTables`.
-- `file.print` / `file.exportPdf {plotStyleTable}` replaces the page setup's table for one plot. `"None"`
+- `file.print {plotStyleTable}` / `file.export {format: "pdf", plotStyleTable}` replaces the page
+  setup's table for one plot. `"None"`
   plots object colours.
 - `plot.style {name, handles?}` sets the objects' plot style. With nothing selected, it sets the
   current plot style for new objects (`CPLOTSTYLE`). Without `name`, it reports the current

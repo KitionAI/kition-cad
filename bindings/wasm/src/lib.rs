@@ -312,6 +312,19 @@ fn engine_error(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
+/// Writes an export to `path` through a file beside it, so a failed write leaves no part of a file.
+#[cfg(not(target_arch = "wasm32"))]
+fn write_export(path: &str, bytes: &[u8]) -> Result<(), String> {
+    let partial = format!("{path}.kition-cad-tmp");
+    std::fs::write(&partial, bytes).map_err(|error| format!("{path}: {error}"))?;
+    std::fs::rename(&partial, path).map_err(|error| format!("{path}: {error}"))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn write_export(_path: &str, _bytes: &[u8]) -> Result<(), String> {
+    Err("file.export: the browser writes no paths; omit `path` to get the file as base64 `data`".into())
+}
+
 fn union(a: Bounds2, b: Bounds2) -> Bounds2 {
     if a.is_empty() {
         return b;
@@ -322,11 +335,46 @@ fn union(a: Bounds2, b: Bounds2) -> Bounds2 {
     Bounds2::new(Vec2::new(a.min.x.min(b.min.x), a.min.y.min(b.min.y)), Vec2::new(a.max.x.max(b.max.x), a.max.y.max(b.max.y)))
 }
 
-/// The formats the drawing exports to (`kit.json` `exports`, KHP A41): model space framed to its
-/// extents, as `kition_cad_io` writes images (PDF on its page setup's paper, fitted; SVG and PNG
-/// with a small margin). Text is drawn with the kit's own stroke font or, natively, the TrueType
-/// font a style names. DWG is left out: the web build cannot write it.
+/// The formats the drawing exports to (`kit.json` `exports`, KHP A41), all through `file.export`:
+/// model space (or the `layout` named) framed to its extents, as `kition_cad_io` writes images (PDF
+/// on its page setup's paper, fitted in model space; SVG and PNG with a small margin). Text is
+/// drawn with the kit's own stroke font or, natively, the TrueType font a style names. DWG is left
+/// out: the web build cannot write it.
 const EXPORTS: &[&str] = &["pdf", "svg", "png"];
+
+/// `file.export`'s parameters that only a PDF takes: the page setup of one plot. Given with another
+/// format they are refused, not ignored (KitCommon CM-F3).
+const PDF_ONLY: &[&str] = &["paper", "landscape", "fit", "plotScale", "lineweights", "plotStyleTable"];
+
+/// `file.export`'s parameter `key`, absent when missing or null; another type than `T` is refused.
+fn export_param<'a, T>(params: &'a Value, key: &str, read: fn(&'a Value) -> Option<T>, kind: &str) -> Result<Option<T>, String> {
+    match params.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => read(value).map(Some).ok_or_else(|| format!("file.export: `{key}` is {kind}, not {value}")),
+    }
+}
+
+/// The PDF's page setup from `file.export`'s parameters; what is not given comes from the layout's
+/// page setup (model space: the drawing's paper, fitted, with lineweights).
+fn pdf_options(params: &Value) -> Result<kition_cad_io::PdfOptions, String> {
+    let plot_scale = export_param(params, "plotScale", Value::as_f64, "a number")?;
+    if let Some(scale) = plot_scale
+        && !(scale.is_finite() && scale > 0.0)
+    {
+        return Err(format!("file.export: `plotScale` is a positive number of paper units per drawing unit, not {scale}"));
+    }
+    Ok(kition_cad_io::PdfOptions {
+        plot_style_table: export_param(params, "plotStyleTable", Value::as_str, "a plot style table's name")?
+            .map(|name| name.chars().take(260).collect()),
+        paper: export_param(params, "paper", Value::as_str, "a paper's name")?.map(str::to_owned),
+        landscape: export_param(params, "landscape", Value::as_bool, "true or false")?,
+        fit: export_param(params, "fit", Value::as_bool, "true or false")?,
+        scale: plot_scale,
+        lineweights: export_param(params, "lineweights", Value::as_bool, "true or false")?,
+        compress: true,
+        ..kition_cad_io::PdfOptions::default()
+    })
+}
 
 /// Commands whose top level takes any dimension style field or DIM* variable as a key (as
 /// DIMSTYLE and DIMOVERRIDE do), so a schema cannot list them; every other command refuses a key
@@ -341,8 +389,9 @@ impl CadDocument {
         SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect())
     }
 
-    /// The drawing exported as `format`, one of [`EXPORTS`]; the drawing is left as it is.
-    fn export_bytes(&self, format: &str) -> Result<Vec<u8>, String> {
+    /// The drawing exported as `format`, one of [`EXPORTS`], with `file.export`'s parameters
+    /// (`layout`, and for a PDF its page setup, [`PDF_ONLY`]); the drawing is left as it is.
+    fn export_bytes(&self, format: &str, params: &Value) -> Result<Vec<u8>, String> {
         let format = format.trim().trim_start_matches('.').to_ascii_lowercase();
         if !EXPORTS.contains(&format.as_str()) {
             return Err(format!(
@@ -351,17 +400,49 @@ impl CadDocument {
                 if format.is_empty() { "an empty format".to_owned() } else { format!(".{format}") }
             ));
         }
-        kition_cad_io::write(self.session.doc().map_err(engine_error)?, &format!("drawing.{format}")).map_err(engine_error)
+        if format != "pdf"
+            && let Some(key) = PDF_ONLY.iter().find(|key| params.get(**key).is_some_and(|value| !value.is_null()))
+        {
+            return Err(format!("file.export: `{key}` applies to pdf only, not {format}"));
+        }
+        let doc = self.session.doc().map_err(engine_error)?;
+        let space = match export_param(params, "layout", Value::as_str, "\"Model\" or a layout's name")? {
+            None => kition_cad_doc::Space::Model,
+            Some(name) if name.eq_ignore_ascii_case("model") => kition_cad_doc::Space::Model,
+            Some(name) => kition_cad_doc::Space::Paper(
+                doc.layout(name).map(|layout| layout.name.clone()).ok_or_else(|| format!("file.export: no layout `{name}`"))?,
+            ),
+        };
+        match format.as_str() {
+            "pdf" => kition_cad_io::pdf(doc, &space, &pdf_options(params)?),
+            "svg" => Ok(kition_cad_io::svg::export_window(doc, &space, None).into_bytes()),
+            _ => kition_cad_io::png(doc, &space, 2400, 1600),
+        }
+        .map_err(engine_error)
     }
 
-    /// `file.export {format}`: the export as base64 `data`, the command `cad_export` runs
-    /// (`kit.json` `agent.export`, Kition platform K21). It names no file: the host writes it.
+    /// `file.export {format, path?, layout?, ...}` (KitCommon CM-F1, CM-F2), the command `cad_export`
+    /// runs (`kit.json` `agent.export`, Kition platform K21) and the editor's File › Export...
+    /// Without `path` it answers the file as base64 `data` and the caller writes it (the editor
+    /// through the host); with `path` it writes the file there, where the drawing may reach files
+    /// by path (never in the browser, never where a host owns every file).
     fn export_command(&self, params: &Value) -> Result<Value, String> {
         let format =
             params.get("format").and_then(Value::as_str).ok_or_else(|| format!("file.export needs `format`: one of {}", EXPORTS.join(", ")))?;
-        let bytes = self.export_bytes(format)?;
+        let bytes = self.export_bytes(format, params)?;
         let format = format.trim().trim_start_matches('.').to_ascii_lowercase();
-        Ok(json!({ "format": format, "data": kition_cad_engine::cmd::file::base64_encode(&bytes), "bytes": bytes.len() }))
+        match export_param(params, "path", Value::as_str, "a file's path")? {
+            None => Ok(json!({ "format": format, "data": kition_cad_engine::cmd::file::base64_encode(&bytes), "bytes": bytes.len() })),
+            Some(path) => {
+                let extension = std::path::Path::new(path).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+                if extension != format {
+                    return Err(format!("file.export: `path` names a .{extension} file, not a .{format} file"));
+                }
+                self.session.files_by_path("file.export").map_err(engine_error)?;
+                write_export(path, &bytes)?;
+                Ok(json!({ "format": format, "path": path, "bytes": bytes.len() }))
+            }
+        }
     }
 
     /// The document of `session`, which reaches no file by path when a host owns every file
@@ -954,10 +1035,17 @@ impl KitDocument for CadDocument {
             commands.push(
                 KitCommand {
                     id: "file.export".into(),
-                    title: "Export".into(),
-                    params: Some(r#"{format: "pdf"|"svg"|"png"}"#.into()),
+                    title: "Export...".into(),
+                    menu: Some(vec!["File".into(), "Export...".into()]),
+                    shortcut: Some("Cmd+Shift+E".into()),
+                    params: Some(
+                        r#"{format: "pdf"|"svg"|"png", path?: string, layout?: string, paper?: string, landscape?: boolean, fit?: boolean, plotScale?: number, lineweights?: boolean, plotStyleTable?: string}"#
+                            .into(),
+                    ),
                     mutates: false,
                     enabled: true,
+                    // `format` is required (KitCommon CM-F2); every other parameter is optional.
+                    notation_required: true,
                     ..Default::default()
                 }
                 .with_kit_schema(),
@@ -987,6 +1075,15 @@ impl KitDocument for CadDocument {
             for c in commands.iter_mut().filter(|c| c.id == "block.insert") {
                 if let Some(schema) = c.schema.as_mut().and_then(Value::as_object_mut) {
                     schema.remove("file");
+                }
+            }
+        }
+        // `file.export` writes to `path` only where the drawing reaches files by path: a host that
+        // owns every file, and the browser, take the bytes it answers instead.
+        if self.session.host_files_only || cfg!(target_arch = "wasm32") {
+            for c in commands.iter_mut().filter(|c| c.id == "file.export") {
+                if let Some(schema) = c.schema.as_mut().and_then(Value::as_object_mut) {
+                    schema.remove("path");
                 }
             }
         }
@@ -1076,9 +1173,9 @@ impl KitDocument for CadDocument {
         kition_cad_io::write(&state.doc, target).map_err(engine_error)
     }
 
-    /// The drawing as PDF, SVG or PNG ([`EXPORTS`]), as `file.export` answers it.
-    fn export(&self, format: &str, _options: &Value) -> Result<Vec<u8>, String> {
-        self.export_bytes(format)
+    /// The drawing as PDF, SVG or PNG ([`EXPORTS`]), as `file.export` answers it with `options`.
+    fn export(&self, format: &str, options: &Value) -> Result<Vec<u8>, String> {
+        self.export_bytes(format, options)
     }
 
     fn exports() -> Vec<&'static str> {

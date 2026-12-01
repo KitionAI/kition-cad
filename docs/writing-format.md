@@ -80,7 +80,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ## Commands
 
-325 commands, by menu.
+324 commands, by menu.
 
 ### File > New Drawing...
 
@@ -606,8 +606,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `constraint.inspect` (reads): Answers the drawing's constraints, their glyph anchors, the parameters, the constraint settings and whether everything is satisfied. No parameters.
 - `command.runLine` (writes): Runs a line typed at the command line: a command name or alias with its prompts' answers, as the person types them.
   - `text` string
-- `file.export` (reads): Exports the drawing as a PDF, SVG or PNG file: model space framed to its extents (a PDF fitted to its page's paper). Answers the file as base64 `data`, without saving the drawing or changing it.
-  - `format` string, one of `pdf` | `svg` | `png`
 - `file.render` (reads): Draws a view of the drawing as a PNG, a function of the drawing and the call alone: a space by `layout` (Model when left out) fitted to its extents, or in it a `window` in drawing units, an entity framed by its handle (`objectId`) or a named `view`; `layers` draws only those layers. Never the space shown, the view or the selection, and never a change. Its `window` and `unitsPerPixel` turn a pixel into drawing coordinates.
   - `layers` string[], Draw only these layers (by name); others are left out. Without it, the layers the drawing shows.
   - `maxSize` integer, The most pixels on the longer side, 1 to 4096; default 1024.
@@ -2182,16 +2180,6 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `path` file, else returns base64 `data`
   - `scale` number
 
-### File > Export to PDF...
-
-- `file.exportPdf` (reads): Exports a layout or model space to PDF, on a paper and orientation, fitted or not, to a path or answered as base64.
-  - `fit` boolean
-  - `landscape` boolean
-  - `layout` string
-  - `lineweights` boolean
-  - `paper` string
-  - `path` file, else returns base64 `data`
-
 ### Format > Plot Style...
 
 - `plot.style` (writes): Sets the named plot style of the given or selected objects, or the current one for new objects; with no name reports it.
@@ -2870,6 +2858,18 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `scope` string, one of `person` | `agent`
 - `edit.redo` (writes): Redoes the last undone step of the caller's undo scope, or of the given person or agent scope.
   - `scope` string, one of `person` | `agent`
+
+### File > Export...
+
+- `file.export` (reads): Exports the drawing as a PDF, SVG or PNG file without saving or changing it: model space (or the layout `layout` names) framed to its extents, a PDF on its page setup's paper. Without `path` it answers the file as base64 `data` for the caller to write; with `path` it writes the file there where the drawing reaches files by path.
+  - `fit` boolean, Fit the drawing to the paper's printable area; default true for model space, false (1:1) for a layout. Applies to pdf only (refused with svg or png).
+  - `format` string, required, one of `pdf` | `svg` | `png`, The file's format: one of the kit's exports.
+  - `landscape` boolean, Turn the paper to landscape; default the layout's page setup. Applies to pdf only (refused with svg or png).
+  - `layout` string, "Model" or a layout's name: the space exported (default "Model"). Applies to pdf, svg and png.
+  - `lineweights` boolean, Plot objects' lineweights; default the layout's page setup, true for model space. Applies to pdf only (refused with svg or png).
+  - `paper` string, A paper's name ("A4", "A3", "Letter", "ANSI B", ...); default the layout's page setup. Applies to pdf only (refused with svg or png).
+  - `plotScale` number, Paper units per drawing unit when not fitting. Applies to pdf only (refused with svg or png).
+  - `plotStyleTable` string, The plot style table for this export ("monochrome.ctb", "None", ...), replacing the page setup's. Applies to pdf only (refused with svg or png).
 
 ## Examples
 

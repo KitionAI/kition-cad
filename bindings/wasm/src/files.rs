@@ -13,7 +13,7 @@ pub const FILES: &[FileParam] = &[
     FileParam::read("block.insert", "file", &[]),
     FileParam::create("block.write", "path", &[]),
     FileParam::create("file.print", "path", &["pdf"]),
-    FileParam::create("file.exportPdf", "path", &["pdf"]),
+    FileParam::create("file.export", "path", &["pdf", "svg", "png"]),
     // `load` reads the plot style table, `save` writes it.
     FileParam::write("plot.styleManager", "path", &["ctb", "stb"]),
 ];

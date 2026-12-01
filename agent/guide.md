@@ -414,10 +414,11 @@ cad_check {"path": "Doors.dxf"}
 - **No prompts:** commands that ask a person for answers in the editor take all their answers as
   parameters here; read the schema rather than expecting a prompt.
 - **Files:** commands that name a file ([`file.saveAs`](/kits/cad/commands/file.saveAs/),
-  [`file.exportPdf`](/kits/cad/commands/file.exportPdf/), [`block.insert`](/kits/cad/commands/block.insert/) of a file)
-  are not yours to run: the person's host opens and saves drawings. Write a PDF, SVG or PNG with
-  `cad_export`; paths are workspace-relative, and anything outside the workspace answers
-  `not-allowed`.
+  [`block.insert`](/kits/cad/commands/block.insert/) of a file) are not yours to run: the person's
+  host opens and saves drawings. Write a PDF, SVG or PNG with `cad_export`
+  ([`file.export`](/kits/cad/commands/file.export/) without `path`: `layout` picks the space, and a
+  PDF takes its page setup as parameters); paths are workspace-relative, and anything outside the
+  workspace answers `not-allowed`.
 - **Undo:** your [`edit.undoMany`](/kits/cad/commands/edit.undoMany/) takes back your own steps only; the person's
   stay.
 

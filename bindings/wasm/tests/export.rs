@@ -194,3 +194,72 @@ fn issue_export_png_decodes_is_not_uniform_and_is_framed_to_the_extents() {
     let frame = [0.0, 0.0, f64::from(width), f64::from(height)];
     assert!(fills(bounds(&ink), frame, 0.8), "the drawing fills the image: {:?} in {width} × {height}", bounds(&ink));
 }
+
+/// `file.export` is the one export command (KitCommon CM-F1, CM-F2, CM-F3): `format` is required,
+/// a PDF's page setup is a parameter of it and is refused with SVG or PNG, `layout` names the
+/// space for every format, and `path` writes the file (here, where the drawing reaches files by
+/// path) with the bytes `data` answers. `file.exportPdf` is gone.
+#[test]
+fn issue_export_one_command_takes_the_formats_options() {
+    let commands = drawing().commands();
+    assert!(!commands.iter().any(|command| command.id == "file.exportPdf"), "no second export command");
+    let command = commands.iter().find(|command| command.id == "file.export").unwrap();
+    let schema = command.schema.as_ref().and_then(|schema| schema.as_object()).unwrap();
+    assert_eq!(schema["format"]["required"], json!(true), "{schema:?}");
+    for key in ["path", "layout", "paper", "landscape", "fit", "plotScale", "lineweights", "plotStyleTable"] {
+        let description = schema[key]["description"].as_str().unwrap_or_default();
+        assert!(description.contains("pdf"), "`{key}` names the formats it applies to: {description:?}");
+    }
+
+    let mut doc = drawing();
+    let error = doc.execute("file.export", json!({})).unwrap_err();
+    assert!(error.contains("format"), "{error}");
+    for (format, key, value) in
+        [("svg", "paper", json!("A3")), ("png", "landscape", json!(true)), ("svg", "plotScale", json!(2)), ("png", "fit", json!(false))]
+    {
+        let error = doc.execute("file.export", json!({ "format": format, key: value })).unwrap_err();
+        assert!(error.contains(key) && error.contains("pdf only"), "{format} refuses `{key}`: {error}");
+    }
+
+    // A PDF's page setup changes the page: A3 is larger than the drawing's own A4.
+    let a4 = doc.execute("file.export", json!({ "format": "pdf" })).unwrap();
+    let a3 = doc.execute("file.export", json!({ "format": "pdf", "paper": "A3", "landscape": true })).unwrap();
+    let media = |answer: &serde_json::Value| -> Vec<f64> {
+        let pdf = decode(answer["data"].as_str().unwrap());
+        let text = String::from_utf8_lossy(&pdf).into_owned();
+        let media = text.split("/MediaBox [").nth(1).and_then(|rest| rest.split(']').next()).unwrap().to_owned();
+        media.split_whitespace().map(|n| n.parse().unwrap()).collect()
+    };
+    let (small, large) = (media(&a4), media(&a3));
+    assert!(large[2] * large[3] > small[2] * small[3] * 1.9, "A3 {large:?} against A4 {small:?}");
+    assert!(large[2] > large[3], "landscape: {large:?}");
+    let error = doc.execute("file.export", json!({ "format": "pdf", "paper": "Napkin" })).unwrap_err();
+    assert!(error.contains("Napkin"), "{error}");
+
+    // `layout` picks the space for every format; a layout that is not there is refused.
+    for format in ["pdf", "svg", "png"] {
+        let model = doc.execute("file.export", json!({ "format": format, "layout": "Model" })).unwrap();
+        assert_eq!(model["data"], doc.execute("file.export", json!({ "format": format })).unwrap()["data"], "Model is the default space");
+        let paper = doc.execute("file.export", json!({ "format": format, "layout": "Layout1" })).unwrap();
+        assert!(paper["data"].as_str().is_some_and(|data| !data.is_empty()), "{format} of Layout1");
+        let error = doc.execute("file.export", json!({ "format": format, "layout": "Nowhere" })).unwrap_err();
+        assert!(error.contains("Nowhere"), "{error}");
+    }
+
+    // `path` writes the bytes `data` answers, under the format's extension only.
+    let folder = std::env::temp_dir().join(format!("kition-cad-export-path-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    for format in ["pdf", "svg", "png"] {
+        let path = folder.join(format!("Plan.{format}"));
+        let written = doc.execute("file.export", json!({ "format": format, "path": path.to_string_lossy() })).unwrap();
+        assert_eq!(written["path"], json!(path.to_string_lossy()), "{written}");
+        assert!(written.get("data").is_none(), "a written export answers no data: {written}");
+        let answered = doc.execute("file.export", json!({ "format": format })).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), decode(answered["data"].as_str().unwrap()), "{format} on disk is the answered file");
+    }
+    let wrong = folder.join("Plan.png");
+    let error = doc.execute("file.export", json!({ "format": "svg", "path": wrong.to_string_lossy() })).unwrap_err();
+    assert!(error.contains(".png") && error.contains(".svg"), "{error}");
+    assert!(!doc.dirty(), "an export never edits the drawing");
+    let _ = std::fs::remove_dir_all(folder);
+}

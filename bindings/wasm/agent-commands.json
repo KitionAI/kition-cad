@@ -2800,7 +2800,7 @@
   "description": "Closes every open drawing without saving, leaving no current document."
  },
  "file.export": {
-  "description": "Exports the drawing as a PDF, SVG or PNG file: model space framed to its extents (a PDF fitted to its page's paper). Answers the file as base64 `data`, without saving the drawing or changing it.",
+  "description": "Exports the drawing as a PDF, SVG or PNG file without saving or changing it: model space (or the layout `layout` names) framed to its extents, a PDF on its page setup's paper. Without `path` it answers the file as base64 `data` for the caller to write; with `path` it writes the file there where the drawing reaches files by path.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -2812,24 +2812,6 @@
     },
     "format": {
      "type": "string"
-    }
-   },
-   "type": "object"
-  }
- },
- "file.exportPdf": {
-  "description": "Exports a layout or model space to PDF, on a paper and orientation, fitted or not, to a path or answered as base64.",
-  "output": {
-   "additionalProperties": true,
-   "properties": {
-    "bytes": {
-     "type": "number"
-    },
-    "data": {
-     "type": "string"
-    },
-    "layout": {
-     "type": "string"
     },
     "path": {
      "type": "string"
@@ -2839,18 +2821,44 @@
   },
   "params": {
    "fit": {
+    "description": "Fit the drawing to the paper's printable area; default true for model space, false (1:1) for a layout. Applies to pdf only (refused with svg or png).",
     "type": "boolean"
    },
+   "format": {
+    "description": "The file's format: one of the kit's exports.",
+    "enum": [
+     "pdf",
+     "svg",
+     "png"
+    ],
+    "type": "string"
+   },
    "landscape": {
+    "description": "Turn the paper to landscape; default the layout's page setup. Applies to pdf only (refused with svg or png).",
     "type": "boolean"
    },
    "layout": {
+    "description": "\"Model\" or a layout's name: the space exported (default \"Model\"). Applies to pdf, svg and png.",
     "type": "string"
    },
    "lineweights": {
+    "description": "Plot objects' lineweights; default the layout's page setup, true for model space. Applies to pdf only (refused with svg or png).",
     "type": "boolean"
    },
    "paper": {
+    "description": "A paper's name (\"A4\", \"A3\", \"Letter\", \"ANSI B\", ...); default the layout's page setup. Applies to pdf only (refused with svg or png).",
+    "type": "string"
+   },
+   "path": {
+    "description": "Where to write the file, ending in the format's extension. Absent: the file comes back as base64 `data`. Applies to pdf, svg and png.",
+    "type": "string"
+   },
+   "plotScale": {
+    "description": "Paper units per drawing unit when not fitting. Applies to pdf only (refused with svg or png).",
+    "type": "number"
+   },
+   "plotStyleTable": {
+    "description": "The plot style table for this export (\"monochrome.ctb\", \"None\", ...), replacing the page setup's. Applies to pdf only (refused with svg or png).",
     "type": "string"
    }
   }

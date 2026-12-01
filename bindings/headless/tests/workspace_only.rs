@@ -426,7 +426,7 @@ fn act_commands(root: &Path) {
             ("file.saveAs", json!({ "path": made })),
             ("block.write", json!({ "path": made, "handles": [] })),
             ("file.print", json!({ "path": made.replace(".dxf", ".pdf") })),
-            ("file.exportPdf", json!({ "path": made.replace(".dxf", ".pdf") })),
+            ("file.export", json!({ "format": "pdf", "path": made.replace(".dxf", ".pdf") })),
             ("command.runLine", json!({ "text": format!("stylesmanager {}", json!({ "action": "load", "path": file.replace(".dxf", ".ctb") })) })),
             ("command.runLine", json!({ "text": format!("recover {}", json!({ "path": file })) })),
         ]

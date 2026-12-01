@@ -1,4 +1,4 @@
-//! Vector PDF plotting (PLOT / EXPORTPDF): a minimal PDF 1.4 writer of our own.
+//! Vector PDF plotting (PLOT, and `file.export` to PDF): a minimal PDF 1.4 writer of our own.
 //!
 //! One page per plot: model-space extents fitted to a sheet, or a layout at 1:1 on its paper
 //! (paper units are millimetres in metric drawings, inches otherwise). Lines are stroked paths
