@@ -37,6 +37,10 @@ pub fn specs() -> Vec<CommandSpec> {
             .interactive(|_| Ok(Box::new(AreaM::default()))),
         CommandSpec::new("file.time", "Time", run_time).menu(&["Tools", "Inquiry", "Time"]).noundo(),
         CommandSpec::new("file.status", "Status", run_status).menu(&["Tools", "Inquiry", "Status"]).noundo(),
+        CommandSpec::new("file.properties", "Properties...", run_properties)
+            .menu(&["File", "Properties..."])
+            .params("{set?: object} → {facts: [{label, value}], metadata: {}}")
+            .noundo(),
         CommandSpec::new("file.inspect", "Inspect Drawing", run_inspect).params("{entities?: bool, limit?: n}").noundo(),
         CommandSpec::new("object.query", "Query Entities", run_entities)
             .params("{layout?: string (\"Model\" or a layout's name; default the space shown), type?, layer?: string (a layer name), window?: [[x,y],[x,y]], crossing?: bool (default true; false = entirely inside), limit?, offset?} → {count (all matches), returned, offset, entities}")
@@ -246,6 +250,57 @@ fn run_status(s: &mut Session, _p: &Value) -> Result<Value> {
         d.header.str("CELTYPE", "ByLayer"),
     );
     Ok(json!({ "message": msg }))
+}
+
+/// What INSUNITS names: the unit a drawing unit is.
+fn unit_name(insunits: i64) -> &'static str {
+    match insunits {
+        1 => "Inches",
+        2 => "Feet",
+        3 => "Miles",
+        4 => "Millimeters",
+        5 => "Centimeters",
+        6 => "Meters",
+        7 => "Kilometers",
+        8 => "Microinches",
+        9 => "Mils",
+        10 => "Yards",
+        14 => "Decimeters",
+        _ => "Unitless",
+    }
+}
+
+/// The file's properties (`file.properties`, KitCommon CM-S10): its facts, as STATUS counts and
+/// measures them, and its metadata. A drawing keeps no title, author or comments of its own here,
+/// so the metadata is empty and `set` changes nothing: an empty `set` is accepted, any field is
+/// refused.
+fn run_properties(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(set) = p.get("set").filter(|v| !v.is_null()) {
+        let fields = set.as_object().ok_or_else(|| bad("file.properties", "`set` is an object of metadata fields"))?;
+        if let Some(field) = fields.keys().next() {
+            return Err(bad("file.properties", format!("a drawing has no metadata field `{field}` to change")));
+        }
+    }
+    let d = s.doc()?;
+    let ext = d.extents(&kition_cad_doc::Space::Model);
+    let point = |x: f64, y: f64| format!("{}, {}", fmt_d(s, x), fmt_d(s, y));
+    let limits = (d.header.point("LIMMIN").unwrap_or_default(), d.header.point("LIMMAX").unwrap_or_default());
+    let fact = |label: &str, value: String| json!({ "label": label, "value": value });
+    let facts = vec![
+        fact("Name", s.state()?.title.clone()),
+        fact("Objects", d.entity_count().to_string()),
+        fact("Layers", d.layers.len().to_string()),
+        fact("Layouts", d.layouts.len().to_string()),
+        fact("Blocks", d.blocks.keys().filter(|k| !k.starts_with('*')).count().to_string()),
+        fact("Units", unit_name(d.header.i64("INSUNITS", 0)).to_string()),
+        fact("Model space limits", format!("{} to {}", point(limits.0.x, limits.0.y), point(limits.1.x, limits.1.y))),
+        fact(
+            "Model space extents",
+            if ext.is_empty() { "None".to_string() } else { format!("{} to {}", point(ext.min.x, ext.min.y), point(ext.max.x, ext.max.y)) },
+        ),
+        fact("Current layer", d.header.str("CLAYER", "0")),
+    ];
+    Ok(json!({ "facts": facts, "metadata": {} }))
 }
 
 fn entity_summary(e: &kition_cad_doc::Entity) -> Value {

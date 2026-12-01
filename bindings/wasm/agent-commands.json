@@ -2658,13 +2658,62 @@
   }
  },
  "edit.find": {
-  "description": "Finds text in the text, mtext, attributes and dimensions of the current space, optionally replacing it, matching case or whole words.",
+  "description": "Finds text in the text, mtext, attributes, dimensions, multileaders and tables of the current space: the objects that hold it become the selection, in drawing order, and the view shows one of them. The same search again shows the next (with `backward`, the previous). Writes nothing; `edit.replace` changes the text.",
+  "output": {
+   "additionalProperties": true,
+   "properties": {
+    "count": {
+     "description": "how many objects hold the text",
+     "type": "integer"
+    },
+    "current": {
+     "description": "which of them the view shows, from 1 (0: none)",
+     "type": "integer"
+    },
+    "matches": {
+     "items": {
+      "additionalProperties": true,
+      "properties": {
+       "count": {
+        "type": "integer"
+       },
+       "handle": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "message": {
+     "type": "string"
+    },
+    "total": {
+     "description": "the hits in all",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
   "params": {
-   "find": {
+   "backward": {
+    "description": "Show the previous match instead of the next.",
+    "type": "boolean"
+   },
+   "matchCase": {
+    "description": "Match upper and lower case as typed (default false).",
+    "type": "boolean"
+   },
+   "text": {
+    "description": "The text to find.",
     "type": "string"
    },
-   "replace": {
-    "type": "string"
+   "wholeWord": {
+    "description": "Match whole words only (default false).",
+    "type": "boolean"
    }
   }
  },
@@ -2682,6 +2731,52 @@
  },
  "edit.redoStep": {
   "description": "Redoes the last count undone steps of the caller's undo scope, or of the given person or agent scope."
+ },
+ "edit.replace": {
+  "description": "Replaces text in the text, mtext, attributes, dimensions, multileaders and tables of the current space: with `all`, in every object that holds it; else in the object `edit.find` showed last, or the first that holds it, and the view goes on to the next. A replaced dimension text is redrawn.",
+  "output": {
+   "additionalProperties": true,
+   "properties": {
+    "count": {
+     "description": "how many objects still hold the text",
+     "type": "integer"
+    },
+    "current": {
+     "description": "which of them the view shows now, from 1 (0: none)",
+     "type": "integer"
+    },
+    "message": {
+     "type": "string"
+    },
+    "replaced": {
+     "description": "how many hits were replaced",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "params": {
+   "all": {
+    "description": "Replace in every object that holds the text (default false: the one shown).",
+    "type": "boolean"
+   },
+   "matchCase": {
+    "description": "Match upper and lower case as typed (default false).",
+    "type": "boolean"
+   },
+   "replacement": {
+    "description": "The text written instead.",
+    "type": "string"
+   },
+   "text": {
+    "description": "The text to replace.",
+    "type": "string"
+   },
+   "wholeWord": {
+    "description": "Match whole words only (default false).",
+    "type": "boolean"
+   }
+  }
  },
  "edit.selectAll": {
   "description": "Selects every selectable object in the current space and answers how many are selected.",
@@ -2800,7 +2895,7 @@
   "description": "Closes every open drawing without saving, leaving no current document."
  },
  "file.export": {
-  "description": "Exports the drawing as a PDF, SVG or PNG file without saving or changing it: model space (or the layout `layout` names) framed to its extents, a PDF on its page setup's paper. Without `path` it answers the file as base64 `data` for the caller to write; with `path` it writes the file there where the drawing reaches files by path.",
+  "description": "Exports the drawing as a PDF, SVG or PNG file without saving or changing it: model space (or the layout `layout` names) framed to its extents, a PDF on its page setup's paper, a PNG at `scale`. Without `path` it answers the file as base64 `data` for the caller to write; with `path` it writes the file there where the drawing reaches files by path.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -2821,7 +2916,7 @@
   },
   "params": {
    "fit": {
-    "description": "Fit the drawing to the paper's printable area; default true for model space, false (1:1) for a layout. Applies to pdf only (refused with svg or png).",
+    "description": "Fit the drawing to the paper's printable area; default true for model space, false (1:1) for a layout. Refused with svg or png. Formats: pdf.",
     "type": "boolean"
    },
    "format": {
@@ -2834,32 +2929,36 @@
     "type": "string"
    },
    "landscape": {
-    "description": "Turn the paper to landscape; default the layout's page setup. Applies to pdf only (refused with svg or png).",
+    "description": "Turn the paper to landscape; default the layout's page setup. Refused with svg or png. Formats: pdf.",
     "type": "boolean"
    },
    "layout": {
-    "description": "\"Model\" or a layout's name: the space exported (default \"Model\"). Applies to pdf, svg and png.",
+    "description": "\"Model\" or a layout's name: the space exported (default \"Model\"). Formats: pdf, svg, png.",
     "type": "string"
    },
    "lineweights": {
-    "description": "Plot objects' lineweights; default the layout's page setup, true for model space. Applies to pdf only (refused with svg or png).",
+    "description": "Plot objects' lineweights; default the layout's page setup, true for model space. Refused with svg or png. Formats: pdf.",
     "type": "boolean"
    },
    "paper": {
-    "description": "A paper's name (\"A4\", \"A3\", \"Letter\", \"ANSI B\", ...); default the layout's page setup. Applies to pdf only (refused with svg or png).",
+    "description": "A paper's name (\"A4\", \"A3\", \"Letter\", \"ANSI B\", ...); default the layout's page setup. Refused with svg or png. Formats: pdf.",
     "type": "string"
    },
    "path": {
-    "description": "Where to write the file, ending in the format's extension. Absent: the file comes back as base64 `data`. Applies to pdf, svg and png.",
+    "description": "Where to write the file, ending in the format's extension. Absent: the file comes back as base64 `data`. Formats: pdf, svg, png.",
     "type": "string"
    },
    "plotScale": {
-    "description": "Paper units per drawing unit when not fitting. Applies to pdf only (refused with svg or png).",
+    "description": "Paper units per drawing unit when not fitting. Refused with svg or png. Formats: pdf.",
     "type": "number"
    },
    "plotStyleTable": {
-    "description": "The plot style table for this export (\"monochrome.ctb\", \"None\", ...), replacing the page setup's. Applies to pdf only (refused with svg or png).",
+    "description": "The plot style table for this export (\"monochrome.ctb\", \"None\", ...), replacing the page setup's. Refused with svg or png. Formats: pdf.",
     "type": "string"
+   },
+   "scale": {
+    "description": "Raster scale: at 1 the space's extents, with a small margin, are 1200 × 800 pixels; at 2 (the default) 2400 × 1600; at most 4. Refused with pdf or svg. Formats: png.",
+    "type": "number"
    }
   }
  },
@@ -3029,7 +3128,7 @@
   }
  },
  "file.print": {
-  "description": "Plots a layout or model space to PDF, on a paper and orientation, at a scale or fitted, written to a path or answered as base64.",
+  "description": "Prints a layout or model space: plots it to PDF on its page setup's paper, or on a paper and orientation given here, at a scale or fitted, the sheet `copies` times (one page each). Without `path` it answers the PDF as base64 `data`, which the editor hands to the host's print; with `path` it writes the PDF there where the drawing reaches files by path.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -3039,7 +3138,13 @@
     "data": {
      "type": "string"
     },
+    "extension": {
+     "type": "string"
+    },
     "layout": {
+     "type": "string"
+    },
+    "name": {
      "type": "string"
     },
     "path": {
@@ -3049,14 +3154,74 @@
    "type": "object"
   },
   "params": {
+   "copies": {
+    "description": "How many times the sheet is printed, from 1 to 999 (default 1): one page each.",
+    "type": "integer"
+   },
+   "fit": {
+    "description": "Fit the drawing to the paper's printable area; default true for model space, false (1:1) for a layout.",
+    "type": "boolean"
+   },
    "landscape": {
+    "description": "Turn the paper to landscape; default the layout's page setup.",
     "type": "boolean"
    },
    "layout": {
+    "description": "\"Model\" or a layout's name: the space printed (default the space shown).",
     "type": "string"
    },
+   "lineweights": {
+    "description": "Plot objects' lineweights; default the layout's page setup, true for model space.",
+    "type": "boolean"
+   },
    "paper": {
+    "description": "A paper's name (\"A4\", \"A3\", \"Letter\", \"ANSI B\", ...); default the layout's page setup.",
     "type": "string"
+   },
+   "path": {
+    "description": "Where to write the PDF, a .pdf file. Absent: the PDF comes back as base64 `data`.",
+    "type": "string"
+   },
+   "plotScale": {
+    "description": "Paper units per drawing unit when not fitting.",
+    "type": "number"
+   },
+   "plotStyleTable": {
+    "description": "The plot style table for this print (\"monochrome.ctb\", \"None\", ...), replacing the page setup's.",
+    "type": "string"
+   }
+  }
+ },
+ "file.properties": {
+  "description": "Answers the drawing's properties: its facts (name, object, layer, layout and block counts, units, limits, extents and the current layer) and its metadata, which a drawing does not keep here (empty). `set` changes metadata: an empty object changes nothing, and a field is refused.",
+  "output": {
+   "additionalProperties": true,
+   "properties": {
+    "facts": {
+     "items": {
+      "additionalProperties": true,
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "value": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "metadata": {
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "params": {
+   "set": {
+    "description": "The metadata to change, by field (a drawing has none).",
+    "type": "object"
    }
   }
  },
@@ -6162,6 +6327,19 @@
    "type": "null"
   }
  },
+ "view.zoom": {
+  "description": "Shows the drawing at `percent` of its actual size (100: one of the canvas's document pixels to a pixel on screen), about the view's centre.",
+  "output": {
+   "description": "nothing; the view changes",
+   "type": "null"
+  },
+  "params": {
+   "percent": {
+    "description": "The zoom in percent, from 1 to 10000.",
+    "type": "number"
+   }
+  }
+ },
  "view.zoomAll": {
   "description": "Zooms the view to show the drawing limits and every object, whichever is larger.",
   "output": {
@@ -6241,6 +6419,13 @@
     },
     "type": "array"
    }
+  }
+ },
+ "view.zoomToActual": {
+  "description": "Shows the drawing at its actual size, 100%: one of the canvas's document pixels to a pixel on screen, about the view's centre.",
+  "output": {
+   "description": "nothing; the view changes",
+   "type": "null"
   }
  },
  "view.zoomToFit": {

@@ -24,7 +24,6 @@ fn real_files() {
     set_io(IoHooks {
         read: |bytes, name| kition_cad_io::read(bytes, name).map_err(|e| e.to_string()),
         write: |d, name| kition_cad_io::write(d, name).map_err(|e| e.to_string()),
-        plot: None,
     });
 }
 

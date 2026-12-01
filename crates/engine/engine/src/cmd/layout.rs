@@ -1,15 +1,12 @@
 //! Layouts, paper-space viewports, page setup and plotting: LAYOUT (new/delete/rename/copy),
-//! MVIEW / VPORTS, viewport scale/lock/layer settings, PAGESETUP and PLOT (exports are the
-//! binding's `file.export`).
-//!
-//! Plotting goes through the host's [`super::file::IoHooks::plot`] hook so the engine stays
-//! I/O-agnostic.
+//! MVIEW / VPORTS, viewport scale/lock/layer settings, PAGESETUP and PLOT (`file.print`, a PDF
+//! written by `kition_cad_io`'s plot writer, as the binding's `file.export` writes one).
 
 use kition_cad_doc::{Drawing, Entity, EntityKind, EntityStore, Handle, Layout, PageSetup, Space, Viewport};
 use kition_cad_geom::{Bounds2, Vec2};
 use serde_json::{Value, json};
 
-use super::file::{base64_encode, io};
+use super::file::base64_encode;
 use super::*;
 use crate::{Accept, Input, Interactive, Prompt, Result, Session, Step};
 
@@ -69,7 +66,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .menu(&["File", "Print..."])
             .key("Cmd+P")
             .alias(&["print"])
-            .params("{path? (else returns base64 `data`), layout?: current|\"Model\", paper?, landscape?, fit?: bool, scale?, lineweights?: bool}")
+            .params("{copies?: integer, layout?: current|\"Model\", paper?, landscape?: bool, fit?: bool, plotScale?: number, lineweights?: bool, plotStyleTable?, path? (else returns base64 `data`)}")
             .noundo(),
         CommandSpec::new("viewport.modelSpace", "Model Space (in viewport)", run_mspace)
             .alias(&["ms"])
@@ -810,15 +807,17 @@ fn run_pagesetup(s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------- plotting ----------
 
+/// PLOT (`file.print`): the space `layout` names (default the one shown) as a PDF on its page
+/// setup, with the parameters' overrides, its sheet `copies` times; written to `path`, or answered
+/// as base64 `data` for the caller (the editor hands it to the host's print).
 fn run_plot(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
-    let hook = io().and_then(|h| h.plot).ok_or_else(|| bad(cmd, "plotting is not available in this build"))?;
     let space = match str_param(p, "layout") {
         Some(n) if n.eq_ignore_ascii_case("model") => Space::Model,
         Some(n) => Space::Paper(layout_name(cmd, s.doc()?, n)?),
         None => s.space(),
     };
-    let opts = if p.is_object() { p.clone() } else { json!({}) };
-    let bytes = hook(s.doc()?, &space, &opts).map_err(|e| bad(cmd, e))?;
+    let options = kition_cad_io::PdfOptions::from_params(if p.is_object() { p } else { &Value::Null }, cmd).map_err(|e| bad(cmd, e))?;
+    let bytes = kition_cad_io::pdf(s.doc()?, &space, &options).map_err(|e| bad(cmd, e.to_string()))?;
     let layout = match &space {
         Space::Model => "Model".to_string(),
         Space::Paper(n) => n.clone(),
@@ -837,7 +836,9 @@ fn run_plot(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
             #[cfg(target_arch = "wasm32")]
             Err(bad(cmd, "paths are not available on the web; omit `path` to get the PDF as base64 `data`"))
         }
-        None => Ok(json!({ "data": base64_encode(&bytes), "bytes": bytes.len(), "layout": layout })),
+        None => {
+            Ok(json!({ "data": base64_encode(&bytes), "name": format!("{layout}.pdf"), "extension": "pdf", "bytes": bytes.len(), "layout": layout }))
+        }
     }
 }
 
@@ -1023,29 +1024,35 @@ mod tests {
         assert_eq!((p.width_mm, p.height_mm), (300.0, 500.0));
     }
 
-    fn fake_plot(d: &Drawing, space: &Space, opts: &Value) -> std::result::Result<Vec<u8>, String> {
-        let _ = d;
-        Ok(format!("%PDF-1.4 fake {space:?} {opts}").into_bytes())
+    /// The PDF's page boxes, `[width, height]` in points, one per page.
+    fn media_boxes(pdf: &[u8]) -> Vec<Vec<f64>> {
+        let text = String::from_utf8_lossy(pdf).into_owned();
+        text.split("/MediaBox [")
+            .skip(1)
+            .map(|rest| rest.split(']').next().unwrap_or("").split_whitespace().skip(2).filter_map(|n| n.parse().ok()).collect())
+            .collect()
     }
 
     #[test]
-    fn plot_goes_through_the_hook() {
-        super::super::file::set_io(super::super::file::IoHooks {
-            read: |_, _| Err("no reader in tests".into()),
-            write: |_, _| Err("no writer in tests".into()),
-            plot: Some(fake_plot),
-        });
+    fn print_answers_the_space_as_a_pdf() {
         let mut s = session_with_model();
-        if io().and_then(|h| h.plot).is_none() {
-            return; // another test installed hooks without a plotter first
-        }
         let r = s.execute("file.print", &json!({"layout": "Layout1", "paper": "A4"})).unwrap();
         let data = super::super::file::base64_decode(r["data"].as_str().unwrap()).unwrap();
-        let text = String::from_utf8(data).unwrap();
-        assert!(text.starts_with("%PDF") && text.contains("Paper(\"Layout1\")") && text.contains("A4"));
+        assert!(data.starts_with(b"%PDF"));
+        assert_eq!(r["layout"], "Layout1");
+        // The paper given is the page's: A4 is 595 × 842 points, either way round.
+        let [page] = media_boxes(&data).try_into().unwrap();
+        let (short, long) = (page[0].min(page[1]), page[0].max(page[1]));
+        assert!((short - 595.3).abs() < 1.0 && (long - 841.9).abs() < 1.0, "{page:?}");
         let r = s.execute("file.print", &json!({})).unwrap();
         assert_eq!(r["layout"], "Model");
         assert!(s.execute("file.print", &json!({"layout": "Nope"})).is_err());
+        assert!(s.execute("file.print", &json!({"paper": "Napkin"})).is_err());
+        assert!(s.execute("file.print", &json!({"landscape": "yes"})).is_err(), "a value of another type is refused");
+        // Copies are pages of the one file.
+        let r = s.execute("file.print", &json!({"copies": 3})).unwrap();
+        assert_eq!(media_boxes(&super::super::file::base64_decode(r["data"].as_str().unwrap()).unwrap()).len(), 3);
+        assert!(s.execute("file.print", &json!({"copies": 0})).is_err());
         #[cfg(not(target_arch = "wasm32"))]
         {
             let path = std::env::temp_dir().join(format!("kition-cad-plot-test-{}.pdf", std::process::id()));

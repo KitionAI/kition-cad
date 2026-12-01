@@ -80,7 +80,7 @@ async fn point_dimension_scans_follow_new_sources_and_allow_unrelated_properties
 #[tokio::test(flavor = "multi_thread")]
 async fn find_holds_matching_words_and_allows_nonmatching_words() {
     check(
-        |_| ("edit.find", json!({"find":"Before","replace":"Mine"})),
+        |_| ("edit.replace", json!({"text":"Before","replacement":"Mine","all":true})),
         |f| vec![("text.edit", json!({"handle":f.text,"text":"Before colleague"}))],
         |f| vec![("attribute.edit", json!({"handle":f.insert,"values":{"CODE":"Kept"}}))],
     )

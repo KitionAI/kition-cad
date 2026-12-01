@@ -122,6 +122,7 @@ pub fn reads(id: &str) -> &'static [EditorState] {
         | "multileaderStyle.open"
         | "file.purge"
         | "file.status"
+        | "file.properties"
         | "textStyle.open"
         | "textStyle.delete"
         | "textStyle.list"
@@ -155,6 +156,7 @@ pub fn reads(id: &str) -> &'static [EditorState] {
         | "object.query"
         | "object.fillet"
         | "edit.find"
+        | "edit.replace"
         | "layout.delete"
         | "layout.list"
         | "layout.rename"
@@ -433,6 +435,8 @@ pub const BINDING_COMMANDS: &[(&str, &[EditorState], Option<&str>)] = &[
     ("file.export", &[], None),
     ("file.render", &[], None),
     ("viewport.sync", &[], None),
+    ("view.zoomToActual", PART, None),
+    ("view.zoom", PART, None),
     ("command.list", &[], None),
     ("drafting.setDynamicEntry", &[], None),
     ("grip.edit", SELECTION, None),

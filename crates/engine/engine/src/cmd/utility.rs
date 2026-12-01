@@ -1,11 +1,12 @@
-//! Utilities: CAL (expression calculator), FIND (find and replace text), MASSPROP, MEASUREGEOM.
+//! Utilities: CAL (expression calculator), FIND and REPLACE (text in the current space), MASSPROP,
+//! MEASUREGEOM.
 
-use kition_cad_doc::{EntityKind, Handle};
-use kition_cad_geom::{Polyline, Vec2};
+use kition_cad_doc::{EntityKind, Handle, entity_bounds};
+use kition_cad_geom::{Bounds2, Polyline, Vec2};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::{EngineError, Result, Session};
+use crate::{EngineError, Result, Session, View};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -16,7 +17,15 @@ pub fn specs() -> Vec<CommandSpec> {
             .enabled(always)
             .noundo()
             .transparent(),
-        CommandSpec::new("edit.find", "Find...", run_find).menu(&["Edit", "Find..."]).params("{find, replace?, matchCase?: bool, wholeWord?: bool}"),
+        CommandSpec::new("edit.find", "Find...", run_find)
+            .menu(&["Edit", "Find..."])
+            .key("Cmd+F")
+            .params("{text: string, matchCase?: bool, wholeWord?: bool, backward?: bool} → {count, current, total, matches}")
+            .noundo(),
+        CommandSpec::new("edit.replace", "Replace...", run_replace)
+            .menu(&["Edit", "Replace..."])
+            .key("Cmd+Alt+F")
+            .params("{text: string, replacement: string, matchCase?: bool, wholeWord?: bool, all?: bool} → {count, current, replaced}"),
         CommandSpec::new("measure.massProperties", "Region/Mass Properties", run_massprop)
             .menu(&["Tools", "Inquiry", "Region/Mass Properties"])
             .params("{handles?}")
@@ -238,37 +247,43 @@ fn replace_in(text: &str, find: &str, rep: &str, case: bool, whole: bool) -> (St
     (out, n)
 }
 
+/// Whether `text` holds the search of `edit.find` or `edit.replace`'s parameters (`text`,
+/// `matchCase`, `wholeWord`).
 pub fn find_matches(text: &str, p: &Value) -> bool {
-    let Some(find) = str_param(p, "find") else { return false };
+    let Some(find) = str_param(p, "text") else { return false };
     replace_in(text, find, find, bool_or(p, "matchCase", false), bool_or(p, "wholeWord", false)).1 > 0
 }
 
-fn run_find(s: &mut Session, p: &Value) -> Result<Value> {
-    let find = str_param(p, "find").ok_or_else(|| bad("edit.find", "`find` is required"))?.to_string();
-    let rep = str_param(p, "replace").map(str::to_string);
-    let case = bool_or(p, "matchCase", false);
-    let whole = bool_or(p, "wholeWord", false);
-    let space = s.space();
-    let d = s.doc()?;
-    let hs: Vec<Handle> = d.space(&space).map(|st| st.handles()).unwrap_or_default();
-    let mut found: Vec<Value> = Vec::new();
-    let mut total = 0;
-    let mut edits: Vec<(Handle, EntityKind)> = Vec::new();
-    for h in hs {
-        let Some(e) = d.entity(h) else { continue };
-        let mut k = e.kind.clone();
+/// A search of FIND and REPLACE: the text and how it matches.
+struct Search {
+    text: String,
+    case: bool,
+    whole: bool,
+}
+
+impl Search {
+    fn of(cmd: &str, p: &Value) -> Result<Search> {
+        let text = str_param(p, "text").filter(|t| !t.is_empty()).ok_or_else(|| bad(cmd, "`text` (the text to find) is required"))?.to_string();
+        Ok(Search { text, case: bool_or(p, "matchCase", false), whole: bool_or(p, "wholeWord", false) })
+    }
+
+    /// What [`Session::find_shown`] keeps of this search in `space`.
+    fn key(&self, space: &kition_cad_doc::Space) -> String {
+        format!("{space:?}|{}|{}|{}", self.case, self.whole, self.text)
+    }
+
+    /// The matches in `kind`'s text with `with` written in their place (`with` the text itself
+    /// leaves `kind` as it is), and how many there were.
+    fn apply(&self, kind: &mut EntityKind, with: &str) -> usize {
         let mut hits = 0;
-        let r = rep.as_deref().unwrap_or(&find);
         let mut apply = |t: &mut String| {
-            let (nt, n) = replace_in(t, &find, r, case, whole);
+            let (nt, n) = replace_in(t, &self.text, with, self.case, self.whole);
             if n > 0 {
                 hits += n;
-                if rep.is_some() {
-                    *t = nt;
-                }
+                *t = nt;
             }
         };
-        match &mut k {
+        match kind {
             EntityKind::Text(t) => apply(&mut t.value),
             EntityKind::MText(t) => apply(&mut t.contents),
             EntityKind::Insert(i) => i.attribs.iter_mut().for_each(|a| apply(&mut a.text.value)),
@@ -281,32 +296,116 @@ fn run_find(s: &mut Session, p: &Value) -> Result<Value> {
             EntityKind::Table(t) => t.cells.iter_mut().flatten().for_each(|c| apply(&mut c.text)),
             _ => {}
         }
-        if hits > 0 {
-            total += hits;
-            found.push(json!({ "handle": h.hex(), "type": e.kind.type_name(), "count": hits }));
-            if rep.is_some() {
-                edits.push((h, k));
-            }
-        }
+        hits
     }
-    let n = edits.len();
-    if rep.is_some() {
-        let doc = s.doc_mut()?;
-        for (h, k) in edits {
-            doc.modify_entity(h, |e| {
-                e.kind = k;
-                if let EntityKind::Dimension(dm) = &mut e.kind {
-                    dm.block = None;
-                }
-            })?;
-        }
+
+    /// The objects of the current space whose text matches, in drawing order, with their hits.
+    fn matches(&self, s: &Session) -> Result<Vec<(Handle, &'static str, usize)>> {
+        let d = s.doc()?;
+        let hs: Vec<Handle> = d.space(&s.space()).map(|st| st.handles()).unwrap_or_default();
+        Ok(hs
+            .into_iter()
+            .filter_map(|h| {
+                let e = d.entity(h)?;
+                let hits = self.apply(&mut e.kind.clone(), &self.text);
+                (hits > 0).then(|| (h, e.kind.type_name(), hits))
+            })
+            .collect())
+    }
+}
+
+/// Shows `h`: the view moves its centre onto the object, and zooms out when the object is larger
+/// than the view; the zoom stays otherwise.
+fn show(s: &mut Session, h: Handle) -> Result<()> {
+    let b = {
+        let d = s.doc()?;
+        d.entity(h).map(|e| entity_bounds(d, e, 0)).unwrap_or(Bounds2::EMPTY)
+    };
+    if b.is_empty() {
+        return Ok(());
+    }
+    let (w, px_h) = s.viewport_px;
+    let st = s.state_mut()?;
+    let view = st.view();
+    let aspect = (w / px_h.max(1.0)).max(1e-6);
+    let height = view.height.max(b.height() * 1.2).max(b.width() * 1.2 / aspect);
+    st.set_view_quiet(View { center: b.center(), height });
+    Ok(())
+}
+
+/// FIND (`edit.find`): the objects of the current space whose text holds `text` become the
+/// selection, in drawing order, and the view shows one of them. The same search again shows the
+/// next (`backward`: the previous), from the last round to the first. Answers `{count, current}`:
+/// how many objects match and which is shown (from 1; 0 when none), with every match's handle, type
+/// and number of hits, and `total`, the hits in all.
+fn run_find(s: &mut Session, p: &Value) -> Result<Value> {
+    let search = Search::of("edit.find", p)?;
+    let found = search.matches(s)?;
+    let key = search.key(&s.space());
+    let count = found.len();
+    let total: usize = found.iter().map(|(_, _, hits)| hits).sum();
+    let at = match s.find_shown.as_ref().filter(|(shown, _)| *shown == key).and_then(|(_, h)| found.iter().position(|(m, _, _)| m == h)) {
+        _ if count == 0 => None,
+        Some(i) if bool_or(p, "backward", false) => Some((i + count - 1) % count),
+        Some(i) => Some((i + 1) % count),
+        None if bool_or(p, "backward", false) => Some(count - 1),
+        None => Some(0),
+    };
+    s.set_selection(found.iter().map(|(h, _, _)| *h).collect());
+    s.find_shown = at.map(|i| (key, found[i].0));
+    if let Some(i) = at {
+        show(s, found[i].0)?;
+    }
+    let message = format!("{total} match(es) in {count} object(s)");
+    s.echo(message.clone());
+    Ok(json!({
+        "count": count,
+        "current": at.map_or(0, |i| i + 1),
+        "total": total,
+        "matches": found.iter().map(|(h, ty, hits)| json!({ "handle": h.hex(), "type": ty, "count": hits })).collect::<Vec<_>>(),
+        "message": message,
+    }))
+}
+
+/// REPLACE (`edit.replace`): writes `replacement` in place of `text` in the current space's text:
+/// with `all`, in every object that holds it; else in the object FIND showed last (or the first
+/// match), and the view goes on to the next. Answers `{count, current}` for the matches that are
+/// left, as FIND does, and `replaced`, the hits written.
+fn run_replace(s: &mut Session, p: &Value) -> Result<Value> {
+    let search = Search::of("edit.replace", p)?;
+    let with = str_param(p, "replacement").ok_or_else(|| bad("edit.replace", "`replacement` (the text written instead) is required"))?.to_string();
+    let found = search.matches(s)?;
+    let key = search.key(&s.space());
+    let shown = s.find_shown.as_ref().filter(|(shown, _)| *shown == key).and_then(|(_, h)| found.iter().position(|(m, _, _)| m == h));
+    let targets: Vec<Handle> = if bool_or(p, "all", false) {
+        found.iter().map(|(h, _, _)| *h).collect()
     } else {
-        let sel: Vec<Handle> = found.iter().filter_map(|v| v["handle"].as_str().and_then(Handle::parse_hex)).collect();
-        s.set_selection(sel);
+        found.get(shown.unwrap_or(0)).map(|(h, _, _)| vec![*h]).unwrap_or_default()
+    };
+    let mut replaced = 0;
+    for h in &targets {
+        let Some(mut kind) = s.doc()?.entity(*h).map(|e| e.kind.clone()) else { continue };
+        replaced += search.apply(&mut kind, &with);
+        s.doc_mut()?.modify_entity(*h, |e| {
+            e.kind = kind;
+            if let EntityKind::Dimension(dm) = &mut e.kind {
+                dm.block = None;
+            }
+        })?;
     }
-    let msg =
-        if rep.is_some() { format!("{total} replacement(s) in {n} object(s)") } else { format!("{total} match(es) in {} object(s)", found.len()) };
-    Ok(json!({ "matches": found, "total": total, "message": msg }))
+    // The matches left; the next one after the replaced object is shown.
+    let left = search.matches(s)?;
+    let count = left.len();
+    let after = targets.last().and_then(|done| found.iter().position(|(h, _, _)| h == done)).map_or(0, |i| i + 1);
+    let next =
+        (count > 0).then(|| found.iter().skip(after).chain(found.iter()).find_map(|(h, _, _)| left.iter().position(|(m, _, _)| m == h)).unwrap_or(0));
+    s.find_shown = next.map(|i| (key, left[i].0));
+    if let Some(i) = next {
+        show(s, left[i].0)?;
+    }
+    let message = format!("{replaced} replacement(s) in {} object(s)", targets.len());
+    s.echo(message.clone());
+    Ok(json!({ "count": count, "current": next.map_or(0, |i| i + 1), "replaced": replaced, "message": message }))
 }
 
 // ---------------- MASSPROP / MEASUREGEOM ----------------
@@ -442,6 +541,64 @@ mod tests {
         assert_eq!(replace_in("Bolt bolt BOLTS", "bolt", "Pin", false, true), ("Pin Pin BOLTS".to_string(), 2));
         assert_eq!(replace_in("aaa", "a", "b", true, false), ("bbb".to_string(), 3));
         assert_eq!(replace_in("x", "", "y", true, false).1, 0);
+    }
+
+    /// FIND goes from match to match with `{count, current}`; REPLACE writes the one shown, or all
+    /// (KitCommon CM-S7, section 3.1).
+    #[test]
+    fn find_steps_through_matches_and_replace_writes_them() {
+        let mut s = Session::new();
+        let text =
+            |s: &mut Session, at: [f64; 2], t: &str| s.execute("text.add", &json!({"at": at, "text": t, "height": 2})).unwrap()["handle"].clone();
+        let a = text(&mut s, [0.0, 0.0], "Door A");
+        let _b = text(&mut s, [50.0, 0.0], "Window");
+        let c = text(&mut s, [100.0, 0.0], "door C");
+        let find = |s: &mut Session, p: Value| s.execute("edit.find", &p).unwrap();
+        let r = find(&mut s, json!({"text": "door"}));
+        assert_eq!((r["count"].clone(), r["current"].clone()), (json!(2), json!(1)), "{r}");
+        assert_eq!(s.selection().len(), 2, "the matches are the selection");
+        assert_eq!(find(&mut s, json!({"text": "door"}))["current"], 2, "the same search shows the next");
+        assert_eq!(find(&mut s, json!({"text": "door"}))["current"], 1, "and goes round");
+        assert_eq!(find(&mut s, json!({"text": "door", "backward": true}))["current"], 2, "backward shows the previous");
+        let r = find(&mut s, json!({"text": "door", "matchCase": true}));
+        assert_eq!((r["count"].clone(), r["current"].clone()), (json!(1), json!(1)), "a new search starts at its first match");
+        let r = find(&mut s, json!({"text": "Gate"}));
+        assert_eq!((r["count"].clone(), r["current"].clone()), (json!(0), json!(0)));
+        assert!(s.execute("edit.find", &json!({})).is_err(), "`text` is required");
+        let value = |s: &Session, h: &Value| match &s.doc().unwrap().entity(Handle::parse_hex(h.as_str().unwrap()).unwrap()).unwrap().kind {
+            EntityKind::Text(t) => t.value.clone(),
+            _ => String::new(),
+        };
+        // REPLACE writes the match FIND showed, and shows the next.
+        find(&mut s, json!({"text": "door"}));
+        let shown = find(&mut s, json!({"text": "door"}));
+        assert_eq!(shown["current"], 2);
+        let r = s.execute("edit.replace", &json!({"text": "door", "replacement": "Gate"})).unwrap();
+        assert_eq!((r["count"].clone(), r["current"].clone(), r["replaced"].clone()), (json!(1), json!(1), json!(1)), "{r}");
+        assert_eq!((value(&s, &a), value(&s, &c)), ("Door A".to_string(), "Gate C".to_string()));
+        // With `all`, every match; one undo takes it back.
+        s.execute("text.edit", &json!({"handle": c, "text": "door C"})).unwrap();
+        let r = s.execute("edit.replace", &json!({"text": "door", "replacement": "Gate", "all": true})).unwrap();
+        assert_eq!((r["count"].clone(), r["replaced"].clone()), (json!(0), json!(2)), "{r}");
+        assert_eq!((value(&s, &a), value(&s, &c)), ("Gate A".to_string(), "Gate C".to_string()));
+        s.undo().unwrap();
+        assert_eq!((value(&s, &a), value(&s, &c)), ("Door A".to_string(), "door C".to_string()));
+        assert!(s.execute("edit.replace", &json!({"text": "door"})).is_err(), "`replacement` is required");
+    }
+
+    /// The file's properties are its facts, and a drawing has no metadata to set (CM-S10).
+    #[test]
+    fn properties_are_facts() {
+        let mut s = Session::new();
+        s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap();
+        let r = s.execute("file.properties", &json!({})).unwrap();
+        let facts = r["facts"].as_array().unwrap();
+        let fact = |label: &str| facts.iter().find(|f| f["label"] == label).map(|f| f["value"].clone());
+        assert_eq!(fact("Objects"), Some(json!("1")), "{r}");
+        assert_eq!(fact("Current layer"), Some(json!("0")));
+        assert_eq!(r["metadata"], json!({}));
+        assert!(s.execute("file.properties", &json!({"set": {}})).is_ok());
+        assert!(s.execute("file.properties", &json!({"set": {"title": "Plan"}})).is_err());
     }
 
     #[test]

@@ -44,6 +44,23 @@ pub struct PdfOptions {
     /// Model space only: plot this rectangle (drawing units), fitted to the printable area,
     /// instead of the extents. Ignored for layouts.
     pub window: Option<Bounds2>,
+    /// How many times the sheet is in the file, one page each (a print's copies); 0 and 1 are one.
+    pub copies: u32,
+}
+
+/// The parameters of a plot that only a PDF takes (`file.export` to PDF and `file.print`): its
+/// page setup, as [`PdfOptions::from_params`] reads them.
+pub const PAGE_SETUP_PARAMS: &[&str] = &["paper", "landscape", "fit", "plotScale", "lineweights", "plotStyleTable"];
+
+/// Most copies a print makes in one file.
+pub const MAX_COPIES: u32 = 999;
+
+/// Parameter `key` of `command`, absent when missing or null; another type than `T` is refused.
+fn param<'a, T>(params: &'a Value, command: &str, key: &str, read: fn(&'a Value) -> Option<T>, kind: &str) -> std::result::Result<Option<T>, String> {
+    match params.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => read(value).map(Some).ok_or_else(|| format!("{command}: `{key}` is {kind}, not {value}")),
+    }
 }
 
 impl PdfOptions {
@@ -65,7 +82,36 @@ impl PdfOptions {
             compress: v.get("compress").and_then(Value::as_bool).unwrap_or(true),
             title: v.get("title").and_then(Value::as_str).unwrap_or("").to_string(),
             window: None,
+            copies: 1,
         }
+    }
+
+    /// The page setup of `command`'s parameters ([`PAGE_SETUP_PARAMS`], and `copies`), compressed;
+    /// what is not given comes from the layout's page setup (model space: the drawing's paper,
+    /// fitted, with lineweights). A value of another type is refused, not ignored.
+    pub fn from_params(params: &Value, command: &str) -> std::result::Result<PdfOptions, String> {
+        let plot_scale = param(params, command, "plotScale", Value::as_f64, "a number")?;
+        if let Some(scale) = plot_scale
+            && !(scale.is_finite() && scale > 0.0)
+        {
+            return Err(format!("{command}: `plotScale` is a positive number of paper units per drawing unit, not {scale}"));
+        }
+        let copies = param(params, command, "copies", Value::as_u64, "a whole number")?.unwrap_or(1);
+        if !(1..=u64::from(MAX_COPIES)).contains(&copies) {
+            return Err(format!("{command}: `copies` is from 1 to {MAX_COPIES}, not {copies}"));
+        }
+        Ok(PdfOptions {
+            plot_style_table: param(params, command, "plotStyleTable", Value::as_str, "a plot style table's name")?
+                .map(|name| name.chars().take(260).collect()),
+            paper: param(params, command, "paper", Value::as_str, "a paper's name")?.map(str::to_owned),
+            landscape: param(params, command, "landscape", Value::as_bool, "true or false")?,
+            fit: param(params, command, "fit", Value::as_bool, "true or false")?,
+            scale: plot_scale,
+            lineweights: param(params, command, "lineweights", Value::as_bool, "true or false")?,
+            compress: true,
+            copies: copies as u32,
+            ..PdfOptions::default()
+        })
     }
 }
 
@@ -128,7 +174,7 @@ impl Map {
     }
 }
 
-/// Write a one-page vector PDF of a space.
+/// Write a vector PDF of a space: one page, or the same page `copies` times.
 pub fn pdf(d: &Drawing, space: &Space, o: &PdfOptions) -> Result<Vec<u8>> {
     let page = page_for(d, space, o)?;
     let unit_mm = paper::paper_unit_mm(d);
@@ -181,7 +227,7 @@ pub fn pdf(d: &Drawing, space: &Space, o: &PdfOptions) -> Result<Vec<u8>> {
     } else {
         o.title.clone()
     };
-    Ok(assemble(media, content.as_bytes(), o.compress, &title))
+    Ok(assemble(media, content.as_bytes(), o.compress, &title, o.copies.clamp(1, MAX_COPIES)))
 }
 
 /// Paper units per drawing unit for a plot.
@@ -359,8 +405,9 @@ fn pdf_string(s: &str) -> String {
     out
 }
 
-/// Assemble the file: header, five objects, cross-reference table and trailer.
-fn assemble(media: Vec2, content: &[u8], compress: bool, title: &str) -> Vec<u8> {
+/// Assemble the file: header, the catalog, the page tree, `pages` pages that share one content
+/// stream, the information dictionary, cross-reference table and trailer.
+fn assemble(media: Vec2, content: &[u8], compress: bool, title: &str, pages: u32) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::with_capacity(content.len() + 1024);
     out.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
     let mut offsets: Vec<usize> = Vec::new();
@@ -371,13 +418,12 @@ fn assemble(media: Vec2, content: &[u8], compress: bool, title: &str) -> Vec<u8>
         out.extend_from_slice(body);
         out.extend_from_slice(b"\nendobj\n");
     };
+    // Objects: 1 catalog, 2 page tree, 3 content, 4 information, then the pages.
+    let pages = pages.max(1) as usize;
+    let first_page = 5;
     obj(&mut out, b"<< /Type /Catalog /Pages 2 0 R >>");
-    obj(&mut out, b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-    let mut mb = String::new();
-    num(&mut mb, media.x);
-    mb.push(' ');
-    num(&mut mb, media.y);
-    obj(&mut out, format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {mb}] /Resources << >> /Contents 4 0 R >>").as_bytes());
+    let kids = (0..pages).map(|i| format!("{} 0 R", first_page + i)).collect::<Vec<_>>().join(" ");
+    obj(&mut out, format!("<< /Type /Pages /Kids [{kids}] /Count {pages} >>").as_bytes());
     let (data, filter) =
         if compress { (miniz_oxide::deflate::compress_to_vec_zlib(content, 6), " /Filter /FlateDecode") } else { (content.to_vec(), "") };
     let mut stream = format!("<< /Length {}{filter} >>\nstream\n", data.len()).into_bytes();
@@ -385,12 +431,19 @@ fn assemble(media: Vec2, content: &[u8], compress: bool, title: &str) -> Vec<u8>
     stream.extend_from_slice(b"\nendstream");
     obj(&mut out, &stream);
     obj(&mut out, format!("<< /Producer (Kition CAD) /Creator (Kition CAD) /Title {} >>", pdf_string(title)).as_bytes());
+    let mut mb = String::new();
+    num(&mut mb, media.x);
+    mb.push(' ');
+    num(&mut mb, media.y);
+    for _ in 0..pages {
+        obj(&mut out, format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {mb}] /Resources << >> /Contents 3 0 R >>").as_bytes());
+    }
     let xref = out.len();
     let mut x = format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1);
     for o in &offsets {
         let _ = writeln!(x, "{o:010} 00000 n ");
     }
-    let _ = write!(x, "trailer\n<< /Size {} /Root 1 0 R /Info 5 0 R >>\nstartxref\n{xref}\n%%EOF\n", offsets.len() + 1);
+    let _ = write!(x, "trailer\n<< /Size {} /Root 1 0 R /Info 4 0 R >>\nstartxref\n{xref}\n%%EOF\n", offsets.len() + 1);
     out.extend_from_slice(x.as_bytes());
     out
 }

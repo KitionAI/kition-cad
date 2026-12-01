@@ -63,7 +63,7 @@ async fn locks_of_solver_neighbours_are_guarded() {
 #[tokio::test(flavor = "multi_thread")]
 async fn find_holds_both_matching_words_and_lock_eligibility() {
     check(
-        |_| ("edit.find", json!({"find":"Before","replace":"After"})),
+        |_| ("edit.replace", json!({"text":"Before","replacement":"After","all":true})),
         |f| vec![("text.edit", json!({"handle":f.text,"text":"Before colleague"}))],
         |f| vec![("object.move", json!({"handles":[f.circle],"delta":[1,0]}))],
     )

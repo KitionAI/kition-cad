@@ -575,6 +575,9 @@ pub struct Session {
     /// range), counted so an editor can show that an entry was not taken (the command line
     /// shakes); the reason is on the log.
     pub rejected_inputs: u64,
+    /// What FIND showed last: the search (its text, options and space) and the object shown, so
+    /// the same search again goes on to the next match ([`cmd::utility`]).
+    pub find_shown: Option<(String, Handle)>,
 }
 
 /// The check [`Session::step_gate`] holds: the command id, and its parameters when typed as
@@ -623,6 +626,7 @@ impl Session {
             pick_tolerance: None,
             layer_override: None,
             rejected_inputs: 0,
+            find_shown: None,
             host_files_only: false,
             step_gate: None,
         }

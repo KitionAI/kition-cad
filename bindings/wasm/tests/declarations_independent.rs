@@ -3274,12 +3274,17 @@ const ROWS: &[Row] = &[
     // Source: utility.rs:296-300 writes only the matching handle selection;
     // changed words that keep matching affect only reply text/count. The wider guard is waiting on SDK selection-consumer planning.
     // [corrected: utility.rs:247-280 reads words from stored kind in the active space; public SDK coverage replays kind/~space instead of a bounded aggregate ~texts receipt.]
-    r("edit.find", r##"{"find":"Hello"}"##, "part", &[("~place", "kind,~space", "-")]),
+    r("edit.find", r##"{"text":"Hello"}"##, "part", &[("~place", "kind,~space", "-")]),
     // find: replace in every match in the current space (no lock check)
     // Source: utility.rs:246-301: matching membership and matched words are required; nonmatching text is preserved, and the matching predicate is replayed.
     // Source: utility.rs:291-297 assigns matched kinds; locks.rs:9-48 rejects a locked target.
     // [corrected: utility.rs:247-297 uses the same stored-kind/space membership predicate for replacement.]
-    r("edit.find", r##"{"find":"Hello","replace":"Bye"}"##, "part", &[("$Text", "~words,~locked", "-"), ("~place", "kind,~space", "-")]),
+    r(
+        "edit.replace",
+        r##"{"text":"Hello","replacement":"Bye","all":true}"##,
+        "part",
+        &[("$Text", "~words,~locked", "-"), ("~place", "kind,~space", "-")],
+    ),
     // ---- Reading F ----
     // ---------------- group F: layers ----------------
     // layer: read-only listing, writes nothing

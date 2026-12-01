@@ -342,9 +342,15 @@ fn union(a: Bounds2, b: Bounds2) -> Bounds2 {
 /// out: the web build cannot write it.
 const EXPORTS: &[&str] = &["pdf", "svg", "png"];
 
-/// `file.export`'s parameters that only a PDF takes: the page setup of one plot. Given with another
-/// format they are refused, not ignored (KitCommon CM-F3).
-const PDF_ONLY: &[&str] = &["paper", "landscape", "fit", "plotScale", "lineweights", "plotStyleTable"];
+/// The zoom `view.zoom` takes, in percent of the drawing's actual size.
+const MIN_ZOOM_PERCENT: f64 = 1.0;
+const MAX_ZOOM_PERCENT: f64 = 10000.0;
+
+/// A PNG's size at `scale` 1: the space's extents, with a small margin, in 1200 × 800 pixels.
+const PNG_BASE: (f64, f64) = (1200.0, 800.0);
+/// The PNG's `scale` when none is given (2400 × 1600 pixels), and the largest one.
+const PNG_DEFAULT_SCALE: f64 = 2.0;
+const PNG_MAX_SCALE: f64 = 4.0;
 
 /// `file.export`'s parameter `key`, absent when missing or null; another type than `T` is refused.
 fn export_param<'a, T>(params: &'a Value, key: &str, read: fn(&'a Value) -> Option<T>, kind: &str) -> Result<Option<T>, String> {
@@ -352,28 +358,6 @@ fn export_param<'a, T>(params: &'a Value, key: &str, read: fn(&'a Value) -> Opti
         None | Some(Value::Null) => Ok(None),
         Some(value) => read(value).map(Some).ok_or_else(|| format!("file.export: `{key}` is {kind}, not {value}")),
     }
-}
-
-/// The PDF's page setup from `file.export`'s parameters; what is not given comes from the layout's
-/// page setup (model space: the drawing's paper, fitted, with lineweights).
-fn pdf_options(params: &Value) -> Result<kition_cad_io::PdfOptions, String> {
-    let plot_scale = export_param(params, "plotScale", Value::as_f64, "a number")?;
-    if let Some(scale) = plot_scale
-        && !(scale.is_finite() && scale > 0.0)
-    {
-        return Err(format!("file.export: `plotScale` is a positive number of paper units per drawing unit, not {scale}"));
-    }
-    Ok(kition_cad_io::PdfOptions {
-        plot_style_table: export_param(params, "plotStyleTable", Value::as_str, "a plot style table's name")?
-            .map(|name| name.chars().take(260).collect()),
-        paper: export_param(params, "paper", Value::as_str, "a paper's name")?.map(str::to_owned),
-        landscape: export_param(params, "landscape", Value::as_bool, "true or false")?,
-        fit: export_param(params, "fit", Value::as_bool, "true or false")?,
-        scale: plot_scale,
-        lineweights: export_param(params, "lineweights", Value::as_bool, "true or false")?,
-        compress: true,
-        ..kition_cad_io::PdfOptions::default()
-    })
 }
 
 /// Commands whose top level takes any dimension style field or DIM* variable as a key (as
@@ -390,7 +374,8 @@ impl CadDocument {
     }
 
     /// The drawing exported as `format`, one of [`EXPORTS`], with `file.export`'s parameters
-    /// (`layout`, and for a PDF its page setup, [`PDF_ONLY`]); the drawing is left as it is.
+    /// (`layout`; for a PDF its page setup, `kition_cad_io::pdf::PAGE_SETUP_PARAMS`; for a PNG its
+    /// `scale`); the drawing is left as it is.
     fn export_bytes(&self, format: &str, params: &Value) -> Result<Vec<u8>, String> {
         let format = format.trim().trim_start_matches('.').to_ascii_lowercase();
         if !EXPORTS.contains(&format.as_str()) {
@@ -400,10 +385,14 @@ impl CadDocument {
                 if format.is_empty() { "an empty format".to_owned() } else { format!(".{format}") }
             ));
         }
+        let given = |key: &str| params.get(key).is_some_and(|value| !value.is_null());
         if format != "pdf"
-            && let Some(key) = PDF_ONLY.iter().find(|key| params.get(**key).is_some_and(|value| !value.is_null()))
+            && let Some(key) = kition_cad_io::pdf::PAGE_SETUP_PARAMS.iter().find(|key| given(key))
         {
             return Err(format!("file.export: `{key}` applies to pdf only, not {format}"));
+        }
+        if format != "png" && given("scale") {
+            return Err(format!("file.export: `scale` applies to png only, not {format}"));
         }
         let doc = self.session.doc().map_err(engine_error)?;
         let space = match export_param(params, "layout", Value::as_str, "\"Model\" or a layout's name")? {
@@ -414,9 +403,16 @@ impl CadDocument {
             ),
         };
         match format.as_str() {
-            "pdf" => kition_cad_io::pdf(doc, &space, &pdf_options(params)?),
+            "pdf" => kition_cad_io::pdf(doc, &space, &kition_cad_io::PdfOptions::from_params(params, "file.export")?),
             "svg" => Ok(kition_cad_io::svg::export_window(doc, &space, None).into_bytes()),
-            _ => kition_cad_io::png(doc, &space, 2400, 1600),
+            _ => {
+                let scale = export_param(params, "scale", Value::as_f64, "a number")?.unwrap_or(PNG_DEFAULT_SCALE);
+                if !(scale.is_finite() && scale > 0.0 && scale <= PNG_MAX_SCALE) {
+                    return Err(format!("file.export: `scale` is a number above 0 and at most {PNG_MAX_SCALE}, not {scale}"));
+                }
+                let (width, height) = ((PNG_BASE.0 * scale).round().max(1.0) as u32, (PNG_BASE.1 * scale).round().max(1.0) as u32);
+                kition_cad_io::png(doc, &space, width, height)
+            }
         }
         .map_err(engine_error)
     }
@@ -1039,13 +1035,36 @@ impl KitDocument for CadDocument {
                     menu: Some(vec!["File".into(), "Export...".into()]),
                     shortcut: Some("Cmd+Shift+E".into()),
                     params: Some(
-                        r#"{format: "pdf"|"svg"|"png", path?: string, layout?: string, paper?: string, landscape?: boolean, fit?: boolean, plotScale?: number, lineweights?: boolean, plotStyleTable?: string}"#
+                        r#"{format: "pdf"|"svg"|"png", path?: string, layout?: string, scale?: number, paper?: string, landscape?: boolean, fit?: boolean, plotScale?: number, lineweights?: boolean, plotStyleTable?: string}"#
                             .into(),
                     ),
                     mutates: false,
                     enabled: true,
                     // `format` is required (KitCommon CM-F2); every other parameter is optional.
                     notation_required: true,
+                    ..Default::default()
+                }
+                .with_kit_schema(),
+            );
+            commands.push(
+                KitCommand {
+                    id: "view.zoomToActual".into(),
+                    title: "Actual Size".into(),
+                    menu: Some(vec!["View".into(), "Zoom".into(), "Actual Size".into()]),
+                    params: Some("{}".into()),
+                    mutates: false,
+                    enabled: true,
+                    ..Default::default()
+                }
+                .with_kit_schema(),
+            );
+            commands.push(
+                KitCommand {
+                    id: "view.zoom".into(),
+                    title: "Zoom to Percent".into(),
+                    params: Some("{percent: number}".into()),
+                    mutates: false,
+                    enabled: true,
                     ..Default::default()
                 }
                 .with_kit_schema(),
@@ -1282,6 +1301,11 @@ impl CadDocument {
             // The person's entry: what it and the commands it runs write goes on the history.
             "command.runLine" => self.echoed(|doc| doc.command_line(params.get("text").and_then(Value::as_str).unwrap_or_default())),
             "file.export" => self.export_command(&params),
+            "view.zoomToActual" => self.zoom_to_percent(command, 100.0),
+            "view.zoom" => match params.get("percent").and_then(Value::as_f64) {
+                Some(percent) => self.zoom_to_percent(command, percent),
+                None => Err("view.zoom needs `percent`, a number".into()),
+            },
             selection::SIMILAR => self.select_similar(),
             render::RENDER => self.render_view(&params),
             _ => self.session.execute(command, &params).map_err(engine_error),

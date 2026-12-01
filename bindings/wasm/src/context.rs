@@ -68,6 +68,7 @@ pub(crate) fn moves_the_editor(command: &str) -> bool {
             | "select.similar"
             | "edit.selectAll"
             | "edit.find"
+            | "edit.replace"
             | "edit.deselectAll"
     ) || crate::acts::zooms_or_pans(command)
 }

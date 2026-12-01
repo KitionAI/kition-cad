@@ -35,7 +35,7 @@ async fn following_write(geometry: bool) {
         } else {
             json!({"command":"text.edit","params":{"text":"Mine"}})
         };
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.find","params":{"find":"Before"}},step]})).await;
+        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.find","params":{"text":"Before"}},step]})).await;
         if let Ok(out) = &answer {
             println!("unexpected applied follower, geometry={geometry}, outside={outside}: {}", out["completed"]);
             assert!(
@@ -61,7 +61,7 @@ async fn search_find_followed_by_move_holds_geometry() {
 #[tokio::test(flavor = "multi_thread")]
 async fn search_find_then_move_merges_an_unrelated_entity_edit() {
     check_program(
-        |_| vec![("edit.find", json!({"find":"Before"})), ("object.move", json!({"delta":[0,5]}))],
+        |_| vec![("edit.find", json!({"text":"Before"})), ("object.move", json!({"delta":[0,5]}))],
         |f| vec![("object.move", json!({"handles":[f.text],"delta":[1,0]}))],
         |f| vec![("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))],
     )

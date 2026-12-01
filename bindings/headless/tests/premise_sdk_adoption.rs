@@ -20,7 +20,7 @@ async fn group_nonmember_handle_is_an_opaque_membership_id() {
 #[tokio::test(flavor = "multi_thread")]
 async fn find_without_followup_does_not_hold_matching_word_values() {
     check(
-        |_| ("edit.find", json!({"find":"Before"})),
+        |_| ("edit.find", json!({"text":"Before"})),
         |f| vec![("text.edit", json!({"handle":f.text,"text":"Other"}))],
         |f| vec![("text.edit", json!({"handle":f.text,"text":"Before colleague"}))],
     )

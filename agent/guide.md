@@ -112,7 +112,7 @@ behaviour audit, not a proof for every parameter path.
 | Boundary hatches and automatic associations | Engine-selected sources and historical membership replay. Curved and clipped output also holds the engine's sampled outline, including extent-dependent tessellation. Finite lines reuse their endpoint and pick witnesses. |
 | `arc.addContinue` | Historical last-curve selection and the selected source geometry when a start or direction is omitted. A later equal candidate can change that choice. |
 | `object.trim`, `object.extend`, `object.stretch` | Engine-resolved targets and cutting/window sources. Some scan and target payload projections remain conservative. |
-| `edit.find`, `select.set` | Observed match identities and historical replay. The SDK plans subsequent consumers in the selection state produced by earlier steps. FIND search holds membership and the relative order of its matches, preserving the recipient of a later first-object edit; replacement also holds matching words and target locks. Spatial SELECT retains the geometry its selector consumes. |
+| `edit.find`, `edit.replace`, `select.set` | Observed match identities and historical replay. The SDK plans subsequent consumers in the selection state produced by earlier steps. FIND search holds membership and the relative order of its matches, preserving the recipient of a later first-object edit; replacement also holds matching words and target locks. Spatial SELECT retains the geometry its selector consumes. |
 | `select.quick`, `edit.selectAll` | Historical membership and complete observed matches remain held under the query consumer contract. |
 | Layer snapshots | Layer records actually captured or restored, plus the source snapshot. An absent previous-layer or isolation snapshot errors before consuming layer contents. |
 | Layer merge/deletion | Source membership, reassigned layer fields, current-layer state and viewport references. Deletion holds discarded payloads. Merge preserves unrelated destination fields except a destination thaw that the command assigns. |
@@ -416,8 +416,8 @@ cad_check {"path": "Doors.dxf"}
 - **Files:** commands that name a file ([`file.saveAs`](/kits/cad/commands/file.saveAs/),
   [`block.insert`](/kits/cad/commands/block.insert/) of a file) are not yours to run: the person's
   host opens and saves drawings. Write a PDF, SVG or PNG with `cad_export`
-  ([`file.export`](/kits/cad/commands/file.export/) without `path`: `layout` picks the space, and a
-  PDF takes its page setup as parameters); paths are workspace-relative, and anything outside the
+  ([`file.export`](/kits/cad/commands/file.export/) without `path`: `layout` picks the space, a
+  PDF takes its page setup as parameters and a PNG its `scale`); paths are workspace-relative, and anything outside the
   workspace answers `not-allowed`.
 - **Undo:** your [`edit.undoMany`](/kits/cad/commands/edit.undoMany/) takes back your own steps only; the person's
   stay.

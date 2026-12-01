@@ -186,8 +186,8 @@ pub fn declare(c: &mut KitCommand) {
     if c.id == "select.quick" {
         c.places = &["type", "layer", "color", "property", "operator", "value", "mode", "applyTo"];
     }
-    if c.id == "edit.find" {
-        c.places = &["find"];
+    if matches!(c.id.as_str(), "edit.find" | "edit.replace") {
+        c.places = &["text"];
     }
     if c.id == "arc.addContinue" {
         c.places = &["end"];
@@ -725,18 +725,19 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         return crate::scan::ungroup_under(s, p).map(Some);
     }
     let Some(c) = commands.iter().find(|c| c.id == command) else { return Ok(None) };
-    if command == "edit.find" {
+    if matches!(command, "edit.find" | "edit.replace") {
         let matching = matching_texts(&drawing_texts(d), &s.space(), p);
         let ids: Vec<_> = matching.as_array().into_iter().flatten().filter_map(|e| e.get(0).cloned()).collect();
         // A following consumer is checked on the SDK's isolated prefix state.
-        // Search itself consumes membership, not matching word values or geometry.
-        let mut premises: Vec<_> =
-            ids.iter().map(|id| need(id.clone(), if p.get("replace").is_some() { vec!["~words".into()] } else { Vec::new() })).collect();
-        if p.get("replace").is_some() {
+        // Search itself consumes membership, not matching word values or geometry. REPLACE writes
+        // the words of every match (all of them, or the one FIND showed: each may be it).
+        let replaces = command == "edit.replace";
+        let mut premises: Vec<_> = ids.iter().map(|id| need(id.clone(), if replaces { vec!["~words".into()] } else { Vec::new() })).collect();
+        if replaces {
             premises.extend(ids.iter().map(|id| need(id.clone(), vec!["~locked".into()])));
         }
         // A replaced dimension text is a write to a propagation target: it rests on its sources.
-        for h in ids.iter().filter(|_| p.get("replace").is_some()).filter_map(handle) {
+        for h in ids.iter().filter(|_| replaces).filter_map(handle) {
             if let Some(e) = entity(d, h) {
                 dimension_sources(e, h, &mut premises);
             }
@@ -2473,7 +2474,7 @@ fn covered_native(s: &Session, command: &str, p: &Value, asked: &[CoveredAsk]) -
     if command == "arrange.ungroup" {
         return crate::scan::ungroup_covered(s, p, asked);
     }
-    if command == "edit.find" {
+    if matches!(command, "edit.find" | "edit.replace") {
         // Replay stored predicate inputs; a drawing-wide eager text fact can exceed
         // the SDK receipt-value bound even for a small drawing.
         let mut old = s.doc().map_err(|e| e.to_string())?.clone();

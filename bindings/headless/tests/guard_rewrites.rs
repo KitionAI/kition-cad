@@ -540,7 +540,7 @@ async fn find_replacement_holds_the_words_it_scans() {
         } else {
             ("object.move", json!({"handles":[h],"delta":[10,0]}))
         }]);
-        f.write(basis, "edit.find", json!({"find":"Door","replace":"Window"}), relevant).await;
+        f.write(basis, "edit.replace", json!({"text":"Door","replacement":"Window","all":true}), relevant).await;
         f.kits.shutdown().await;
     }
 }

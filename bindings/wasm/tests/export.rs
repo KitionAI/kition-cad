@@ -263,3 +263,26 @@ fn issue_export_one_command_takes_the_formats_options() {
     assert!(!doc.dirty(), "an export never edits the drawing");
     let _ = std::fs::remove_dir_all(folder);
 }
+
+/// A PNG's size is its `scale` (KitCommon CM-F2, CM-F14): 1200 × 800 pixels at 1, 2400 × 1600 at
+/// 2, the default; `scale` is for PNG alone and has bounds.
+#[test]
+fn png_takes_a_scale() {
+    let mut doc = drawing();
+    // The PNG header's width and height (big-endian, after the signature and IHDR's length and type).
+    let size = |answer: &serde_json::Value| {
+        let png = decode(answer["data"].as_str().unwrap());
+        let word = |at: usize| u32::from_be_bytes([png[at], png[at + 1], png[at + 2], png[at + 3]]);
+        (word(16), word(20))
+    };
+    assert_eq!(size(&doc.execute("file.export", json!({ "format": "png", "scale": 1 })).unwrap()), (1200, 800));
+    assert_eq!(size(&doc.execute("file.export", json!({ "format": "png" })).unwrap()), (2400, 1600), "2 is the default");
+    assert_eq!(size(&doc.execute("file.export", json!({ "format": "png", "scale": 0.5 })).unwrap()), (600, 400));
+    for format in ["pdf", "svg"] {
+        let error = doc.execute("file.export", json!({ "format": format, "scale": 2 })).unwrap_err();
+        assert!(error.contains("scale") && error.contains("png only"), "{format} refuses `scale`: {error}");
+    }
+    for scale in [0.0, -1.0, 5.0] {
+        assert!(doc.execute("file.export", json!({ "format": "png", "scale": scale })).is_err(), "scale {scale} is refused");
+    }
+}

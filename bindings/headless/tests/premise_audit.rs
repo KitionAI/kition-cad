@@ -201,7 +201,7 @@ async fn find_then_first_recipient_edit_holds_match_order() {
             let answer = f
                 .call(
                     "run",
-                    json!({"basis":basis,"steps":[{"command":"edit.find","params":{"find":"Before"}},{"command":"text.edit","params":{"text":"Mine"}}]}),
+                    json!({"basis":basis,"steps":[{"command":"edit.find","params":{"text":"Before"}},{"command":"text.edit","params":{"text":"Mine"}}]}),
                 )
                 .await;
             if relevant {

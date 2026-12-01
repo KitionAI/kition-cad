@@ -137,7 +137,7 @@ async fn propagation_find_dimension_target_holds_its_sources() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"handles":[if relevant {source} else {far}],"delta":[1,0]}))]);
-        f.steps(basis, json!([{"command":"edit.find","params":{"find":"Old","replace":"New"}}]), relevant).await;
+        f.steps(basis, json!([{"command":"edit.replace","params":{"text":"Old","replacement":"New","all":true}}]), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -146,7 +146,7 @@ async fn propagation_find_dimension_target_holds_its_sources() {
 // dimension's stored values equal: only its held sources can refuse.
 #[tokio::test(flavor = "multi_thread")]
 async fn propagation_unpropagated_source_edit_refuses_every_dimension_write_form() {
-    for form in ["handles", "select.quick", "select.set", "edit.find"] {
+    for form in ["handles", "select.quick", "select.set", "edit.replace"] {
         for relevant in [true, false] {
             let mut d = drawing();
             let source = line(&mut d, "0", 0.0);
@@ -173,7 +173,7 @@ async fn propagation_unpropagated_source_edit_refuses_every_dimension_write_form
                     {"command":"select.set","params":{"handles":[dim]}},
                     {"command":"object.setProperties","params":{"color":"red"}}
                 ]),
-                _ => json!([{"command":"edit.find","params":{"find":"Old","replace":"New"}}]),
+                _ => json!([{"command":"edit.replace","params":{"text":"Old","replacement":"New","all":true}}]),
             };
             f.steps(basis, steps, relevant).await;
             f.kits.shutdown().await;
@@ -309,7 +309,7 @@ async fn query_find_holds_only_matching_words_and_membership() {
             "change" => ("text.edit", json!({"handle":a,"text":"Door colleague"})),
             _ => ("text.edit", json!({"handle":b,"text":"Ceiling"})),
         }]);
-        f.steps(basis, json!([{"command":"edit.find","params":{"find":"Door","replace":"Window"}}]), mutation != "unrelated").await;
+        f.steps(basis, json!([{"command":"edit.replace","params":{"text":"Door","replacement":"Window","all":true}}]), mutation != "unrelated").await;
         f.kits.shutdown().await;
     }
 }
