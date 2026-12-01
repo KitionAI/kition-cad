@@ -6,7 +6,7 @@ intent: >-
   Points, then HATCH picks internal points with that pattern, as Draw › Hatch... does. Before, the
   Home button was the engine's tool and went straight to "Pick internal point" with the last
   pattern, while its title (ending in an ellipsis) and the Draw tab's button promised the dialog;
-  the editor opens in Classic, where a drafter expects HATCH's dialog.
+  in Classic, Home's button is the one a drafter reaches first and expects HATCH's dialog from.
 layer: gate
 source:
   kind: issue

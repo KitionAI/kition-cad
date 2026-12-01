@@ -3,7 +3,7 @@
 // the prompt above the input and a placeholder that says what the prompt waits for, completion of
 // typed names (Enter, Tab, a click), F2's history window, the history's rows, every menu and Home
 // button of a command with prompts starting them (from the engine's command list, not by hand),
-// Classic as the default display mode, and Pan and Zoom from the command menu inside a command.
+// Menus as the default display mode, Line one click away on Classic's Home, and Pan and Zoom from the command menu inside a command.
 // node tests/command-line.mjs [chromium|webkit]; prints PASS or FAIL per step, exits 1 on any FAIL.
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
@@ -263,10 +263,15 @@ try {
     await escape()
   })
 
-  // 7. Classic is the default display mode: the ribbon stays open, Line is one click.
+  // 7. Menus is the default display mode.
   await section('default mode', async () => {
     const mode = await kit.locator('.kui-app').getAttribute('data-mode')
-    step('with no mode from the host the editor opens in Classic', mode === 'classic', String(mode))
+    step('with no mode from the host the editor opens in Menus', mode === 'menus', String(mode))
+  }, '?locale=en-US')
+
+  // 8. In Classic the ribbon stays open: Line is one click.
+  await section('classic home', async () => {
+    step('the editor is in Classic', (await kit.locator('.kui-app').getAttribute('data-mode')) === 'classic')
     await kit.getByTestId('cad-tool-line.add').click()
     step('Line is one click away', await until(async () => (await details()).running === 'line.add'))
     for (const id of ['cad-cmd-object.chamfer', 'cad-cmd-object.break', 'cad-cmd-object.join', 'cad-cmd-object.explode', 'cad-cmd-point.add']) {
@@ -274,7 +279,7 @@ try {
     }
     await screenshot('home-classic')
     await escape()
-  }, '?locale=en-US')
+  })
 } finally {
   if (errors.length) step('no page errors', false, errors.slice(0, 5).join(' | '))
   await browser.close()

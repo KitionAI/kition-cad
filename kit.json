@@ -68,7 +68,7 @@
   },
   "ui": {
     "mode": "embedded",
-    "display": "classic",
+    "display": "menus",
     "entry": "ui/index.html",
     "menus": [
       "File",

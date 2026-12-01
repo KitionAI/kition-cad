@@ -11,7 +11,7 @@ intent: >-
   entering a radius of 12; CI and Enter starting CIRCLE, Tab completing REC to RECTANG, a click on a
   suggestion starting DONUT, at most eight suggestions, an alias listed as "L (LINE)", Up still
   recalling typed commands; Pan and Zoom from the command menu and 'zoom.in keeping LINE running;
-  Classic as the editor's default display mode with Line one click away.
+  Menus as the editor's default display mode, and Line one click away on Classic's Home.
 layer: gate
 source:
   kind: probe
