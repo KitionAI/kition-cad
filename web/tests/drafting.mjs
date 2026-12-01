@@ -265,7 +265,7 @@ try {
 
   // 7. Navigation: double middle click = Zoom Extents, trackpad scroll pans, the wheel zooms.
   await section('navigation', async () => {
-    const zoom = () => kit.getByTestId('kit-zoom').innerText()
+    const zoom = () => kit.getByTestId('kit-zoom').inputValue()
     await kit.getByTestId('cad-zoom-extents').click()
     await page.waitForTimeout(300)
     const fit = await zoom()

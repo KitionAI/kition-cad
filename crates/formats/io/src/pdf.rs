@@ -418,12 +418,19 @@ fn assemble(media: Vec2, content: &[u8], compress: bool, title: &str, pages: u32
         out.extend_from_slice(body);
         out.extend_from_slice(b"\nendobj\n");
     };
-    // Objects: 1 catalog, 2 page tree, 3 content, 4 information, then the pages.
+    // Objects: 1 catalog, 2 page tree, the pages from 3, then the content and the information.
     let pages = pages.max(1) as usize;
-    let first_page = 5;
+    let (content_obj, info_obj) = (3 + pages, 4 + pages);
     obj(&mut out, b"<< /Type /Catalog /Pages 2 0 R >>");
-    let kids = (0..pages).map(|i| format!("{} 0 R", first_page + i)).collect::<Vec<_>>().join(" ");
+    let kids = (0..pages).map(|i| format!("{} 0 R", 3 + i)).collect::<Vec<_>>().join(" ");
     obj(&mut out, format!("<< /Type /Pages /Kids [{kids}] /Count {pages} >>").as_bytes());
+    let mut mb = String::new();
+    num(&mut mb, media.x);
+    mb.push(' ');
+    num(&mut mb, media.y);
+    for _ in 0..pages {
+        obj(&mut out, format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {mb}] /Resources << >> /Contents {content_obj} 0 R >>").as_bytes());
+    }
     let (data, filter) =
         if compress { (miniz_oxide::deflate::compress_to_vec_zlib(content, 6), " /Filter /FlateDecode") } else { (content.to_vec(), "") };
     let mut stream = format!("<< /Length {}{filter} >>\nstream\n", data.len()).into_bytes();
@@ -431,19 +438,12 @@ fn assemble(media: Vec2, content: &[u8], compress: bool, title: &str, pages: u32
     stream.extend_from_slice(b"\nendstream");
     obj(&mut out, &stream);
     obj(&mut out, format!("<< /Producer (Kition CAD) /Creator (Kition CAD) /Title {} >>", pdf_string(title)).as_bytes());
-    let mut mb = String::new();
-    num(&mut mb, media.x);
-    mb.push(' ');
-    num(&mut mb, media.y);
-    for _ in 0..pages {
-        obj(&mut out, format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {mb}] /Resources << >> /Contents 3 0 R >>").as_bytes());
-    }
     let xref = out.len();
     let mut x = format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1);
     for o in &offsets {
         let _ = writeln!(x, "{o:010} 00000 n ");
     }
-    let _ = write!(x, "trailer\n<< /Size {} /Root 1 0 R /Info 4 0 R >>\nstartxref\n{xref}\n%%EOF\n", offsets.len() + 1);
+    let _ = write!(x, "trailer\n<< /Size {} /Root 1 0 R /Info {info_obj} 0 R >>\nstartxref\n{xref}\n%%EOF\n", offsets.len() + 1);
     out.extend_from_slice(x.as_bytes());
     out
 }

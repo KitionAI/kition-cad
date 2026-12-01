@@ -3213,6 +3213,7 @@
      "type": "array"
     },
     "metadata": {
+     "additionalProperties": true,
      "type": "object"
     }
    },
@@ -3220,6 +3221,7 @@
   },
   "params": {
    "set": {
+    "additionalProperties": true,
     "description": "The metadata to change, by field (a drawing has none).",
     "type": "object"
    }

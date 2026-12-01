@@ -142,14 +142,17 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     ...MENU_TABS.map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} /> })),
   ]
   // The export dialog (KitCommon CM-F8): its scope is a space of the drawing, Model or a layout
-  // (`file.export`'s `layout`), the space shown first; a layout's file is named after it.
+  // (`file.export`'s `layout`), the space shown first; a layout's file is named after it. A PDF is
+  // plotted on the space's page setup (File › Page Setup Manager...): its fit, orientation,
+  // lineweights and scale default by space (a layout 1:1, model space fitted), which a check box
+  // cannot show, so the dialog leaves them to the page setup. A PNG's scale is 2× unless chosen.
   const spaces = state?.layouts.join('\n') ?? 'Model'
   const shownSpace = state?.space ?? 'Model'
   const exportOptions = useMemo<ExportOptions>(
     () => ({
       scopes: spaces.split('\n').map((space) => ({ id: space, label: space === 'Model' ? phrase('Model') : space, params: () => ({ layout: space }) })),
       defaultScope: shownSpace,
-      fields: { layout: null },
+      fields: { layout: null, fit: null, landscape: null, lineweights: null, plotScale: null, scale: { default: 2, max: 4 } },
       baseName: (_value, scope) => {
         const name = (host.init.document.path.split('/').pop() ?? '').replace(/\.[^.]+$/, '') || 'Drawing'
         return scope && scope !== 'Model' ? `${name} ${scope}` : name
