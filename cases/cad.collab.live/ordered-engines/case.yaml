@@ -1,0 +1,29 @@
+format: 1
+id: cad.collab.live/ordered-engines
+feature: cad.collab.live
+intent: >-
+  Two and three CAD engines exchange ordered live batches from one save point. Two people typing
+  in one label keep both insertions; deleting different entities keeps both deletions; undo takes
+  back only one's own multi-entity delete; a delete ordered after a move of the same entity holds,
+  and a move of an entity deleted before it sends nothing; a reorder and a move of one entity are
+  both kept. A late joiner opens a checkpoint with no change (same version, nothing to export, the
+  DXF saves byte-identical), and a soak of adds and concurrent moves ends with byte-identical
+  snapshots and DXF on every engine and after a cold reopen. A checkpoint whose label sits inline
+  in the geometry register opens unchanged and merges two people's typing.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/live_cad.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: live_cad, filter: live_cad_simultaneous_typing_and_personal_undo }
+  - cargo-test: { package: kition-cad-kit, test: live_cad, filter: live_cad_multi_object_undo_and_checkpoint_soak }
+  - cargo-test: { package: kition-cad-kit, test: live_cad, filter: live_cad_delete_and_reorder_against_edit }
+  - cargo-test: { package: kition-cad-kit, test: live_cad, filter: live_cad_inline_checkpoint_opens_without_edits }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-02"

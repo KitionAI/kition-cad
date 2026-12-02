@@ -170,7 +170,8 @@
       "fields": {
         "description": { "kind": "string", "optional": true, "readOnly": true, "sample": false },
         "handle": { "kind": "string", "optional": true, "readOnly": true },
-        "text": { "kind": "text" },
+        "text": { "kind": "text", "marks": { "originalOffset": { "expand": "none" } } },
+        "removedText": { "kind": "map", "label": "Deleted character offsets in an inline label" },
         "common": { "kind": "json", "members": { "ltscale": { "minimum": 0 } } },
         "constraintState": { "kind": "json", "optional": true, "readOnly": true, "sample": false },
         "kind": { "kind": "json" }

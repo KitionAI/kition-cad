@@ -25,10 +25,12 @@ export function HatchDialog({ edit, onClose, start }: { edit: HatchEdit; onClose
   const valid = pattern.trim() !== '' && scaleValue != null && angleValue != null && !typingBad
   const ok = () => {
     if (!valid) return
-    onClose()
-    if (edit.mode === 'edit') void run('hatch.edit', { handles: edit.handles, pattern, scale: scaleValue, angle: angleValue })
+    if (edit.mode === 'edit') void run('hatch.edit', { handles: edit.handles, pattern, scale: scaleValue, angle: angleValue }).finally(onClose)
     // The angle typed with `<<`-free degrees: HATCH reads it in the drawing's angle units.
-    else start(['hatch', 't', pattern, 'c', String(scaleValue), 'a', String(angleValue)])
+    else {
+      onClose()
+      start(['hatch', 't', pattern, 'c', String(scaleValue), 'a', String(angleValue)])
+    }
   }
   return (
     <Dialog

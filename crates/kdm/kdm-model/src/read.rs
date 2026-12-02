@@ -109,9 +109,12 @@ impl<S: Source> Reader<'_, S> {
         let mut geometry = self.src.get(object, "kind")?;
         if let Some(path) = crate::refs::body_path(&geometry)
             && let Some(slot) = geometry.pointer_mut(path)
-            && slot.is_null()
         {
-            *slot = Value::String(self.src.text(object, "text").unwrap_or_default());
+            *slot = Value::String(if let Some(base) = slot.as_str() {
+                crate::inline_text::read(self.src, object, base)?
+            } else {
+                self.src.text(object, "text").unwrap_or_default()
+            });
         }
         let mut kind: EntityKind = kind_in(geometry, &self.ids)?;
         cells::fill(self.src, self.cells.get(object), &mut kind);

@@ -1,0 +1,29 @@
+format: 1
+id: cad.collab.live/peer-colours
+feature: cad.collab.live
+intent: >-
+  The editor announces live-editing, presence and lease. A peer's selection, named caret and held
+  entity are painted in the peer's colour in light and dark, and SVG, PDF and the thumbnail are
+  byte-identical with and without them; the marks are hidden in print. Moving or deleting a held
+  entity, ungrouping a group whose member is held, moving a member of a held group, reordering
+  against a held entity and editing in a held space are refused with the holder's name and colour
+  and leave the version unchanged. A remote edit does not end an active grip, and does not move
+  focus, the caret, an IME composition or the view; remote typing merges into the composing label.
+  A label deleted by another closes its editor with a notice and leaves the selection. A drawing
+  reopened with its saved snapshot makes no change, and history authors are outlined in their colour.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: web/tests/live-cad.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/live-cad.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-02"

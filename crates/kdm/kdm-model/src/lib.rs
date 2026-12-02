@@ -76,6 +76,7 @@ mod cells;
 mod compare;
 mod finite;
 mod ids;
+mod inline_text;
 mod list;
 mod read;
 mod refs;

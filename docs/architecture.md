@@ -74,6 +74,49 @@ The contract and the Kition platform rules are kition-sdk's (`docs/platform/kits
 `kition-cad-kit` keeps passing `kition_kit::testing::check_contract`, and `kit.json` passes
 kition-sdk's `tools/check-manifest.mjs`.
 
+## Co-editing
+
+When the host offers live editing (kition-sdk `docs/platform/data-model.md`, live mode), the
+engine takes the SDK's ordered port (`replica/liveStart`, `liveExport`, `liveReceive`,
+`liveAccept`, `touchedObjects`) through `CadSession::import_changes`, and the drawing model
+repairs and reads the merged replica as for any import. Undo takes back only the person's own
+steps. A drawing opened with the snapshot saved with it makes no change.
+
+Leases (`web/src/liveLeases.ts`, engine side `bindings/wasm/src/live.rs`). A scope is
+`{"type":"object","page":P,"id":I}` or `{"type":"page","page":P}`; `I` is a durable object id,
+`P` the entity's space (`model`, a layout id or a block id) or a table field. Before the first
+write of a command or tool step, the editor runs it on an isolated copy of the drawing
+(`collaborationPlan`) and takes a lease on everything the step changes or deletes, so trim,
+extend, fillet, array or a layer merge take every entity they touch; a refused lease leaves the
+drawing, the gesture and the undo history as they were and names the holder.
+
+| What | Scope | Taken | Released |
+| --- | --- | --- | --- |
+| An entity moved, resized, restyled, edited by a command or a grip, or deleted | object, by the entity's id | at the press of a grip, the start of an editing command on the selection, or the step that changes it; while the hatch dialog edits it | at the end of the gesture or command, Escape, or when the dialog closes |
+| Text typed into a label, paragraph text, dimension or attribute definition | none: characters merge | | |
+| A block definition (redefined, renamed, deleted) | the block object and the block as a page | with the step | with the step |
+| A group (ungroup, rename, members) | the group object, the group as a page, and each member | with the step | with the step |
+| A layout | the layout object and the layout as a page | with the step | with the step |
+| Draw order of a space (bring to front, send to back, moving an entity to another space) | the space as a page | with the step | with the step |
+| Layers, linetypes, text, dimension and other styles | object, by the row's id (page: the table) | when the row changes | with the step |
+| Adding, deleting or reordering layers or layouts | page `layers` or `layouts` | with the step | with the step |
+| Header variables (units, limits, remembered command defaults) | object `header` on page `drawing` | with the step | with the step |
+| Solving constraints | `constraints` | as before | as before |
+| Adding entities | none | | |
+
+A page lease conflicts with leases on its descendants: the entities of a space, layout or block,
+and the members of a group. The editor asks for a page together with one object lease per
+descendant, so a host that compares scopes exactly still keeps the two apart. The view, snaps,
+drafting modes, the command line and the selection are personal and never leased.
+
+Colours: `web/src/Collaboration.tsx` locates other people's selections, carets, text ranges and
+held objects for the SDK's `CollaborationOverlay`; presence carries the selection, the caret in
+an edited label and the view. The marks are page elements, never drawn into the rendered pixels,
+so exports, thumbnails and prints are the same with and without collaborators. A remote change
+does not end an active grip, and does not move focus, the caret, an IME composition
+or the view; a label deleted by another closes its in-place editor with a notice and leaves the
+selection.
+
 ## Rendering
 
 `render::build` turns a space into a display list once per change; the editor's engine

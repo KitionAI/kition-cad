@@ -135,6 +135,15 @@ features:
     target: "Kit UI protocol section 7 (replica/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
     cases: [cad.collab.drafts/editor, regressions/issue-undo-passed-over-history, regressions/issue-agent-draft-person-undo, regressions/issue-draft-merge-mid-command, regressions/issue-file-caches-person-step, regressions/issue-draft-preview-repaired, regressions/issue-agent-command-mid-command, regressions/issue-merge-changing-nothing]
     since: "2026-11-25"
+  - id: cad.collab.live
+    title: "Ordered co-editing: entity, container and order leases taken from each command's footprint, typing merges, personal undo, peer colours and checkpoints that open unchanged"
+    dimension: [collab, data-safety]
+    priority: P1
+    status: partial
+    gap: "WebKit and a two-tab Kition One session are not yet verified; the browser test simulates peers through the development host."
+    paths: [bindings/wasm/src/live.rs, bindings/wasm/tests/live_cad.rs, crates/kdm/kdm-model/src/inline_text.rs, web/src/liveLeases.ts, web/src/Collaboration.tsx, web/tests/live-cad.mjs, kit.json]
+    cases: [cad.collab.live/ordered-engines, cad.collab.live/peer-colours]
+    since: "2026-12-02"
   - id: cad.document.identity
     title: "A host asks the document id a .dxf carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .dxf embeds no replica, so it carries none and forks into the same bytes"
     dimension: [platform, data-safety]

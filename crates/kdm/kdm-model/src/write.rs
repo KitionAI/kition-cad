@@ -292,8 +292,17 @@ impl Writer<'_, '_> {
                     let body = crate::refs::split_body(&mut kind);
                     let stored = self.tx.get(&object, "kind")?;
                     if let Some(body) = body {
-                        let previous = self.tx.text(&object, "text")?;
-                        crate::cells::write_text(self.tx, &object, &previous, &body)?;
+                        // An older register keeps its label inline (`crate::inline_text`).
+                        let inline = crate::refs::body_path(&kind).and_then(|path| Some((path, stored.pointer(path)?.as_str()?)));
+                        if let Some((path, base)) = inline {
+                            crate::inline_text::write(self.tx, &object, base, &body)?;
+                            if let Some(slot) = kind.pointer_mut(path) {
+                                *slot = json!(base);
+                            }
+                        } else {
+                            let previous = self.tx.text(&object, "text")?;
+                            crate::cells::write_text(self.tx, &object, &previous, &body)?;
+                        }
                     }
                     if stored != kind {
                         self.tx.set(&object, "kind", kind)?;

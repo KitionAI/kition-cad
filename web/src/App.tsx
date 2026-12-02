@@ -72,7 +72,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const session = useKitSession(host, engine, describe, {
     agentLeaseScope: (command, params) => constraintLeaseScope(command, params),
   })
-  useCadLeases(session.doc, host)
+  const drawingLeases = useCadLeases(session.doc, host)
   // The person's constraint commands take the drawing's constraint lease while it is co-edited.
   const leases = useMemo(() => kitLeases(host), [host])
   const running = useRef<string | null>(null)
@@ -105,6 +105,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   }
   // The hatch dialog: Draw › Hatch… (then HATCH picks points), a double-click or Edit Hatch.
   const [hatch, setHatch] = useState<HatchEdit | null>(null)
+  useEffect(() => { setHatch(null) }, [doc])
   const startHatch = (entries: string[]) => {
     const now = editor.session.doc ? describe(editor.session.doc.info) : null
     if (now && (now.running != null || gripping(now))) tools.keyDown({ key: 'Escape', shiftKey: false, altKey: false, metaKey: false, ctrlKey: false })
@@ -276,8 +277,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           statusEnd={state ? <DraftingStatus info={state} onSettings={() => setSettings(true)} /> : null}
           panels={panel && state ? <LayersPanel info={state} focus={panelFocus} onClose={() => setPanel(false)} /> : null}
         >
-          <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={setZoom} onProperties={() => showPanel('properties')} onHatch={setHatch} />
-          {hatch ? <HatchDialog edit={hatch} onClose={() => setHatch(null)} start={startHatch} /> : null}
+          <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={setZoom} onProperties={() => showPanel('properties')} onHatch={edit => edit.mode === 'edit' ? drawingLeases.open(edit.handles, () => setHatch(edit)) : setHatch(edit)} />
+          {hatch ? <HatchDialog edit={hatch} onClose={() => { setHatch(null); drawingLeases.close() }} start={startHatch} /> : null}
           {settings && state ? <DraftingSettings info={state} onClose={() => setSettings(false)} /> : null}
           {inserting ? <InsertDialog last={lastInsert} onClose={() => setInserting(false)} onChosen={setLastInsert} /> : null}
           {state ? (

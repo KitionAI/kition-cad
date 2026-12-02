@@ -11,6 +11,7 @@ land work, then this list. The comparison with the target application is in
 - `cad.agent.ids` (P0, partial): Typed entity handles, named identities preserved on rename and saved constraint ids; full resolver audit pending.
 - `cad.agent.premises` (P0, partial): Public SDK premise planning, refreshed boundary facts and typed name gaps; conservative declarations remain. Some declarations remain conservative; nested union name/type roles remain unsupported.
 - `cad.block.manage` (P1, partial): Blocks, attributes, insert, write block and purge. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
+- `cad.collab.live` (P1, partial): Ordered co-editing: entity, container and order leases taken from each command's footprint, typing merges, personal undo, peer colours and checkpoints that open unchanged. WebKit and a two-tab Kition One session are not yet verified; the browser test simulates peers through the development host.
 - `cad.constraint.parametric` (P1, partial): Geometric and dimensional constraints, parameters and constraint display. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `cad.dimension.create` (P1, partial): Linear, aligned, radius, diameter, angular, arc, ordinate, continue, baseline and quick dimensions. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
 - `cad.dimension.edit` (P1, partial): Dimension text, spacing, overrides and association. The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen.
@@ -57,4 +58,4 @@ land work, then this list. The comparison with the target application is in
 
 ## Catalogue
 
-The catalogue has 62 features: 21 `has`, 41 not yet.
+The catalogue has 65 features: 22 `has`, 43 not yet.

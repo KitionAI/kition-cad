@@ -1396,6 +1396,10 @@ pub fn read(bytes: &[u8]) -> Result<Drawing> {
         return Err(IoError::Format("no sections found".into()));
     }
     let mut d = Drawing::new_imperial();
+    // Missing chamfer distances read as zero at the command. Keep their absence
+    // in a saved DXF (the metric template omits both).
+    d.header.vars.remove("CHAMFERA");
+    d.header.vars.remove("CHAMFERB");
     d.layouts.clear();
     let file_handles = tags.iter().filter(|t| t.code == 5 || t.code == 105).filter_map(|t| Handle::parse_hex(&t.str())).collect();
     let mut rx = Rx { pstyles: plot_style_names(&secs), file_handles, ..Rx::default() };
