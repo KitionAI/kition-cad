@@ -512,6 +512,11 @@ impl Session {
         self.active_kdm(false)?.state_hash().map_err(kdm_error)
     }
 
+    /// Include the edits already made at the current prompt in an isolated command preview.
+    pub fn preview_state(&mut self) -> Result<serde_json::Value> {
+        self.active_kdm(true)?.replica().state_json().map_err(kdm_error)
+    }
+
     /// The active drawing's changes since `since` (`Version::empty()` for all of them).
     pub fn export_changes(&mut self, since: &Version) -> Result<Vec<u8>> {
         self.active_kdm(false)?.export_changes(since).map_err(kdm_error)
@@ -526,11 +531,11 @@ impl Session {
         let before = kdm.version();
         let result = kdm.import_changes(bytes);
         let changed = kdm.version() != before;
-        let follow = result.is_ok() || (changed && kdm.view_loaded());
+        let follow = !matches!(&result, Ok(Damage::None)) && (result.is_ok() || (changed && kdm.view_loaded()));
         let st = self.state_mut()?;
         if follow {
             st.follow_kdm();
-        } else if changed {
+        } else if changed && result.is_err() {
             st.detach_kdm();
         }
         st.trim_kdm();

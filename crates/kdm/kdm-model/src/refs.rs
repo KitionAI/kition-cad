@@ -60,7 +60,24 @@ fn each_kind_handle(v: &mut Value, f: &mut dyn FnMut(&mut Value)) {
     }
 }
 
-/// An entity's `kind` register.
+/// The editable DXF body. The geometry register can also arrive from an older
+/// checkpoint or a direct object-model write carrying the string at this path.
+pub(crate) fn body_path(kind: &Value) -> Option<&'static str> {
+    match kind["type"].as_str()? {
+        "text" => Some("/value"),
+        "mText" | "mtext" => Some("/contents"),
+        "dimension" => Some("/text"),
+        "attDef" | "attdef" => Some("/text/value"),
+        _ => None,
+    }
+}
+
+pub(crate) fn split_body(kind: &mut Value) -> Option<String> {
+    let path = body_path(kind)?;
+    kind.pointer_mut(path)?.take().as_str().map(str::to_owned)
+}
+
+/// An entity's geometry register.
 pub(crate) fn kind_out(kind: &EntityKind, ids: &Ids) -> KdmResult<Value> {
     if !crate::finite::is_finite(kind) {
         return Err(kdm_err("the drawing holds an object with infinite or undefined coordinates; it cannot be shared"));

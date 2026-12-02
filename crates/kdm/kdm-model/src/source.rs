@@ -54,7 +54,7 @@ impl Source for Tx<'_> {
     fn type_of(&self, id: &ObjectId) -> Option<String> {
         Tx::object_type(self, id).ok()
     }
-    fn text(&self, _id: &ObjectId, _field: &str) -> Option<String> {
-        None
+    fn text(&self, id: &ObjectId, field: &str) -> Option<String> {
+        Tx::text(self, id, field).ok()
     }
 }

@@ -106,7 +106,14 @@ impl<S: Source> Reader<'_, S> {
 
     fn entity(&self, object: &ObjectId, handle: Handle) -> KdmResult<Entity> {
         let common: Common = from(self.src.get(object, "common")?)?;
-        let mut kind: EntityKind = kind_in(self.src.get(object, "kind")?, &self.ids)?;
+        let mut geometry = self.src.get(object, "kind")?;
+        if let Some(path) = crate::refs::body_path(&geometry)
+            && let Some(slot) = geometry.pointer_mut(path)
+            && slot.is_null()
+        {
+            *slot = Value::String(self.src.text(object, "text").unwrap_or_default());
+        }
+        let mut kind: EntityKind = kind_in(geometry, &self.ids)?;
         cells::fill(self.src, self.cells.get(object), &mut kind);
         Ok(Entity { handle, common, kind })
     }

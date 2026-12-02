@@ -138,11 +138,9 @@
     "schemaVersion": 1
   },
   "collaboration": {
-    "merge": [
-      "structured",
-      "overlay"
-    ],
     "leases": [
+      "object",
+      "page",
       "constraints"
     ],
     "serverValidation": false

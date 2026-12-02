@@ -61,6 +61,7 @@ enum Edit {
 }
 
 /// A grip edit in progress.
+#[derive(Clone)]
 pub(super) struct GripEdit {
     /// The hot grips; the first is the base grip.
     grips: Vec<HotGrip>,

@@ -5779,6 +5779,10 @@
  "text.edit": {
   "description": "Replaces the contents of a text, mtext, attribute definition, or a dimension's override text.",
   "params": {
+   "baseText": {
+    "type": "string",
+    "description": "The text visible before this input in a live editor."
+   },
    "handle": {
     "type": "string"
    }

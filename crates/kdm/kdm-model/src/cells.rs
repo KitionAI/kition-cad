@@ -76,7 +76,7 @@ fn live(tx: &Tx<'_>, key: &str) -> KdmResult<Option<ObjectId>> {
 
 /// Makes the text field of `object` read `now`, given that it reads `was`: only the changed middle
 /// is deleted and inserted, so concurrent typing elsewhere in the text stays.
-fn write_text(tx: &mut Tx<'_>, object: &ObjectId, was: &str, now: &str) -> KdmResult<bool> {
+pub(crate) fn write_text(tx: &mut Tx<'_>, object: &ObjectId, was: &str, now: &str) -> KdmResult<bool> {
     if was == now {
         return Ok(false);
     }

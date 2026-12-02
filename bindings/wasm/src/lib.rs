@@ -45,6 +45,7 @@ mod in_place;
 mod in_place_tests;
 mod interaction;
 pub mod links;
+mod live;
 mod params;
 mod place;
 mod properties;
@@ -181,6 +182,8 @@ struct Built {
 /// One open Kition CAD drawing.
 pub struct CadDocument {
     session: Session,
+    // The isolated command machine at the same prompt, for lease planning.
+    plan_running: Option<kition_cad_engine::Running>,
     built: RefCell<Option<Built>>,
     /// Where the pointer is, in drawing units, and what it snapped to.
     cursor: Option<Vec2>,
@@ -467,6 +470,7 @@ impl CadDocument {
         session.step_gate = Some(gate);
         Self {
             session,
+            plan_running: None,
             built: RefCell::new(None),
             cursor: None,
             snapped: None,
@@ -1465,6 +1469,21 @@ pub mod web {
 
     #[wasm_bindgen(js_class = "CadDocument", wasm_bindgen = kition_kit::wasm_bindgen)]
     impl WebDocument {
+        #[wasm_bindgen(js_name = collaborationScene)]
+        pub fn collaboration_scene(&mut self) -> Result<String, JsError> {
+            self.0.collaboration_scene().map(|v| v.to_string()).map_err(error)
+        }
+
+        #[wasm_bindgen(js_name = collaborationPlan)]
+        pub fn collaboration_plan(&mut self, command: &str, params: &str, agent: &str) -> Result<String, JsError> {
+            self.0.collaboration_plan(command, serde_json::from_str(params)?, &serde_json::from_str(agent)?).map(|v| v.to_string()).map_err(error)
+        }
+
+        #[wasm_bindgen(js_name = collaborationPick)]
+        pub fn collaboration_pick(&self, x: f64, y: f64, zoom: f64) -> String {
+            self.0.collaboration_pick(x, y, zoom).to_string()
+        }
+
         pub fn version(&mut self) -> Result<Vec<u8>, JsError> {
             self.0.version().map_err(error)
         }

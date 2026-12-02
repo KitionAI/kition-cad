@@ -20,7 +20,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?live=1&presence=1&checkpoints=1&locale=en-US')
   await page.waitForFunction(() => document.querySelector('#status')?.textContent.includes(' open in '), null, { timeout: 60000 })
   const capabilities = await page.evaluate(() => window.devHost.connection().capabilities)
-  for (const cap of ['live-editing', 'presence', 'history-authors', 'lease']) assert(capabilities.includes(cap), 'editor announces ' + cap)
+  for (const cap of ['live-editing', 'presence', 'lease']) assert(capabilities.includes(cap), 'editor announces ' + cap)
 
   const ids = await page.evaluate(async () => {
     const host = window.devHost
@@ -30,6 +30,8 @@ try {
     const run = (command, params) => JSON.parse(doc.execute(command, JSON.stringify(params))).handle
     const label = run('text.add', { text: 'Room', at: [45,45], height: 5 })
     const circle = run('circle.add', { center: [80,80], radius: 10 })
+    const member = run('circle.add', {center:[30,30],radius:2})
+    run('arrange.group', {name:'Wiring',handles:[member,circle]})
     const bytes = doc.save('Plan.dxf').slice().buffer
     doc.free()
     await host.open('Plan.dxf', bytes)
@@ -52,7 +54,7 @@ try {
       await connection.live.accept(seq, changes)
     }
     const {objects} = JSON.parse(peer.collaborationScene())
-    return {label, circle, textId: objects.find(o => o.handle === label).id, circleId: objects.find(o => o.handle === circle).id}
+    return {label, circle, group:objects.find(o => o.kind === 'Group' && o.members.includes(objects.find(o => o.handle === member).id)).id, textId: objects.find(o => o.handle === label).id, circleId: objects.find(o => o.handle === circle).id}
   })
   const peer = { principal: 'mira', name: 'Mira', color: '#bd4776' }
   const scope = JSON.stringify({ type: 'object', page: 'model', id: ids.circleId })
@@ -64,13 +66,16 @@ try {
   }
   const outputs = () => page.evaluate(async () => {
     const ai = window.devHost.connection().ai
-    const out = async format => (await ai.run([{command:'file.export', params:{format}}], false)).completed[0].result.dataBase64
+    const out = async format => (await ai.run([{command:'file.export', params:{format}}], false)).completed[0].result.data
     return [await out('svg'), await out('pdf'), (await ai.preview(128)).png]
   })
-  const clean = await outputs()
-  assert(clean.every(Boolean))
   for (const scheme of ['light', 'dark']) {
     await page.evaluate(s => window.devHost.setScheme(s), scheme)
+    await marks([],null)
+    await kit.locator('[data-mark]').first().waitFor({state:'hidden'})
+    await kit.locator('body').evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const clean = await outputs()
+    assert(clean.every(Boolean))
     for (const kind of ['selection','caret','lease']) {
       await marks(kind === 'selection' ? [ids.circleId] : [], kind === 'lease' && scope, kind === 'caret')
       const mark = kit.locator('[data-mark="' + kind + '"]').first()
@@ -101,10 +106,12 @@ try {
   const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
   const before = await version()
   for (const [command, params, held] of [
-    ['object.move', {handles:[ids.label,ids.circle], to:[5,0]}, scope],
+    ['object.move', {handles:[ids.label,ids.circle], delta:[5,0]}, scope],
     ['object.delete', {handles:[ids.circle]}, scope],
+    ['arrange.ungroup', {name:'Wiring'}, scope],
+    ['object.move', {handles:[ids.circle],delta:[1,0]}, JSON.stringify({type:'page',page:ids.group})],
     ['arrange.bringToFront', {handles:[ids.label]}, scope],
-    ['object.move', {handles:[ids.circle], to:[5,0]}, JSON.stringify({type:'page', page:'model'})],
+    ['object.move', {handles:[ids.circle], delta:[5,0]}, JSON.stringify({type:'page', page:'model'})],
   ]) {
     await marks([], held)
     const refusal = await page.evaluate(async step => {
@@ -116,6 +123,16 @@ try {
   }
   await page.waitForFunction(() => document.querySelector('#status')?.textContent.includes('Mira'))
   assert.equal(await page.locator('#status span').evaluate(el => el.style.color), 'rgb(189, 71, 118)')
+  await marks([ids.circleId], null)
+  const ring = await kit.locator('[data-mark="selection"]').boundingBox()
+  await page.mouse.click(ring.x + ring.width - 1,ring.y + ring.height/2)
+  await page.waitForFunction(id => window.devHost.presences.at(-1)?.selection.includes(id), ids.circleId)
+  await page.mouse.click(ring.x + ring.width / 2,ring.y + ring.height/2)
+  const gripActive = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details.prompt.startsWith('STRETCH '))
+  await page.waitForFunction(async () => (await window.devHost.connection().ai.inspect()).details.prompt.startsWith('STRETCH '))
+  await page.evaluate(id => window.remote('text.edit', {handle:id,text:'Room!'}), ids.label)
+  assert(await gripActive(), 'remote typing preserves the active grip')
+  await page.keyboard.press('Escape')
   await marks([ids.textId], null)
   const rect = await kit.locator('[data-mark="selection"]').boundingBox()
   await page.mouse.dblclick(rect.x + rect.width * .16, rect.y + rect.height * .5)
@@ -129,9 +146,23 @@ try {
   const viewport = () => page.evaluate(() => window.devHost.presences.at(-1)?.viewport)
   const view = await viewport()
   assert(view?.zoom > 0)
-  await page.evaluate(id => window.remote('object.move', {handles:[id], to:[2,0]}), ids.circle)
-  assert.deepEqual(await field.evaluate(el => [el === document.activeElement, el.selectionStart, el.selectionEnd, el.value]), [true,2,2,'Room'])
+  await page.evaluate(id => window.remote('object.move', {handles:[id], delta:[2,0]}), ids.circle)
+  assert.deepEqual(await field.evaluate(el => [el === document.activeElement, el.selectionStart, el.selectionEnd, el.value]), [true,2,2,'Room!'])
   assert.deepEqual(await viewport(), view)
+  await page.evaluate(id => window.remote('text.edit', {handle:id,text:'Room!?'}), ids.label)
+  assert.equal(await field.inputValue(),'Room!', 'the composing field keeps its buffer')
+  await field.evaluate(el => {
+    const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set
+    value.call(el, 'Ro甲om!')
+    el.dispatchEvent(new Event('input',{bubbles:true}))
+    el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'甲'}))
+  })
+  await field.evaluate(el => new Promise((resolve,reject) => {
+    const until = performance.now()+5000
+    const poll = () => el.value === 'Ro甲om!?' ? resolve() : performance.now() > until ? reject(new Error('merged field reads '+el.value)) : requestAnimationFrame(poll)
+    poll()
+  }))
+  await page.evaluate(() => window.ack())
   await page.evaluate(id => window.remote('object.delete', {handles:[id]}), ids.label)
   await field.waitFor({state:'detached'})
   await page.waitForFunction(() => /delet|remov/i.test(document.querySelector('#status').textContent))
@@ -142,6 +173,24 @@ try {
   assert.deepEqual(await version(), saved)
   assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
   assert.equal(await kit.locator('body').evaluate(() => window.changedCount), 0)
+  const viewer = await browser.newPage()
+  await viewer.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?role=viewer&presence=1&replica=1')
+  await viewer.waitForFunction(() => window.devHost?.connection()?.capabilities.includes('history-authors'))
+  await viewer.evaluate(async peer => {
+    const connection = window.devHost.connection()
+    const mod = await import('/engine/kition_cad_kit.js')
+    await mod.default()
+    const {changes} = await connection.replica.exportChanges(new ArrayBuffer(0))
+    const drawing = mod.CadDocument.openWithReplica('Sample.dxf', new Uint8Array(),new Uint8Array(changes), new Uint8Array())
+    const object = JSON.parse(drawing.collaborationScene()).objects.find(o => o.bounds)
+    await connection.historyAuthors.show([{author:peer,objects:[object.id]}])
+    drawing.free()
+  },peer)
+  const history = viewer.frameLocator('#kit').locator('[data-mark="history"]').first()
+  await history.waitFor({state:'visible'})
+  assert.equal(await history.evaluate(el => getComputedStyle(el).outlineColor), 'rgb(189, 71, 118)')
+  await viewer.evaluate(() => window.devHost.connection().historyAuthors.clear())
+  await history.waitFor({state:'detached'})
   console.log('PASS', which, 'live-cad')
 } finally {
   await browser.close()

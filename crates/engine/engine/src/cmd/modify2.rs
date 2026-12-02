@@ -66,7 +66,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("text.edit", "Edit Text...", run_textedit)
             .menu(&["Modify", "Object", "Edit Text..."])
             .alias(&["ed", "ddedit"])
-            .params("{handle, text} (text, mtext, attribute definitions, dimension text override)")
+            .params("{handle, text, baseText?} (text, mtext, attribute definitions, dimension text override)")
             .interactive(|_| Ok(Box::new(TextEditM::default()))),
     ]
 }
@@ -2306,12 +2306,50 @@ pub(crate) fn set_text(s: &mut Session, h: Handle, text: &str) -> Result<()> {
     set_kind(s, h, k)
 }
 
+/// IME and queued input carry the string that was actually visible when typed.
+fn merge_typing(base: &str, current: &str, typed: &str) -> String {
+    let remote = kdm_model::kition_kit::session::diff_text(base, current);
+    let local = kdm_model::kition_kit::session::diff_text(base, typed);
+    let mut remote = remote.iter().peekable();
+    let mut local = local.iter().peekable();
+    let mut deleted = 0;
+    let mut out = String::new();
+    for (i, ch) in base.chars().map(Some).chain(std::iter::once(None)).enumerate() {
+        for changes in [&mut remote, &mut local] {
+            if let Some(op) = changes.next_if(|op| op.index == i) {
+                out.push_str(&op.insert);
+                deleted = deleted.max(i + op.delete);
+            }
+        }
+        if i >= deleted
+            && let Some(ch) = ch
+        {
+            out.push(ch);
+        }
+    }
+    out
+}
+
 fn run_textedit(s: &mut Session, p: &Value) -> Result<Value> {
     let h = targets(s, p)?.first().copied().ok_or_else(|| bad("text.edit", "`handle` is required"))?;
     let text = str_param(p, "text").ok_or_else(|| bad("text.edit", "`text` is required"))?;
     if text.len() > 1_000_000 {
         return Err(bad("text.edit", "text is too long"));
     }
+    let current = text_of(&curves::entity(s, h)?.kind);
+    let base = str_param(p, "baseText");
+    let merged;
+    let text = if let (Some(base), Some(current)) = (base, current.as_deref())
+        && base != current
+    {
+        if base.len() > 1_000_000 {
+            return Err(bad("text.edit", "base text is too long"));
+        }
+        merged = merge_typing(base, current, text);
+        &merged
+    } else {
+        text
+    };
     set_text(s, h, text)?;
     Ok(json!({ "handle": h.hex() }))
 }

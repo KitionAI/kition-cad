@@ -269,7 +269,15 @@ impl CadSession {
     /// import whose repair or view load fails has still imported its changes:
     /// [`CadSession::view_loaded`] tells whether the view followed.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
-        self.inner.import_changes(bytes)
+        use kition_kit::kdm::live_port::LiveRequest;
+        // A CAD command batch uses the drawing model's validation. The object API's
+        // read-only handle check applies only to external object-model operations.
+        match LiveRequest::from_import(bytes) {
+            Some(LiveRequest::Start(seq)) => self.inner.start_live(seq).map(|()| Damage::None),
+            Some(LiveRequest::Accept(seq, changes)) => self.inner.accept_live(seq, &changes).map(|()| Damage::None),
+            Some(LiveRequest::Receive(seq, changes, _)) => self.inner.receive_live(seq, &changes),
+            _ => self.inner.import_changes(bytes),
+        }
     }
 
     /// Whether the replica as it is now reads into a view.

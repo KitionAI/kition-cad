@@ -1,3 +1,4 @@
+import { CadCollaboration, useScene, type FieldSelection } from './Collaboration'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, useKitEditor, useKitTools, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
 import { describe, gripping as isGripping, type CadInfo } from './cad'
@@ -79,6 +80,16 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
   const { doc } = editor.session
   // The object whose text is typed in place (a double-click, Edit Text).
   const [editing, setEditing] = useState<InPlace | null>(null)
+  const collaboration = editor.host.init.capabilities.some(c => ['lease','presence','history-authors','live-editing'].includes(c))
+  const scene = useScene(doc, info, collaboration)
+  const [field,setField] = useState<FieldSelection | null>(null)
+  const [viewport,setViewport] = useState<RasterView | null>(null)
+  useEffect(() => {
+    if (editing?.source === 'object' && scene && !scene.objects.some(o => o.handle === editing.handle)) {
+      setEditing(null)
+      editor.host.notify({ level:'info', title:'The object you were editing was deleted.' })
+    }
+  }, [scene,editing,editor.host])
   const openEdit = (request: EditRequest) => {
     if (request.kind === 'hatch') onHatch({ mode: 'edit', handles: [request.handle], pattern: request.pattern, scale: request.scale, angle: request.angle })
     else setEditing({ source: 'object', kind: request.kind, handle: request.handle, text: request.text, box: request.box })
@@ -164,6 +175,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
   }
 
   const synchronize = (view: KitCanvasView) => {
+    if (collaboration && JSON.stringify(view) !== JSON.stringify(viewport)) setViewport({...view})
     onZoom(view.zoom)
     const value = { x: view.x, y: view.y, width: view.width, height: view.height, zoom: view.zoom }
     const key = JSON.stringify(value)
@@ -328,8 +340,9 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       }}
     >
       <KitDocumentCanvas canvas={canvas} viewMemory={viewMemory} framed={false} onView={synchronize} decorateUnder={grid} decorate={ucs} />
+      {scene && <CadCollaboration scene={scene} viewport={viewport} canvas={canvas} region={region} field={editing ? field : null} />}
       <DynamicTooltip dynamic={dynamic} />
-      {inPlace && info ? <InPlaceText edit={inPlace} info={info} canvas={canvas} region={region} onDone={() => setEditing(null)} /> : null}
+      {inPlace && info ? <InPlaceText key={inPlace.source === 'object' ? inPlace.handle : inPlace.key} liveText={inPlace.source === 'object' && editor.host.init.capabilities.includes('live-editing') ? scene?.objects.find(o => o.handle === inPlace.handle)?.edit?.text : undefined} onSelection={setField} edit={inPlace} info={info} canvas={canvas} region={region} onDone={() => setEditing(null)} /> : null}
       <ContextMenu at={menu?.kind === 'drawing' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Drawing')} testId="cad-context-menu">
         {/* Selected objects can be cut and copied: Cut, Copy and Delete come first (KitCommon CM-S4).
             Paste does not act on a selection; the menu without one has it, with its prompt. */}

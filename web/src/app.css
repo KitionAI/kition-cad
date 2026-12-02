@@ -553,3 +553,9 @@ textarea.cad-in-place {
   align-items: center;
   gap: 2px;
 }
+
+.cad-canvas { position: relative; }
+
+@media print {
+  .cad-canvas .kui-collaboration-overlay { display: none !important; }
+}

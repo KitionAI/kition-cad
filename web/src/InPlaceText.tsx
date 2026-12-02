@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useKitEditor, useKitTools, type KitCanvasHandle } from '@kition/sdk/editor'
+import type { FieldSelection } from './Collaboration'
 import type { CadInfo, EditRequest, TextBox } from './cad'
 
 /**
@@ -40,7 +41,7 @@ function place(box: TextBox, info: CadInfo, canvas: KitCanvasHandle | null, surf
  * (the box moves to the next one) and Enter on an empty box ends TEXT; at MTEXT's, the lines go as one
  * paragraph text (`\P` between them), then Enter. Escape there cancels the command.
  */
-export function InPlaceText({ edit, info, canvas, region, onDone }: { edit: InPlace; info: CadInfo; canvas: RefObject<KitCanvasHandle | null>; region: RefObject<HTMLDivElement | null>; onDone: () => void }) {
+export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSelection }: { liveText?: string; onSelection: (value: FieldSelection) => void; edit: InPlace; info: CadInfo; canvas: RefObject<KitCanvasHandle | null>; region: RefObject<HTMLDivElement | null>; onDone: () => void }) {
   const editor = useKitEditor()
   const tools = useKitTools()
   const initial = edit.source === 'object' ? edit.text : ''
@@ -48,6 +49,39 @@ export function InPlaceText({ edit, info, canvas, region, onDone }: { edit: InPl
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
   const settled = useRef(false)
   const [, redraw] = useState(0)
+  const sent = useRef(initial)
+  const composing = useRef(false)
+  const pending = useRef(0)
+  const select = () => {
+    const el = field.current
+    if (!el || edit.source !== 'object') return
+    const start = [...el.value.slice(0,el.selectionStart ?? 0)].length
+    const end = [...el.value.slice(0,el.selectionEnd ?? 0)].length
+    const backwards = el.selectionDirection === 'backward'
+    onSelection({handle:edit.handle, anchor:backwards ? end : start, focus:backwards ? start : end})
+  }
+  const publish = (value: string) => {
+    if (edit.source !== 'object' || liveText === undefined || composing.current || value === sent.current) return
+    const baseText = sent.current
+    sent.current = value
+    pending.current++
+    void editor.run('text.edit', { handle:edit.handle, baseText, text:value }).finally(() => { pending.current-- })
+  }
+  useLayoutEffect(() => {
+    const el = field.current
+    if (!el || liveText === undefined || composing.current || pending.current || settled.current || sent.current === liveText) return
+    const before = sent.current
+    let prefix = 0, suffix = 0
+    while (prefix < Math.min(before.length,liveText.length) && before[prefix] === liveText[prefix]) prefix++
+    while (suffix < Math.min(before.length,liveText.length)-prefix && before[before.length-1-suffix] === liveText[liveText.length-1-suffix]) suffix++
+    const move = (pos: number) => pos < prefix ? pos : pos >= before.length-suffix ? pos+liveText.length-before.length : prefix
+    const a = move(el.selectionStart ?? 0), b = move(el.selectionEnd ?? 0), direction = el.selectionDirection
+    sent.current = liveText
+    el.value = liveText
+    el.setSelectionRange(a,b,direction ?? undefined)
+    setText(liveText)
+    select()
+  }, [liveText])
   const paragraphs = edit.box.paragraphs
   const key = edit.source === 'object' ? `${edit.handle}` : edit.key
   useEffect(() => { setText(initial); settled.current = false }, [key, initial])
@@ -86,6 +120,7 @@ export function InPlaceText({ edit, info, canvas, region, onDone }: { edit: InPl
     settled.current = true
     if (edit.source === 'object') {
       onDone()
+      if (liveText !== undefined) { publish(text); return }
       let value = text
       if (!value.trim()) {
         if (edit.kind !== 'dimension') return
@@ -141,6 +176,16 @@ export function InPlaceText({ edit, info, canvas, region, onDone }: { edit: InPl
     spellCheck: false,
     'aria-label': editor.phrase(edit.source === 'prompt' ? 'Enter text' : 'Edit Text'),
     onKeyDown: keys,
+    onSelect: select,
+    onCompositionStart: () => { composing.current = true },
+    onCompositionEnd: (ev: React.CompositionEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      composing.current = false
+      publish(ev.currentTarget.value)
+    },
+    onChange: (ev: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setText(ev.currentTarget.value)
+      publish(ev.currentTarget.value)
+    },
     onBlur: () => {
       // Leaving the box writes it (a prompt's only when something is typed).
       if (edit.source === 'prompt' && !text.trim()) return
@@ -151,8 +196,8 @@ export function InPlaceText({ edit, info, canvas, region, onDone }: { edit: InPl
   }
   // Native: the box is part of the drawing, at the text's own place, size and rotation.
   return paragraphs
-    ? <textarea {...props} rows={Math.max(2, text.split('\n').length)} onChange={(event) => setText(event.target.value)} />
-    : <input {...props} type="text" size={Math.max(4, text.length + 1)} onChange={(event) => setText(event.target.value)} />
+    ? <textarea {...props} rows={Math.max(2, text.split('\n').length)} />
+    : <input {...props} type="text" size={Math.max(4, text.length + 1)} />
 }
 
 /** The in-place edit a double-click asked for, from `/drafting/edit`: new ones only (by serial). */

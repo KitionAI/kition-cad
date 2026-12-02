@@ -35,6 +35,7 @@
     "test:common": "node tests/common.mjs chromium && node tests/common.mjs webkit",
     "test:lease": "node tests/lease.mjs",
     "test:read-only": "node tests/read-only.mjs",
+    "test:live-cad": "node tests/live-cad.mjs chromium && node tests/live-cad.mjs webkit",
     "test:replica": "node tests/replica.mjs chromium && node tests/replica.mjs webkit",
     "test:drafts": "node tests/drafts.mjs chromium && node tests/drafts.mjs webkit",
     "test:contract": "node ../../kition-sdk/tools/check-manifest.mjs ../kit.json --module public/engine"

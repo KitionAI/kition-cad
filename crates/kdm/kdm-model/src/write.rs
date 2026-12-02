@@ -217,13 +217,18 @@ impl Writer<'_, '_> {
             created.push(object);
         }
         for (e, object) in new.iter().zip(created) {
+            let mut kind = kind_out(&e.kind, self.ids)?;
+            let body = crate::refs::split_body(&mut kind);
             let f = fields(vec![
                 ("handle", json!(e.handle.hex())),
                 ("description", json!(entity_description(e))),
                 ("common", common_out(e)?),
-                ("kind", kind_out(&e.kind, self.ids)?),
+                ("kind", kind),
             ]);
             self.tx.create_with_id("Entity", &object, f)?;
+            if let Some(body) = body {
+                crate::cells::write_text(self.tx, &object, "", &body)?;
+            }
             write_cells(self.tx, &object, e.handle, None, Some(&e.kind))?;
             self.fresh.insert(object);
             self.wrote = true;
@@ -283,8 +288,14 @@ impl Writer<'_, '_> {
                 if old.is_none_or(|o| o.kind != e.kind) {
                     // A table whose cell texts alone changed keeps its grid register as it is, so
                     // a concurrent change of the grid is not overwritten.
-                    let kind = kind_out(&e.kind, self.ids)?;
-                    if old.is_none_or(|o| kind_out(&o.kind, self.ids).ok().as_ref() != Some(&kind)) {
+                    let mut kind = kind_out(&e.kind, self.ids)?;
+                    let body = crate::refs::split_body(&mut kind);
+                    let stored = self.tx.get(&object, "kind")?;
+                    if let Some(body) = body {
+                        let previous = self.tx.text(&object, "text")?;
+                        crate::cells::write_text(self.tx, &object, &previous, &body)?;
+                    }
+                    if stored != kind {
                         self.tx.set(&object, "kind", kind)?;
                     }
                     write_cells(self.tx, &object, e.handle, old.map(|o| &o.kind), Some(&e.kind))?;

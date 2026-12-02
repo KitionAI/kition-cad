@@ -33,6 +33,7 @@ import { HatchDialog, type HatchEdit } from './HatchDialog'
 import { InsertDialog, type InsertChoice } from './InsertDialog'
 import { DraftingSettings } from './DraftingSettings'
 import { CommandLine } from './CommandLine'
+import { useCadLeases } from './liveLeases'
 import { CadCanvas } from './CadCanvas'
 import { ConstraintLease, constraintLeaseScope, withConstraintLease } from './constraintLease'
 import { CadCursor } from './cursor'
@@ -71,6 +72,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const session = useKitSession(host, engine, describe, {
     agentLeaseScope: (command, params) => constraintLeaseScope(command, params),
   })
+  useCadLeases(session.doc, host)
   // The person's constraint commands take the drawing's constraint lease while it is co-edited.
   const leases = useMemo(() => kitLeases(host), [host])
   const running = useRef<string | null>(null)
