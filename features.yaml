@@ -1,6 +1,6 @@
 format: 1
 kit: cad
-updated: "2026-12-01"
+updated: "2026-12-02"
 gate_budget_s: 600
 protected: []
 features:
@@ -493,6 +493,15 @@ features:
     paths: [bindings/wasm/src/grip_edit.rs, bindings/wasm/src/grip_edit_tests.rs, bindings/wasm/src/handling_tests.rs, bindings/wasm/src/interaction.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/command_line.rs, bindings/wasm/src/acts.rs, bindings/wasm/agent-commands.json, crates/engine/engine/src/grips.rs, crates/engine/engine/src/grips_tests.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/lib.rs, web/src/CadCanvas.tsx, web/src/cursor.ts, web/src/cad.ts, web/src/commands.ts, web/src/CommandLine.tsx, web/src/App.tsx, web/src/strings.ts, web/tests/grips.mjs, web/tests/handling.mjs]
     cases: [cad.editor.grips/grips-by-hand, cad.editor.grips/hot-grip-modes, cad.editor.grips/grip-options, regressions/issue-drag-from-a-grip, cad.editor.grips/one-undo-per-placement, cad.editor.grips/radius-and-convert-to-line, cad.editor.grips/handling-by-hand]
     since: "2026-11-26"
+  - id: cad.editor.viewer
+    title: "Inspect and navigate a read-only drawing"
+    dimension: [function, data-safety]
+    priority: P1
+    status: partial
+    gap: "Layer visibility is saved in the DXF, so the viewer cannot toggle it independently."
+    paths: [web/src/App.tsx, web/src/CadCanvas.tsx, web/src/CommandLine.tsx, web/src/StatusBar.tsx, web/src/LayersPanel.tsx, web/src/PropertiesPanel.tsx, web/src/ribbon/CommandTab.tsx, web/tests/hand/viewer.mjs]
+    cases: [regressions/issue-viewer-controls, regressions/issue-viewer-gestures, regressions/issue-viewer-commands]
+    since: "2026-12-02"
   - id: cad.editor.properties
     title: "Properties, layers, text in place and hatch in the editor: the Properties panel describes the selection by group (colour, layer, linetype, linetype scale, lineweight, transparency, then each kind's geometry, text or pattern) with values rounded to the drawing's units, *Varies* where several objects disagree, arithmetic, feet and inches and units typed, Enter, Tab or leaving a field writing it in one undo step and Escape giving it back, and the current properties new objects get when nothing is selected; colour, linetype and lineweight choices (Select Color…, library linetypes loaded on choosing); the layer list with colour, linetype and lineweight, renaming by double-click, deleting with a reason when a layer cannot go, and the ribbon's Layer Properties showing the panel instead of hiding it; double-click or Edit Text editing a text, a paragraph or a dimension's text in place, TEXT and MTEXT typing where the text goes; Hatch… asking pattern, scale and angle before picking points with the area under the cursor previewed, and a hatch's dialog by double-click or Edit Hatch; a polyline's vertices one by one (the current vertex with the buttons to the one before and after, its X and Y moving it alone), the positions of an ellipse, a point, a paragraph and a block reference, and a block reference's scale and rotation, all through object.setProperties"
     gap: "Properties and Layers are two parts of one panel, not two tabs (web/tests/precision.mjs locks a layer while objects are selected and reads the selection's layer field at the same time); numbers drop trailing zeros (precision.mjs reads a radius of 30 as 30); no transparency among the current properties (no CETRANSPARENCY); a multileader's text, attribute values and table cells are not edited in place; the paragraph box is plain text (no formatting toolbar or ruler, codes such as \\f stay as typed); a turned text's box is placed at its start, not along its baseline; a patterned hatch is picked (double-clicked) by its boundary only, as before; the area under the cursor is previewed only in drawings of at most 2000 objects; Edit Text on several texts starts TEXTEDIT's prompts."
