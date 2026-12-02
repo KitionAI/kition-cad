@@ -2957,7 +2957,9 @@
     "type": "string"
    },
    "scale": {
+    "default": 2,
     "description": "Raster scale: at 1 the space's extents, with a small margin, are 1200 × 800 pixels; at 2 (the default) 2400 × 1600; at most 4. Refused with pdf or svg. Formats: png.",
+    "maximum": 4,
     "type": "number"
    }
   }

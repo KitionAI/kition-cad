@@ -3,6 +3,12 @@
   "khp": "1.0",
   "level": "basic",
   "common": "1.0",
+  "commonOwn": [
+    {
+      "command": "block.write",
+      "reason": "Writes a reusable drawing from a named block or selected objects, with its origin at the chosen insertion base."
+    }
+  ],
   "id": "kit.cad",
   "name": "CAD",
   "version": "0.1.0",
@@ -40,18 +46,15 @@
   "exports": [
     {
       "extension": "pdf",
-      "mime": "application/pdf",
-      "command": "file.export"
+      "mime": "application/pdf"
     },
     {
       "extension": "svg",
-      "mime": "image/svg+xml",
-      "command": "file.export"
+      "mime": "image/svg+xml"
     },
     {
       "extension": "png",
-      "mime": "image/png",
-      "command": "file.export"
+      "mime": "image/png"
     }
   ],
   "capabilities": [
@@ -71,6 +74,7 @@
     "mode": "embedded",
     "display": "menus",
     "entry": "ui/index.html",
+    "keys": ["F2", "Enter", "Space", "Tab", "ArrowDown", "ArrowUp", "Escape"],
     "menus": [
       "File",
       "Edit",

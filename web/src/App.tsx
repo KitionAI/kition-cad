@@ -22,6 +22,7 @@ import {
   type RasterView,
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
+import manifest from '../../kit.json'
 import { CATALOGS } from './strings'
 import { HOST_FILE_COMMANDS, MENU_TABS, SHARED_FILE_COMMANDS, describe, gripping } from './cad'
 import { HomeTab } from './ribbon/HomeTab'
@@ -62,12 +63,12 @@ const HOST_TOOLS = { hand: HAND_TOOL, zoom: ZOOM_TOOL }
 
 export function App({ host, phrase }: { host: HostConnection; phrase: Phrases }) {
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
-  const manifest = useMemo(engineManifest, [])
+  const engine = useMemo(engineManifest, [])
   // An agent's constraint command takes the drawing's constraint lease too (`constraintLease.ts`).
   // A drawing changed outside Kition opens with its stored replica (Kit UI protocol UI-R1): the
   // engine records what the file changed as one `import` change onto the replica
   // (`open_with_replica`), so the entities keep their object ids (tests/replica.mjs).
-  const session = useKitSession(host, manifest, describe, {
+  const session = useKitSession(host, engine, describe, {
     agentLeaseScope: (command, params) => constraintLeaseScope(command, params),
   })
   // The person's constraint commands take the drawing's constraint lease while it is co-edited.
@@ -173,12 +174,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       defaultScope: shownSpace,
       fields: {
         layout: null,
-        scale: { default: 2, max: 4 },
-        paper: { kind: 'text', name: 'paper', label: phrase('Paper'), formats: ['pdf'], options: PAPERS },
-        plotStyleTable: { kind: 'text', name: 'plotStyleTable', label: phrase('Plot style table'), formats: ['pdf'], options: PLOT_STYLE_TABLES },
-        fit: { optional: true },
-        landscape: { optional: true },
-        lineweights: { optional: true },
+        paper: { kind: 'text', label: phrase('Paper'), options: PAPERS },
+        plotStyleTable: { kind: 'text', label: phrase('Plot style table'), options: PLOT_STYLE_TABLES },
       },
       baseName: (_value, scope) => {
         const name = (host.init.document.path.split('/').pop() ?? '').replace(/\.[^.]+$/, '') || 'Drawing'
@@ -255,6 +252,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           zoom={zoom}
           onFit={fitExtents}
           exportOptions={exportOptions}
+          ownKeys={manifest.ui.keys}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey || !editor.enabled('command.runLine')) return false
             if (!(event.target instanceof Element) || !event.target.matches('.kui-app, canvas, .kui-text-sink')) return false
