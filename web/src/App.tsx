@@ -163,7 +163,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     ...MENU_TABS.map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} /> })),
   ]
   // The export dialog (KitCommon CM-F8): its scope is a space of the drawing, Model or a layout
-  // (`file.export`'s `layout`), the space shown first; a layout's file is named after it. A PDF's
+  // (`file.export`'s `layout`), the space shown first. The suggested name includes the chosen layout. A PDF's
   // page setup is its options: paper and plot style table typed (suggested), fit, orientation and
   // lineweights left unset follow the space's page setup (a layout 1:1, model space fitted).
   const spaces = state?.layouts.join('\n') ?? 'Model'
@@ -178,7 +178,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         plotStyleTable: { kind: 'text', label: phrase('Plot style table'), options: PLOT_STYLE_TABLES },
       },
       baseName: (_value, scope) => {
-        const name = (host.init.document.path.split('/').pop() ?? '').replace(/\.[^.]+$/, '') || 'Drawing'
+        const documentName = host.init.document.name || host.init.document.path
+        const name = (documentName.split('/').pop() ?? '').replace(/\.[^.]+$/, '') || 'Drawing'
         return scope && scope !== 'Model' ? `${name} ${scope}` : name
       },
     }),

@@ -78,6 +78,24 @@ try {
   step('Export closes the dialog', await until(async () => (await dialog.count()) === 0, 200))
   const written = await page.evaluate((known) => [...window.devHost.files.keys()].filter((name) => !known.includes(name)), before)
   step('and writes one file beside the drawing', written.length === 1 && /\.(pdf|svg|png)$/.test(written[0]), JSON.stringify(written))
+
+  // The layout supplies a suggested stem. A typed stem survives a format change, and SVG
+  // rejects PDF plot parameters, so a successful write also checks which fields were submitted.
+  await kit.locator('.kui-app').first().press(`${mod}+Shift+KeyE`)
+  await kit.getByTestId('cad-export-dialog-scope-Layout1').click()
+  const fileName = kit.getByTestId('cad-export-dialog-file-name')
+  step('the layout suggests its own file name', (await fileName.inputValue()) === 'Sample Layout1')
+  await plotScale.fill('3')
+  await plotScale.press('Tab')
+  await fileName.fill('Floor plan.v2')
+  await kit.getByTestId('cad-export-dialog-format-svg').click()
+  step('SVG keeps the typed stem and hides the PDF plot scale', (await fileName.inputValue()) === 'Floor plan.v2' && (await plotScale.count()) === 0)
+  const requestsBefore = await page.evaluate(() => window.devHost.exportNames.length)
+  await kit.getByTestId('cad-export-dialog-export').click()
+  step('the layout exports as SVG', await until(async () => (await dialog.count()) === 0, 200))
+  const requests = await page.evaluate((start) => window.devHost.exportNames.slice(start), requestsBefore)
+  step('the host receives the typed stem with the SVG extension', requests.length === 1 && requests[0] === 'Floor plan.v2.svg', JSON.stringify(requests))
+
   // 5. Keys that tests/focus.mjs held besides Focus itself (the mode is gone): a letter typed on
   //    the editor starts a command-line entry.
   await kit.locator('.kui-app').first().focus()
