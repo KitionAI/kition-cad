@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@kition/tessera/icons/react'
-import { Button, ColorPicker, Dialog, IconButton, Select, TextInput, Textarea, parseHex, rgbToHex, useKitEditor, type RGB } from '@kition/sdk/editor'
+import { Button, ColorPicker, Dialog, IconButton, Select, TextInput, Textarea, parseHex, rgbToHex, useKitEditor, useReadOnly, type RGB } from '@kition/sdk/editor'
 import { NumberField } from '@kition/tessera/ui'
 import type { CadInfo } from './cad'
 import { optionKey, useDescribed, useRowWriter, type Described, type PropertyRow, type RowOption } from './properties'
@@ -239,12 +239,26 @@ function VertexRow({ row, count, onVertex }: { row: PropertyRow; count: number; 
   )
 }
 
+/** A row's value as text, for a read-only drawing (a colour with its swatch). */
+function PlainValue({ row }: { row: PropertyRow }) {
+  const { phrase } = useKitEditor()
+  const text = row.varies ? phrase(row.key === 'layer' ? 'Multiple layers' : '*Varies*') : row.kind === 'color' || row.kind === 'choice' ? phrase(row.display) : row.display
+  return (
+    <span className="cad-choice cad-property-value" data-testid={`cad-property-${dashed(row.key)}`}>
+      {row.kind === 'color' && !row.varies ? <span className="cad-swatch" style={{ background: row.rgb ?? 'transparent' }} /> : null}
+      {text}
+    </span>
+  )
+}
+
 function Row({ row, locked, vertices, onVertex }: { row: PropertyRow; locked: boolean; vertices: number; onVertex: (index: number) => void }) {
   const { phrase, enabled } = useKitEditor()
+  const readOnly = useReadOnly()
   const disabled = locked || !row.editable || !row.write || !enabled(row.write.command)
   const label = phrase(row.label)
   const field = (() => {
     if (row.key === 'currentVertex') return <VertexRow row={row} count={vertices} onVertex={onVertex} />
+    if (readOnly) return <PlainValue row={row} />
     switch (row.kind) {
       case 'number':
         return <NumberRow row={row} disabled={disabled} />
@@ -258,28 +272,30 @@ function Row({ row, locked, vertices, onVertex }: { row: PropertyRow; locked: bo
     }
   })()
   // The vertex buttons are not in a label (a click on its text would press the first of them).
-  if (row.key === 'currentVertex') return <div className="cad-property" data-testid={`cad-property-row-${dashed(row.key)}`}><span title={label}>{label}</span>{field}</div>
+  if (row.key === 'currentVertex' || readOnly) return <div className="cad-property" data-testid={`cad-property-row-${dashed(row.key)}`}><span title={label}>{label}</span>{field}</div>
   return <label className="cad-property" data-testid={`cad-property-row-${dashed(row.key)}`}><span title={label}>{label}</span>{field}</label>
 }
 
 /**
  * The Properties panel: every general property and each kind's own, rounded as the
  * drawing's units show them, "*Varies*" where several objects disagree; with nothing selected the
- * current properties new objects get, which may be changed here too.
+ * current properties new objects get, which may be changed here too. A read-only drawing shows
+ * the selection's values as text, and nothing with nothing selected (there is nothing to draw).
  */
 export function PropertiesPanel({ info, described, onVertex }: { info: CadInfo; described: Described | null; onVertex: (index: number) => void }) {
   const { t, phrase } = useKitEditor()
+  const readOnly = useReadOnly()
   const objects = info.selectedObjects
   const type = objects.length && objects.every((object) => object.type === objects[0].type) ? objects[0].type : 'Multiple types'
   // The description follows the selection; until it has, nothing stale shows.
   const fresh = described && (described.current ? objects.length === 0 : described.count === objects.length)
-  const rows = fresh ? described.rows : []
+  const rows = fresh && !(readOnly && described.current) ? described.rows : []
   const count = rows.find((row) => row.key === 'vertices')?.value
   const vertices = typeof count === 'number' ? count : 0
   return (
     <div className="cad-properties" data-testid="cad-selection-properties">
       <div className="cad-properties-title">
-        <span>{info.selection ? t('selected', { count: info.selection }) : phrase('Current properties')}</span>
+        <span>{info.selection ? t('selected', { count: info.selection }) : readOnly ? t('nothingSelected') : phrase('Current properties')}</span>
         {objects.length ? <span className="kui-muted" data-testid="cad-selection-type">{phrase(type)}</span> : null}
       </div>
       {GROUPS.map((group) => {

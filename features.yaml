@@ -507,8 +507,8 @@ features:
     dimension: [function, data-safety]
     priority: P1
     status: partial
-    gap: "Layer visibility is saved in the DXF, so the viewer cannot toggle it independently."
-    paths: [web/src/App.tsx, web/src/CadCanvas.tsx, web/src/CommandLine.tsx, web/src/StatusBar.tsx, web/src/LayersPanel.tsx, web/src/PropertiesPanel.tsx, web/src/ribbon/CommandTab.tsx, web/tests/hand/viewer.mjs]
+    gap: "Layer visibility is saved in the DXF, so the viewer cannot toggle it independently. The object a click selects is not highlighted on the canvas: the engine draws the selection as a tool overlay and a viewer runs no engine tool; the Properties panel and the status show it."
+    paths: [web/src/App.tsx, web/src/CadCanvas.tsx, web/src/CommandLine.tsx, web/src/commands.ts, web/src/StatusBar.tsx, web/src/LayersPanel.tsx, web/src/PropertiesPanel.tsx, web/src/ribbon/CommandTab.tsx, web/tests/hand/viewer.mjs]
     cases: [regressions/issue-viewer-controls, regressions/issue-viewer-gestures, regressions/issue-viewer-commands]
     since: "2026-12-02"
   - id: cad.editor.properties

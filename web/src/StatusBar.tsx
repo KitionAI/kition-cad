@@ -30,6 +30,9 @@ const ALL_SNAPS = OBJECT_SNAPS.reduce((bits, mode) => bits | mode.bit, 0)
 /** The increment angles the Polar button's menu offers (POLARANG), in degrees. */
 export const POLAR_ANGLES = [90, 45, 30, 22.5, 18, 15, 10, 5]
 
+/** The modes a read-only drawing shows: how it is displayed, not the drafting aids. */
+const VIEWING_MODES: readonly DraftingMode[] = ['grid', 'lwdisplay', 'transparency']
+
 /** Which status bar mode has a menu of its settings beside it. */
 const MENUS: Partial<Record<DraftingMode, 'osnap' | 'polar'>> = { osnap: 'osnap', polar: 'polar' }
 
@@ -39,9 +42,9 @@ const MENUS: Partial<Record<DraftingMode, 'osnap' | 'polar'>> = { osnap: 'osnap'
  * names it and its key (F3, F8…); Osnap and Polar have a small arrow beside them that opens their
  * settings: the running object snap modes (checked ones on; choosing one turns object snaps on),
  * and polar tracking's increment angle. They run between and inside commands alike. The gear at the
- * end opens Drafting Settings.
+ * end opens Drafting Settings. A read-only drawing shows Zoom Extents and the display modes only.
  */
-export function DraftingStatus({ info, onSettings }: { info: CadInfo; onSettings: () => void }) {
+export function DraftingStatus({ info, readOnly = false, onSettings }: { info: CadInfo; readOnly?: boolean; onSettings: () => void }) {
   const { run, enabled, phrase, t, byId } = useKitEditor()
   const tip = (command: string, fallback: string) => {
     const known = byId.get(command)
@@ -60,7 +63,7 @@ export function DraftingStatus({ info, onSettings }: { info: CadInfo; onSettings
       <Button variant="ghost" size="3xs" className="cad-mode" title={t('zoomExtents')} disabled={!enabled('view.zoomToFit')} onClick={() => void run('view.zoomToFit', {})} data-testid="cad-status-zoom-extents">
         {t('zoomExtents')}
       </Button>
-      {DRAFTING.map((mode) => (
+      {DRAFTING.filter((mode) => !readOnly || VIEWING_MODES.includes(mode.id)).map((mode) => (
         <span key={mode.id} className="cad-mode-pair">
           <Button
             variant="ghost"
@@ -104,7 +107,7 @@ export function DraftingStatus({ info, onSettings }: { info: CadInfo; onSettings
           ) : null}
         </span>
       ))}
-      <IconButton size="3xs" iconSize={13} icon={Settings} label={phrase('Drafting Settings')} onClick={onSettings} data-testid="cad-status-settings" />
+      {readOnly ? null : <IconButton size="3xs" iconSize={13} icon={Settings} label={phrase('Drafting Settings')} onClick={onSettings} data-testid="cad-status-settings" />}
     </span>
   )
 }
@@ -122,9 +125,10 @@ const BAD_LAYOUT_CHARS = /[<>\/\\":;?*|,=`]|[\u0000-\u001f\u007f]/
  * layout at least, as the engine says). A double-click on a layout's tab renames it too; a name
  * the engine would refuse (taken, Model, a character it does not take) keeps the field open with
  * the reason; Enter renames with layout.rename, Escape leaves it. The keyboard goes back to the
- * drawing after a rename, as after any control (keyboardHome.ts).
+ * drawing after a rename, as after any control (keyboardHome.ts). A read-only drawing's tabs only
+ * switch: no "+", menu or rename.
  */
-export function LayoutTabs({ info, onSwitched }: { info: CadInfo; onSwitched: () => void }) {
+export function LayoutTabs({ info, readOnly = false, onSwitched }: { info: CadInfo; readOnly?: boolean; onSwitched: () => void }) {
   const { run, enabled, phrase, t } = useKitEditor()
   const spaces = info.layouts.length ? info.layouts : ['Model']
   const [menu, setMenu] = useState<{ x: number; y: number; name: string } | null>(null)
@@ -132,7 +136,7 @@ export function LayoutTabs({ info, onSwitched }: { info: CadInfo; onSwitched: ()
   const changed = () => onSwitched()
   const open = spaces.find((name) => name.toLowerCase() === info.space.toLowerCase()) ?? null
   const shown = (name: string) => (name === 'Model' ? phrase('Model') : name)
-  const startRename = (name: string) => { if (name !== 'Model' && enabled('layout.rename')) setRenaming(name) }
+  const startRename = (name: string) => { if (!readOnly && name !== 'Model' && enabled('layout.rename')) setRenaming(name) }
   const problem = (from: string, text: string) => {
     const name = text.trim()
     if (!name || name === from) return null
@@ -153,7 +157,7 @@ export function LayoutTabs({ info, onSwitched }: { info: CadInfo; onSwitched: ()
         activeKey={open}
         onChange={(name) => void run('layout.set', { name }).then(onSwitched)}
         onReselect={() => undefined}
-        onContextMenu={(name, event) => {
+        onContextMenu={readOnly ? undefined : (name, event) => {
           const box = event.currentTarget.getBoundingClientRect()
           setMenu('clientX' in event ? { x: event.clientX, y: event.clientY, name } : { x: box.left, y: box.bottom, name })
         }}
@@ -170,7 +174,7 @@ export function LayoutTabs({ info, onSwitched }: { info: CadInfo; onSwitched: ()
           const name = to?.trim() ?? ''
           if (name && name !== from) void run('layout.rename', { from, to: name }).then(changed)
         }}
-        extra={<IconButton size="3xs" iconSize={13} icon={Plus} label={phrase('New Layout')} disabled={!enabled('layout.add')} onClick={() => void run('layout.add', {}).then(changed)} data-testid="cad-layout-new" />}
+        extra={readOnly ? undefined : <IconButton size="3xs" iconSize={13} icon={Plus} label={phrase('New Layout')} disabled={!enabled('layout.add')} onClick={() => void run('layout.add', {}).then(changed)} data-testid="cad-layout-new" />}
       />
       <ContextMenu at={menu} onClose={() => setMenu(null)} label={phrase('Layout')} testId="cad-layout-menu">
         <MenuItem label={phrase('New Layout')} disabled={!enabled('layout.add')} onSelect={() => void run('layout.add', {}).then(changed)} testId="cad-layout-menu-new" />

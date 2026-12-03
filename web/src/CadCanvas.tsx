@@ -1,6 +1,6 @@
 import { CadCollaboration, useScene, type FieldSelection } from './Collaboration'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, useKitEditor, useKitTools, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
+import { ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, useKitEditor, useKitTools, useReadOnly, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
 import { describe, gripping as isGripping, type CadInfo } from './cad'
 import { cursorState, gridDecoration, ucsDecoration, type CadCursor, type GripUnder } from './cursor'
 import { startsPrompt, useCatalog, useStartCommand } from './commands'
@@ -9,6 +9,9 @@ import { InPlaceText, useEditRequests, type InPlace } from './InPlaceText'
 import type { HatchEdit } from './HatchDialog'
 import { DESCRIBE, type Described } from './properties'
 import type { EditRequest } from './cad'
+
+/** A press that moves less than this (page pixels) before its release is a click, not a pan. */
+const CLICK_PX = 4
 
 /** A right press shorter than this is Enter; a longer one opens the command menu (as CAD does). */
 const QUICK_RIGHT_MS = 250
@@ -66,6 +69,7 @@ const dashed = (text: string) => text.replace(/\s+/g, '-')
 /** CAD keeps its model view and the raster viewport in agreement without changing other kits. */
 export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, onZoom, onProperties, onHatch }: { canvas: RefObject<KitCanvasHandle | null>; viewMemory: RefObject<RasterView | null>; info: CadInfo | null; cursor: CadCursor; history: string[]; input: RefObject<HTMLInputElement | null>; onZoom: (zoom: number) => void; onProperties: () => void; onHatch: (edit: HatchEdit) => void }) {
   const editor = useKitEditor()
+  const readOnly = useReadOnly()
   const tools = useKitTools()
   const catalog = useCatalog()
   const start = useStartCommand()
@@ -76,6 +80,8 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
   const rightPress = useRef<Press | null>(null)
   const menuPress = useRef<Press | null>(null)
   const middle = useRef<{ time: number; x: number; y: number } | null>(null)
+  // A read-only drawing's left press: the hand pans it, a click selects what is under it.
+  const leftPress = useRef<{ x: number; y: number } | null>(null)
   const dwell = useRef<number | null>(null)
   const { doc } = editor.session
   // The object whose text is typed in place (a double-click, Edit Text).
@@ -94,7 +100,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
     if (request.kind === 'hatch') onHatch({ mode: 'edit', handles: [request.handle], pattern: request.pattern, scale: request.scale, angle: request.angle })
     else setEditing({ source: 'object', kind: request.kind, handle: request.handle, text: request.text, box: request.box })
   }
-  useEditRequests(info, openEdit)
+  useEditRequests(info, (request) => { if (!readOnly) openEdit(request) })
   useEffect(() => setEditing(null), [doc])
   // TEXT's and MTEXT's text is typed where it goes.
   const textBox = info?.drafting.commandLine.prompt.textBox ?? null
@@ -133,6 +139,22 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
     return now != null && (now.running != null || isGripping(now))
   }
   const refresh = () => tools?.refresh()
+  /**
+   * A read-only drawing's click: the engine's tools do not run there (the hand pans), so the object
+   * under the pointer is selected with select.set at the drawing point clicked (Shift adds it);
+   * nothing there clears the selection.
+   */
+  const pick = (clientX: number, clientY: number, add: boolean) => {
+    const view = canvas.current?.view()
+    const units = fresh()?.units
+    const surface = region.current?.querySelector('[data-testid="kit-canvas-surface"]') ?? region.current?.querySelector('canvas')
+    if (!view || !units || !surface || !(units.perPixel > 0)) return
+    const bounds = surface.getBoundingClientRect()
+    const x = view.x + (clientX - bounds.left) / view.zoom
+    const y = view.y + (clientY - bounds.top) / view.zoom
+    const at = [(x - units.origin[0]) * units.perPixel, (units.origin[1] - y) * units.perPixel]
+    void editor.run('select.set', { at, ...(add ? { add: true } : {}) }).then(refresh)
+  }
   const typeLine = (text: string) => { void editor.run('command.runLine', { text }).then(refresh) }
   /** Enter, as the Enter key gives it: what was typed on the command line, or Enter. */
   const enter = () => {
@@ -233,6 +255,10 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
   const command = (id: string, label: string) => (
     <MenuItem key={id} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => run(id)} testId={`cad-context-${id}`} />
   )
+  // A read-only drawing's selection commands run as they are (it has no command line for prompts).
+  const reading = (id: string, label: string) => (
+    <MenuItem key={id} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => void editor.run(id, {}).then(refresh)} testId={`cad-context-${id}`} />
+  )
   // An object's own edit starts its prompts on the selection (its dialog-like title notwithstanding).
   const edit = (id: string, label: string) => {
     const entry = catalog.byId.get(id)
@@ -277,7 +303,13 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       onPointerDownCapture={(event) => {
         if (!(event.target instanceof HTMLCanvasElement)) return
         if (dwell.current != null) window.clearTimeout(dwell.current)
-        if (event.button === 2) {
+        if (readOnly && event.button === 0) leftPress.current = { x: event.clientX, y: event.clientY }
+        if (readOnly && event.button === 2) {
+          // No snap, grip or command menu: every right-click is the drawing menu.
+          const press = { time: event.timeStamp, x: event.clientX, y: event.clientY, shift: false, running: false, grip: null }
+          rightPress.current = press
+          menuPress.current = press
+        } else if (event.button === 2) {
           const running = prompting()
           // The grip under the pointer, when the last frame's is still where the press is.
           const under = cursor.grip
@@ -296,6 +328,11 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
         }
       }}
       onPointerUpCapture={(event) => {
+        const left = leftPress.current
+        if (event.button === 0 && left) {
+          leftPress.current = null
+          if (Math.hypot(event.clientX - left.x, event.clientY - left.y) < CLICK_PX) pick(event.clientX, event.clientY, event.shiftKey)
+        }
         // A click places the point: what was typed in the dynamic input boxes is used up (the
         // engine forgets its copy as it takes the click).
         if (event.button === 0 && event.target instanceof HTMLCanvasElement && dynamic.dynamic && dynamic.text && prompting()) {
@@ -344,6 +381,18 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       <DynamicTooltip dynamic={dynamic} />
       {inPlace && info ? <InPlaceText key={inPlace.source === 'object' ? inPlace.handle : inPlace.key} liveText={inPlace.source === 'object' && editor.host.init.capabilities.includes('live-editing') ? scene?.objects.find(o => o.handle === inPlace.handle)?.edit?.text : undefined} onSelection={setField} edit={inPlace} info={info} canvas={canvas} region={region} onDone={() => setEditing(null)} /> : null}
       <ContextMenu at={menu?.kind === 'drawing' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Drawing')} testId="cad-context-menu">
+        {/* A read-only drawing's menu only selects, copies, shows the properties and the view. */}
+        {readOnly ? (
+          <>
+            {selected.length ? clipboardItems({ cut: false, paste: false, delete: false }) : null}
+            {selected.length ? reading('select.similar', 'Select Similar') : null}
+            {reading('edit.selectAll', 'Select All')}
+            {selected.length ? reading('edit.deselectAll', 'Deselect All') : null}
+            {selected.length ? <MenuItem label={editor.phrase('Properties')} onSelect={onProperties} testId="cad-context-properties" /> : null}
+            <MenuSeparator />
+            <MenuItem label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
+          </>
+        ) : <>
         {/* Selected objects can be cut and copied: Cut, Copy and Delete come first (KitCommon CM-S4).
             Paste does not act on a selection; the menu without one has it, with its prompt. */}
         {selected.length ? clipboardItems({ paste: false }) : null}
@@ -373,6 +422,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
         <MenuSeparator />
         <MenuItem label={editor.phrase('Pan')} onSelect={() => tools?.select('hand')} testId="cad-context-pan" />
         <MenuItem label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
+        </>}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'recent' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Recent Commands')} testId="cad-recent-menu">
         {recent.slice(0, RECENT).map((name) => <MenuItem key={name} label={name} disabled={!editor.enabled('command.runLine')} onSelect={() => typeLine(name)} testId={`cad-recent-menu-${name}`} />)}

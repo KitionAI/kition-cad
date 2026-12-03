@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon as Check, EyeIcon as Eye, EyeOffIcon as EyeOff, LockIcon as Lock, LockOpenIcon as LockOpen, PlusIcon as Plus, SnowflakeIcon as Snowflake, SunIcon as Sun, TrashIcon as Trash, XIcon as Close } from '@kition/tessera/icons/react'
-import { IconButton, Select, useKitEditor } from '@kition/sdk/editor'
+import { IconButton, Select, useKitEditor, useReadOnly } from '@kition/sdk/editor'
 import { ListBox, Panel, PanelSection, type ListRow } from '@kition/tessera/ui'
 import type { CadInfo } from './cad'
 import { focusDrawing } from './keyboardHome'
@@ -74,17 +74,19 @@ function LayerDetailsLine({ layer, details, described }: { layer: CadInfo['layer
  * lineweight under it, and why a layer cannot be deleted. A double-click elsewhere on the row (or
  * Enter on it) makes it current, which the row marks (aria-current). The list selects nothing; the
  * arrows move between rows. After a rename, a press on a row, or the row with the keyboard gone,
- * the keyboard is the drawing's again (keyboardHome.ts).
+ * the keyboard is the drawing's again (keyboardHome.ts). A read-only drawing's list shows each
+ * layer's name and its colour, linetype and lineweight as text, and changes nothing.
  */
 function LayerList({ info, described }: { info: CadInfo; described: Described | null }) {
-  const { run, enabled, t } = useKitEditor()
+  const { run, enabled, t, phrase } = useKitEditor()
+  const readOnly = useReadOnly()
   const [renaming, setRenaming] = useState<string | null>(null)
   // Why a layer stays (Delete on a layer that cannot go), shown under it for a while.
   const [message, setMessage] = useState<{ name: string; text: string } | null>(null)
   useEffect(() => { if (!message) return; const timer = window.setTimeout(() => setMessage(null), 6000); return () => window.clearTimeout(timer) }, [message])
   const canSet = enabled('layer.set')
   const detailsOf = (name: string) => described?.layers.find((item) => item.name === name)
-  const makeCurrent = (name: string) => { if (!detailsOf(name)?.current && enabled('layer.setCurrent')) void run('layer.setCurrent', { name }) }
+  const makeCurrent = (name: string) => { if (!readOnly && !detailsOf(name)?.current && enabled('layer.setCurrent')) void run('layer.setCurrent', { name }) }
   const remove = (name: string) => {
     const blocked = detailsOf(name)?.deleteBlocked
     if (blocked) { setMessage({ name, text: t(`layerKept.${blocked}`, { name }) }); return }
@@ -94,6 +96,22 @@ function LayerList({ info, described }: { info: CadInfo; described: Described | 
     const details = detailsOf(layer.name)
     const current = details?.current ?? false
     const said = message?.name === layer.name ? message.text : null
+    if (readOnly) {
+      return {
+        key: layer.name,
+        text: layer.name,
+        current,
+        className: 'cad-layer',
+        testId: `cad-layer-${layer.name}`,
+        label: <span className="cad-layer-name" data-testid={`cad-layer-${layer.name}-name`}>{layer.name}</span>,
+        detail: details ? (
+          <div className="cad-layer-details" data-testid={`cad-layer-${layer.name}-details`}>
+            <span className="cad-swatch" style={{ background: details.rgb }} />
+            {[phrase(details.color), details.linetype, phrase(described?.lineweights.find((item) => optionKey(item.value) === optionKey(details.lineweight))?.label ?? String(details.lineweight))].join(' · ')}
+          </div>
+        ) : undefined,
+      }
+    }
     return {
       key: layer.name,
       text: layer.name,
@@ -159,6 +177,7 @@ function LayerList({ info, described }: { info: CadInfo; described: Described | 
  */
 export function LayersPanel({ info, focus, onClose }: { info: CadInfo; focus: { part: PanelPart; serial: number }; onClose: () => void }) {
   const { ask, enabled, t } = useKitEditor()
+  const readOnly = useReadOnly()
   // The polyline vertex the Properties panel shows (from 0); a new selection starts at the first.
   const [vertex, setVertex] = useState(0)
   const selected = info.selectedObjects.map((object) => object.handle).join(',')
@@ -188,7 +207,7 @@ export function LayersPanel({ info, focus, onClose }: { info: CadInfo; focus: { 
       <div className="cad-side-part cad-side-layers" ref={layers} data-testid="cad-panel-layers">
         <PanelSection
           title={t('layers')}
-          actions={<IconButton icon={Plus} label={t('newLayer')} disabled={!enabled('layer.add')} onClick={() => ask('layer.add', { current: true })} data-testid="cad-new-layer" />}
+          actions={readOnly ? undefined : <IconButton icon={Plus} label={t('newLayer')} disabled={!enabled('layer.add')} onClick={() => ask('layer.add', { current: true })} data-testid="cad-new-layer" />}
           testId="cad-layers-section"
         >
           <LayerList info={info} described={described} />

@@ -1,4 +1,4 @@
-import { COMMAND_FALLBACK_ICON, CommandButton, RibbonButton, commandGroups, commandIcon, useKitEditor, useUi, type IconComponent, type KitCommand } from '@kition/sdk/editor'
+import { COMMAND_FALLBACK_ICON, CommandButton, RibbonButton, commandGroups, commandIcon, useKitEditor, useReadOnly, useUi, type IconComponent, type KitCommand } from '@kition/sdk/editor'
 import { startsPrompt, useCatalog, useStartCommand } from '../commands'
 import { FitGroup } from './FitGroup'
 
@@ -37,6 +37,7 @@ export function PromptButton({ command, icon, label, size = 'small', primary, li
 function MenuCommand({ command, primary, onHatch, onDraftingSettings }: { command: KitCommand; primary: boolean; onHatch?: () => void; onDraftingSettings?: () => void }) {
   const catalog = useCatalog()
   const editor = useKitEditor()
+  const readOnly = useReadOnly()
   const icon = commandIcon(command)
   // Tools › Drafting Settings... opens the editor's own dialog (DraftingSettings.tsx).
   const dialog = command.id === 'hatch.add' ? onHatch : command.id === 'drafting.settings' ? onDraftingSettings : undefined
@@ -55,7 +56,8 @@ function MenuCommand({ command, primary, onHatch, onDraftingSettings }: { comman
       />
     )
   }
-  if (startsPrompt(catalog.byId.get(command.id))) return <PromptButton command={command.id} icon={icon} primary={primary} lineLabel={icon === COMMAND_FALLBACK_ICON} />
+  // A read-only drawing has no command line: what it offers (Copy) runs on the selection.
+  if (!readOnly && startsPrompt(catalog.byId.get(command.id))) return <PromptButton command={command.id} icon={icon} primary={primary} lineLabel={icon === COMMAND_FALLBACK_ICON} />
   // A title ending in an ellipsis promises a dialog: its parameters are asked before it runs, even
   // where none is marked required (Insert › Block... ran bare and failed; regression
   // issue-dialog-commands-run-bare).

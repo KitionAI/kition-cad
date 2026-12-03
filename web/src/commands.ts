@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { useKitEditor, useKitTools } from '@kition/sdk/editor'
+import { editsDocument, useKitEditor, useKitTools, type KitCommand, type KitEditor } from '@kition/sdk/editor'
 import { describe, gripping } from './cad'
 
 /**
@@ -16,8 +16,7 @@ const EMPTY: Catalog = { entries: [], byId: new Map() }
 export const CatalogContext = createContext<Catalog>(EMPTY)
 
 /** The command catalogue, asked of the engine once per drawing (it changes only with the engine). */
-export function useCatalogLoader(): Catalog {
-  const { query, session } = useKitEditor()
+export function useCatalogLoader({ query, session }: Pick<KitEditor, 'query' | 'session'>): Catalog {
   const [catalog, setCatalog] = useState<Catalog>(EMPTY)
   const { doc } = session
   useEffect(() => {
@@ -107,8 +106,23 @@ export function namesExactly(catalog: Catalog, typed: string): boolean {
   return catalog.entries.some((entry) => entry.name.toLowerCase() === text || entry.id.toLowerCase() === text || entry.aliases.some((alias) => alias.toLowerCase() === text))
 }
 
-/** Gives the command catalogue to everything below (inside the editor provider). */
-export function CatalogProvider({ children }: { children: ReactNode }) {
-  const catalog = useCatalogLoader()
+/** Gives the command catalogue (`useCatalogLoader`) to everything below. */
+export function CatalogProvider({ catalog, children }: { catalog: Catalog; children: ReactNode }) {
   return createElement(CatalogContext.Provider, { value: catalog }, children)
+}
+
+/**
+ * Commands that leave the drawing alone but serve only drafting or editing: the drafting aids but
+ * the display of the grid, lineweights and transparency; viewports, grips, the attribute manager.
+ */
+const DRAFTING_ONLY = /^(drafting\.(?!(grid|lineweightDisplay|transparencyDisplay)$)|viewport\.|grip\.|attribute\.manage$)/
+
+/**
+ * Whether a read-only drawing's editor offers `command` (ribbon, palette, shortcuts): it reads or
+ * views the drawing, and needs no prompts (the command line runs as an edit), Copy apart, which
+ * copies the selection.
+ */
+export function offeredToViewer(command: KitCommand, catalog: Catalog): boolean {
+  if (editsDocument(command) || DRAFTING_ONLY.test(command.id)) return false
+  return command.id === 'edit.copy' || !startsPrompt(catalog.byId.get(command.id))
 }

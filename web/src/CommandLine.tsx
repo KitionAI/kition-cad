@@ -59,7 +59,7 @@ type Line = { text: string; error: boolean; key: string }
  * buttons, the history of what commands wrote (the last lines, or the whole of it with F2), and the
  * commands a typed name may mean. What the person types runs as a command-line entry.
  */
-export function CommandLine({ line, running, input, history, onCommand, expanded, onExpanded, dynamic, onInsert }: {
+export function CommandLine({ line, running, input, history, onCommand, expanded, onExpanded, dynamic, onInsert, hidden = false }: {
   prompt: string
   line: CommandLineState
   running: string | null
@@ -72,6 +72,8 @@ export function CommandLine({ line, running, input, history, onCommand, expanded
   dynamic: DynamicInput
   /** Opens the insert dialog: typed INSERT between commands. */
   onInsert?: () => void
+  /** Not shown (a read-only drawing's): its field stays in the page, disabled. */
+  hidden?: boolean
 }) {
   const { session, run, enabled, t, phrase, commands } = useKitEditor()
   // What is typed runs as a command that may edit: a viewer cannot type here.
@@ -187,6 +189,7 @@ export function CommandLine({ line, running, input, history, onCommand, expanded
   return (
     <form
       className="kui-bar cad-command-line"
+      style={hidden ? { display: 'none' } : undefined}
       data-shake={shake ? 'true' : undefined}
       onSubmit={(event) => {
         event.preventDefault()

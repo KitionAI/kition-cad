@@ -27,7 +27,7 @@ import { CATALOGS } from './strings'
 import { HOST_FILE_COMMANDS, MENU_TABS, SHARED_FILE_COMMANDS, describe, gripping } from './cad'
 import { HomeTab } from './ribbon/HomeTab'
 import { CadCommandTab } from './ribbon/CommandTab'
-import { CatalogProvider, startsPrompt, useCatalog, useStartCommand } from './commands'
+import { CatalogProvider, offeredToViewer, startsPrompt, useCatalog, useCatalogLoader, useStartCommand } from './commands'
 import { LayersPanel, type PanelPart } from './LayersPanel'
 import { HatchDialog, type HatchEdit } from './HatchDialog'
 import { InsertDialog, type InsertChoice } from './InsertDialog'
@@ -85,6 +85,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   useEffect(() => constraintLease.follow(), [constraintLease, session.state?.running])
   const leasedRun = useMemo(() => withConstraintLease(session.run, constraintLease), [session.run, constraintLease])
   const editor = useKitEditorState({ ...session, run: leasedRun }, host, t, 'cad', phrase)
+  const catalog = useCatalogLoader(editor)
+  // A read-only drawing (a viewer's, UI-K7) is inspected and navigated: its ribbon, palette and
+  // shortcuts offer only the commands that read or view it, and no drafting controls show.
+  const readOnly = host.readOnly === true
+  const shown = readOnly ? { ...editor, commands: editor.commands.filter((command) => offeredToViewer(command, catalog)) } : editor
   const { doc, change, state } = session
   // The crosshair, pick box and coordinate readout CAD draws from the engine's cursor overlays.
   const cursor = useMemo(() => new CadCursor(), [])
@@ -140,7 +145,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const fileTabOf = useMemo(() => {
     const own: FileMenuRow[] = []
     const submenus = new Map<string, Array<{ label: string; command: string }>>()
-    for (const command of editor.commands) {
+    for (const command of shown.commands) {
       const menu = command.menu ?? []
       if (menu[0] !== 'File' || HOST_FILE_COMMANDS.includes(command.id) || SHARED_FILE_COMMANDS.includes(command.id)) continue
       const row = { label: phrase(command.title), command: command.id }
@@ -153,17 +158,18 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         rows.push(row)
       } else own.push(row)
     }
-    return fileTab(editor, { own, onCommand: runRow })
-  }, [editor, phrase, runRow])
+    return fileTab(shown, { own, onCommand: runRow })
+  }, [shown, phrase, runRow])
   // Fit (the status bar, Cmd+0) and Zoom Extents fit the drawing's extents with the engine's ZOOM
   // Extents: a call with parameters reaches the engine.
   const fitExtents = useCallback(() => {
     void editor.run('view.zoomToFit', {}).then(() => tools.refresh())
   }, [editor, tools])
+  // A viewer has no Home tab (drawing tools and settings) and no menu tab without a command it may run.
   const tabs: FrameTab[] = [
-    { id: 'home', label: phrase('Home'), ribbon: state ? <HomeTab info={state} onFit={fitExtents} onLayers={() => showPanel('layers')} onInsert={() => setInserting(true)} onHatch={() => setHatch({ mode: 'new' })} /> : null },
+    ...(readOnly ? [] : [{ id: 'home', label: phrase('Home'), ribbon: state ? <HomeTab info={state} onFit={fitExtents} onLayers={() => showPanel('layers')} onInsert={() => setInserting(true)} onHatch={() => setHatch({ mode: 'new' })} /> : null }]),
     fileTabOf,
-    ...MENU_TABS.map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} /> })),
+    ...MENU_TABS.filter((menu) => !readOnly || shown.commands.some((command) => command.menu?.[0] === menu)).map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} /> })),
   ]
   // The export dialog (KitCommon CM-F8): its scope is a space of the drawing, Model or a layout
   // (`file.export`'s `layout`), the space shown first. The suggested name includes the chosen layout. A PDF's
@@ -188,14 +194,14 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }),
     [host, phrase, shownSpace, spaces],
   )
-  const activeTab = tabs.some((item) => item.id === tab) ? tab : 'home'
+  const activeTab = tabs.some((item) => item.id === tab) ? tab : readOnly ? (tabs.find((item) => item.id === 'View') ?? tabs[0]).id : 'home'
 
   return (
-    <KitEditorProvider editor={editor} tools={tools}>
-      <CatalogProvider>
+    <KitEditorProvider editor={shown} tools={tools}>
+      <CatalogProvider catalog={catalog}>
       <StartBridge to={startRow} />
       <div className="cad-editor-root" onKeyDownCapture={(event) => {
-        if (event.key === 'F2' && !event.metaKey && !event.ctrlKey && !event.altKey && commandInput.current) {
+        if (event.key === 'F2' && !readOnly && !event.metaKey && !event.ctrlKey && !event.altKey && commandInput.current) {
           event.preventDefault()
           event.stopPropagation()
           setHistoryOpen((open) => !open)
@@ -266,7 +272,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           status={
             state ? (
               <>
-                <LayoutTabs info={state} onSwitched={() => tools.refresh()} />
+                <LayoutTabs info={state} readOnly={readOnly} onSwitched={() => tools.refresh()} />
                 {/* Written as the canvas draws the engine's answer (cursor.ts), not by React. */}
                 <span className="cad-coordinates" data-testid="cad-coordinates" ref={(element) => { cursor.readout = element }} />
                 <span data-testid="cad-status">{t('objects', { count: state.entities })}</span>
@@ -274,7 +280,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               </>
             ) : null
           }
-          statusEnd={state ? <DraftingStatus info={state} onSettings={() => setSettings(true)} /> : null}
+          statusEnd={state ? <DraftingStatus info={state} readOnly={readOnly} onSettings={() => setSettings(true)} /> : null}
           panels={panel && state ? <LayersPanel info={state} focus={panelFocus} onClose={() => setPanel(false)} /> : null}
         >
           <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={setZoom} onProperties={() => showPanel('properties')} onHatch={edit => edit.mode === 'edit' ? drawingLeases.open(edit.handles, () => setHatch(edit)) : setHatch(edit)} />
@@ -293,6 +299,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
               onExpanded={setHistoryOpen}
               dynamic={cursor.dynamic}
               onInsert={() => setInserting(true)}
+              hidden={readOnly}
             />
           ) : null}
         </EditorFrame>
