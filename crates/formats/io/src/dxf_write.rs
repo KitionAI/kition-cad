@@ -113,6 +113,8 @@ struct Ctx {
     table_styles: Vec<(String, String)>,
     /// Raster images' IMAGEDEF, IMAGEDEF_REACTOR and dictionary handles.
     images: crate::dxf_image::Plan,
+    /// Writing the DXF a DWG is converted from.
+    for_dwg: bool,
 }
 
 impl Ctx {
@@ -996,8 +998,46 @@ fn entity(w: &mut W, d: &Drawing, e: &Entity, owner: &str, paper: bool, cx: &Ctx
                 w.p2(14, Vec2::new((q.x - o.x) / sx - 0.5, 0.5 - (q.y - o.y) / sy));
             }
         }
-        // Entity types Kition CAD doesn't model aren't written; the save command reports them.
+        // Entity types Kition CAD doesn't model are written back with the tags they were read with.
+        // The DWG conversion can't take them: a DWG save leaves them out, and the save command
+        // reports them.
+        EntityKind::Unknown(u) if !cx.for_dwg => unknown(w, e, u, owner, paper),
         EntityKind::Unknown(_) => {}
+    }
+}
+
+/// An entity of a type Kition CAD doesn't model, with the tags it was read with. Only what the
+/// drawing decides is rewritten: its handle, its owner (the space or block it is in now), the
+/// paper-space flag and its layer (a renamed layer is renamed here too). Reactor and extension
+/// dictionary groups (`102 {ACAD_REACTORS`, `102 {ACAD_XDICTIONARY`) are left out: the objects
+/// they point to are not written.
+fn unknown(w: &mut W, e: &Entity, u: &Unknown, owner: &str, paper: bool) {
+    w.s(0, u.dxf_type.as_str());
+    w.s(5, e.handle.hex());
+    w.s(330, owner);
+    let entity_subclass = u.tags.iter().any(|t| t.code == 100 && t.value == "AcDbEntity");
+    if paper && !entity_subclass {
+        w.i(67, 1);
+    }
+    let mut in_group = false;
+    let mut owner_seen = false;
+    for t in &u.tags {
+        if in_group {
+            in_group = t.code != 102 || t.value.trim() != "}";
+            continue;
+        }
+        match t.code {
+            5 | 67 => {}
+            102 if t.value.starts_with('{') => in_group = true,
+            330 if !owner_seen => owner_seen = true,
+            8 => w.s(8, e.common.layer.as_str()),
+            _ => {
+                w.t.push(Tag::from_text(t.code, &t.value));
+                if paper && t.code == 100 && t.value == "AcDbEntity" {
+                    w.i(67, 1);
+                }
+            }
+        }
     }
 }
 
@@ -1347,7 +1387,7 @@ fn write_with(d: &Drawing, for_dwg: bool) -> String {
     let mut user_blocks: Vec<(String, String, &Block)> = d.blocks.values().map(|b| (b.name.clone(), String::new(), b.as_ref())).collect();
     user_blocks.iter_mut().for_each(|b| b.1 = format!("{:X}", 0));
     let user_blocks: Vec<(String, String, &Block)> = user_blocks.into_iter().map(|(n, _, b)| (n, w.h(), b)).collect();
-    let mut cx = Ctx { paper_views: paper_views(d), ..Ctx::default() };
+    let mut cx = Ctx { paper_views: paper_views(d), for_dwg, ..Ctx::default() };
     // Dimension blocks.
     let mut dim_defs: Vec<(String, String, Vec<Entity>)> = Vec::new(); // filled below
     let mut n = 1;

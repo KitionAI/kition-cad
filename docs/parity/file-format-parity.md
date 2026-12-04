@@ -5,8 +5,9 @@ items are in [gaps.md](../gaps.md); each feature's status is in
 [target-app-parity.md](target-app-parity.md).
 
 **Headline (estimated):** file formats ≈ **30%** of AutoCAD's. Opening the commonest 2D DXF/DWG
-drawings works, but saving is lossy: everything Kition CAD doesn't model is dropped, output is
-always R2000, and no test uses a real third-party file.
+drawings works; entities Kition CAD doesn't model are written back to DXF with their own tags, but
+objects it doesn't model are dropped, output is always R2000, and no test uses a real third-party
+file.
 
 ## Sources
 
@@ -63,7 +64,7 @@ throughput is the open problem. **DWG ≈ 30% read, ≈ 15% write.**
 | TEXT, MTEXT, ATTDEF, INSERT + ATTRIB | yes | yes | ATTDEF prompt kept |
 | DIMENSION (all 7 kinds) | yes | yes, with anonymous `*D` blocks | `*D` blocks duplicate on re-save (known); DIMASSOC objects written |
 | LEADER | yes | yes | |
-| MULTILEADER | **no** (becomes Unknown) | **no**: our MLeaders are written as LEADER + MTEXT | MULTILEADER is AutoCAD's default leader since 2008 |
+| MULTILEADER | **no** (becomes Unknown) | read ones written back with their tags (DXF); our MLeaders are written as LEADER + MTEXT | MULTILEADER is AutoCAD's default leader since 2008 |
 | HATCH pattern / solid | yes | yes | |
 | HATCH gradient | yes | yes | |
 | SOLID, TRACE, 3DFACE | yes | yes | |
@@ -71,7 +72,7 @@ throughput is the open problem. **DWG ≈ 30% read, ≈ 15% write.**
 | VIEWPORT | yes | yes; frozen-layer lists kept | VP layer colour overrides lost |
 | IMAGE | partial (no IMAGEDEF, so the file path is empty) | **dropped** | |
 | WIPEOUT | yes | yes | |
-| MLINE, REGION, 3DSOLID, BODY, SURFACE, MESH, TOLERANCE, SHAPE, HELIX, UNDERLAY, OLE2FRAME, LIGHT, CAMERA, SECTION, POINTCLOUD, proxy entities | kept as Unknown (raw tags) | **dropped on save** | the most serious file gap: opening and saving someone's drawing deletes what we don't model |
+| MLINE, REGION, 3DSOLID, BODY, SURFACE, MESH, TOLERANCE, SHAPE, HELIX, UNDERLAY, OLE2FRAME, LIGHT, CAMERA, SECTION, POINTCLOUD, proxy entities | kept as Unknown (raw tags) | DXF: written back with their tags (handle kept, owner the current space, reactors and extension dictionaries left out); DWG: **dropped**, and the save lists them | the objects they point to (styles, ACIS data of R2007+ files) are not written |
 | Header variables | all read | 36 written | |
 | Tables: LAYER (+ transparency, description), LTYPE, STYLE, DIMSTYLE, BLOCK_RECORD | yes | yes | |
 | Tables: VPORT, VIEW, UCS, APPID | **not read** | VPORT one record; VIEW and UCS empty; APPID yes | named views and UCSs lost |

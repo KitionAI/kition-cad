@@ -1,5 +1,6 @@
 //! Saving a drawing with entities of types Kition CAD doesn't model (read from another program's
-//! file) says which ones the DXF/DWG file doesn't keep, instead of dropping them silently.
+//! file): a DXF writes them back, so nothing is reported; a DWG doesn't keep them and says which
+//! ones, instead of dropping them silently.
 
 use kition_cad_engine::Session;
 use kition_cad_engine::cmd::file::{IoHooks, set_io};
@@ -24,11 +25,19 @@ fn save_lists_the_entities_the_file_does_not_keep() {
     let mut s = Session::empty();
     s.open_drawing(d, "foreign.dxf", None);
 
+    // A DXF keeps them (written back with their own tags): nothing to report.
+    let msg = "Not saved (Kition CAD can't write these object types yet): 1 3DSOLID, 2 MLINE, 1 REGION";
     let path = std::env::temp_dir().join(format!("kition-cad-not-saved-{}.dxf", std::process::id()));
     let r = s.execute("file.saveAs", &json!({ "path": path.to_string_lossy() })).unwrap();
     let _ = std::fs::remove_file(&path);
+    assert!(r.get("notSaved").is_none(), "{r}");
+    assert!(!s.log.iter().any(|l| l == msg), "{:?}", s.log);
+
+    // A DWG doesn't: the save lists them.
+    let dwg = std::env::temp_dir().join(format!("kition-cad-not-saved-{}.dwg", std::process::id()));
+    let r = s.execute("file.saveAs", &json!({ "path": dwg.to_string_lossy() })).unwrap();
+    let _ = std::fs::remove_file(&dwg);
     assert_eq!(r["notSaved"], json!({ "3DSOLID": 1, "MLINE": 2, "REGION": 1 }));
-    let msg = "Not saved (Kition CAD can't write these object types yet): 1 3DSOLID, 2 MLINE, 1 REGION";
     assert!(s.log.iter().any(|l| l == msg), "{:?}", s.log);
 
     // Exporting an image isn't a save of the drawing: no report.

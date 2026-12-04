@@ -212,15 +212,16 @@ fn run_bytes(s: &mut Session, p: &Value) -> Result<Value> {
     let lost = not_saved(s.doc()?);
     let bytes = (hooks.write)(s.doc()?, &format!("drawing.{fmt}")).map_err(|e| bad("file.bytes", e))?;
     let mut r = json!({ "data": base64_encode(&bytes), "bytes": bytes.len() });
-    if is_drawing_file(&format!("drawing.{fmt}")) {
+    if is_dwg(&format!("drawing.{fmt}")) {
         report_not_saved(s, &mut r, &lost);
     }
     Ok(r)
 }
 
-/// Entities a DXF or DWG file doesn't keep: those of object types Kition CAD doesn't model
-/// (MLINE, 3DSOLID, MULTILEADER… read from other programs' files and kept in the drawing, but
-/// not written), counted by DXF type across model space, layouts and block definitions.
+/// Entities a DWG file doesn't keep: those of object types Kition CAD doesn't model (MLINE,
+/// 3DSOLID, MULTILEADER… read from other programs' files and kept in the drawing). A DXF writes
+/// them back with the tags they were read with; the DWG conversion can't take them. Counted by
+/// DXF type across model space, layouts and block definitions.
 pub fn not_saved(d: &Drawing) -> std::collections::BTreeMap<String, usize> {
     let mut out: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     let stores = std::iter::once(&d.model).chain(d.layouts.iter().map(|l| &l.entities)).chain(d.blocks.values().map(|b| &b.entities));
@@ -248,6 +249,11 @@ fn is_drawing_file(path: &str) -> bool {
     matches!(ext.as_str(), "dxf" | "dwg" | "")
 }
 
+/// Whether `path` is saved as a DWG (the one drawing file that leaves [`not_saved`] entities out).
+fn is_dwg(path: &str) -> bool {
+    std::path::Path::new(path).extension().is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case("dwg"))
+}
+
 /// Say on the command line what the file couldn't keep, and list it in the result's `notSaved`.
 fn report_not_saved(s: &mut Session, r: &mut Value, lost: &std::collections::BTreeMap<String, usize>) {
     let Some(msg) = not_saved_message(lost) else { return };
@@ -257,11 +263,11 @@ fn report_not_saved(s: &mut Session, r: &mut Value, lost: &std::collections::BTr
     }
 }
 
-/// Save, then report the entities the file couldn't keep (nothing is dropped silently).
+/// Save, then report the entities a DWG couldn't keep (nothing is dropped silently).
 fn save_reporting(s: &mut Session, p: &Value, run: fn(&mut Session, &Value) -> Result<Value>) -> Result<Value> {
     let lost = s.doc().map(not_saved).unwrap_or_default();
     let mut r = run(s, p)?;
-    if r.get("path").and_then(Value::as_str).is_some_and(is_drawing_file) {
+    if r.get("path").and_then(Value::as_str).is_some_and(is_dwg) {
         report_not_saved(s, &mut r, &lost);
     }
     Ok(r)

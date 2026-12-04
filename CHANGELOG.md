@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Entities of types Kition CAD doesn't model (3D solids, regions, multilines, tolerances, …) are
+  written back to the DXF with the tags they were read with (K3); saving no longer reports them
+  (a DWG save, which can't keep them, still does).
 - The person's view (the space shown and the camera) is kept by the host, never in the file, and
   comes back when the drawing opens again (K7).
 - Kition CAD's own file, `.kcad` (K2): new drawings are `.kcad`, a ZIP of `mimetype`, `meta.json`

@@ -84,6 +84,10 @@ impl Tag {
     pub fn i(code: i32, v: i64) -> Self {
         Tag { code, value: Value::Int(v) }
     }
+    /// A group read from its text the way the file reader types it (a raw group kept as text).
+    pub fn from_text(code: i32, text: &str) -> Self {
+        Tag { code, value: typed(code, text) }
+    }
     pub fn str(&self) -> String {
         self.value.as_str()
     }
