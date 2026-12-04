@@ -7,6 +7,7 @@ import {
   fileTab,
   createKitStrings,
   kitLeases,
+  registerCommandIcons,
   toast,
   useEngineBackdrop,
   useEngineTools,
@@ -39,6 +40,7 @@ import { ConstraintLease, constraintLeaseScope, withConstraintLease } from './co
 import { CadCursor } from './cursor'
 import { DraftingStatus, LayoutTabs } from './StatusBar'
 import { useKeyboardHome } from './keyboardHome'
+import { DRAWING_UTILITIES_ICON } from './commandIcons'
 
 /**
  * How a menu row runs inside the editor: a command that asks for its input in prompts starts them
@@ -154,6 +156,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         if (!rows.length) {
           submenus.set(menu[1], rows)
           own.push({ label: phrase(menu[1]), rows })
+          // A submenu's icon is keyed by its path, which is its label in the person's language.
+          if (menu[1] === 'Drawing Utilities') registerCommandIcons({ [`File/${phrase(menu[1])}`]: DRAWING_UTILITIES_ICON })
         }
         rows.push(row)
       } else own.push(row)
@@ -262,6 +266,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           zoom={zoom}
           onFit={fitExtents}
           exportOptions={exportOptions}
+          // Saves on its own a moment after an edit; a viewer's drawing never saves.
+          autosave={!readOnly}
           ownKeys={manifest.ui.keys}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey || !editor.enabled('command.runLine')) return false

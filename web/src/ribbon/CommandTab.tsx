@@ -1,6 +1,25 @@
-import { COMMAND_FALLBACK_ICON, CommandButton, RibbonButton, commandGroups, commandIcon, useKitEditor, useReadOnly, useUi, type IconComponent, type KitCommand } from '@kition/sdk/editor'
+import { COMMAND_FALLBACK_ICON, CommandButton, RibbonButton, commandGroups, commandIcon, useFrameMode, useKitEditor, useReadOnly, useUi, type IconComponent, type KitCommand } from '@kition/sdk/editor'
 import { startsPrompt, useCatalog, useStartCommand } from '../commands'
 import { FitGroup } from './FitGroup'
+
+/**
+ * The labels a menu tab's button shows where the command's own title reads only inside its menu
+ * path (Modify › Object › Attribute › Single...): flattened into a ribbon group, it names the object.
+ */
+const RIBBON_LABELS: Readonly<Record<string, string>> = {
+  'attribute.edit': 'Edit Attribute...',
+  'attribute.editGlobal': 'Edit Attributes Globally',
+  'polyline.edit': 'Edit Polyline',
+  'spline.edit': 'Edit Spline',
+  'dimension.textCenter': 'Center Text',
+}
+
+/**
+ * CAD's own U and REDO (`edit.undoStep`, `edit.redoStep`) are typed at the command line; the Edit
+ * tab draws Undo and Redo once, as the shared `edit.undo` and `edit.redo`, and not at all in
+ * Classic, whose ribbon starts with them while the host shows them there.
+ */
+const TYPED_HISTORY = ['edit.undoStep', 'edit.redoStep']
 
 /** How many of a menu group's commands a compact group shows before More (two columns with it). */
 const COMPACT_SHOWN = 5
@@ -39,13 +58,14 @@ function MenuCommand({ command, primary, onHatch, onDraftingSettings }: { comman
   const editor = useKitEditor()
   const readOnly = useReadOnly()
   const icon = commandIcon(command)
+  const label = RIBBON_LABELS[command.id] ? editor.phrase(RIBBON_LABELS[command.id]) : undefined
   // Tools › Drafting Settings... opens the editor's own dialog (DraftingSettings.tsx).
   const dialog = command.id === 'hatch.add' ? onHatch : command.id === 'drafting.settings' ? onDraftingSettings : undefined
   if (dialog) {
     return (
       <RibbonButton
         icon={icon}
-        label={editor.phrase(command.title)}
+        label={label ?? editor.phrase(command.title)}
         size="small"
         primary={primary}
         lineLabel={icon === COMMAND_FALLBACK_ICON}
@@ -57,11 +77,11 @@ function MenuCommand({ command, primary, onHatch, onDraftingSettings }: { comman
     )
   }
   // A read-only drawing has no command line: what it offers (Copy) runs on the selection.
-  if (!readOnly && startsPrompt(catalog.byId.get(command.id))) return <PromptButton command={command.id} icon={icon} primary={primary} lineLabel={icon === COMMAND_FALLBACK_ICON} />
+  if (!readOnly && startsPrompt(catalog.byId.get(command.id))) return <PromptButton command={command.id} icon={icon} label={label} primary={primary} lineLabel={icon === COMMAND_FALLBACK_ICON} />
   // A title ending in an ellipsis promises a dialog: its parameters are asked before it runs, even
   // where none is marked required (Insert › Block... ran bare and failed; regression
   // issue-dialog-commands-run-bare).
-  return <CommandButton command={command.id} icon={icon} primary={primary} lineLabel={icon === COMMAND_FALLBACK_ICON} ask={/(\.\.\.|…)\s*$/.test(command.title)} />
+  return <CommandButton command={command.id} icon={icon} label={label} primary={primary} lineLabel={icon === COMMAND_FALLBACK_ICON} ask={/(\.\.\.|…)\s*$/.test(command.title)} />
 }
 
 /**
@@ -71,7 +91,10 @@ function MenuCommand({ command, primary, onHatch, onDraftingSettings }: { comman
  */
 export function CadCommandTab({ menu, exclude = [], primary = [], onHatch, onDraftingSettings }: { menu: string; exclude?: readonly string[]; primary?: readonly string[]; onHatch?: () => void; onDraftingSettings?: () => void }) {
   const { commands, phrase } = useKitEditor()
-  const groups = commandGroups(commands.filter((command) => !exclude.includes(command.id)), [menu])
+  const ui = useUi()
+  const classic = useFrameMode() === 'classic'
+  const history = [...TYPED_HISTORY, ...(classic && !ui.state('action:undo').hidden ? ['edit.undo'] : []), ...(classic && !ui.state('action:redo').hidden ? ['edit.redo'] : [])]
+  const groups = commandGroups(commands.filter((command) => !exclude.includes(command.id) && !history.includes(command.id)), [menu])
   return (
     <>
       {[...groups].map(([name, { path, items }], index) => {

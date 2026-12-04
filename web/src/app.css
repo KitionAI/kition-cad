@@ -144,12 +144,14 @@
 }
 
 .cad-layer .kui-list-detail {
-  padding: 0 6px 4px 22px;
+  padding: 0 6px 4px 8px;
 }
 
 .cad-layer-details {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* The linetype's name (Continuous, DASHDOT) is the longest: its column is the widest, so the
+     names show whole; a colour is a swatch and a short name. */
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 0.9fr);
   gap: 4px;
 }
 
@@ -362,6 +364,16 @@ textarea.cad-in-place {
 }
 
 .cad-editor-root { display: contents; }
+
+/* The drawing takes the keyboard from a script (after a click on a button, a closed dialog, a key
+   pressed on the page: keyboardHome.ts) and the global :focus-visible ring counted that focus as
+   visible: the editor's root and the canvas draw no ring; the controls keep theirs. */
+.cad-editor-root .kui-app:focus,
+.cad-editor-root .kui-app:focus-visible,
+.cad-canvas canvas:focus,
+.cad-canvas canvas:focus-visible {
+  outline: none;
+}
 
 /* The canvas draws its own crosshair and pick box (cursor.ts): no system cursor over it. Menus and
    panels keep theirs. */

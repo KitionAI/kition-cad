@@ -27,6 +27,8 @@ const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } })
 context.setDefaultTimeout(10000)
 const page = await context.newPage()
+// The editor's autosave off: this test saves with the Save button, which shows only while an edit waits.
+await page.addInitScript(() => window.localStorage.setItem('kit.cad.autosave', 'off'))
 const kit = page.frameLocator('#kit')
 const input = kit.getByTestId('cad-command-line')
 const errors = []

@@ -1,6 +1,7 @@
 import { CadCollaboration, useScene, type FieldSelection } from './Collaboration'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, useKitEditor, useKitTools, useReadOnly, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
+import { COMMAND_FALLBACK_ICON, ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, commandIcon, useKitEditor, useKitTools, useReadOnly, type IconComponent, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
+import * as T from '@kition/tessera/icons/react'
 import { describe, gripping as isGripping, type CadInfo } from './cad'
 import { cursorState, gridDecoration, ucsDecoration, type CadCursor, type GripUnder } from './cursor'
 import { startsPrompt, useCatalog, useStartCommand } from './commands'
@@ -46,6 +47,41 @@ const ZOOMS: Array<[string, string]> = [['zoom.extents', 'Extents'], ['zoom.in',
 const VIEW_ZOOMS: Array<[string, string]> = [['view.zoomToFit', 'Extents'], ['view.zoomIn', 'In'], ['view.zoomOut', 'Out'], ['view.zoomPrevious', 'Previous']]
 /** The grip modes, in the order Space cycles them: the word typed for each, and its label. */
 const GRIP_MODES: Array<[string, string]> = [['stretch', 'Stretch'], ['move', 'Move'], ['rotate', 'Rotate'], ['scale', 'Scale'], ['mirror', 'Mirror']]
+
+/**
+ * The icons of the rows above, by what each types: an object snap's marker, a pan's or a zoom's
+ * direction, a grip mode's command.
+ */
+const ROW_ICONS: Readonly<Record<string, IconComponent>> = {
+  _end: T.SquareIcon,
+  _mid: T.TriangleIcon,
+  _int: T.XIcon,
+  _cen: T.CircleDotIcon,
+  _qua: T.DiamondIcon,
+  _tan: T.ConstraintTangentIcon,
+  _per: T.ConstraintPerpendicularIcon,
+  _nea: T.HourglassIcon,
+  _non: T.BanIcon,
+  'pan.left': T.ArrowLeftIcon,
+  'pan.right': T.ArrowRightIcon,
+  'pan.up': T.ArrowUpIcon,
+  'pan.down': T.ArrowDownIcon,
+  'zoom.extents': T.MaximizeIcon,
+  'zoom.in': T.ZoomInIcon,
+  'zoom.out': T.ZoomOutIcon,
+  'zoom.previous': T.ZoomPreviousIcon,
+  stretch: T.StretchIcon,
+  move: T.MoveIcon,
+  rotate: T.RotateCwIcon,
+  scale: T.ScalingIcon,
+  mirror: T.FlipHorizontalIcon,
+}
+
+/** A menu row's icon for an engine command: the editor's (`commandIcons.ts`), none where no rule names one. */
+const iconOf = (id: string): IconComponent | undefined => {
+  const icon = commandIcon({ id })
+  return icon === COMMAND_FALLBACK_ICON ? undefined : icon
+}
 /**
  * The edit each kind of object offers in the drawing menu when everything selected is of it. One
  * text, paragraph or dimension opens in place, hatches in their dialog; the rest start their prompts.
@@ -253,11 +289,11 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
   // A command with prompts starts them, as a CAD menu does; one without runs.
   const run = (id: string) => { if (startsPrompt(catalog.byId.get(id))) start(id); else void editor.run(id, {}).then(refresh) }
   const command = (id: string, label: string) => (
-    <MenuItem key={id} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => run(id)} testId={`cad-context-${id}`} />
+    <MenuItem key={id} icon={iconOf(id)} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => run(id)} testId={`cad-context-${id}`} />
   )
   // A read-only drawing's selection commands run as they are (it has no command line for prompts).
   const reading = (id: string, label: string) => (
-    <MenuItem key={id} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => void editor.run(id, {}).then(refresh)} testId={`cad-context-${id}`} />
+    <MenuItem key={id} icon={iconOf(id)} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => void editor.run(id, {}).then(refresh)} testId={`cad-context-${id}`} />
   )
   // An object's own edit starts its prompts on the selection (its dialog-like title notwithstanding).
   const edit = (id: string, label: string) => {
@@ -275,7 +311,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       }
       prompts()
     }
-    return <MenuItem key={id} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => void select()} testId={`cad-context-${id}`} />
+    return <MenuItem key={id} icon={iconOf(id)} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => void select()} testId={`cad-context-${id}`} />
   }
   const unanswerable = () => !prompting() || !editor.enabled('command.runLine')
   const now = fresh()
@@ -388,28 +424,28 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
             {selected.length ? reading('select.similar', 'Select Similar') : null}
             {reading('edit.selectAll', 'Select All')}
             {selected.length ? reading('edit.deselectAll', 'Deselect All') : null}
-            {selected.length ? <MenuItem label={editor.phrase('Properties')} onSelect={onProperties} testId="cad-context-properties" /> : null}
+            {selected.length ? <MenuItem icon={T.SlidersHorizontalIcon} label={editor.phrase('Properties')} onSelect={onProperties} testId="cad-context-properties" /> : null}
             <MenuSeparator />
-            <MenuItem label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
+            <MenuItem icon={T.ZoomInIcon} label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
           </>
         ) : <>
         {/* Selected objects can be cut and copied: Cut, Copy and Delete come first (KitCommon CM-S4).
             Paste does not act on a selection; the menu without one has it, with its prompt. */}
         {selected.length ? clipboardItems({ paste: false }) : null}
-        <MenuItem label={recent[0] ? `${editor.phrase('Repeat')} ${recent[0]}` : editor.phrase('Repeat last command')} disabled={!editor.enabled('command.runLine')} onSelect={() => typeLine('')} testId="cad-context-repeat" />
-        <MenuItem label={editor.phrase('Recent Commands')} disabled={!recent.length || !editor.enabled('command.runLine')} onSelect={() => open('recent')} testId="cad-context-recent" submenu />
+        <MenuItem icon={T.RepeatIcon} label={recent[0] ? `${editor.phrase('Repeat')} ${recent[0]}` : editor.phrase('Repeat last command')} disabled={!editor.enabled('command.runLine')} onSelect={() => typeLine('')} testId="cad-context-repeat" />
+        <MenuItem icon={T.ClockIcon} label={editor.phrase('Recent Commands')} disabled={!recent.length || !editor.enabled('command.runLine')} onSelect={() => open('recent')} testId="cad-context-recent" submenu />
         <MenuSeparator />
         {selected.length ? (
           <>
             {command('object.move', 'Move')}{command('object.copy', 'Copy Selection')}
             {command('object.scale', 'Scale')}{command('object.rotate', 'Rotate')}{command('object.mirror', 'Mirror')}
-            <MenuItem label={editor.phrase('Draw Order')} onSelect={() => open('drawOrder')} testId="cad-context-draworder" submenu />
+            <MenuItem icon={T.BringToFrontIcon} label={editor.phrase('Draw Order')} onSelect={() => open('drawOrder')} testId="cad-context-draworder" submenu />
             {command('arrange.group', 'Group')}{command('arrange.ungroup', 'Ungroup')}
             {TYPE_EDITS.filter(([kinds]) => [...types].every((type) => kinds.includes(type))).map(([, id, label]) => edit(id, label))}
             <MenuSeparator />
             {command('select.similar', 'Select Similar')}
             {command('edit.deselectAll', 'Deselect All')}
-            <MenuItem label={editor.phrase('Properties')} onSelect={onProperties} testId="cad-context-properties" />
+            <MenuItem icon={T.SlidersHorizontalIcon} label={editor.phrase('Properties')} onSelect={onProperties} testId="cad-context-properties" />
             <MenuSeparator />
             {command('edit.undo', 'Undo')}{command('edit.redo', 'Redo')}
           </>
@@ -420,15 +456,15 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
           </>
         )}
         <MenuSeparator />
-        <MenuItem label={editor.phrase('Pan')} onSelect={() => tools?.select('hand')} testId="cad-context-pan" />
-        <MenuItem label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
+        <MenuItem icon={T.HandIcon} label={editor.phrase('Pan')} onSelect={() => tools?.select('hand')} testId="cad-context-pan" />
+        <MenuItem icon={T.ZoomInIcon} label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
         </>}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'recent' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Recent Commands')} testId="cad-recent-menu">
         {recent.slice(0, RECENT).map((name) => <MenuItem key={name} label={name} disabled={!editor.enabled('command.runLine')} onSelect={() => typeLine(name)} testId={`cad-recent-menu-${name}`} />)}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'viewZoom' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Zoom')} testId="cad-view-zoom-menu">
-        {VIEW_ZOOMS.map(([id, label]) => <MenuItem key={id} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => void editor.run(id, {}).then(refresh)} testId={`cad-view-zoom-menu-${id}`} />)}
+        {VIEW_ZOOMS.map(([id, label]) => <MenuItem key={id} icon={iconOf(id)} label={editor.phrase(label)} disabled={!editor.enabled(id)} onSelect={() => void editor.run(id, {}).then(refresh)} testId={`cad-view-zoom-menu-${id}`} />)}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'drawOrder' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Draw Order')} testId="cad-draworder-menu">
         {command('arrange.bringToFront', 'Bring to Front')}{command('arrange.sendToBack', 'Send to Back')}
@@ -436,43 +472,43 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       <ContextMenu at={menu?.kind === 'grip' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Grip')} testId="cad-grip-menu">
         {grip ? (
           <>
-            <MenuItem label={editor.phrase(grip.actions.some((option) => option.keyword === 'Remove vertex') ? 'Stretch Vertex' : 'Stretch')} disabled={!editor.enabled('grip.edit')} onSelect={() => editGrip(grip, {})} testId="cad-grip-menu-stretch" />
+            <MenuItem icon={T.StretchIcon} label={editor.phrase(grip.actions.some((option) => option.keyword === 'Remove vertex') ? 'Stretch Vertex' : 'Stretch')} disabled={!editor.enabled('grip.edit')} onSelect={() => editGrip(grip, {})} testId="cad-grip-menu-stretch" />
             {grip.actions.map((option) => <MenuItem key={option.keyword} label={editor.phrase(option.label)} disabled={!editor.enabled('grip.edit')} onSelect={() => (option.immediate ? editGrip(grip, {}, option.keyword) : editGrip(grip, { option: option.keyword }))} testId={`cad-grip-menu-${dashed(option.keyword)}`} />)}
             <MenuSeparator />
-            {GRIP_MODES.slice(1).map(([mode, label]) => <MenuItem key={mode} label={editor.phrase(label)} disabled={!editor.enabled('grip.edit')} onSelect={() => editGrip(grip, { mode })} testId={`cad-grip-menu-${mode}`} />)}
+            {GRIP_MODES.slice(1).map(([mode, label]) => <MenuItem key={mode} icon={ROW_ICONS[mode]} label={editor.phrase(label)} disabled={!editor.enabled('grip.edit')} onSelect={() => editGrip(grip, { mode })} testId={`cad-grip-menu-${mode}`} />)}
           </>
         ) : (
           <>
-            <MenuItem label={editor.phrase('Enter')} onSelect={enter} testId="cad-grip-menu-enter" />
+            <MenuItem icon={T.CheckIcon} label={editor.phrase('Enter')} onSelect={enter} testId="cad-grip-menu-enter" />
             <MenuSeparator />
-            {GRIP_MODES.map(([mode, label]) => <MenuItem key={mode} label={editor.phrase(label)} disabled={unanswerable()} onSelect={() => typeLine(mode)} testId={`cad-grip-menu-${mode}`} />)}
+            {GRIP_MODES.map(([mode, label]) => <MenuItem key={mode} icon={ROW_ICONS[mode]} label={editor.phrase(label)} disabled={unanswerable()} onSelect={() => typeLine(mode)} testId={`cad-grip-menu-${mode}`} />)}
             <MenuSeparator />
             {options.map((option) => <MenuItem key={option} label={editor.phrase(option)} disabled={unanswerable()} onSelect={() => typeLine(option)} testId={`cad-grip-menu-${dashed(option)}`} />)}
             <MenuSeparator />
-            <MenuItem label={editor.phrase('Cancel')} onSelect={cancel} testId="cad-grip-menu-cancel" />
+            <MenuItem icon={T.XIcon} label={editor.phrase('Cancel')} onSelect={cancel} testId="cad-grip-menu-cancel" />
           </>
         )}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'command' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Command')} testId="cad-command-menu">
-        <MenuItem label={editor.phrase('Enter')} onSelect={enter} testId="cad-command-menu-enter" />
-        <MenuItem label={editor.phrase('Cancel')} onSelect={cancel} testId="cad-command-menu-cancel" />
+        <MenuItem icon={T.CheckIcon} label={editor.phrase('Enter')} onSelect={enter} testId="cad-command-menu-enter" />
+        <MenuItem icon={T.XIcon} label={editor.phrase('Cancel')} onSelect={cancel} testId="cad-command-menu-cancel" />
         {options.length && !gripping ? <MenuSeparator /> : null}
         {gripping ? null : options.map((option) => <MenuItem key={option} label={option} disabled={unanswerable()} onSelect={() => typeLine(option)} testId={`cad-command-menu-${option}`} />)}
         <MenuSeparator />
-        <MenuItem label={editor.phrase('Snap Overrides')} disabled={gripping} onSelect={() => open('snap')} testId="cad-command-menu-snaps" submenu />
-        <MenuItem label={editor.phrase('Pan')} onSelect={() => open('pan')} testId="cad-command-menu-pan" submenu />
-        <MenuItem label={editor.phrase('Zoom')} onSelect={() => open('zoom')} testId="cad-command-menu-zoom" submenu />
+        <MenuItem icon={T.MagnetIcon} label={editor.phrase('Snap Overrides')} disabled={gripping} onSelect={() => open('snap')} testId="cad-command-menu-snaps" submenu />
+        <MenuItem icon={T.HandIcon} label={editor.phrase('Pan')} onSelect={() => open('pan')} testId="cad-command-menu-pan" submenu />
+        <MenuItem icon={T.ZoomInIcon} label={editor.phrase('Zoom')} onSelect={() => open('zoom')} testId="cad-command-menu-zoom" submenu />
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'snap' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Object Snap')} testId="cad-snap-menu">
         {SNAPS.map(([modifier, label]) => (
-          <MenuItem key={modifier} label={editor.phrase(label)} disabled={gripping || unanswerable()} onSelect={() => typeLine(modifier)} testId={`cad-snap-menu-${modifier}`} />
+          <MenuItem key={modifier} icon={ROW_ICONS[modifier]} label={editor.phrase(label)} disabled={gripping || unanswerable()} onSelect={() => typeLine(modifier)} testId={`cad-snap-menu-${modifier}`} />
         ))}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'pan' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Pan')} testId="cad-pan-menu">
-        {PANS.map(([name, label]) => <MenuItem key={name} label={editor.phrase(label)} onSelect={() => typeLine(`'${name}`)} testId={`cad-pan-menu-${name}`} />)}
+        {PANS.map(([name, label]) => <MenuItem key={name} icon={ROW_ICONS[name]} label={editor.phrase(label)} onSelect={() => typeLine(`'${name}`)} testId={`cad-pan-menu-${name}`} />)}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'zoom' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Zoom')} testId="cad-zoom-menu">
-        {ZOOMS.map(([name, label]) => <MenuItem key={name} label={editor.phrase(label)} onSelect={() => typeLine(`'${name}`)} testId={`cad-zoom-menu-${name}`} />)}
+        {ZOOMS.map(([name, label]) => <MenuItem key={name} icon={ROW_ICONS[name]} label={editor.phrase(label)} onSelect={() => typeLine(`'${name}`)} testId={`cad-zoom-menu-${name}`} />)}
       </ContextMenu>
     </div>
   )

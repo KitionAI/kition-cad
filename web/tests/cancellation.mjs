@@ -9,6 +9,8 @@ const server = await createServer({ configFile: new URL('../vite.config.ts', imp
 await server.listen()
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
+// The editor's autosave off: this test saves with the Save button, which shows only while an edit waits.
+await page.addInitScript(() => window.localStorage.setItem('kit.cad.autosave', 'off'))
 const kit = page.frameLocator('#kit')
 const input = kit.getByTestId('cad-command-line')
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`

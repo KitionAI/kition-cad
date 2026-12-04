@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PlusIcon as Plus, SettingsIcon as Settings } from '@kition/tessera/icons/react'
+import { CopyIcon as Copy, PencilIcon as Pencil, PlusIcon as Plus, SettingsIcon as Settings, TrashIcon as Trash } from '@kition/tessera/icons/react'
 import { Button, ContextMenu, IconButton, MenuButton, MenuItem, MenuSeparator, useKitEditor } from '@kition/sdk/editor'
 import { RibbonSplitArrow, Tabs } from '@kition/tessera/ui'
 import { DRAFTING, type CadInfo, type DraftingMode } from './cad'
@@ -177,13 +177,13 @@ export function LayoutTabs({ info, readOnly = false, onSwitched }: { info: CadIn
         extra={readOnly ? undefined : <IconButton size="3xs" iconSize={13} icon={Plus} label={phrase('New Layout')} disabled={!enabled('layout.add')} onClick={() => void run('layout.add', {}).then(changed)} data-testid="cad-layout-new" />}
       />
       <ContextMenu at={menu} onClose={() => setMenu(null)} label={phrase('Layout')} testId="cad-layout-menu">
-        <MenuItem label={phrase('New Layout')} disabled={!enabled('layout.add')} onSelect={() => void run('layout.add', {}).then(changed)} testId="cad-layout-menu-new" />
+        <MenuItem icon={Plus} label={phrase('New Layout')} disabled={!enabled('layout.add')} onSelect={() => void run('layout.add', {}).then(changed)} testId="cad-layout-menu-new" />
         {layout ? (
           <>
             <MenuSeparator />
-            <MenuItem label={phrase('Rename Layout')} disabled={!enabled('layout.rename')} onSelect={() => startRename(layout)} testId="cad-layout-menu-rename" />
-            <MenuItem label={phrase('Copy Layout')} disabled={!enabled('layout.duplicate')} onSelect={() => void run('layout.duplicate', { from: layout }).then(changed)} testId="cad-layout-menu-copy" />
-            <MenuItem label={phrase('Delete Layout')} disabled={!enabled('layout.delete') || info.layouts.length <= 2} onSelect={() => void run('layout.delete', { name: layout }).then(changed)} testId="cad-layout-menu-delete" />
+            <MenuItem icon={Pencil} label={phrase('Rename Layout')} disabled={!enabled('layout.rename')} onSelect={() => startRename(layout)} testId="cad-layout-menu-rename" />
+            <MenuItem icon={Copy} label={phrase('Copy Layout')} disabled={!enabled('layout.duplicate')} onSelect={() => void run('layout.duplicate', { from: layout }).then(changed)} testId="cad-layout-menu-copy" />
+            <MenuItem icon={Trash} label={phrase('Delete Layout')} disabled={!enabled('layout.delete') || info.layouts.length <= 2} onSelect={() => void run('layout.delete', { name: layout }).then(changed)} testId="cad-layout-menu-delete" />
           </>
         ) : null}
       </ContextMenu>

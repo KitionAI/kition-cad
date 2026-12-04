@@ -32,8 +32,9 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   // Edit
   'edit.undoStep': T.Undo2Icon,
   'edit.redoStep': T.Redo2Icon,
-  'edit.undo': T.RotateCcwIcon,
-  'edit.redo': T.RotateCwIcon,
+  // The shared Undo and Redo the Edit menu shows draw the frame's own history icons.
+  'edit.undo': T.Undo2Icon,
+  'edit.redo': T.Redo2Icon,
   'edit.cut': T.ScissorsIcon,
   'edit.copy': T.CopyIcon,
   'edit.copyWithBasePoint': T.CopyBasePointIcon,
@@ -72,7 +73,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'layer.off': T.EyeOffIcon,
   'layer.lock': T.LockIcon,
   'layer.unlock': T.LockOpenIcon,
-  'layer.previous': T.Undo2Icon,
+  'layer.previous': T.RotateCcwClockIcon,
   'layer.merge': T.MergeIcon,
   'layer.deleteWithObjects': T.TrashIcon,
   // Tools
@@ -90,7 +91,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'calculator.open': T.SquareFunctionIcon,
   'measure.massProperties': T.SigmaIcon,
   'measure.radius': T.RadiusIcon,
-  'measure.angle': T.DimensionAngularIcon,
+  'measure.angle': T.AngleIcon,
   'constraint.auto': T.WandSparklesIcon,
   'constraint.delete': T.EraserIcon,
   'constraint.parameters': T.SlidersHorizontalIcon,
@@ -195,7 +196,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'dimension.reassociate': T.LinkIcon,
   'dimension.disassociate': T.UnlinkIcon,
   'dimension.space': T.MoveVerticalIcon,
-  'dimension.textHome': T.Undo2Icon,
+  'dimension.textHome': T.HouseIcon,
   'dimension.textAngle': T.RotateCwIcon,
   'dimension.textLeft': T.TextAlignStartIcon,
   'dimension.textCenter': T.TextAlignCenterIcon,
@@ -219,7 +220,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'object.join': T.CombineIcon,
   'object.deleteDuplicates': T.ShrinkIcon,
   'object.lengthen': T.LengthenIcon,
-  'object.blend': T.SplineIcon,
+  'object.blend': T.BlendIcon,
   'object.copyNested': T.CopyPlusIcon,
   'object.changeSpace': T.ArrowRightLeftIcon,
   'object.flatten': T.ArrowDownToLineIcon,
@@ -276,4 +277,7 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
   'select.all': T.SquareCheckBigIcon,
 }
 
-registerCommandIcons(CAD_ICONS)
+/** The File menu's own submenu, Drawing Utilities (a submenu's icon is keyed by its path). */
+export const DRAWING_UTILITIES_ICON: IconComponent = T.WrenchIcon
+
+registerCommandIcons({ ...CAD_ICONS, 'File/Drawing Utilities': DRAWING_UTILITIES_ICON })
