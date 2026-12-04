@@ -100,15 +100,23 @@ try {
   step('the engine lists its commands', commands.length > 200, `${commands.length} commands`)
   report('command titles and menu groups', missing(commands.flatMap((command) => [command.title, ...command.menu.slice(0, -1)])))
 
+  // File is the frame's menu button among the tabs (`.kui-file-tab`), the others are ribbon tabs.
   const tabs = await kit.locator('.kui-ribbon-tabs [role=tab]').evaluateAll((elements) => elements.map((element) => element.dataset.tab))
-  step('the ribbon has its tabs', tabs.length >= 10, tabs.join(', '))
-  report('tab names', await english('.kui-ribbon-tabs [role=tab]'))
+  const fileTab = await kit.locator('.kui-ribbon-tabs .kui-file-tab').count()
+  step('the ribbon has its tabs', fileTab === 1 && fileTab + tabs.length >= 10, ['File', ...tabs].join(', '))
+  report('tab names', await english('.kui-ribbon-tabs :is([role=tab], .kui-file-tab)'))
   const ribbon = []
   for (const tab of tabs) {
     await kit.getByTestId(`ribbon-tab-${tab}`).click()
     await page.waitForTimeout(400)
     for (const text of [...await english('.kui-ribbon-panel .kui-ribbon-group-label'), ...await english('.kui-ribbon-panel button', 'aria-label'), ...await english('.kui-ribbon-panel button', 'title')]) ribbon.push(`${tab}: ${text}`)
   }
+  // File's rows, as its ribbon's buttons were read before File became a menu.
+  await kit.getByTestId('ribbon-tab-File').click()
+  await page.waitForTimeout(400)
+  for (const text of await english('.kui-popover [role=menuitem]')) ribbon.push(`File: ${text}`)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(200)
   report('every ribbon tab\'s groups and buttons', [...new Set(ribbon)])
   await kit.getByTestId('ribbon-tab-home').click()
 
