@@ -1,89 +1,31 @@
 import { useLayoutEffect, useRef } from 'react'
 import { KitRpcError } from '@kition/sdk/protocol'
-import { kitLeases, withObjectLease, type HostConnection, type KitEngine } from '@kition/sdk/editor'
-import { describe, gripping, type TextBox } from './cad'
+import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type Strings } from '@kition/sdk/editor'
+import { describe, gripping } from './cad'
+import { children, confirmHeld, conflicts, object, page, parseScope, planScopes, refusal, sceneOf, subjectScopes, type Diff, type Scene, type Scope } from './leaseRules'
 
-export type Subject = {
-  id: string
-  parent: string
-  handle?: string
-  name?: string
-  container?: boolean
-  members?: string[]
-  bounds?: [number, number, number, number]
-  edit?: { text: string; box: TextBox }
-}
-export type Scene = { objects: Subject[]; selection: string[]; running: string | null; grip: boolean }
-export const sceneOf = async (doc: KitEngine): Promise<Scene> => JSON.parse(await doc.invoke<string>('collaborationScene'))
-type Scope = { type: 'page'; page: string } | { type: 'object'; page: string; id: string }
-const page = (id: string): Scope => ({ type: 'page', page: id })
-const object = (row: Subject): Scope => ({ type: 'object', page: row.parent, id: row.id })
-export function parseScope(key: string): Scope | null {
-  if (!key.startsWith('{')) return null
-  try {
-    const s = JSON.parse(key)
-    if (typeof s.page === 'string' && (s.type === 'page' || (s.type === 'object' && typeof s.id === 'string'))) return s
-  } catch { /* Other kit scopes have no drawing location. */ }
-  return null
-}
-
-function subjectScopes(scene: Scene, rows: Subject[]): Scope[] {
-  return rows.flatMap(row => [
-    object(row), ...(row.container ? [page(row.id)] : []),
-    ...scene.objects.filter(child => row.members?.includes(child.id)).map(object),
-  ])
-}
-
-type Entry = { id: string; type: string; fields: string[] }
-type Diff = { created: Entry[]; changed: Entry[]; deleted: Entry[]; moved: { id: string; from?: {parent:string}; to?: {parent:string} }[] }
-const orderTable: Record<string,string> = { Layer: 'layers', Layout: 'layouts' }
-function planScopes(scene: Scene, diff: Diff): Scope[] {
-  const rows = new Map(scene.objects.map(r => [r.id,r]))
-  const result: Scope[] = []
-  for (const e of [...diff.changed,...diff.deleted]) {
-    if (e.fields.length && e.fields.every(f => f === 'text' || f === 'removedText')) continue
-    const row = rows.get(e.id)
-    if (row) result.push(...subjectScopes(scene,[row]))
-    if (e.type === 'Drawing' && e.fields.includes('header')) result.push(object({ id:'header',parent:'drawing' }))
-    if (e.fields.includes('order') && orderTable[e.type]) result.push(page(orderTable[e.type]!))
-  }
-  for (const e of [...diff.created,...diff.deleted]) if (orderTable[e.type]) result.push(page(orderTable[e.type]!))
-  for (const e of diff.moved) {
-    const row = rows.get(e.id)
-    if (row) result.push(object(row),page(row.parent))
-    for (const p of [e.from,e.to]) if (p) result.push(page(p.parent === 'drawing' ? 'model' : p.parent))
-  }
-  return result
-}
-
-// A group references entities in a space. Block and layout entities also have
-// a structural parent. Enumerating the children lets exact-scope hosts arbitrate
-// simultaneous container and descendant requests before their broadcasts arrive.
-function children(scene: Scene, container: string) {
-  const owner = scene.objects.find(o => o.id === container)
-  return scene.objects.filter(o => o.parent === container || owner?.members?.includes(o.id))
-}
-
-function conflicts(scene: Scene, scope: Scope, held: string) {
-  if (held === '*') return true
-  const other = parseScope(held)
-  if (!other) return false
-  if (scope.type === 'object' && other.type === 'object') return scope.id === other.id
-  if (scope.page === other.page) return true
-  if (scope.type === 'page' && other.type === 'object') return children(scene,scope.page).some(o => o.id === other.id)
-  if (other.type === 'page' && scope.type === 'object') return children(scene,other.page).some(o => o.id === scope.id)
-  return false
-}
+export { parseScope, sceneOf, type Scene, type Subject } from './leaseRules'
 
 // Hold the SDK callback open for the lifetime of the gesture. All target grants
 // precede the first write. A refused later grant unwinds the earlier ones.
 class Grants {
   private held = new Map<string, () => Promise<void>>()
-  constructor(private host: HostConnection) {}
+  private host: HostConnection
+  private t: Strings
+  constructor(host: HostConnection, t: Strings) {
+    this.host = host
+    this.t = t
+  }
   async take(scene: Scene, requested: Scope[], borrowed?: Grants) {
     const scopes = requested.flatMap(scope => scope.type === 'page' ? [scope,...children(scene,scope.page).map(object)] : [scope])
     for (const key of [...new Set(scopes.map(s => JSON.stringify(s)))].sort()) {
-      if (this.held.has(key) || borrowed?.held.has(key)) continue
+      if (this.held.has(key) || borrowed?.held.has(key)) {
+        // Held since a press, a command's first step or a dialog's opening: the lease may have
+        // expired while the connection was down, and someone else may hold it now. Before the
+        // step that writes, confirm it is still this session's, else ask again (L2).
+        await confirmHeld(kitLeases(this.host), this.host, this.t, key)
+        continue
+      }
       const scope = parseScope(key)!
       const conflict = kitLeases(this.host).list().find(l => !l.holder.self && conflicts(scene,scope,l.scope))
       if (conflict) {
@@ -110,19 +52,18 @@ class Grants {
   }
 }
 
-function refusal(outcome: Extract<Awaited<ReturnType<typeof withObjectLease>>, {granted:false}>, scope: string) {
-  return new KitRpcError(-32000, (outcome.holder?.name ?? 'Another editor') + ' is editing this object', { reason:outcome.reason, holder:outcome.holder, scope })
-}
+/** A step whose leases cannot be planned (its trial run failed) is not run: told, never written unleased (L4). */
+class Unplanned extends Error {}
 
-export function useCadLeases(doc: KitEngine | null, host: HostConnection) {
+export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Strings) {
   const holdDialog = useRef<((handles: string[], open: () => void) => Promise<void>) | null>(null)
   const closeDialog = useRef<(() => void) | null>(null)
   useLayoutEffect(() => {
     if (!doc || host.readOnly || !kitLeases(host).available) return
     const execute = doc.execute.bind(doc), tool = doc.tool.bind(doc), live = doc.liveUpdate.bind(doc)
     const commands = doc.commands().then(all => new Set(all.filter(c => c.mutates).map(c => c.id)))
-    const gesture = new Grants(host)
-    const dialog = new Grants(host)
+    const gesture = new Grants(host, t)
+    const dialog = new Grants(host, t)
     let pressed = false
     let closed = false
     let queue = Promise.resolve()
@@ -130,6 +71,15 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection) {
       const result = queue.then(call)
       queue = result.then(() => {}, () => {})
       return result
+    }
+    // The trial run that names a step's leases; when it fails the step is refused and told.
+    const plan = async (command: string, params: string, context: string): Promise<Diff> => {
+      try {
+        return JSON.parse(await doc.invoke<string>('collaborationPlan', command, params, context)) as Diff
+      } catch {
+        host.notify({ level: 'warning', title: t('lease.unplanned') })
+        throw new Unplanned('the change cannot be coordinated with the other editors')
+      }
     }
     holdDialog.current = (handles, open) => ordered(async () => {
       const scene = await sceneOf(doc)
@@ -173,7 +123,7 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection) {
       const context = { state:agent?.state.state, set:agent?.set, origin: origin && [origin.kind,origin.principal,origin.label ?? null] }
       if (command === 'grip.edit') scopes.push(...subjectScopes(scene,scene.objects.filter(o => o.handle === params.handle)))
       try {
-        const diff: Diff = JSON.parse(await doc.invoke<string>('collaborationPlan',command,JSON.stringify(params),JSON.stringify(context)))
+        const diff: Diff = await plan(command,JSON.stringify(params),JSON.stringify(context))
         scopes.push(...planScopes(scene,diff))
         if (command === 'arrange.bringToFront' || command === 'arrange.sendToBack') {
           const handles = Array.isArray(params.handles) ? params.handles : []
@@ -203,7 +153,7 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection) {
       }
       try {
         if (method === 'selectTool' || method === 'toolKey' || method === 'toolText' || p?.action === 'up' && (scene.running || scene.grip)) {
-          const diff: Diff = JSON.parse(await doc.invoke<string>('collaborationPlan','',JSON.stringify(args),JSON.stringify({tool:method})))
+          const diff: Diff = await plan('',JSON.stringify(args),JSON.stringify({tool:method}))
           scopes.push(...planScopes(scene,diff))
         }
         await gesture.take(scene,scopes,dialog)
@@ -213,7 +163,7 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection) {
         return result
       } catch (error) {
         await cancel()
-        if (!(error instanceof KitRpcError)) throw error
+        if (!(error instanceof KitRpcError) && !(error instanceof Unplanned)) throw error
         return { value: null as T, changed:false }
       }
     })
@@ -226,7 +176,7 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection) {
       doc.tool = tool
       doc.liveUpdate = live
     }
-  }, [doc,host])
+  }, [doc,host,t])
   return {
     open: (handles: string[], show: () => void) => holdDialog.current ? void holdDialog.current(handles,show) : show(),
     close: () => closeDialog.current?.(),

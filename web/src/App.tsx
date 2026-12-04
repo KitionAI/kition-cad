@@ -74,7 +74,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const session = useKitSession(host, engine, describe, {
     agentLeaseScope: (command, params) => constraintLeaseScope(command, params),
   })
-  const drawingLeases = useCadLeases(session.doc, host)
+  const drawingLeases = useCadLeases(session.doc, host, t)
   // The person's constraint commands take the drawing's constraint lease while it is co-edited.
   const leases = useMemo(() => kitLeases(host), [host])
   const running = useRef<string | null>(null)

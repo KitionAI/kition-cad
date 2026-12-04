@@ -1,0 +1,26 @@
+format: 1
+id: cad.collab.live/lease-commit
+feature: cad.collab.live
+intent: >-
+  Every object a step's trial run writes is leased before the step writes: an entity, a record, a
+  block or layout with its contents, the drawing's header and parametric settings, and an object no
+  scene row names; text typed and new entities take none, so two people type and draw at once. A
+  lease held since a grip's press, a command's first step or a dialog's opening is confirmed before
+  the step that writes; when someone else holds it now or the other editors cannot be reached the
+  step is refused and the person is told which. A step whose trial run fails is refused and told,
+  never written without its leases.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: web/tests/lease-plans.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/lease-plans.mjs]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-03"

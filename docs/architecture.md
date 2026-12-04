@@ -88,7 +88,14 @@ Leases (`web/src/liveLeases.ts`, engine side `bindings/wasm/src/live.rs`). A sco
 write of a command or tool step, the editor runs it on an isolated copy of the drawing
 (`collaborationPlan`) and takes a lease on everything the step changes or deletes, so trim,
 extend, fillet, array or a layer merge take every entity they touch; a refused lease leaves the
-drawing, the gesture and the undo history as they were and names the holder.
+drawing, the gesture and the undo history as they were and names the holder. Every object the trial
+run writes is leased (`web/src/leaseRules.ts`): the drawing's header and parametric settings as
+objects on page `drawing`, and an object no scene row names by its id; only typed text, new
+entities and what follows a leased object (a constraint, a table cell) take none. A step whose trial
+run fails is refused and the person told, never written without its leases. A lease held since a
+grip's press, a command's first step or the hatch dialog's opening is confirmed (the SDK's
+`reconfirm`) before the step that writes; refused, the step writes nothing and the notice says
+whether someone else holds it now or the other editors cannot be reached.
 
 | What | Scope | Taken | Released |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 format: 1
 kit: cad
-updated: "2026-12-02"
+updated: "2026-12-03"
 gate_budget_s: 600
 protected: []
 features:
@@ -141,8 +141,8 @@ features:
     priority: P1
     status: partial
     gap: "WebKit and a two-tab Kition One session are not yet verified; the browser test simulates peers through the development host."
-    paths: [bindings/wasm/src/live.rs, bindings/wasm/tests/live_cad.rs, crates/kdm/kdm-model/src/inline_text.rs, web/src/liveLeases.ts, web/src/Collaboration.tsx, web/tests/live-cad.mjs, kit.json]
-    cases: [cad.collab.live/ordered-engines, cad.collab.live/peer-colours]
+    paths: [bindings/wasm/src/live.rs, bindings/wasm/tests/live_cad.rs, crates/kdm/kdm-model/src/inline_text.rs, web/src/liveLeases.ts, web/src/leaseRules.ts, web/src/Collaboration.tsx, web/tests/live-cad.mjs, web/tests/lease-plans.mjs, kit.json]
+    cases: [cad.collab.live/ordered-engines, cad.collab.live/peer-colours, cad.collab.live/lease-commit]
     since: "2026-12-02"
   - id: cad.document.identity
     title: "A host asks the document id a .dxf carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .dxf embeds no replica, so it carries none and forks into the same bytes"
