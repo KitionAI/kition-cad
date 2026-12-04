@@ -77,6 +77,52 @@ pub(crate) fn split_body(kind: &mut Value) -> Option<String> {
     kind.pointer_mut(path)?.take().as_str().map(str::to_owned)
 }
 
+/// A text field's characters as a change journal gives its value (a string, or its runs).
+fn text_value(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Array(runs) => runs.iter().filter_map(|run| run.get("insert").and_then(Value::as_str)).collect(),
+        _ => String::new(),
+    }
+}
+
+/// An entity's kind as it was at an earlier moment: `before` holds the values then of the fields
+/// that changed since (`kind`, the geometry register; `text`, the label; `removedText`), `now` the
+/// kind as it is now. `inline` says that the register keeps its label inline
+/// (`crate::inline_text`): typing into such a label leaves its register as it was, so the label
+/// then cannot be told once `text` or `removedText` changed (`None`), nor for an object without
+/// a kind now whose label did not change.
+pub(crate) fn kind_then(now: Option<&EntityKind>, before: &serde_json::Map<String, Value>, inline: bool, ids: &Ids) -> KdmResult<Option<EntityKind>> {
+    let label_changed = before.contains_key("text") || before.contains_key("removedText");
+    if inline && label_changed {
+        return Ok(None);
+    }
+    if !label_changed && !before.contains_key("kind") {
+        return Ok(now.cloned());
+    }
+    let now = now.map(serde_json::to_value).transpose().map_err(kdm_err)?;
+    let label = match before.get("text") {
+        Some(text) => Some(text_value(text)),
+        None => now.as_ref().and_then(|kind| kind.pointer(body_path(kind)?)?.as_str().map(str::to_owned)),
+    };
+    // The label goes where the kind keeps it; a kind with no label takes none.
+    let fill = |kind: &mut Value| -> bool {
+        let Some(slot) = body_path(kind).and_then(|path| kind.pointer_mut(path)) else { return true };
+        let Some(label) = &label else { return false };
+        *slot = Value::String(label.clone());
+        true
+    };
+    if let Some(register) = before.get("kind") {
+        let mut register = register.clone();
+        return if fill(&mut register) { kind_in(register, ids).map(Some) } else { Ok(None) };
+    }
+    let Some(mut kind) = now else { return Ok(None) };
+    if !fill(&mut kind) {
+        return Ok(None);
+    }
+    serde_json::from_value(kind).map(Some).map_err(kdm_err)
+}
+
 /// An entity's geometry register.
 pub(crate) fn kind_out(kind: &EntityKind, ids: &Ids) -> KdmResult<Value> {
     if !crate::finite::is_finite(kind) {

@@ -104,7 +104,7 @@
       "toolId": { "field": "id", "prefix": "layout:" }
     },
     "Entity": { "batchOps": { "*": { "direct": true } },
-      "text": "kind.value",
+      "text": "text",
       "label": "description",
       "derived": {
         "polylineCanClose": { "premiseOnly": true, "description": "Whether a lightweight polyline has enough vertices for CLOSE to set its closed flag." },

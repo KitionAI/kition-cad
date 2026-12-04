@@ -601,9 +601,60 @@ fn destination_names(command: &str, p: &Value, d: &Drawing) -> Vec<(String, Stri
     out
 }
 
+/// A label (a text's, an mtext's, an attribute definition's default, a dimension's text override)
+/// is its entity's `text` field (and `removedText`, for a label an older checkpoint keeps inline
+/// in its register: `kdm_model` `inline_text`), not part of the `kind` register. A premise on the
+/// label's place in the kind holds those fields, as does one on the whole register of an entity
+/// whose label is its content. A dimension a step does not name is held whole for what it
+/// measures (its associations), which its override text does not change.
+fn with_label(e: &Entity, p: &Value, fields: &mut Vec<String>) {
+    let at_label = fields.iter().any(|f| matches!(f.as_str(), "kind.value" | "kind.contents" | "kind.text" | "kind.text.value"));
+    let whole = fields.iter().any(|f| f == "kind");
+    let held = match &e.kind {
+        EntityKind::Text(_) | EntityKind::MText(_) | EntityKind::AttDef(_) => at_label || whole,
+        EntityKind::Dimension(_) => at_label || whole && names(p, &e.handle.hex()),
+        _ => false,
+    };
+    if held {
+        for label in ["text", "removedText"] {
+            if !fields.iter().any(|f| f == label) {
+                fields.push(label.into());
+            }
+        }
+    }
+}
+
+/// Whether the parameters name the object `id`.
+fn names(p: &Value, id: &str) -> bool {
+    match p {
+        Value::String(s) => s.eq_ignore_ascii_case(id),
+        Value::Array(items) => items.iter().any(|v| names(v, id)),
+        Value::Object(map) => map.values().any(|v| names(v, id)),
+        _ => false,
+    }
+}
+
 pub fn under(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) -> Result<Option<Under>, String> {
     let Some(mut result) = under_native(s, command, p, commands)? else { return Ok(None) };
     let d = s.doc().map_err(|e| e.to_string())?;
+    for premise in &mut result.premises {
+        if let Some(e) = handle(&premise.id).and_then(|h| entity(d, h))
+            && let Some(fields) = premise.fields.as_mut()
+        {
+            with_label(e, p, fields);
+        }
+    }
+    // FIND matches labels: a label changed since the basis may move a text into or out of what it
+    // finds. (REPLACE holds the words of what it matched, `~words`.)
+    if command == "edit.find"
+        && let Some(covers) = result.covers.as_mut()
+    {
+        for label in ["text", "removedText"] {
+            if !covers.fields.iter().any(|f| f == label) {
+                covers.fields.push(label.into());
+            }
+        }
+    }
     let names = destination_names(command, p, d);
     if !names.is_empty() {
         let covers = result.covers.get_or_insert_with(|| Covers { fields: vec![] });
@@ -2386,6 +2437,17 @@ fn name_history(d: &Drawing, ty: &str, name: &str, asked: &[CoveredAsk], aggrega
     })
 }
 
+/// A field an entity's kind is read from: its `kind` register and its label ([`with_label`]).
+fn label_or_kind(field: &str) -> bool {
+    field == "kind" || field.starts_with("kind.") || field == "text" || field == "removedText"
+}
+
+/// Entity `h`'s kind at the basis: what changed since (`before`) over its kind `now`; `None` when
+/// that cannot be told.
+fn kind_then(s: &Session, h: Handle, now: Option<&Entity>, before: &serde_json::Map<String, Value>) -> Result<Option<EntityKind>, String> {
+    kdm_model::entity_kind_then(s.kdm(), h, now.map(|e| &e.kind), before).map_err(|e| e.to_string())
+}
+
 pub fn covered(s: &Session, command: &str, p: &Value, asked: &[CoveredAsk]) -> Result<Option<CoveredAt>, String> {
     let base = covered_native(s, command, p, asked)?;
     let d = s.doc().map_err(|e| e.to_string())?;
@@ -2485,17 +2547,11 @@ fn covered_native(s: &Session, command: &str, p: &Value, asked: &[CoveredAsk]) -
                 old.remove_entity(h);
                 continue;
             }
-            if a.unknown.iter().any(|field| field == "kind" || field.starts_with("kind.") || field == "~space") {
+            if a.unknown.iter().any(|field| label_or_kind(field) || field == "~space") {
                 unknown.insert(h);
                 continue;
             }
-            let kind = if let Some(value) = a.before.get("kind") {
-                let empty = kdm_model::Ids::default();
-                let ids = s.kdm().map(|k| k.model().ids()).unwrap_or(&empty);
-                kdm_model::read_entity_kind(value.clone(), ids).map_err(|e| e.to_string())?
-            } else if let Some(e) = entity(&old, h) {
-                e.kind.clone()
-            } else {
+            let Some(kind) = kind_then(s, h, entity(&old, h), &a.before)? else {
                 unknown.insert(h);
                 continue;
             };
@@ -2543,13 +2599,7 @@ fn covered_native(s: &Session, command: &str, p: &Value, asked: &[CoveredAsk]) -
         let fact = a.before.get("~pick").or_else(|| now.as_ref().and_then(|v| v.values.get("pick")));
         if let Some(fact) = fact {
             let fact: PickFact = serde_json::from_value(fact.clone()).map_err(|e| e.to_string())?;
-            let kind = if let Some(kind) = a.before.get("kind") {
-                let empty = kdm_model::Ids::default();
-                let ids = s.kdm().map(|k| k.model().ids()).unwrap_or(&empty);
-                kdm_model::read_entity_kind(kind.clone(), ids).map_err(|e| e.to_string())?
-            } else if let Some(e) = entity(&d, h) {
-                e.kind.clone()
-            } else {
+            let Some(kind) = kind_then(s, h, entity(&d, h), &a.before)? else {
                 unavailable.insert(h);
                 continue;
             };

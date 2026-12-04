@@ -9,7 +9,13 @@ fn toggle(s: &mut Session, p: &Value, get: fn(&mut crate::Settings) -> &mut bool
     let v = get(&mut s.settings);
     *v = p.get("on").and_then(Value::as_bool).unwrap_or(!*v);
     let on = *v;
-    s.touch();
+    // A setting is not an edit: the revision moves only for a toggle inside a running command (a
+    // key pressed mid-command), whose prompt and status the editor reads only on a new revision.
+    // Otherwise the editor reads them after the command, and a viewer's display toggles leave
+    // the revision as it was.
+    if s.running.is_some() {
+        s.touch();
+    }
     Ok(json!({ "on": on, "message": format!("<{name} {}>", if on { "on" } else { "off" }) }))
 }
 

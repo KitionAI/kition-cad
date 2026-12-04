@@ -284,6 +284,27 @@ pub fn table_cell_tool_id(table: Handle, cell: u32) -> String {
     format!("{}-{cell}", table.hex())
 }
 
+/// Entity `h`'s kind as it was at an earlier moment: `before` holds the values then of its
+/// fields that changed since (a change journal's `kind`, `text` and `removedText`; an entity's
+/// label is its `text` field, not its `kind` register), `now` its kind as it is now. `None` when
+/// the label then cannot be told (a label an older checkpoint keeps inline in its register, typed
+/// into since). Without a `session` the register is read without its ids.
+pub fn entity_kind_then(
+    session: Option<&CadSession>,
+    h: Handle,
+    now: Option<&kition_cad_doc::EntityKind>,
+    before: &serde_json::Map<String, serde_json::Value>,
+) -> std::result::Result<Option<kition_cad_doc::EntityKind>, KdmError> {
+    let empty = Ids::default();
+    let ids = session.map_or(&empty, |s| s.model().ids());
+    let inline = session.and_then(|s| Some((s, s.entity_object(h)?))).is_some_and(|(s, object)| {
+        s.replica()
+            .get(&object, "kind")
+            .is_ok_and(|kind| refs::body_path(&kind).and_then(|path| kind.pointer(path)).is_some_and(|slot| slot.is_string()))
+    });
+    refs::kind_then(now, before, inline, ids)
+}
+
 /// The handles a replica of `actor` mints new entities from: `[start, end)`, a per-actor slot of
 /// the handle space (Kition Film's id slots), so two actors that draw without exchanging first
 /// never mint the same handle. `((actor as u64) % 2^20) << 32`: 2^20 slots, each 2^32 handles

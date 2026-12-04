@@ -260,7 +260,8 @@ fn run_layout_set(s: &mut Session, p: &Value) -> Result<Value> {
         let unit = if st.doc.header.i64("MEASUREMENT", 0) == 1 { 1.0 } else { 1.0 / 25.4 };
         st.set_view_quiet(View { center: Vec2::new(w * unit / 2.0, h * unit / 2.0), height: h * unit * 1.15 });
     }
-    s.touch();
+    // Switching the tab shown is not an edit: the revision stays (the display list follows the
+    // space it draws, and the editor reads the new space after the command).
     ok()
 }
 
