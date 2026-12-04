@@ -5,7 +5,7 @@ How Kition CAD is built today. This describes the code on `main`, not plans; pla
 
 ## Workspace
 
-Twelve library crates, the headless kit executable (`kition-cad`) and `xtask`; the layers are the
+Thirteen library crates, the headless kit executable (`kition-cad`) and `xtask`; the layers are the
 ones `cargo xtask layers` enforces (`tools/xtask/src/layers.rs`), and `cargo xtask stats` counts
 the lines and tests of each crate: L0 `geom`, `color`, `dxf`, `dwg` → L1 `doc` → L2 `constraints`,
 `fonts`, `render` → L3 `io` → L4 `kdm-model`, `engine` → L5 `kition-cad-kit`; the headless
@@ -22,6 +22,7 @@ executable `kition-cad` and `xtask` are exempt. The engine must keep building fo
 | L2 | `render` | Display lists (polylines, triangles, points tagged with entity handles): linetypes, hatches, gradients, text, block expansion, dimension geometry, paper-space clipping; CPU rasteriser (`tiny-skia`) for PNG, plot preview and tests |
 | L2 | `constraints` | Own parametric solver: damped Gauss–Newton / Levenberg–Marquardt (`lm.rs`), 12 geometric and the dimensional constraints, expressions and parameters, AutoConstrain inference |
 | L3 | `io` | DXF ⇄ document mapping (`dxf_read.rs`, `dxf_write.rs`, Kition CAD xdata in `dxf_ext.rs`), PDF plotting, SVG and PNG export |
+| L0 (standalone) | `kcad` | The `.kcad` container: its entries, limits and refusals, as bytes (what `content.json` holds is `kdm-model`'s) |
 | L0 (standalone) | `dwg` | DWG through a DXF bridge: the `acadrust` crate (MPL-2.0, unmodified) converts DWG ⇄ DXF bytes; nothing else sees its types. Native only |
 | L4 | `kdm-model` | Kition's KDM bridge (Apache-2.0): the drawing as a `kit.cad` replica (entities as objects with minted ids, draw order per store, named tables in maps keyed by name, table cell texts as `TableCell` objects, issued record identities as a growing map; what each person draws with stays out of it: the current layer and styles, the dimension settings but `DIMSCALE`, the command defaults, drawing aids, LAYERP and LAYUNISO snapshots and the current UCS), the diff writer, the reader, the repair after a merge, an undo or a redo, `CadSession`; below `engine`, which writes every command through it |
 | L4 | `engine` | `Session`, the command registry (`cmd/*`), command-line parser and prompt machines, object snaps and polar/ortho (`snap.rs`), selection (`select.rs`), grips (`grips.rs`), associativity (`assoc.rs`), system variables, units, undo, R-tree spatial index (`spatial.rs`), the command bridge to the drawing's replica (`kdm_bridge.rs`) |
@@ -134,8 +135,20 @@ at 200k entities. PNG, PDF, SVG and plot preview reuse the same display list thr
 
 ## Files
 
-DXF is the native path: `dxf` parses tags, `io::dxf_read` maps them to the document, and
-`io::dxf_write` writes an R2000 (AC1015) DXF. DWG is converted to DXF in memory by `acadrust` and
+A new drawing is a `.kcad`, Kition CAD's own file (`crates/formats/kcad`, `kdm-model`'s `file`): a
+ZIP whose entries are a stored `mimetype` (`application/vnd.kition.cad+zip`), `meta.json` (the
+format, the kit, the KDM and schema versions and the document id) and `content.json`, the drawing's
+replica as KDM content: its state, with the object ids and the document id, and no history (rules
+M16b, data model 7.4). Each person's current properties (`CURRENT_VARS`) are not in a replica, so a
+`.kcad` opens with the defaults. Entries this build does not know are written back unchanged; a
+`.kcad` whose `meta.json` names another document than its content, or that is cut or broken, is
+refused. An unchanged drawing saves the same bytes. `file.identity` reads the document id a `.kcad`
+embeds and `file.fork` gives a copy a new one (`bindings/headless`, `FileIdentity::Embedded`).
+
+DXF is the exchange format, opened and saved in place: `dxf` parses tags, `io::dxf_read` maps them
+to the document, and `io::dxf_write` writes an R2000 (AC1015) DXF. A DXF carries no document id. With
+a DXF open, File › Save as Kition Drawing… writes the drawing as a `.kcad` beside it (`kcadBytes`)
+and asks the host to open that in the tab. DWG is converted to DXF in memory by `acadrust` and
 read through the same path; saving DWG writes our DXF and converts it back. Kition CAD-only data
 (constraints, associativity details, table flags) travels in xdata under our own application
 name. Detail and gaps: [file-format-parity.md](parity/file-format-parity.md).

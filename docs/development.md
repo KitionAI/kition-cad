@@ -4,7 +4,7 @@
 
 | Path | Contents |
 |---|---|
-| `crates/` | The engine (Rust), in groups: `support/` (`geom`, `color`, `fonts`), `engine/` (`doc`, the drawing model; `constraints`; `engine`, the commands), `formats/` (`dxf`, `dwg`, `io`), `render/` (`render`) and `kdm/` (`kdm-model`). Layers are in [architecture.md](architecture.md) |
+| `crates/` | The engine (Rust), in groups: `support/` (`geom`, `color`, `fonts`), `engine/` (`doc`, the drawing model; `constraints`; `engine`, the commands), `formats/` (`kcad`, Kition CAD's own `.kcad` file; `dxf`, `dwg`, `io`), `render/` (`render`) and `kdm/` (`kdm-model`). Layers are in [architecture.md](architecture.md) |
 | `bindings/` | `wasm`: `kition-cad-kit`, the engine behind Kition's `KitDocument` contract, compiled to WebAssembly for the editor; `headless`: `kition-cad`, the headless kit executable for Kition's agent |
 | `web/` | The kit's editor (React, on kition-sdk's `@kition/sdk/editor`); `web/dev.html` is a host for development |
 | `kit.json` | The kit manifest (KHP) |

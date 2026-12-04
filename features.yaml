@@ -101,6 +101,15 @@ features:
     gap: "Drawings made with the core drawing, text, layer, block, dimension and modify commands save to DXF and reopen unchanged (the cad.*/dxf-save-reopen cases); other entities and tables are not yet proved, and reading DWG is proved only for the data its regression cases cover."
     cases: [regressions/issue-4, regressions/issue-writes-outside-workspace, regressions/issue-reads-outside-workspace]
     since: "2026-11-17"
+  - id: cad.file.native
+    title: "Kition CAD's own file, .kcad: new drawings are .kcad (the replica's content, its document id and object ids, no history); a DXF saves as a .kcad on request"
+    dimension: [conversion, data-safety]
+    priority: P1
+    status: has
+    commands: [file.save]
+    paths: [crates/formats/kcad/**, crates/kdm/kdm-model/src/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/headless/src/main.rs, web/src/saveAs.ts, web/src/App.tsx, kit.json]
+    cases: [cad.file.native/round-trip, cad.file.native/save-as-drawing]
+    since: "2026-12-03"
   - id: cad.file.export
     title: "Export the drawing as PDF, SVG or PNG, framed to its extents, from File › Export... (file.export; the agent's cad_export)"
     dimension: [conversion, ai]

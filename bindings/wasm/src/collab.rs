@@ -41,9 +41,16 @@ impl CadDocument {
             state.title = std::path::Path::new(name).file_stem().map_or_else(|| "Drawing".to_owned(), |stem| stem.to_string_lossy().into_owned());
             Ok(session)
         })();
+        // A `.kcad` file of another document than the stored replica's (a file copied over this
+        // one) is that document: it opens alone.
+        let native = kdm_model::file::is_file(bytes).then(|| kdm_model::file::open_file(bytes)).transpose().map_err(engine_error)?;
         match restored {
-            Ok(session) => Ok(Self::from_session(session)),
-            Err(_) => Self::open(name, bytes),
+            Ok(session) if native.as_ref().is_none_or(|file| session.doc_id().as_deref() == Some(file.base.doc_id.as_str())) => {
+                let mut document = Self::from_session(session);
+                document.native = native.map(|file| file.base);
+                Ok(document)
+            }
+            _ => Self::open(name, bytes),
         }
     }
 

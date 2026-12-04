@@ -74,6 +74,7 @@
 
 mod cells;
 mod compare;
+pub mod file;
 mod finite;
 mod ids;
 mod inline_text;
@@ -307,10 +308,15 @@ pub(crate) fn all_entities(d: &Drawing) -> impl Iterator<Item = &Arc<Entity>> + 
     stores(d).flat_map(EntityStore::iter)
 }
 
-/// A file's drawing, as [`KitModel::import`] reads it: DXF (or DWG where the build reads it),
+/// A file's drawing, as [`KitModel::import`] reads it: a `.kcad` file's content, or DXF (or DWG where the build reads it),
 /// with duplicate handles (and handle 0) renumbered, since a replica needs every entity's handle
 /// unique in the drawing, and every table cell given an id (a replica keys cell texts by it).
 pub fn decode(name: &str, bytes: &[u8]) -> Result<Drawing> {
+    // A `.kcad` file holds the drawing as a replica's content: its view is the drawing.
+    if file::is_file(bytes) {
+        let opened = file::open_file(bytes)?;
+        return Ok(CadSession::open_snapshot(&opened.content)?.drawing().clone());
+    }
     let mut d = kition_cad_io::read(bytes, if name.is_empty() { "drawing.dxf" } else { name }).map_err(kit_err)?;
     dedupe_handles(&mut d);
     identify_cells(&mut d);

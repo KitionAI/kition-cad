@@ -280,4 +280,5 @@ export const CAD_ICONS: Readonly<Record<string, IconComponent>> = {
 /** The File menu's own submenu, Drawing Utilities (a submenu's icon is keyed by its path). */
 export const DRAWING_UTILITIES_ICON: IconComponent = T.WrenchIcon
 
-registerCommandIcons({ ...CAD_ICONS, 'File/Drawing Utilities': DRAWING_UTILITIES_ICON })
+// File › Save as Kition Drawing… (the editor's own row, `kit:file.saveAsDrawing`).
+registerCommandIcons({ ...CAD_ICONS, 'File/Drawing Utilities': DRAWING_UTILITIES_ICON, 'file.saveAsDrawing': T.SaveIcon })

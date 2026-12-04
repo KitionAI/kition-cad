@@ -24,7 +24,15 @@
   },
   "formats": [
     {
-      "id": "cad",
+      "id": "kcad",
+      "extensions": [
+        "kcad"
+      ],
+      "mime": "application/vnd.kition.cad+zip",
+      "role": "edit"
+    },
+    {
+      "id": "dxf",
       "extensions": [
         "dxf"
       ],
@@ -35,7 +43,7 @@
   "creates": [
     {
       "id": "cad",
-      "extension": "dxf",
+      "extension": "kcad",
       "baseName": "Untitled CAD",
       "size": {
         "width": 420,
@@ -108,7 +116,7 @@
     },
     "describe": {
       "noun": "CAD drawing",
-      "fileTypes": ".dxf",
+      "fileTypes": ".kcad, .dxf",
       "reports": "its spaces (Model and each layout) and layers with their ids and object counts, its blocks and named views, and the current layer",
       "covers": "drawing, modifying, dimensions, layers, blocks, and the classic CAD commands; `command.runLine` runs any command-line entry",
       "queries": "`circle`, `layer`, or `dimension`",

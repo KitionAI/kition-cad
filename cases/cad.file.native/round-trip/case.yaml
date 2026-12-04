@@ -1,0 +1,29 @@
+format: 1
+id: cad.file.native/round-trip
+feature: cad.file.native
+intent: >-
+  A drawing made for a .kcad has its document id from the start; it saves as a ZIP of mimetype,
+  meta.json and content.json and opens again as the same document with the same objects; an
+  unchanged drawing saves the same bytes; entries this build does not know are written back; a
+  .kcad whose meta.json names another document, or that is cut, is refused, never read as a DXF.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/native_file.rs
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kition-cad-kit
+      test: native_file
+  - cargo-test:
+      package: kdm-model
+      filter: file::tests
+  - cargo-test:
+      package: kition-cad-kcad
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-03"

@@ -2,11 +2,37 @@
 //! (`kition-cad-kit`), served headless over the Kit Protocol by `kition-headless`, as the kit's
 //! `kit.json` declares it, with the object model
 //! (`model.describe`, `model.batch`) over the document's change exchange, and the identity a file
-//! carries (`file.identity`, `file.fork`): a `.dxf` is the drawing alone and embeds no
-//! replica (the kit makes one under a new id each time it opens a file), so a file carries no
-//! identity and a fork is the same bytes.
+//! carries (`file.identity`, `file.fork`): a `.kcad` file embeds the drawing's replica (its
+//! content, `meta.json` names its docId), so a copy of it is the same document and a fork a new
+//! one; a `.dxf` is the drawing alone and embeds no replica (the kit makes one under a new id each
+//! time it opens one), so it carries no identity and a fork is the same bytes.
 
-use kition_headless::{FileIdentity, Headless, KitInfo};
+use std::sync::Arc;
+
+use kdm_model::kition_kit::session::KitModel;
+use kition_headless::{EmbeddedReplica, FileIdentity, Headless, KitInfo};
+use kition_kit_server::{ErrorReason, RpcError};
+
+/// Where a drawing's file keeps its replica (`kdm_model::file`).
+struct CadFiles;
+
+fn unsupported(error: impl std::fmt::Display) -> RpcError {
+    RpcError::kit_detail(ErrorReason::UnsupportedFormat, error.to_string())
+}
+
+impl EmbeddedReplica for CadFiles {
+    fn schema(&self) -> Arc<kdm_model::kition_kit::kdm::Schema> {
+        kdm_model::CadModel::schema()
+    }
+
+    fn replica(&self, file: &[u8]) -> Result<Option<Vec<u8>>, RpcError> {
+        kdm_model::file::embedded_replica(file).map_err(unsupported)
+    }
+
+    fn replace(&self, file: &[u8], snapshot: &[u8]) -> Result<Vec<u8>, RpcError> {
+        kdm_model::file::replace_replica(file, snapshot).map_err(unsupported)
+    }
+}
 
 const SANDBOXED: &[&str] = &[];
 
@@ -20,6 +46,7 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     };
-    let backend = Headless::<kition_cad_kit::CadDocument>::with_replica_port(kit.clone()).with_file_identity(FileIdentity::NotEmbedded);
+    let backend =
+        Headless::<kition_cad_kit::CadDocument>::with_replica_port(kit.clone()).with_file_identity(FileIdentity::Embedded(Arc::new(CadFiles)));
     kition_headless::serve_backend(&kit, backend)
 }

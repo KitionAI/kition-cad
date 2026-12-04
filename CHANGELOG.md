@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Kition CAD's own file, `.kcad` (K2): new drawings are `.kcad`, a ZIP of `mimetype`, `meta.json`
+  (the document id) and `content.json` (the drawing's KDM content: its state with its object ids,
+  no history); entries this build does not know are written back; a `.kcad` naming another
+  document than its content, or cut, is refused. `file.identity` reads its document id. DXF stays
+  the exchange format, opened and saved in place; with one open, File › Save as Kition Drawing…
+  writes a `.kcad` beside it and opens it.
 - Co-editing leases: every object a step's trial run writes is leased (the drawing's header and
   parametric settings, and objects no scene row names, included); a step whose trial run fails is
   refused and told; a lease held since a press, a command's first step or a dialog is confirmed

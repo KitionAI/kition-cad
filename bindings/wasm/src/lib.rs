@@ -238,6 +238,10 @@ pub struct CadDocument {
     /// ever had.
     history: std::collections::VecDeque<String>,
     history_serial: u64,
+    /// What the `.kcad` file the drawing was opened from holds besides its content (its document
+    /// and the entries this build does not know, written back by [`KitDocument::save`]); `None`
+    /// for a DXF or a new drawing.
+    native: Option<kdm_model::file::FileBase>,
     /// What is typed in the dynamic input boxes ([`dynamic_input`]): a locked value holds the
     /// cursor.
     dynamic_entry: dynamic_input::DynamicEntry,
@@ -356,6 +360,11 @@ const PNG_DEFAULT_SCALE: f64 = 2.0;
 const PNG_MAX_SCALE: f64 = 4.0;
 
 /// `file.export`'s parameter `key`, absent when missing or null; another type than `T` is refused.
+/// Whether `name` is a `.kcad` file's (Kition CAD's own drawing file).
+fn native_name(name: &str) -> bool {
+    std::path::Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("kcad"))
+}
+
 fn export_param<'a, T>(params: &'a Value, key: &str, read: fn(&'a Value) -> Option<T>, kind: &str) -> Result<Option<T>, String> {
     match params.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -499,10 +508,33 @@ impl CadDocument {
             batch_entities: Default::default(),
             history: std::collections::VecDeque::new(),
             history_serial: 0,
+            native: None,
             dynamic_entry: dynamic_input::DynamicEntry::default(),
             edit_request: None,
             edit_serial: 0,
         }
+    }
+
+    /// Opens a `.kcad` file: its content as the drawing's replica (same docId, same object ids) and
+    /// the drawing that replica holds; each person's current properties take their defaults.
+    fn open_native(name: &str, bytes: &[u8]) -> Result<Self, String> {
+        let opened = kdm_model::file::open_file(bytes).map_err(engine_error)?;
+        let mut session = Session::empty();
+        session.open_with_replica(&[], &opened.content).map_err(engine_error)?;
+        let state = session.state_mut().map_err(engine_error)?;
+        state.path = Some(name.to_owned());
+        state.title = std::path::Path::new(name).file_stem().map_or_else(|| "Drawing".to_owned(), |stem| stem.to_string_lossy().into_owned());
+        state.saved = state.doc.clone();
+        let mut document = Self::from_session(session);
+        document.native = Some(opened.base);
+        Ok(document)
+    }
+
+    /// The drawing as a `.kcad` file, whatever file it was opened from (File › Save as Kition
+    /// Drawing with a DXF open): its replica is made first when it has none yet.
+    pub fn kcad_bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.session.version().map_err(engine_error)?;
+        self.save(Some("drawing.kcad"))
     }
 
     /// The display list of the space being edited, rebuilt when the drawing changes.
@@ -792,8 +824,12 @@ impl KitDocument for CadDocument {
         }))
     }
 
-    /// Opens a DXF drawing.
+    /// Opens a drawing: a `.kcad` file as the document it holds (its docId and object ids), a DXF
+    /// as a new one.
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
+        if kdm_model::file::is_file(bytes) {
+            return Self::open_native(name, bytes);
+        }
         let mut drawing = kition_cad_io::read(bytes, name).map_err(engine_error)?;
         let mut occurrences = std::collections::BTreeMap::new();
         let mut unproven = Vec::new();
@@ -830,11 +866,16 @@ impl KitDocument for CadDocument {
 
     /// A new metric drawing (A3 limits). The size is the host's page hint; drawings are measured
     /// in their own units.
-    fn create(_name: &str, _width: u32, _height: u32) -> Result<Self, String> {
+    /// A new drawing. One made for a `.kcad` file has its replica (its document id) from the
+    /// start, so the file it saves names the same document every time.
+    fn create(name: &str, _width: u32, _height: u32) -> Result<Self, String> {
         let mut session = Session::empty();
         session.new_drawing(true);
         if let Ok(state) = session.state_mut() {
             state.saved = state.doc.clone();
+        }
+        if native_name(name) {
+            session.version().map_err(engine_error)?;
         }
         Ok(Self::from_session(session))
     }
@@ -1185,15 +1226,19 @@ impl KitDocument for CadDocument {
         disabled
     }
 
-    /// The drawing as DXF.
+    /// The drawing as a `.kcad` file (its replica's content) or as DXF.
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         let state = self.session.state().map_err(engine_error)?;
         let target = name.unwrap_or("drawing.dxf");
         let extension = std::path::Path::new(target).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-        if extension != "dxf" {
-            return Err(format!("the kit cannot save .{extension}; save the drawing as .dxf"));
+        match extension.as_str() {
+            "kcad" => {
+                let kdm = state.kdm().ok_or("the drawing has no replica to save as .kcad yet")?;
+                kdm_model::file::save_file(kdm.replica(), self.native.as_ref()).map_err(engine_error)
+            }
+            "dxf" => kition_cad_io::write(&state.doc, target).map_err(engine_error),
+            _ => Err(format!("the kit cannot save .{extension}; save the drawing as .kcad or .dxf")),
         }
-        kition_cad_io::write(&state.doc, target).map_err(engine_error)
     }
 
     /// The drawing as PDF, SVG or PNG ([`EXPORTS`]), as `file.export` answers it with `options`.
@@ -1469,6 +1514,12 @@ pub mod web {
 
     #[wasm_bindgen(js_class = "CadDocument", wasm_bindgen = kition_kit::wasm_bindgen)]
     impl WebDocument {
+        /// The drawing as a `.kcad` file (File › Save as Kition Drawing).
+        #[wasm_bindgen(js_name = kcadBytes)]
+        pub fn kcad_bytes(&mut self) -> Result<Vec<u8>, JsError> {
+            self.0.kcad_bytes().map_err(error)
+        }
+
         #[wasm_bindgen(js_name = collaborationScene)]
         pub fn collaboration_scene(&mut self) -> Result<String, JsError> {
             self.0.collaboration_scene().map(|v| v.to_string()).map_err(error)

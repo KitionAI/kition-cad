@@ -24,6 +24,7 @@ kition-env = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1
 kition-cad-geom = { path = "crates/support/geom" }
 kition-cad-dxf = { path = "crates/formats/dxf" }
 kition-cad-dwg = { path = "crates/formats/dwg" }
+kition-cad-kcad = { path = "crates/formats/kcad" }
 kition-cad-color = { path = "crates/support/color" }
 kition-cad-doc = { path = "crates/engine/doc" }
 kition-cad-constraints = { path = "crates/engine/constraints" }
@@ -43,6 +44,8 @@ log = "0.4"
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd", "png-format"] }
 skrifa = "0.47"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# The .kcad container (crates/formats/kcad)
+zip = { version = "3", default-features = false, features = ["deflate"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

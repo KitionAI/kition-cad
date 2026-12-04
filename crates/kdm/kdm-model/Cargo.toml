@@ -15,5 +15,6 @@ kition-kit = { workspace = true, features = ["session"] }
 kition-cad-doc = { workspace = true }
 kition-cad-constraints = { workspace = true }
 kition-cad-io = { workspace = true }
+kition-cad-kcad = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

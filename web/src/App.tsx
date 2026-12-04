@@ -41,6 +41,7 @@ import { CadCursor } from './cursor'
 import { DraftingStatus, LayoutTabs } from './StatusBar'
 import { useKeyboardHome } from './keyboardHome'
 import { DRAWING_UTILITIES_ICON } from './commandIcons'
+import { drawingPathFor, otherFormat } from './saveAs'
 
 /**
  * How a menu row runs inside the editor: a command that asks for its input in prompts starts them
@@ -56,6 +57,9 @@ function StartBridge({ to }: { to: { current: ((id: string) => void) | null } })
   }
   return null
 }
+
+/** File › Save as Kition Drawing, with a DXF open: writes the drawing as a `.kcad` beside it. */
+const FILE_SAVE_AS_DRAWING = 'kit:file.saveAsDrawing'
 
 /** The papers and plot style tables the export dialog suggests for a PDF (any the engine knows may be typed). */
 const PAPERS = ['A4', 'A3', 'A2', 'A1', 'A0', 'Letter', 'Legal', 'ANSI B', 'ANSI C', 'ANSI D', 'ARCH D']
@@ -139,6 +143,22 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The File menu (KitCommon CM-S1): Export…, Print… and Properties… are the shared rows; the
   // drawing's own (page setup, plot styles, drawing utilities) come between them. New, Open, Save
   // and Close are the host's.
+  // Save as Kition Drawing: the drawing as a .kcad beside the DXF it was opened from, written
+  // through the host, which then opens it in this tab, where the person goes on. Saving keeps
+  // writing the DXF; a .kcad is a new file of the same drawing (its own document from then on).
+  const saveAsDrawing = useRef(async () => {})
+  saveAsDrawing.current = async () => {
+    if (!doc) return
+    try {
+      const bytes = await doc.invoke<Uint8Array>('kcadBytes')
+      const { path, name } = host.init.document
+      const written = await host.exportFile(drawingPathFor(path, name), bytes)
+      toast('success', t('drawingWritten', { name: written.slice(written.lastIndexOf('/') + 1) }))
+      void host.peer.request('host/open', { link: { path: `/${written}` }, placement: 'tab' }).catch(() => undefined)
+    } catch (error) {
+      toast('error', t('drawingWriteFailed'), error instanceof Error ? error.message : String(error))
+    }
+  }
   const startRow = useRef<((id: string) => void) | null>(null)
   const runRow = useCallback((id: string) => (startRow.current ? startRow.current(id) : void editor.run(id)), [editor])
   // The File tab (KitCommon CM-S1): the drawing's own rows (page setup, plot styles, and Drawing
@@ -162,8 +182,10 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         rows.push(row)
       } else own.push(row)
     }
-    return fileTab(shown, { own, onCommand: runRow })
-  }, [shown, phrase, runRow])
+    // A DXF open: File › Save as Kition Drawing… writes the drawing as the kit's own file.
+    if (!readOnly && otherFormat(host.init.document.path)) own.push({ label: t('saveAsDrawing'), command: FILE_SAVE_AS_DRAWING })
+    return fileTab(shown, { own, onCommand: runRow, onKitCommand: (command) => { if (command === FILE_SAVE_AS_DRAWING) void saveAsDrawing.current() } })
+  }, [shown, phrase, runRow, readOnly, host, t])
   // Fit (the status bar, Cmd+0) and Zoom Extents fit the drawing's extents with the engine's ZOOM
   // Extents: a call with parameters reaches the engine.
   const fitExtents = useCallback(() => {

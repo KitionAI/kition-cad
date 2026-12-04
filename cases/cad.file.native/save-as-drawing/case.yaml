@@ -1,0 +1,23 @@
+format: 1
+id: cad.file.native/save-as-drawing
+feature: cad.file.native
+intent: >-
+  With a DXF open, File › Save as Kition Drawing… writes the drawing as a .kcad beside it and asks
+  the host to open it in the tab; the DXF is left as it was; the .kcad opens as the same drawing,
+  offers no Save as Kition Drawing, and an edit saves to it under the same document id.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: web/tests/native-file.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/native-file.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-03"
