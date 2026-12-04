@@ -107,8 +107,8 @@ features:
     priority: P1
     status: has
     commands: [file.save]
-    paths: [crates/formats/kcad/**, crates/kdm/kdm-model/src/file.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/headless/src/main.rs, web/src/saveAs.ts, web/src/App.tsx, kit.json]
-    cases: [cad.file.native/round-trip, cad.file.native/save-as-drawing]
+    paths: [crates/formats/kcad/**, crates/kdm/kdm-model/src/file.rs, crates/kdm/kdm-model/src/refs.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/headless/src/main.rs, web/src/saveAs.ts, web/src/App.tsx, kit.json]
+    cases: [cad.file.native/round-trip, cad.file.native/save-as-drawing, cad.file.native/image-paths]
     since: "2026-12-03"
   - id: cad.review.comments
     title: "Comment threads on entities or at a point of a space (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel and pins on the canvas; comments are not part of undo; a .kcad keeps them, a DXF has none"

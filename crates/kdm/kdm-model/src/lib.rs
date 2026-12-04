@@ -99,6 +99,7 @@ pub use compare::{canonical, normalize};
 pub use ids::{Ids, Known, Table};
 pub use read::{read_document, read_document_known};
 pub use refs::kind_in as read_entity_kind;
+pub use refs::workspace_path;
 pub use repair::repair_drawing;
 pub use session::CadSession;
 pub use write::{write_changes, write_document};

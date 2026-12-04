@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Raster images (K5): the replica and a `.kcad` keep only a workspace-relative image path; an
+  absolute one stays only in the DXF it was read from. The development page's file picker takes
+  `.kcad` and `.dxf`, no longer `.dwg`, which Kition does not open (K10).
 - Comments (K6): threads on entities or at a point of model space or a layout (`comment.list`,
   `add`, `reply`, `edit`, `resolve`, `move`, `delete`), the frame's comments panel and pins on the
   canvas that follow their entity; a thread's commands hold `thread:<id>` with the comment

@@ -83,6 +83,7 @@ pub(crate) fn kind_out(kind: &EntityKind, ids: &Ids) -> KdmResult<Value> {
         return Err(kdm_err("the drawing holds an object with infinite or undefined coordinates; it cannot be shared"));
     }
     let mut v = serde_json::to_value(kind).map_err(kdm_err)?;
+    workspace_image_path(&mut v);
     if matches!(kind, EntityKind::Table(_))
         && let Some(cells) = v.get_mut("cells")
     {
@@ -116,6 +117,34 @@ pub(crate) fn kind_out(kind: &EntityKind, ids: &Ids) -> KdmResult<Value> {
         }
     });
     Ok(v)
+}
+
+/// A raster image's file as the replica keeps it: a path relative to the workspace (`/`
+/// separators, no `.` or `..` segment), or nothing. An absolute path (`/…`, `C:\…`, `\\server\…`,
+/// a URL), often another computer's, stays only in the exchange file it was read from (the DXF's
+/// IMAGEDEF): it is not written to the replica or a `.kcad`.
+pub fn workspace_path(path: &str) -> Option<String> {
+    let path = path.trim().replace('\\', "/");
+    let drive = path.as_bytes().get(1) == Some(&b':') && path.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
+    if path.is_empty() || path.starts_with('/') || drive || path.contains("://") || path.starts_with("file:") {
+        return None;
+    }
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
+    if parts.is_empty() || parts.contains(&"..") {
+        return None;
+    }
+    Some(parts.join("/"))
+}
+
+/// An image `kind` (JSON) with its path as [`workspace_path`] keeps it; other kinds unchanged.
+pub(crate) fn workspace_image_path(kind: &mut Value) {
+    if kind.get("type").and_then(Value::as_str) != Some("image") {
+        return;
+    }
+    if let Some(slot) = kind.get_mut("path") {
+        let kept = slot.as_str().and_then(workspace_path).unwrap_or_default();
+        *slot = Value::String(kept);
+    }
 }
 
 /// An entity's `kind` read back; a dimension's associations with entities the reader does not

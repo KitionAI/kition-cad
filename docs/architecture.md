@@ -181,7 +181,11 @@ ids are not in the file: they are minted on open. Entities of types the kit does
 written back with the tags they were read with. With
 a DXF open, File › Save as Kition Drawing… writes the drawing as a `.kcad` beside it (`kcadBytes`)
 and asks the host to open that in the tab. DWG is converted to DXF in memory by `acadrust` and
-read through the same path; saving DWG writes our DXF and converts it back. Kition CAD-only data
+read through the same path; saving DWG writes our DXF and converts it back. DWG is the native
+build's only: Kition does not open it (`kit.json` `formats` has `.kcad` and `.dxf`, and the WebAssembly
+engine has no DWG). A raster image (IMAGE) keeps its file's path, never its bytes: the replica and a
+`.kcad` keep only a path relative to the workspace (`kdm_model::workspace_path`); an absolute path,
+often another computer's, stays only in the DXF it was read from, which a save writes back. Kition CAD-only data
 (constraints, associativity details, table flags) travels in xdata under our own application
 name. Detail and gaps: [file-format-parity.md](parity/file-format-parity.md).
 

@@ -49,7 +49,15 @@ pub fn canonical(d: &Drawing) -> Value {
         parametric,
         handseed,
     } = &d;
-    let store = |s: &kition_cad_doc::EntityStore| Value::Array(s.iter().map(|e| serde_json::to_value(&**e).unwrap_or(Value::Null)).collect());
+    // An image's path as the replica keeps it (`crate::refs::workspace_path`).
+    let entity = |e: &kition_cad_doc::Entity| {
+        let mut v = serde_json::to_value(e).unwrap_or(Value::Null);
+        if let Some(kind) = v.get_mut("kind") {
+            crate::refs::workspace_image_path(kind);
+        }
+        v
+    };
+    let store = |s: &kition_cad_doc::EntityStore| Value::Array(s.iter().map(|e| entity(e)).collect());
     let blocks: Map<String, Value> = blocks
         .iter()
         .map(|(name, b)| (name.clone(), json!({ "block": serde_json::to_value(&**b).unwrap_or(Value::Null), "entities": store(&b.entities) })))
