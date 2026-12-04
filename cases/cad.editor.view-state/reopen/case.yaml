@@ -1,0 +1,23 @@
+format: 1
+id: cad.editor.view-state/reopen
+feature: cad.editor.view-state
+intent: >-
+  The space shown and the camera are written to the host's view state a second after the view
+  rests, never into the drawing's file (its version does not move); the drawing opened again shows
+  the view the person left.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/view-state.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/view-state.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-03"

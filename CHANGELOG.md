@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The person's view (the space shown and the camera) is kept by the host, never in the file, and
+  comes back when the drawing opens again (K7).
 - Kition CAD's own file, `.kcad` (K2): new drawings are `.kcad`, a ZIP of `mimetype`, `meta.json`
   (the document id) and `content.json` (the drawing's KDM content: its state with its object ids,
   no history); entries this build does not know are written back; a `.kcad` naming another

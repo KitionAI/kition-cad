@@ -125,6 +125,16 @@ does not end an active grip, and does not move focus, the caret, an IME composit
 or the view; a label deleted by another closes its in-place editor with a notice and leaves the
 selection.
 
+## View state
+
+The person's view (`web/src/viewState.ts`) is the space shown (`page`: `Model` or a layout's name)
+and the canvas camera (`x`, `y`, `zoom`), kept by the host per person and device with
+`readViewState`/`writeViewState` (`{ v: 1, page, camera }`), never in the file. It is read when the
+drawing opens, after the canvas has its first view, and its camera restored when the kept space is
+the one the drawing opens on (switching spaces is a change of the drawing, `layout.set`, so opening
+never switches); it is written a second after the view rests, when the space changes, when the page
+goes away and after each save.
+
 ## Rendering
 
 `render::build` turns a space into a display list once per change; the editor's engine

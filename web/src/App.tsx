@@ -18,6 +18,7 @@ import {
   type FileMenuRow,
   type FrameTab,
   type HostConnection,
+  type KitViewState,
   type KitCanvasHandle,
   type Phrases,
   type RasterView,
@@ -42,6 +43,7 @@ import { DraftingStatus, LayoutTabs } from './StatusBar'
 import { useKeyboardHome } from './keyboardHome'
 import { DRAWING_UTILITIES_ICON } from './commandIcons'
 import { drawingPathFor, otherFormat } from './saveAs'
+import { useCadViewState } from './viewState'
 
 /**
  * How a menu row runs inside the editor: a command that asks for its input in prompts starts them
@@ -75,8 +77,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // A drawing changed outside Kition opens with its stored replica (Kit UI protocol UI-R1): the
   // engine records what the file changed as one `import` change onto the replica
   // (`open_with_replica`), so the entities keep their object ids (tests/replica.mjs).
+  // The person's view (space and camera), kept by the host and written after each save too.
+  const viewNow = useRef<() => KitViewState | undefined>(() => undefined)
   const session = useKitSession(host, engine, describe, {
     agentLeaseScope: (command, params) => constraintLeaseScope(command, params),
+    viewState: () => viewNow.current(),
   })
   const drawingLeases = useCadLeases(session.doc, host, t)
   // The person's constraint commands take the drawing's constraint lease while it is co-edited.
@@ -105,6 +110,11 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   useEngineBackdrop(doc, canvas)
   const viewMemory = useRef<RasterView | null>(null)
   const [zoom, setZoom] = useState(1)
+  // The canvas has its first view: the kept view may be restored (viewState.ts).
+  const [laidOut, setLaidOut] = useState(false)
+  useEffect(() => setLaidOut(false), [doc])
+  const keptView = useCadViewState(host, doc, canvas, state?.space ?? null, laidOut)
+  viewNow.current = keptView.now
   const [tab, setTab] = useState('home')
   const [panel, setPanel] = useState(true)
   // The part of the right panel asked for last: the ribbon's Layer Properties shows the layers, the
@@ -311,7 +321,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           statusEnd={state ? <DraftingStatus info={state} readOnly={readOnly} onSettings={() => setSettings(true)} /> : null}
           panels={panel && state ? <LayersPanel info={state} focus={panelFocus} onClose={() => setPanel(false)} /> : null}
         >
-          <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={setZoom} onProperties={() => showPanel('properties')} onHatch={edit => edit.mode === 'edit' ? drawingLeases.open(edit.handles, () => setHatch(edit)) : setHatch(edit)} />
+          <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={(value) => { setZoom(value); setLaidOut(true); keptView.moved() }} onProperties={() => showPanel('properties')} onHatch={edit => edit.mode === 'edit' ? drawingLeases.open(edit.handles, () => setHatch(edit)) : setHatch(edit)} />
           {hatch ? <HatchDialog edit={hatch} onClose={() => { setHatch(null); drawingLeases.close() }} start={startHatch} /> : null}
           {settings && state ? <DraftingSettings info={state} onClose={() => setSettings(false)} /> : null}
           {inserting ? <InsertDialog last={lastInsert} onClose={() => setInserting(false)} onChosen={setLastInsert} /> : null}
