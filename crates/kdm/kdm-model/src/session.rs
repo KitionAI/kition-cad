@@ -115,6 +115,25 @@ impl CadSession {
         Ok(u32::from(undoable))
     }
 
+    /// Writes comment threads (`crate::comments`) as one transaction of `principal` that is no
+    /// undo step of anyone's: comments are not part of undo, so the person's and the agent's Undo
+    /// take back drawing changes only. The drawing (the view) is unchanged.
+    pub fn write_comments<R>(
+        &mut self,
+        principal: &str,
+        f: impl FnOnce(&CadModel, &mut kition_kit::kdm::Tx<'_>) -> std::result::Result<R, String>,
+    ) -> std::result::Result<R, String> {
+        let origin = Origin::new(OriginKind::System, principal).with_label("comment");
+        let mut failed = None;
+        let result = self.inner.execute(&origin, |model, tx| {
+            f(model, tx).map_err(|error| {
+                failed = Some(error.clone());
+                kition_kit::session::KitError::new(error)
+            })
+        });
+        result.map(|(value, _)| value).map_err(|error| failed.unwrap_or_else(|| error.to_string()))
+    }
+
     /// Import only the file difference, without adding or replacing either undo history.
     /// `before` is the saved-file form, so regenerated DXF caches do not become outside edits.
     /// The file's entities pair with the replica's by handle (the ids map), never by object id.

@@ -647,6 +647,177 @@
  "command.runLine": {
   "description": "Runs a line typed at the command line: a command name or alias with its prompts' answers, as the person types them."
  },
+ "comment.add": {
+  "description": "Opens a comment thread on entities or at a point of model space or a layout, with its first comment. Comments are beside the drawing: they change no entity and are not undone by Undo. Answers {thread, comment}.",
+  "params": {
+   "anchor": {
+    "type": "object",
+    "description": "Where the thread is: {ids: [entity handle or object id, ...], point?: [x, y], label?} for entities of one space (point from the first entity's lower-left extents corner; without it the pin is at their upper-right corner), or {page: \"Model\" or a layout's name or id, point: [x, y], label?} for a point in a space, in drawing units.",
+    "additionalProperties": true,
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "page": {
+      "type": "string"
+     },
+     "point": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "label": {
+      "type": "string"
+     }
+    }
+   },
+   "body": {
+    "type": "string"
+   },
+   "author": {
+    "type": "string",
+    "description": "the principal the comment is written as: the caller's (an agent writes as itself)"
+   },
+   "name": {
+    "type": "string",
+    "description": "the author's display name"
+   },
+   "created": {
+    "type": "string",
+    "description": "when, ISO 8601 UTC (default: now)"
+   }
+  }
+ },
+ "comment.delete": {
+  "description": "Deletes one comment of a thread (comment), the thread with its last one; without comment, the whole thread.",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "the thread's id"
+   },
+   "comment": {
+    "type": "string",
+    "description": "the comment's id"
+   }
+  }
+ },
+ "comment.edit": {
+  "description": "Replaces the text of one of a thread's comments; only its author does.",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "the thread's id"
+   },
+   "comment": {
+    "type": "string",
+    "description": "the comment's id"
+   },
+   "body": {
+    "type": "string"
+   },
+   "author": {
+    "type": "string",
+    "description": "the principal the comment is written as: the caller's (an agent writes as itself)"
+   }
+  }
+ },
+ "comment.list": {
+  "description": "Answers the drawing's comment threads, oldest first: each with its anchor, whether it is resolved, its comments in order (id, author, name, body, created), and where it shows now (space: \"Model\" or a layout's name; at: [x, y] in drawing units), or orphaned: true when its entities or its space are gone. Filters: resolved, author, space.",
+  "params": {
+   "resolved": {
+    "type": "boolean"
+   },
+   "author": {
+    "type": "string"
+   },
+   "space": {
+    "type": "string"
+   }
+  },
+  "output": {
+   "type": "object",
+   "additionalProperties": true,
+   "properties": {
+    "threads": {
+     "type": "array"
+    }
+   }
+  }
+ },
+ "comment.move": {
+  "description": "Puts a thread on other entities or at another point.",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "the thread's id"
+   },
+   "anchor": {
+    "type": "object",
+    "description": "Where the thread is: {ids: [entity handle or object id, ...], point?: [x, y], label?} for entities of one space (point from the first entity's lower-left extents corner; without it the pin is at their upper-right corner), or {page: \"Model\" or a layout's name or id, point: [x, y], label?} for a point in a space, in drawing units.",
+    "additionalProperties": true,
+    "properties": {
+     "ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "page": {
+      "type": "string"
+     },
+     "point": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "label": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ "comment.reply": {
+  "description": "Adds a comment at the end of a thread. Answers {thread, comment}.",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "the thread's id"
+   },
+   "body": {
+    "type": "string"
+   },
+   "author": {
+    "type": "string",
+    "description": "the principal the comment is written as: the caller's (an agent writes as itself)"
+   },
+   "name": {
+    "type": "string",
+    "description": "the author's display name"
+   },
+   "created": {
+    "type": "string",
+    "description": "when, ISO 8601 UTC (default: now)"
+   }
+  }
+ },
+ "comment.resolve": {
+  "description": "Resolves a thread (resolved: false opens it again).",
+  "params": {
+   "id": {
+    "type": "string",
+    "description": "the thread's id"
+   },
+   "resolved": {
+    "type": "boolean"
+   }
+  }
+ },
  "constraint.addDimensional": {
   "description": "Adds a dimensional constraint (linear, aligned, horizontal, vertical, angular, radius or diameter) with a value or expression and re-solves.",
   "params": {

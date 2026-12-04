@@ -123,6 +123,8 @@ const DRAFTING_ONLY = /^(drafting\.(?!(grid|lineweightDisplay|transparencyDispla
  * copies the selection.
  */
 export function offeredToViewer(command: KitCommand, catalog: Catalog): boolean {
+  // Comments are the host's to allow (a commenter writes them on a read-only drawing).
+  if (command.id.startsWith('comment.')) return true
   if (editsDocument(command) || DRAFTING_ONLY.test(command.id)) return false
   return command.id === 'edit.copy' || !startsPrompt(catalog.byId.get(command.id))
 }

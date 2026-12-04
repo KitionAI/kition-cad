@@ -571,3 +571,20 @@ textarea.cad-in-place {
 @media print {
   .cad-canvas .kui-collaboration-overlay { display: none !important; }
 }
+
+/* Comment pins (CommentPins.tsx): Tessera's CommentMarker, its bottom-left corner on the thread's
+   spot; above the drawing, below the menus. */
+.cad-comment-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cad-comment-pin {
+  position: absolute;
+  line-height: 0;
+  pointer-events: auto;
+  transform: translateY(-100%);
+}

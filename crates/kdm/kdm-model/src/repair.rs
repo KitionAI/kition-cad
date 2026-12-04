@@ -41,6 +41,10 @@ pub(crate) fn validate(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>) -> KdmResu
     if !tx.exists(&root) || changed.is_empty() {
         return Ok(false);
     }
+    // Comment threads are beside the drawing: a comment transaction leaves it as it was.
+    if crate::comments::only_comments(tx, changed) {
+        return Ok(false);
+    }
     let deleted = changed.iter().any(|o| !tx.exists(o));
     let (mut wrote, removed) = cleanup(tx, changed, deleted)?;
     wrote |= name_records(tx, changed)?;

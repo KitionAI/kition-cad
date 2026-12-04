@@ -107,7 +107,8 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Str
     doc.liveUpdate = request => ordered(() => live(request))
     doc.execute = (command, params = {}, origin, agent) => ordered(async () => {
       const edit = () => execute(command,params,origin,agent)
-      if (!(await commands).has(command) && command !== 'grip.edit' || ['edit.undo','edit.redo','file.export'].includes(command)) {
+      // Comments are beside the drawing: a thread's commands hold the thread (App.tsx), never the drawing's leases.
+      if (!(await commands).has(command) && command !== 'grip.edit' || ['edit.undo','edit.redo','file.export'].includes(command) || command.startsWith('comment.')) {
         try { return await edit() } finally { await finish() }
       }
       const scene = await sceneOf(doc)

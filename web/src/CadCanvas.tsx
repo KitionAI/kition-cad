@@ -1,4 +1,5 @@
 import { CadCollaboration, useScene, type FieldSelection } from './Collaboration'
+import { CommentPins } from './CommentPins'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { COMMAND_FALLBACK_ICON, ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, commandIcon, useKitEditor, useKitTools, useReadOnly, type IconComponent, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
 import * as T from '@kition/tessera/icons/react'
@@ -126,6 +127,8 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
   const scene = useScene(doc, info, collaboration)
   const [field,setField] = useState<FieldSelection | null>(null)
   const [viewport,setViewport] = useState<RasterView | null>(null)
+  // The view the comment pins are placed in (CommentPins.tsx).
+  const [pinView,setPinView] = useState<KitCanvasView | null>(null)
   useEffect(() => {
     if (editing?.source === 'object' && scene && !scene.objects.some(o => o.handle === editing.handle)) {
       setEditing(null)
@@ -234,6 +237,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
 
   const synchronize = (view: KitCanvasView) => {
     if (collaboration && JSON.stringify(view) !== JSON.stringify(viewport)) setViewport({...view})
+    setPinView(last => last && last.x === view.x && last.y === view.y && last.zoom === view.zoom && last.width === view.width && last.height === view.height ? last : {...view})
     onZoom(view.zoom)
     const value = { x: view.x, y: view.y, width: view.width, height: view.height, zoom: view.zoom }
     const key = JSON.stringify(value)
@@ -413,6 +417,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       }}
     >
       <KitDocumentCanvas canvas={canvas} viewMemory={viewMemory} framed={false} onView={synchronize} decorateUnder={grid} decorate={ucs} />
+      <CommentPins info={info} view={pinView} region={region} />
       {scene && <CadCollaboration scene={scene} viewport={viewport} canvas={canvas} region={region} field={editing ? field : null} />}
       <DynamicTooltip dynamic={dynamic} />
       {inPlace && info ? <InPlaceText key={inPlace.source === 'object' ? inPlace.handle : inPlace.key} liveText={inPlace.source === 'object' && editor.host.init.capabilities.includes('live-editing') ? scene?.objects.find(o => o.handle === inPlace.handle)?.edit?.text : undefined} onSelection={setField} edit={inPlace} info={info} canvas={canvas} region={region} onDone={() => setEditing(null)} /> : null}

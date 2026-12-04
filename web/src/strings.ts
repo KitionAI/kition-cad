@@ -38,6 +38,9 @@ const enUS: Catalog = {
   'lease.unreachable': 'The other editors cannot be reached: the change was not made',
   'lease.unplanned': 'This change cannot be coordinated with the other editors: it was not made',
   saveAsDrawing: 'Save as Kition Drawing…',
+  // A comment thread's place, shown with it (the selected objects, a point of a space).
+  commentObject: 'Object ({type})',
+  commentPoint: 'A point in {space}',
   drawingWritten: 'Saved as {name}',
   drawingWriteFailed: 'The drawing could not be saved as a Kition drawing',
   'layoutName.reserved': 'Model is the model tab\'s name',
@@ -82,6 +85,8 @@ const zhCN: Catalog = {
   'lease.unreachable': '无法连接其他编辑者：修改没有生效',
   'lease.unplanned': '这个修改没法和其他编辑者协调：没有生效',
   saveAsDrawing: '另存为 Kition 图纸…',
+  commentObject: '对象（{type}）',
+  commentPoint: '{space}中的一点',
   drawingWritten: '已另存为 {name}',
   drawingWriteFailed: '没能另存为 Kition 图纸',
   'layoutName.reserved': 'Model 是模型选项卡的名称',

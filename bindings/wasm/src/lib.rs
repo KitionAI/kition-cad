@@ -19,10 +19,12 @@
 pub mod acts;
 pub mod agent_text;
 pub mod check;
+mod clock;
 mod collab;
 mod command_line;
 #[cfg(test)]
 mod command_line_tests;
+mod comments;
 #[cfg(test)]
 mod conformance;
 mod context;
@@ -242,6 +244,11 @@ pub struct CadDocument {
     /// and the entries this build does not know, written back by [`KitDocument::save`]); `None`
     /// for a DXF or a new drawing.
     native: Option<kdm_model::file::FileBase>,
+    /// A drawing made for a `.kcad` file ([`KitDocument::create`]): it saves as one.
+    kcad: bool,
+    /// A comment was written since the last save of a file that keeps comments (a `.kcad`): the
+    /// drawing has unsaved changes although the drawing itself is as it was.
+    comments_unsaved: bool,
     /// What is typed in the dynamic input boxes ([`dynamic_input`]): a locked value holds the
     /// cursor.
     dynamic_entry: dynamic_input::DynamicEntry,
@@ -514,6 +521,8 @@ impl CadDocument {
             history: std::collections::VecDeque::new(),
             history_serial: 0,
             native: None,
+            kcad: false,
+            comments_unsaved: false,
             dynamic_entry: dynamic_input::DynamicEntry::default(),
             edit_request: None,
             edit_serial: 0,
@@ -883,10 +892,13 @@ impl KitDocument for CadDocument {
             state.saved = state.doc.clone();
             state.set_identity(Some(new_doc_id()));
         }
-        if native_name(name) {
+        let kcad = native_name(name);
+        if kcad {
             session.version().map_err(engine_error)?;
         }
-        Ok(Self::from_session(session))
+        let mut document = Self::from_session(session);
+        document.kcad = kcad;
+        Ok(document)
     }
 
     fn width(&self) -> u32 {
@@ -902,7 +914,7 @@ impl KitDocument for CadDocument {
     }
 
     fn dirty(&self) -> bool {
-        self.session.state().is_ok_and(kition_cad_engine::DocState::is_dirty)
+        self.comments_unsaved || self.session.state().is_ok_and(kition_cad_engine::DocState::is_dirty)
     }
 
     /// Vectors: drawn at the zoom above 1:1, so lines stay sharp; below, at 1:1 and reduced
@@ -941,6 +953,13 @@ impl KitDocument for CadDocument {
     /// command ([`acts::takes_place`]) given `layer` or `layout` draws there and leaves the current
     /// layer and the space shown as they were, for anyone. A person's commands run as they always did.
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        // Comments are beside the drawing: no place, no editor state, no undo step.
+        if comments::is_comment(command) {
+            if let Some(schema) = self.parameter_schemas().get(command) {
+                kition_kit::schema::refuse_unknown(command, schema, &params)?;
+            }
+            return self.comment_command(command, &params);
+        }
         let params = place::resolve(&self.session, command, params)?;
         let params = params::resolve(self.session.doc().map_err(engine_error)?, command, params)?;
         if self.session.host_files_only && command == "block.insert" && params.get("file").is_some() {
@@ -1123,6 +1142,7 @@ impl KitDocument for CadDocument {
                 }
                 .with_kit_schema(),
             );
+            commands.extend(comments::commands());
             commands.push(render::command());
             commands.push(command_line::command());
             commands.push(dynamic_input::command());
@@ -1190,6 +1210,9 @@ impl KitDocument for CadDocument {
     }
 
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if comments::is_comment(command) {
+            return Ok(self.comment_under(command, params));
+        }
         place::under(&self.session, command, params, &self.commands())
     }
 
@@ -1283,6 +1306,7 @@ impl KitDocument for CadDocument {
     }
 
     fn mark_saved(&mut self) {
+        self.comments_unsaved = false;
         if self.dirty() {
             // The host just persisted our complete identity metadata. A clean reread
             // is marked saved too, but cannot vouch for an unproven outside rewrite.

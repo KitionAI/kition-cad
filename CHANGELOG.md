@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Comments (K6): threads on entities or at a point of model space or a layout (`comment.list`,
+  `add`, `reply`, `edit`, `resolve`, `move`, `delete`), the frame's comments panel and pins on the
+  canvas that follow their entity; a thread's commands hold `thread:<id>` with the comment
+  permission. Comments are not part of undo: Undo takes back drawing changes only. A `.kcad` keeps
+  them, a DXF has none.
 - A DXF names the Kition document it is (K4): every save writes the document id into an XRECORD
   `KITION_CAD_DOCUMENT` of the named object dictionary, and opening a DXF that carries one makes
   the replica under that id, so a copied or renamed file is still the same document.

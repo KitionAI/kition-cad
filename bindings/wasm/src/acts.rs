@@ -442,6 +442,14 @@ pub const BINDING_COMMANDS: &[(&str, &[EditorState], Option<&str>)] = &[
     ("grip.edit", SELECTION, None),
     ("select.similar", SELECTION_AND_PART, None),
     ("object.describeProperties", SELECTION, Some("handles")),
+    // Comment threads (`comments.rs`): beside the drawing, named by their parameters alone.
+    ("comment.list", &[], None),
+    ("comment.add", &[], None),
+    ("comment.reply", &[], None),
+    ("comment.edit", &[], None),
+    ("comment.resolve", &[], None),
+    ("comment.move", &[], None),
+    ("comment.delete", &[], None),
 ];
 
 /// [`reads`] for any listed command: the binding's own from [`BINDING_COMMANDS`].

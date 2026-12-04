@@ -43,6 +43,7 @@
     "test:frame-ui": "node tests/frame-ui.mjs chromium && node tests/frame-ui.mjs webkit",
     "test:lease-plans": "node tests/lease-plans.mjs",
     "test:native-file": "node tests/native-file.mjs chromium && node tests/native-file.mjs webkit",
+    "test:comments": "node tests/comments.mjs chromium && node tests/comments.mjs webkit",
     "test:view-state": "node tests/view-state.mjs chromium && node tests/view-state.mjs webkit"
   },
   "dependencies": {

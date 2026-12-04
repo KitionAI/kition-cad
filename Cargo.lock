@@ -716,6 +716,7 @@ name = "kition-cad-kit"
 version = "0.1.0"
 dependencies = [
  "image",
+ "js-sys",
  "kdm-model",
  "kition-cad-color",
  "kition-cad-doc",

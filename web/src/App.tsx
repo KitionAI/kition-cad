@@ -14,6 +14,8 @@ import {
   useKitEditorState,
   useKitSession,
   useKitEditor,
+  withObjectLease,
+  type CommentsOptions,
   type ExportOptions,
   type FileMenuRow,
   type FrameTab,
@@ -23,7 +25,7 @@ import {
   type Phrases,
   type RasterView,
 } from '@kition/sdk/editor'
-import { engineManifest } from './engine'
+import { engineManifest, threadScope } from './engine'
 import manifest from '../../kit.json'
 import { CATALOGS } from './strings'
 import { HOST_FILE_COMMANDS, MENU_TABS, SHARED_FILE_COMMANDS, describe, gripping } from './cad'
@@ -94,7 +96,18 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   )
   useEffect(() => () => constraintLease.release(), [constraintLease])
   useEffect(() => constraintLease.follow(), [constraintLease, session.state?.running])
-  const leasedRun = useMemo(() => withConstraintLease(session.run, constraintLease), [session.run, constraintLease])
+  // A comment command on a thread holds `thread:<id>` with the comment permission, which a person
+  // who may only comment has; a new thread takes no lease. Comments never take the drawing's leases.
+  const leasedRun = useMemo(() => {
+    const drawing = withConstraintLease(session.run, constraintLease)
+    return async (command: string, params?: Record<string, unknown>, ...rest: unknown[]) => {
+      const scope = threadScope(command, params)
+      if (!scope || !host.init.capabilities.includes('lease')) return (drawing as (c: string, p?: Record<string, unknown>, ...r: unknown[]) => Promise<string | null>)(command, params, ...rest)
+      let result: string | null = null
+      await withObjectLease(host, scope, async () => { result = await (session.run as (c: string, p?: Record<string, unknown>, ...r: unknown[]) => Promise<string | null>)(command, params, ...rest) }, { permission: 'comment' })
+      return result
+    }
+  }, [session.run, constraintLease, host]) as typeof session.run
   const editor = useKitEditorState({ ...session, run: leasedRun }, host, t, 'cad', phrase)
   const catalog = useCatalogLoader(editor)
   // A read-only drawing (a viewer's, UI-K7) is inspected and navigated: its ribbon, palette and
@@ -230,6 +243,27 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }),
     [host, phrase, shownSpace, spaces],
   )
+  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
+  // thread goes on the selected objects of the space shown, else at the middle of the view there;
+  // the pins are the canvas's (CommentPins.tsx).
+  const commentOptions = useMemo<CommentsOptions>(
+    () => ({
+      markerVariant: () => 'pin',
+      selectionAnchor: () => {
+        const now = editor.session.doc ? describe(editor.session.doc.info) : null
+        if (!now) return null
+        const ids = now.selectedObjects.map((object) => object.handle).slice(0, 100)
+        if (ids.length) return { ids, label: t('commentObject', { type: now.selectedObjects[0]?.type ?? '' }) }
+        const view = canvas.current?.view()
+        const units = now.units
+        if (!view || !units || !(units.perPixel > 0)) return null
+        const middle = [view.x + view.width / view.zoom / 2, view.y + view.height / view.zoom / 2]
+        const point = { x: Math.round((middle[0] - units.origin[0]) * units.perPixel * 1000) / 1000, y: Math.round((units.origin[1] - middle[1]) * units.perPixel * 1000) / 1000 }
+        return { page: now.space, point, label: t('commentPoint', { space: now.space === 'Model' ? phrase('Model') : now.space }) }
+      },
+    }),
+    [editor, phrase, t],
+  )
   const activeTab = tabs.some((item) => item.id === tab) ? tab : readOnly ? (tabs.find((item) => item.id === 'View') ?? tabs[0]).id : 'home'
 
   return (
@@ -298,6 +332,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           zoom={zoom}
           onFit={fitExtents}
           exportOptions={exportOptions}
+          commentOptions={commentOptions}
           // Saves on its own a moment after an edit; a viewer's drawing never saves.
           autosave={!readOnly}
           ownKeys={manifest.ui.keys}

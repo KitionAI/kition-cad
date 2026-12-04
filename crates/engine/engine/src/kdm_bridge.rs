@@ -524,6 +524,19 @@ impl Session {
         self.state_mut()?.ensure_kdm(&origin, force, live).ok_or_else(no_replica)
     }
 
+    /// Writes the active drawing's comment threads (`kdm_model::comments`) as one transaction of
+    /// `principal` that is no undo step: comments are not part of undo, so Undo and Redo, the
+    /// engine's history and the replica's, take back drawing changes only. The drawing is
+    /// unchanged; its replica is made first when it has none.
+    pub fn write_comments<R>(
+        &mut self,
+        principal: &str,
+        f: impl FnOnce(&kdm_model::CadModel, &mut kdm_model::kition_kit::kdm::Tx<'_>) -> std::result::Result<R, String>,
+    ) -> std::result::Result<R, String> {
+        let kdm = self.active_kdm(false).map_err(|error| error.to_string())?;
+        kdm.write_comments(principal, f)
+    }
+
     /// The active drawing's replica version.
     pub fn version(&mut self) -> Result<Version> {
         Ok(self.active_kdm(false)?.version())

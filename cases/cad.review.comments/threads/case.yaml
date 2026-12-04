@@ -1,0 +1,26 @@
+format: 1
+id: cad.review.comments/threads
+feature: cad.review.comments
+intent: >-
+  Comment threads on entities (by handle or object id, kept as the object id) or at a point of
+  model space or a layout: added, replied to, edited by their author only, resolved, moved and
+  deleted; listed with where each shows (space and point), following its entity, orphaned when the
+  entity is gone. Comments are not part of undo: Undo after a comment takes back the drawing change
+  before it and leaves the comment, and Undo never takes a comment back. A .kcad keeps the threads,
+  a DXF has none, a peer gets them with the replica. An agent's comment command with basis holds its
+  thread and the anchor's entities, so another writer's deleting them refuses it, while an
+  unrelated edit does not.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs, bindings/headless/tests/premise_comments.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: comments }
+  - cargo-test: { package: kition-cad, test: premise_comments }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-03"

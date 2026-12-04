@@ -86,6 +86,8 @@ pub fn fixture() -> (CadDocument, Vec<(&'static str, String)>) {
     let vp = run(&mut d, "viewport.add", json!({"layout":"Layout1","p1":[10,10],"p2":[100,80]}))["viewports"][0].clone();
     run(&mut d, "arrange.group", json!({"name":"G1","handles":[l1, l2]}));
     run(&mut d, "layerState.save", json!({"name":"LS1"}));
+    // A comment thread on $Rect, `$TH`, with its first comment `$TC`.
+    let thread = run(&mut d, "comment.add", json!({"anchor":{"ids":[rect]},"body":"Why?"}));
     run(&mut d, "select.set", json!({"handles":[circ]}));
     let saved = kition_cad_io::read(&d.save(Some(FILE)).unwrap(), FILE).unwrap();
     let door_line = saved.block("Door").unwrap().entities.iter().next().unwrap().handle.hex();
@@ -104,6 +106,8 @@ pub fn fixture() -> (CadDocument, Vec<(&'static str, String)>) {
         ("$Hatch", hex(&hatch)),
         ("$Vp", hex(&vp)),
         ("$DoorLine", door_line),
+        ("$TH", hex(&thread["thread"])),
+        ("$TC", hex(&thread["comment"])),
     ];
     // A table cell's text is its own object's: `cell:<table handle>-<cell id>`.
     let tab_cell = |row: usize, col: usize| {
@@ -741,7 +745,8 @@ fn every_write_rests_on_what_its_handler_reads() {
     );
     println!("LESS {less:?}");
     println!("MORE {more:?}");
-    assert_eq!(writes.len(), 247, "the write commands read");
+    // 247, and the six comment commands that write threads (comments.rs).
+    assert_eq!(writes.len(), 253, "the write commands read");
     assert!(writes.is_subset(&read), "every registered write must have a reading");
     assert!(less.is_empty(), "held-LESS commands cannot return: {less:?}");
     assert!(differing.len() <= FLOOR, "{} commands differ from their readings (floor {FLOOR})", differing.len());
@@ -3792,6 +3797,22 @@ const ROWS: &[Row] = &[
     r("command.runLine", r##"{"text":"ltscale {\"scale\":2}"}"##, "", &[("drawing", "header.LTSCALE", "-")]),
     // edit.undo: restores the drawing from the top undo step of the scope (whole drawing replaced, selection cleared)
     r("edit.undo", r##"{}"##, "", &[("drawing", "~history", "-")]),
+    // ---- Comments (comments.rs, run by the binding's comment_command): they write only comment
+    // threads. comment.add: the anchor's entities are there; nothing of them is read beyond that,
+    // and the new thread is new. A point in a space names no object.
+    r("comment.add", r##"{"anchor":{"ids":["$Rect"]},"body":"And this?"}"##, "", &[("$Rect", "-", "-")]),
+    r("comment.add", r##"{"anchor":{"page":"Model","point":[10,10]},"body":"Here"}"##, "", &[]),
+    // comment.reply: the thread is there (a reply goes at the end of its list, whatever it holds).
+    r("comment.reply", r##"{"id":"$TH","body":"Because."}"##, "", &[("$TH", "-", "-")]),
+    // comment.edit: the comment is the thread's (its list) and the caller's (its author); its text replaced.
+    r("comment.edit", r##"{"id":"$TH","comment":"$TC","body":"Why so?"}"##, "", &[("$TH", "comments", "-"), ("$TC", "author,body", "-")]),
+    // comment.resolve: the thread's `resolved` written.
+    r("comment.resolve", r##"{"id":"$TH"}"##, "", &[("$TH", "resolved", "-")]),
+    // comment.move: the thread's `anchor` written; the new anchor's entity is there.
+    r("comment.move", r##"{"id":"$TH","anchor":{"ids":["$Circ"]}}"##, "", &[("$TH", "anchor", "-"), ("$Circ", "-", "-")]),
+    // comment.delete: one comment goes from the list (the last one takes the thread with it); or the whole thread.
+    r("comment.delete", r##"{"id":"$TH","comment":"$TC"}"##, "", &[("$TH", "comments", "-"), ("$TC", "*", "-")]),
+    r("comment.delete", r##"{"id":"$TH"}"##, "", &[("$TH", "*", "-")]),
     // edit.redo: restores the drawing from the top redo step of the scope
     // UNSURE: on the fixture the redo stack may be empty (then the call returns null and writes nothing)
     r("edit.redo", r##"{}"##, "", &[("drawing", "~history", "-")]),

@@ -1,0 +1,25 @@
+format: 1
+id: cad.review.comments/editor
+feature: cad.review.comments
+intent: >-
+  The person selects a circle and starts a thread from the frame's comments panel; it is anchored
+  to the circle, its pin at the circle's upper-right extents corner, and the pin follows the circle
+  when the person moves it; a reply; Cmd/Ctrl+Z after the comments takes back the move, then the
+  circle, never a comment (the thread on the gone circle is orphaned); resolving takes the pin away.
+  A person who may only comment starts a thread on the read-only drawing, written as them, and the
+  drawing stays as it was.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/comments.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+requires: [chromium]
+since: "2026-12-03"

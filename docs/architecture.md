@@ -127,6 +127,20 @@ does not end an active grip, and does not move focus, the caret, an IME composit
 or the view; a label deleted by another closes its in-place editor with a notice and leaves the
 selection.
 
+## Comments
+
+Comment threads are the shared `CommentThread` and `Comment` objects of the replica
+(`kdm_model::comments`), beside the drawing: nothing in it points at a thread. A thread is on
+entities of one space (by object id; `point` from the first entity's lower-left extents corner, so
+it follows the entity, the upper-right corner without one) or at a point of model space or a
+layout. `comment.list` answers where each shows now (`space`, `at`) or `orphaned`. Comments are not
+part of undo: a comment write is one transaction of the caller's principal with a `system` origin
+(`CadSession::write_comments`), never a step of anyone's undo history, so Undo and Redo take back
+drawing changes only. A thread's commands hold `thread:<id>` with the comment permission (a new
+thread takes no lease, never the drawing's leases). A `.kcad` keeps the threads (they are in its
+content); a DXF has none. The editor uses the frame's comments panel; the pins
+(`web/src/CommentPins.tsx`) are page elements over the canvas, never in the drawing's pixels.
+
 ## View state
 
 The person's view (`web/src/viewState.ts`) is the space shown (`page`: `Model` or a layout's name)

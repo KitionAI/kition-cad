@@ -1,0 +1,157 @@
+//! Comment threads on a drawing (feature cad.review.comments, `kdm_model::comments`): threads on
+//! entities (by handle or object id) or at a point of a space; replies, edits by their author only,
+//! resolving, moving and deleting; where each shows (`space`, `at`), following its entity, and
+//! orphaned when the entity is gone. Comments are not part of undo (owner, 2026-12-03): Undo after
+//! a comment takes back the drawing change before it and leaves the comment, and Undo never takes
+//! a comment back. A `.kcad` keeps the threads; a DXF has none; a peer gets them with the changes.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+
+use kition_cad_kit::CadDocument;
+use kition_kit::KitDocument;
+use kition_kit::kdm::Origin;
+use serde_json::{Value, json};
+
+fn run(doc: &mut CadDocument, command: &str, params: Value) -> Value {
+    doc.execute(command, params.clone()).unwrap_or_else(|e| panic!("{command} {params}: {e}"))
+}
+
+fn threads(doc: &mut CadDocument) -> Vec<Value> {
+    run(doc, "comment.list", json!({}))["threads"].as_array().unwrap().clone()
+}
+
+fn entities(doc: &mut CadDocument) -> u64 {
+    doc.inspect().unwrap()["entities"].as_u64().unwrap_or(0)
+}
+
+fn line(doc: &mut CadDocument, from: [f64; 2], to: [f64; 2]) -> String {
+    run(doc, "line.add", json!({ "points": [from, to] }))["handles"][0].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn threads_on_entities_and_points_are_written_listed_and_followed() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
+    let added =
+        run(&mut doc, "comment.add", json!({ "anchor": { "ids": [wall], "label": "Wall" }, "body": "Too thin?", "author": "ann", "name": "Ann" }));
+    let (thread, first) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+    let listed = threads(&mut doc);
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["space"], "Model");
+    assert_eq!(listed[0]["at"], json!([100.0, 0.0]), "on an entity without a point: its extents' upper-right corner");
+    assert_eq!(listed[0]["comments"][0]["name"], "Ann");
+    let stored = listed[0]["anchor"]["ids"][0].as_str().unwrap().to_owned();
+    assert_ne!(stored, wall, "the anchor keeps the entity's object id, not its handle");
+
+    // A reply, an edit by the author, none by someone else.
+    run(&mut doc, "comment.reply", json!({ "id": thread, "body": "No, 200 is fine.", "author": "bob" }));
+    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": first, "body": "Too thin at 100?", "author": "ann" }));
+    let agent = doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "x" }), &Origin::agent("helper")).unwrap_err();
+    assert!(agent.contains("only its author"), "{agent}");
+    let listed = threads(&mut doc);
+    assert_eq!(listed[0]["comments"].as_array().unwrap().len(), 2);
+    assert_eq!(listed[0]["comments"][0]["body"], "Too thin at 100?");
+
+    // The pin follows its entity.
+    run(&mut doc, "object.move", json!({ "handles": [wall], "from": [0, 0], "to": [10, 5] }));
+    assert_eq!(threads(&mut doc)[0]["at"], json!([110.0, 5.0]));
+
+    // A point in a space, a move there, resolving, and the entity's deletion orphaning a thread.
+    let at_point = run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": [50, 50] }, "body": "A door here" }));
+    let point_thread = at_point["thread"].as_str().unwrap().to_owned();
+    run(&mut doc, "comment.move", json!({ "id": point_thread, "anchor": { "page": "model", "point": [60, 40] } }));
+    run(&mut doc, "comment.resolve", json!({ "id": point_thread }));
+    let listed = threads(&mut doc);
+    let point = listed.iter().find(|t| t["id"] == point_thread).unwrap();
+    assert_eq!((point["at"].clone(), point["resolved"].clone()), (json!([60.0, 40.0]), json!(true)));
+    assert_eq!(run(&mut doc, "comment.list", json!({ "resolved": false }))["threads"].as_array().unwrap().len(), 1);
+    run(&mut doc, "object.delete", json!({ "handles": [wall] }));
+    let listed = threads(&mut doc);
+    assert_eq!(listed.iter().find(|t| t["id"] == thread).unwrap()["orphaned"], true);
+
+    // Deleting a comment, then the whole thread.
+    run(&mut doc, "comment.delete", json!({ "id": thread, "comment": first }));
+    assert_eq!(threads(&mut doc).iter().find(|t| t["id"] == thread).unwrap()["comments"].as_array().unwrap().len(), 1);
+    run(&mut doc, "comment.delete", json!({ "id": point_thread }));
+    assert_eq!(threads(&mut doc).len(), 1);
+
+    // Refused: an anchor in two places, no place, an unknown thread, an empty body.
+    let other = line(&mut doc, [0.0, 10.0], [5.0, 10.0]);
+    for (params, says) in [
+        (json!({ "anchor": {}, "body": "x" }), "no entity and no space"),
+        (json!({ "anchor": { "page": "Model" }, "body": "x" }), "point"),
+        (json!({ "anchor": { "ids": [other], "page": "Layout1" }, "body": "x" }), "not the space"),
+        (json!({ "anchor": { "ids": [other] }, "body": "  " }), "empty"),
+    ] {
+        let error = doc.execute("comment.add", params.clone()).unwrap_err();
+        assert!(error.contains(says), "{params}: {error}");
+    }
+    assert!(doc.execute("comment.reply", json!({ "id": "nothing", "body": "x" })).unwrap_err().starts_with("not-found"));
+}
+
+#[test]
+fn undo_takes_back_the_drawing_change_never_the_comment() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let first = line(&mut doc, [0.0, 0.0], [10.0, 0.0]);
+    line(&mut doc, [0.0, 10.0], [10.0, 10.0]);
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [first] }, "body": "Check this" }));
+    assert_eq!(entities(&mut doc), 2);
+
+    // Undo after the comment: the second line goes, the comment stays.
+    run(&mut doc, "edit.undo", json!({}));
+    assert_eq!(entities(&mut doc), 1, "the drawing change before the comment is taken back");
+    assert_eq!(threads(&mut doc).len(), 1, "the comment is not undone");
+    run(&mut doc, "edit.redo", json!({}));
+    assert_eq!(entities(&mut doc), 2);
+    assert_eq!(threads(&mut doc).len(), 1);
+
+    // A comment between two drawing steps changes neither; undoing past it leaves it.
+    let thread = threads(&mut doc)[0]["id"].clone();
+    run(&mut doc, "comment.reply", json!({ "id": thread, "body": "Done" }));
+    line(&mut doc, [0.0, 20.0], [10.0, 20.0]);
+    run(&mut doc, "edit.undo", json!({}));
+    run(&mut doc, "edit.undo", json!({}));
+    assert_eq!(entities(&mut doc), 1);
+    assert_eq!(threads(&mut doc)[0]["comments"].as_array().unwrap().len(), 2, "both comments stay");
+    run(&mut doc, "edit.undo", json!({}));
+    assert_eq!(entities(&mut doc), 0);
+    assert!(!doc.can_undo(), "nothing left to undo: comments are no undo step");
+    assert_eq!(threads(&mut doc).len(), 1);
+
+    // On a drawing with only a comment, Undo has nothing to take back.
+    let mut fresh = CadDocument::create("Fresh.kcad", 420, 297).unwrap();
+    run(&mut fresh, "comment.add", json!({ "anchor": { "page": "Model", "point": [0, 0] }, "body": "Start here" }));
+    assert!(!fresh.can_undo());
+}
+
+#[test]
+fn a_kcad_keeps_the_threads_a_dxf_has_none_and_peers_get_them() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
+    let saved = doc.save(Some("Plan.kcad")).unwrap();
+    doc.mark_saved();
+    assert!(!doc.dirty());
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [wall] }, "body": "Keep me" }));
+    assert!(doc.dirty(), "a .kcad has the comment to save");
+    let with_comment = doc.save(Some("Plan.kcad")).unwrap();
+    assert_ne!(with_comment, saved);
+    doc.mark_saved();
+    assert!(!doc.dirty());
+
+    let mut reopened = CadDocument::open("Plan.kcad", &with_comment).unwrap();
+    let listed = threads(&mut reopened);
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0]["comments"][0]["body"], "Keep me");
+    assert_eq!(listed[0]["at"], json!([100.0, 0.0]), "the anchor's entity is the same object");
+
+    // A DXF has no comments.
+    let dxf = doc.save(Some("Plan.dxf")).unwrap();
+    assert!(!String::from_utf8_lossy(&dxf).contains("Keep me"));
+    let mut from_dxf = CadDocument::open("Plan.dxf", &dxf).unwrap();
+    assert!(threads(&mut from_dxf).is_empty());
+
+    // A peer opening the replica has them.
+    let snapshot = doc.snapshot().unwrap();
+    let mut peer = CadDocument::open_with_replica("Plan.kcad", &[], &snapshot, &[]).unwrap();
+    assert_eq!(threads(&mut peer).len(), 1);
+}
