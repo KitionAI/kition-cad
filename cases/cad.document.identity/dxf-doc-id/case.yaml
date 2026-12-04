@@ -1,0 +1,25 @@
+format: 1
+id: cad.document.identity/dxf-doc-id
+feature: cad.document.identity
+intent: >-
+  Through the real kition-cad process: every save of a .dxf writes the document id into an XRECORD
+  KITION_CAD_DOCUMENT of the named object dictionary, so file.identity answers that docId for the
+  saved drawing and for a byte copy of it, and opening the file makes the replica under it;
+  file.fork writes the same drawing under a new docId to a new file, which opens as that document,
+  leaves the source unchanged, and never replaces an existing file (file_conflict). A .dxf another
+  program wrote, and an empty .dxf, carry no docId and fork as the same bytes.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/identity.rs, crates/kdm/kdm-model/src/file.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: identity, filter: a_drawing_carries_its_identity_and_forks_under_a_new_one }
+  - cargo-test: { package: kition-cad, test: identity, filter: a_dxf_another_program_wrote_carries_none_and_forks_into_the_same_bytes }
+  - cargo-test: { package: kdm-model, filter: "file::tests::a_dxf_carries_its_document_id_and_a_fork_names_another" }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-03"

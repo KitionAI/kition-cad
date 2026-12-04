@@ -449,10 +449,12 @@ impl KitModel for CadModel {
         repair::validate(tx, changed).map_err(kit_err)
     }
 
+    /// A DXF that carries a document id ([`kition_cad_io::doc_id`]) is imported as that document.
     fn import(name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
         let drawing = decode(name, bytes)?;
         let mut ids = Ids::default();
-        let (replica, ()) = Replica::create_with(Self::schema(), DocId::new(), actor, &Origin::system("import"), |tx| {
+        let doc_id = kition_cad_io::doc_id(bytes).and_then(|id| DocId::parse(&id).ok()).unwrap_or_default();
+        let (replica, ()) = Replica::create_with(Self::schema(), doc_id, actor, &Origin::system("import"), |tx| {
             write_document(tx, &drawing, &mut ids)?;
             Ok(())
         })
@@ -460,9 +462,10 @@ impl KitModel for CadModel {
         Ok(replica)
     }
 
-    /// In `name`'s format: DXF (the default), or an image or PDF of model space.
-    fn export(&self, _replica: &Replica, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+    /// In `name`'s format: DXF (the default, carrying the replica's document id), or an image or
+    /// PDF of model space.
+    fn export(&self, replica: &Replica, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
         let name = if name.contains('.') { name } else { "drawing.dxf" };
-        kition_cad_io::write(&self.drawing, name).map_err(kit_err)
+        kition_cad_io::write_identified(&self.drawing, name, Some(&replica.doc_id().to_string())).map_err(kit_err)
     }
 }

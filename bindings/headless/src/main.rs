@@ -4,8 +4,9 @@
 //! (`model.describe`, `model.batch`) over the document's change exchange, and the identity a file
 //! carries (`file.identity`, `file.fork`): a `.kcad` file embeds the drawing's replica (its
 //! content, `meta.json` names its docId), so a copy of it is the same document and a fork a new
-//! one; a `.dxf` is the drawing alone and embeds no replica (the kit makes one under a new id each
-//! time it opens one), so it carries no identity and a fork is the same bytes.
+//! one; a `.dxf` embeds no replica, only its document id (the XRECORD `KITION_CAD_DOCUMENT` every
+//! save writes), so a copy of it is the same document and a fork writes a new id; a DXF another
+//! program wrote carries none and forks as the same bytes.
 
 use std::sync::Arc;
 
@@ -13,7 +14,7 @@ use kdm_model::kition_kit::session::KitModel;
 use kition_headless::{EmbeddedReplica, FileIdentity, Headless, KitInfo};
 use kition_kit_server::{ErrorReason, RpcError};
 
-/// Where a drawing's file keeps its replica (`kdm_model::file`).
+/// Where a drawing's file keeps its replica or its id (`kdm_model::file`).
 struct CadFiles;
 
 fn unsupported(error: impl std::fmt::Display) -> RpcError {

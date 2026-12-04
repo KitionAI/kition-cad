@@ -155,10 +155,16 @@ M16b, data model 7.4). Each person's current properties (`CURRENT_VARS`) are not
 `.kcad` opens with the defaults. Entries this build does not know are written back unchanged; a
 `.kcad` whose `meta.json` names another document than its content, or that is cut or broken, is
 refused. An unchanged drawing saves the same bytes. `file.identity` reads the document id a `.kcad`
-embeds and `file.fork` gives a copy a new one (`bindings/headless`, `FileIdentity::Embedded`).
+or a `.dxf` carries and `file.fork` gives a copy a new one (`bindings/headless`,
+`FileIdentity::Embedded`).
 
 DXF is the exchange format, opened and saved in place: `dxf` parses tags, `io::dxf_read` maps them
-to the document, and `io::dxf_write` writes an R2000 (AC1015) DXF. A DXF carries no document id. With
+to the document, and `io::dxf_write` writes an R2000 (AC1015) DXF. Every save writes the document
+id into an XRECORD `KITION_CAD_DOCUMENT` of the named object dictionary (`io::dxf_identity`), and
+opening a DXF that carries one makes the replica under that id, so a copied or renamed DXF is still
+the same document; a DXF another program wrote carries none and opens as a new document. Its object
+ids are not in the file: they are minted on open. Entities of types the kit doesn't model are
+written back with the tags they were read with. With
 a DXF open, File › Save as Kition Drawing… writes the drawing as a `.kcad` beside it (`kcadBytes`)
 and asks the host to open that in the tab. DWG is converted to DXF in memory by `acadrust` and
 read through the same path; saving DWG writes our DXF and converts it back. Kition CAD-only data

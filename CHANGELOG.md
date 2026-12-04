@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A DXF names the Kition document it is (K4): every save writes the document id into an XRECORD
+  `KITION_CAD_DOCUMENT` of the named object dictionary, and opening a DXF that carries one makes
+  the replica under that id, so a copied or renamed file is still the same document.
+  `file.identity` reads it, `file.fork` writes a new one; a DXF another program wrote carries none.
 - Entities of types Kition CAD doesn't model (3D solids, regions, multilines, tolerances, …) are
   written back to the DXF with the tags they were read with (K3); saving no longer reports them
   (a DWG save, which can't keep them, still does).

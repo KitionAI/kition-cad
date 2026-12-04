@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod dxf_ext;
+mod dxf_identity;
 mod dxf_image;
 mod dxf_read;
 mod dxf_write;
@@ -12,6 +13,7 @@ pub mod svg;
 use kition_cad_doc::{Drawing, Space};
 use kition_cad_geom::Bounds2;
 
+pub use dxf_identity::{doc_id, with_doc_id};
 pub use pdf::{PdfOptions, pdf, plot};
 
 #[derive(Debug, thiserror::Error)]
@@ -52,13 +54,23 @@ pub fn write(d: &Drawing, name: &str) -> Result<Vec<u8>> {
 /// extents. Formats that are not images (DXF, DWG) ignore the window. The window is checked with
 /// [`check_window`].
 pub fn write_framed(d: &Drawing, name: &str, window: Option<Bounds2>) -> Result<Vec<u8>> {
+    write_as(d, name, window, None)
+}
+
+/// Like [`write`], with the Kition document the drawing is: a DXF carries `doc_id`
+/// ([`doc_id`] reads it back). Other formats ignore it.
+pub fn write_identified(d: &Drawing, name: &str, doc_id: Option<&str>) -> Result<Vec<u8>> {
+    write_as(d, name, None, doc_id)
+}
+
+fn write_as(d: &Drawing, name: &str, window: Option<Bounds2>, doc_id: Option<&str>) -> Result<Vec<u8>> {
     if let Some(w) = &window
         && is_image(name)
     {
         check_window(w)?;
     }
     match ext(name).as_str() {
-        "dxf" | "" => Ok(dxf_write::write(d).into_bytes()),
+        "dxf" | "" => Ok(dxf_write::write_with_id(d, doc_id).into_bytes()),
         "dwg" => kition_cad_dwg::dxf_to_dwg(dxf_write::write_for_dwg(d).as_bytes()).map_err(IoError::Format),
         "svg" => Ok(svg::export_window(d, &Space::Model, window).into_bytes()),
         "png" => png_framed(d, &Space::Model, 2400, 1600, window),

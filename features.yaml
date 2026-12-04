@@ -154,12 +154,12 @@ features:
     cases: [cad.collab.live/ordered-engines, cad.collab.live/peer-colours, cad.collab.live/lease-commit]
     since: "2026-12-02"
   - id: cad.document.identity
-    title: "A host asks the document id a .dxf carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .dxf embeds no replica, so it carries none and forks into the same bytes"
+    title: "A host asks the document id a drawing carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .kcad embeds its replica; a .dxf carries its docId in the XRECORD KITION_CAD_DOCUMENT, and a fork names a new one"
     dimension: [platform, data-safety]
     priority: P1
     status: has
-    paths: [bindings/headless/src/main.rs, kit.json]
-    cases: [cad.document.identity/no-replica]
+    paths: [bindings/headless/src/main.rs, crates/formats/io/src/dxf_identity.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
+    cases: [cad.document.identity/dxf-doc-id]
     since: "2026-11-20"
   - id: cad.edit.clipboard
     title: "Undo, redo, clipboard, paste variants and erase"

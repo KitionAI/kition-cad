@@ -11,7 +11,7 @@
 //! Follows kition-board's `crates/kdm/kdm-model/src/file.rs`, the same scheme for `.kboard`.
 
 use kition_cad_kcad::{self as kcad, Container, Meta};
-use kition_kit::kdm::{ActorId, KDM_VERSION, KdmError, Replica};
+use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, Replica};
 use kition_kit::session::{KitError, KitModel, Result};
 
 use crate::CadModel;
@@ -89,19 +89,29 @@ pub fn save_file(replica: &Replica, base: Option<&FileBase>) -> Result<Vec<u8>> 
 }
 
 /// The replica a drawing's file embeds (`file.identity`, KitModel M7a): a `.kcad` file's content;
-/// `None` for an empty file (one made for the kit before it saved a drawing there) and for a DXF or
-/// DWG, which carry no identity. Never repairs, never writes.
+/// for a DXF that carries a document id (`KITION_CAD_DOCUMENT`, [`kition_cad_io::doc_id`]) a
+/// replica that holds only that id (no content: the file is the content). `None` for an empty file
+/// (one made for the kit before it saved a drawing there), a DWG and a DXF another program wrote.
+/// Never repairs, never writes.
 pub fn embedded_replica(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     if !is_file(bytes) {
-        return Ok(None);
+        let Some(id) = kition_cad_io::doc_id(bytes) else { return Ok(None) };
+        let doc_id = DocId::parse(&id).map_err(damaged)?;
+        let replica = Replica::create(CadModel::schema(), doc_id, ActorId::random()).map_err(damaged)?;
+        return replica.content_snapshot().map(Some).map_err(Into::into);
     }
     open_file(bytes).map(|opened| Some(opened.content))
 }
 
-/// `bytes` (a `.kcad` file) holding the document `snapshot` instead of its own (`file.fork`): its
+/// `bytes` holding the document `snapshot` instead of its own (`file.fork`). A `.kcad` file: its
 /// content is the snapshot's and `meta.json`'s docId the snapshot's, so no earlier identity stays
-/// in the file. Entries this build does not know are kept. Other bytes are refused.
+/// in the file; entries this build does not know are kept. A DXF: its `KITION_CAD_DOCUMENT` names
+/// the snapshot's document. Other bytes are refused.
 pub fn replace_replica(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
+    if !is_file(bytes) {
+        let doc_id = load(snapshot, ActorId::random())?.doc_id().to_string();
+        return kition_cad_io::with_doc_id(bytes, &doc_id).map_err(|error| KitError::new(error.to_string()));
+    }
     let mut parts = kcad::read(bytes).map_err(|error| KitError::new(error.to_string()))?;
     let replica = load(snapshot, ActorId::random())?;
     parts.meta.doc_id = replica.doc_id().to_string();
@@ -155,6 +165,25 @@ mod tests {
         let forked = replace_replica(&bytes, &other.replica().content_snapshot().unwrap()).unwrap();
         assert_eq!(doc_id_of(&forked), Some(other.doc_id().to_string()));
         assert!(replace_replica(&dxf, &other.replica().content_snapshot().unwrap()).is_err(), "a DXF has no replica to replace");
+    }
+
+    #[test]
+    fn a_dxf_carries_its_document_id_and_a_fork_names_another() {
+        let session = CadSession::create(&drawing()).unwrap();
+        let id = session.doc_id().to_string();
+        let dxf = kition_cad_io::write_identified(&drawing(), "plan.dxf", Some(&id)).unwrap();
+        assert_eq!(kition_cad_io::doc_id(&dxf).as_deref(), Some(id.as_str()));
+        let embedded = embedded_replica(&dxf).unwrap().expect("the DXF carries its id");
+        assert_eq!(load(&embedded, ActorId::random()).unwrap().doc_id(), session.doc_id());
+        let other = CadSession::create(&drawing()).unwrap();
+        let forked = replace_replica(&dxf, &other.replica().content_snapshot().unwrap()).unwrap();
+        assert_eq!(kition_cad_io::doc_id(&forked), Some(other.doc_id().to_string()));
+        assert_eq!(
+            kition_cad_io::write_dxf(&crate::decode("fork.dxf", &forked).unwrap()),
+            kition_cad_io::write_dxf(&crate::decode("plan.dxf", &dxf).unwrap()),
+            "the fork is the same drawing"
+        );
+        assert_eq!(forked, kition_cad_io::write_identified(&drawing(), "plan.dxf", Some(&other.doc_id().to_string())).unwrap());
     }
 
     #[test]

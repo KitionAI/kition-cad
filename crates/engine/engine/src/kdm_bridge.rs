@@ -73,11 +73,15 @@ pub struct Link {
     /// The drawing could not be held in a replica (it holds a number that is not finite, or a
     /// handle twice): edits do not try again until a host asks for the replica.
     pub(crate) refused: bool,
+    /// The Kition document the drawing is before it has a replica: the id the file it was opened
+    /// from carries (a DXF's `KITION_CAD_DOCUMENT`), or one given to a new drawing. Its first
+    /// replica is made as that document; a save writes it ([`DocState::identity`]).
+    pub(crate) identity: Option<String>,
 }
 
 impl Link {
     pub(crate) fn new(doc: &Arc<Drawing>) -> Self {
-        Self { kdm: None, synced: doc.clone(), resets: 0, mark: 0, pending: 0, held: 0, refused: false }
+        Self { kdm: None, synced: doc.clone(), resets: 0, mark: 0, pending: 0, held: 0, refused: false, identity: None }
     }
 }
 
@@ -103,6 +107,24 @@ impl DocState {
     /// How many times the drawing left its replica (a write or undo the replica refused).
     pub fn kdm_resets(&self) -> u64 {
         self.link.resets
+    }
+
+    /// The Kition document the drawing is: its replica's id, or before it has one the id its
+    /// first replica will have (the file's, [`DocState::set_identity`]). A save writes it into the
+    /// file.
+    pub fn identity(&self) -> Option<String> {
+        match self.link.kdm.as_ref() {
+            Some(kdm) => Some(kdm.doc_id().to_string()),
+            None => self.link.identity.clone(),
+        }
+    }
+
+    /// Sets the document the drawing is before it has a replica (the id the file it was opened
+    /// from carries, or a new one); ignored once it has one.
+    pub fn set_identity(&mut self, doc_id: Option<String>) {
+        if self.link.kdm.is_none() {
+            self.link.identity = doc_id;
+        }
     }
 
     /// Writes what the drawing changed since the replica last saw it: one transaction per
@@ -166,7 +188,7 @@ impl DocState {
                 self.link.synced = after.clone();
                 return Some(0);
             }
-            match CadSession::create(&self.link.synced) {
+            match CadSession::create_as(&self.link.synced, self.link.identity.as_deref()) {
                 Ok(kdm) => self.link.kdm = Some(kdm),
                 Err(error) => {
                     log::warn!("the drawing can't be held in a replica: {error}");
@@ -195,7 +217,7 @@ impl DocState {
     pub(crate) fn ensure_kdm(&mut self, origin: &Origin, force: bool, live: bool) -> Option<&mut CadSession> {
         self.sync_kdm(origin, force, live);
         if self.link.kdm.is_none() {
-            match CadSession::create(&self.doc) {
+            match CadSession::create_as(&self.doc, self.link.identity.as_deref()) {
                 Ok(kdm) => {
                     self.link.kdm = Some(kdm);
                     self.link.synced = self.doc.clone();
@@ -236,6 +258,11 @@ impl DocState {
     /// Leaves the replica: every step's replica steps were the dropped replica's, and a fresh one
     /// never holds them.
     pub(crate) fn detach_kdm(&mut self) {
+        // The drawing stays the same Kition document: the next replica is made under its id, so
+        // the file it saves to keeps naming it.
+        if let Some(kdm) = self.link.kdm.as_ref() {
+            self.link.identity = Some(kdm.doc_id().to_string());
+        }
         self.link.kdm = None;
         self.link.resets = self.link.resets.saturating_add(1);
         self.link.synced = self.doc.clone();

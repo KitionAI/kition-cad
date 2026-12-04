@@ -1350,17 +1350,22 @@ fn record_head(w: &mut W, kind: &str, owner: &str, subclass: &str) -> String {
 
 /// Write a drawing as ASCII DXF.
 pub fn write(d: &Drawing) -> String {
-    write_with(d, false)
+    write_with(d, false, None)
+}
+
+/// [`write`] with the Kition document the drawing is (`KITION_CAD_DOCUMENT`, [`crate::doc_id`]).
+pub fn write_with_id(d: &Drawing, doc_id: Option<&str>) -> String {
+    write_with(d, false, doc_id)
 }
 
 /// Write the ASCII DXF a DWG is converted from: the DXF of [`write`] plus the
 /// `KITION_CAD_STYLEFONTS` XRECORD, because the conversion drops the STYLE records' xdata that
 /// carries Kition CAD's own font names.
 pub fn write_for_dwg(d: &Drawing) -> String {
-    write_with(d, true)
+    write_with(d, true, None)
 }
 
-fn write_with(d: &Drawing, for_dwg: bool) -> String {
+fn write_with(d: &Drawing, for_dwg: bool, doc_id: Option<&str>) -> String {
     let mut identified = d.clone();
     identified.ensure_record_ids();
     let d = &identified;
@@ -1510,6 +1515,9 @@ fn write_with(d: &Drawing, for_dwg: bool) -> String {
     let table_style_dict = w.h();
     // Kition CAD data in XRECORDs of the named object dictionary: (key, handle, text chunks).
     let mut xrecords: Vec<(&str, String, Vec<String>)> = Vec::new();
+    if let Some(id) = doc_id.filter(|id| crate::dxf_identity::plausible(id)) {
+        xrecords.push((crate::dxf_identity::DOCUMENT_KEY, w.h(), vec![id.to_owned()]));
+    }
     if let Ok(text) = serde_json::to_string(&(&d.record_ids, &d.record_ids_used)) {
         let chunks = dxf_ext::json_chunks(&text);
         xrecords.push((dxf_ext::RECORD_IDS_KEY, w.h(), chunks));

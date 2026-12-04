@@ -360,6 +360,11 @@ const PNG_DEFAULT_SCALE: f64 = 2.0;
 const PNG_MAX_SCALE: f64 = 4.0;
 
 /// `file.export`'s parameter `key`, absent when missing or null; another type than `T` is refused.
+/// A new Kition document id (a drawing that is no document yet: a new one, a DXF that names none).
+fn new_doc_id() -> String {
+    kdm_model::kition_kit::kdm::DocId::new().to_string()
+}
+
 /// Whether `name` is a `.kcad` file's (Kition CAD's own drawing file).
 fn native_name(name: &str) -> bool {
     std::path::Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("kcad"))
@@ -825,11 +830,13 @@ impl KitDocument for CadDocument {
     }
 
     /// Opens a drawing: a `.kcad` file as the document it holds (its docId and object ids), a DXF
-    /// as a new one.
+    /// as the document its `KITION_CAD_DOCUMENT` names (a new one when it names none; object ids
+    /// are minted either way).
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         if kdm_model::file::is_file(bytes) {
             return Self::open_native(name, bytes);
         }
+        let doc_id = kition_cad_io::doc_id(bytes).unwrap_or_else(new_doc_id);
         let mut drawing = kition_cad_io::read(bytes, name).map_err(engine_error)?;
         let mut occurrences = std::collections::BTreeMap::new();
         let mut unproven = Vec::new();
@@ -859,6 +866,7 @@ impl KitDocument for CadDocument {
         let mut session = Session::empty();
         let title = std::path::Path::new(name).file_stem().map_or_else(|| "Drawing".to_owned(), |stem| stem.to_string_lossy().into_owned());
         session.open_drawing(drawing, &title, Some(name.to_owned()));
+        session.state_mut().map_err(engine_error)?.set_identity(Some(doc_id));
         let mut document = Self::from_session(session);
         document.unproven_record_ids = unproven_record_ids;
         Ok(document)
@@ -873,6 +881,7 @@ impl KitDocument for CadDocument {
         session.new_drawing(true);
         if let Ok(state) = session.state_mut() {
             state.saved = state.doc.clone();
+            state.set_identity(Some(new_doc_id()));
         }
         if native_name(name) {
             session.version().map_err(engine_error)?;
@@ -1236,7 +1245,7 @@ impl KitDocument for CadDocument {
                 let kdm = state.kdm().ok_or("the drawing has no replica to save as .kcad yet")?;
                 kdm_model::file::save_file(kdm.replica(), self.native.as_ref()).map_err(engine_error)
             }
-            "dxf" => kition_cad_io::write(&state.doc, target).map_err(engine_error),
+            "dxf" => kition_cad_io::write_identified(&state.doc, target, state.identity().as_deref()).map_err(engine_error),
             _ => Err(format!("the kit cannot save .{extension}; save the drawing as .kcad or .dxf")),
         }
     }

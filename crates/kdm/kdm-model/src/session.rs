@@ -37,11 +37,18 @@ impl CadSession {
     /// A new replica holding `drawing`, written in its creating transaction (not an undo step).
     /// The view is `drawing` itself (its table cells given ids where they had none).
     pub fn create(drawing: &Drawing) -> Result<Self> {
+        Self::create_as(drawing, None)
+    }
+
+    /// [`CadSession::create`] as the document `doc_id` (the id a DXF carries, or the one the
+    /// drawing's earlier replica had); a new document when `None` or not an id.
+    pub fn create_as(drawing: &Drawing, doc_id: Option<&str>) -> Result<Self> {
+        let doc_id = doc_id.and_then(|id| DocId::parse(id).ok()).unwrap_or_default();
         let mut drawing = drawing.clone();
         identify_cells(&mut drawing);
         let drawing = &drawing;
         let mut ids = Ids::default();
-        let (replica, ()) = Replica::create_with(CadModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
+        let (replica, ()) = Replica::create_with(CadModel::schema(), doc_id, ActorId::random(), &Origin::system("create"), |tx| {
             write_document(tx, drawing, &mut ids).map(|_| ())
         })
         .map_err(kit_err)?;
