@@ -81,7 +81,9 @@ When the host offers live editing (kition-sdk `docs/platform/data-model.md`, liv
 engine takes the SDK's ordered port (`replica/liveStart`, `liveExport`, `liveReceive`,
 `liveAccept`, `touchedObjects`) through `CadSession::import_changes`, and the drawing model
 repairs and reads the merged replica as for any import. Undo takes back only the person's own
-steps. A drawing opened with the snapshot saved with it makes no change.
+steps. A drawing opened with the snapshot saved with it makes no change. The headless kit serves the
+same port to a host that replays a session's changes (`model.liveStart`, `model.liveExport`,
+`model.liveReceive`, `model.liveAccept`, listed in `kit.json` `headless.features`).
 
 Leases (`web/src/liveLeases.ts`, engine side `bindings/wasm/src/live.rs`). A scope is
 `{"type":"object","page":P,"id":I}` or `{"type":"page","page":P}`; `I` is a durable object id,
