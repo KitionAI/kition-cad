@@ -161,7 +161,10 @@ at 200k entities. PNG, PDF, SVG and plot preview reuse the same display list thr
 
 ## Files
 
-A new drawing is a `.kcad`, Kition CAD's own file (`crates/formats/kcad`, `kdm-model`'s `file`): a
+A new drawing is a DXF (`kit.json` `creates` lists `.dxf` first): a new drawing has its document id
+from the start, so its first save already names the document (below). The `.kcad`, Kition CAD's own
+file, is for an explicit choice (the second `creates` entry, File › Save as Kition Drawing…) and
+for Kition One (`crates/formats/kcad`, `kdm-model`'s `file`): a
 ZIP whose entries are a stored `mimetype` (`application/vnd.kition.cad+zip`), `meta.json` (the
 format, the kit, the KDM and schema versions and the document id) and `content.json`, the drawing's
 replica as KDM content: its state, with the object ids and the document id, and no history (rules
@@ -180,7 +183,7 @@ the same document; a DXF another program wrote carries none and opens as a new d
 ids are not in the file: they are minted on open. Entities of types the kit doesn't model are
 written back with the tags they were read with. With
 a DXF open, File › Save as Kition Drawing… writes the drawing as a `.kcad` beside it (`kcadBytes`)
-and asks the host to open that in the tab. DWG is converted to DXF in memory by `acadrust` and
+and asks the host to open that in the tab; the editor never asks to convert a DXF. DWG is converted to DXF in memory by `acadrust` and
 read through the same path; saving DWG writes our DXF and converts it back. DWG is the native
 build's only: Kition does not open it (`kit.json` `formats` has `.kcad` and `.dxf`, and the WebAssembly
 engine has no DWG). A raster image (IMAGE) keeps its file's path, never its bytes: the replica and a

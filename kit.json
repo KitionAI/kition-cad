@@ -43,6 +43,15 @@
   "creates": [
     {
       "id": "cad",
+      "extension": "dxf",
+      "baseName": "Untitled CAD",
+      "size": {
+        "width": 420,
+        "height": 297
+      }
+    },
+    {
+      "id": "cad",
       "extension": "kcad",
       "baseName": "Untitled CAD",
       "size": {

@@ -10,6 +10,9 @@ line; `cad_run` takes ids only. An agent can
 draw and modify objects, add dimensions, work with layers and blocks, find objects by type, layer or
 window, and check the drawing database for damage, stray objects and hidden layers.
 
+A new drawing is a `.dxf` (`cad_create` with a `.dxf` path). Make a `.kcad`, the kit's own file, only
+when the person asks for it; it is also the format of Kition One.
+
 ## Tools
 
 The kit's prefix is `cad`. Its tools are:

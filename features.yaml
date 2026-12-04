@@ -102,7 +102,7 @@ features:
     cases: [regressions/issue-4, regressions/issue-writes-outside-workspace, regressions/issue-reads-outside-workspace]
     since: "2026-11-17"
   - id: cad.file.native
-    title: "Kition CAD's own file, .kcad: new drawings are .kcad (the replica's content, its document id and object ids, no history); a DXF saves as a .kcad on request"
+    title: "Kition CAD's own file, .kcad, for an explicit choice (new drawings are DXF): the replica's content, its document id and object ids, no history; a DXF saves as a .kcad on request"
     dimension: [conversion, data-safety]
     priority: P1
     status: has

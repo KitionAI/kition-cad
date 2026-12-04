@@ -91,3 +91,33 @@ fn a_dxf_names_its_document_and_opens_as_it() {
     same.version().unwrap();
     assert_eq!(same.doc_id().as_deref(), Some(id.as_str()));
 }
+
+/// New makes a DXF (the format Kition Desktop creates, kit.json `creates`): the unedited new
+/// drawing's first save already names its document, the file opens again as that document, its
+/// replica takes the id, an unchanged drawing saves the same bytes, and an edit keeps the id.
+#[test]
+fn a_new_dxf_saves_and_reopens_as_the_same_document() {
+    let new = CadDocument::create("Untitled CAD.dxf", 420, 297).unwrap();
+    let bytes = new.save(None).unwrap();
+    assert!(!kdm_model::file::is_file(&bytes), "New writes a DXF, not a .kcad");
+    let id = kition_cad_io::doc_id(&bytes).expect("the first save names the document");
+    assert_eq!(new.save(None).unwrap(), bytes, "an unchanged new drawing saves the same bytes");
+
+    let mut opened = CadDocument::open("Untitled CAD.dxf", &bytes).unwrap();
+    opened.version().unwrap();
+    assert_eq!(opened.doc_id().as_deref(), Some(id.as_str()), "the same document");
+    assert_eq!(opened.save(Some("Untitled CAD.dxf")).unwrap(), bytes, "and the same bytes");
+    opened.execute("line.add", json!({ "points": [[0, 0], [100, 0]] })).unwrap();
+    let edited = opened.save(Some("Untitled CAD.dxf")).unwrap();
+    assert_eq!(kition_cad_io::doc_id(&edited).as_deref(), Some(id.as_str()), "an edit and a save keep it");
+    let mut again = CadDocument::open("Untitled CAD.dxf", &edited).unwrap();
+    again.version().unwrap();
+    assert_eq!(again.doc_id().as_deref(), Some(id.as_str()));
+    assert_eq!(entities(&mut again), 1);
+
+    let mut first_edit = CadDocument::create("Untitled CAD.dxf", 420, 297).unwrap();
+    let named = kition_cad_io::doc_id(&first_edit.save(None).unwrap());
+    first_edit.execute("line.add", json!({ "points": [[0, 0], [10, 0]] })).unwrap();
+    assert_eq!(first_edit.doc_id(), named, "the replica made on the first edit is the document its file names");
+    assert_ne!(named.as_deref(), Some(id.as_str()), "each new drawing is its own");
+}

@@ -75,13 +75,13 @@ Every sample is built with CAD's own commands. [See all of them](https://github.
 
 | Opens | Creates | Exports |
 | --- | --- | --- |
-| `.kcad`, `.dxf` | `.kcad` | `.pdf`, `.svg`, `.png` |
+| `.kcad`, `.dxf` | `.dxf`, `.kcad` | `.pdf`, `.svg`, `.png` |
 
 ## Quick start
 
 ### Use it in Kition
 
-Create a drawing in Kition (a `.kcad`, CAD's own file) or open a `.dxf`, and it opens in this editor. Kition's agent works on the same
+Create a drawing in Kition (a `.dxf`) or open a `.dxf` or `.kcad` (CAD's own file), and it opens in this editor. Kition's agent works on the same
 drawing, with the same commands. [Download Kition](https://github.com/KitionAI/kition/releases/latest).
 
 ### Embed it in your app
