@@ -6,18 +6,35 @@
 //! is saved, and every value at any depth is scanned; then a line, a polyline with widths, a
 //! dimension, a hatch with a gradient and a layer with a lineweight are compared with their JSON
 //! as the file holds it.
+//!
+//! What a replica stores also has the shapes its schema describes (`KitModel` M31), checked with
+//! `kition_kdm::testing::conformance` (the schema describes every value, every type it names
+//! resolves, and the content holds what it describes): that drawing with what it leaves out added
+//! (styles, a layer state, a coordinate system, parameters, dimension overrides, more constraints
+//! and header variables) and comments, after an edit and as a `.kcad` opened again; a label an
+//! older drawing keeps inside its geometry, typed into; and every DXF the repository commits,
+//! opened. The minimal file `docs/format.md` shows is what the kit stores for a drawing holding
+//! layer 0 and one line.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod common;
 
 use kdm_model::CadSession;
 use kdm_model::comments::{self, Caller};
 use kition_cad_doc::color::{Color, Rgb};
 use kition_cad_doc::geom::{Vec2, Vec3};
 use kition_cad_doc::{
-    AssocSnap, Block, Common, Constraint, ConstraintKind, DashElement, DimAssoc, DistAxis, Drawing, EntityKind, GeomRef, Group, HVal, Handle, Layer,
-    Linetype, Lineweight, NamedView, PlotStyle, PlotStyleTable, Space, Transparency,
+    AssocSnap, Block, Common, Constraint, ConstraintKind, DashElement, DimAssoc, DimKind, DimStyle, DistAxis, Drawing, EndStyle, EntityKind,
+    FillStyle, GeomRef, Group, HVal, Handle, Header, JoinStyle, Layer, LayerState, Linetype, Lineweight, MLeaderStyle, NamedView, Parameter,
+    PlotStyle, PlotStyleTable, Space, Sub, TableStyle, TextStyle, Transparency, Ucs,
 };
 use kition_kit::kdm::link::{Link, LinkKind};
+use kition_kit::kdm::testing::conformance;
+use kition_kit::kdm::{Origin, Replica};
+use kition_kit::session::{KitSession, MemoryBlobs};
+use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -372,4 +389,300 @@ fn values_are_written_as_the_file_holds_them() {
     let constraints = objects(&content, "Constraint");
     let distance = constraints.iter().find(|c| c["id"] == 2).unwrap();
     assert_eq!(distance["kind"], json!({"kind": "distance", "axis": "horizontal"}));
+}
+
+/// Asserts that `replica`'s content conforms to the schema (`KitModel` M31): the schema describes
+/// every value, every type it names resolves, and the content holds what it describes.
+fn assert_conforms(what: &str, replica: &Replica) {
+    let report = conformance(replica).unwrap_or_else(|error| panic!("{what}: {error}"));
+    assert!(report.is_clean(), "{what}:\n{report}");
+}
+
+/// [`drawing`] and what it leaves out: a linetype with a shape, a text style, a multileader style
+/// and its multileader with block content, a table style, a layer state, a named coordinate
+/// system, a view with a layer state, an anonymous group, a viewport with frozen layers, a clipped
+/// image, a hatch with a background and a pattern of its own, a spline through tangents, an
+/// attribute definition and a multileader with text, a block reference with an array, a dimension
+/// with overrides of every kind of value (a colour, a switch, a count, a length, a word), user
+/// parameters, constraints on a vertex and a segment with a dimensional one using a parameter,
+/// the parametric settings' exceptions, and header variables of every kind.
+fn every_feature() -> (Drawing, Handle) {
+    let (mut d, line) = drawing();
+    d.linetypes.push(Linetype {
+        name: "Batting".into(),
+        description: "Batting".into(),
+        pattern: vec![DashElement { shape: Some(132), style: Some("ltypeshp.shx".into()), rotation: 0.5, absolute: true, ..DashElement::dash(-1.0) }],
+    });
+    d.text_styles.push(TextStyle { name: "Notes".into(), font: "Arial".into(), height: 3.5, oblique: 0.2, vertical: true, ..TextStyle::default() });
+    d.mleader_styles.push(MLeaderStyle { name: "Callout".into(), ..MLeaderStyle::metric() });
+    d.table_styles.push(TableStyle { name: "Schedule".into(), title: false, ..TableStyle::metric() });
+    let walls = d.layer("Walls").cloned().unwrap();
+    d.layer_states.push(LayerState { name: "Plan".into(), layers: vec![Layer::default(), Layer { frozen: true, ..walls }] });
+    d.ucss.push(Ucs { name: "Tilted".into(), origin: Vec3::new(1.0, 2.0, 0.0), x_axis: Vec3::new(0.0, 1.0, 0.0), y_axis: Vec3::new(-1.0, 0.0, 0.0) });
+    d.views.push(NamedView { name: "Plan".into(), center: Vec2::new(5.0, 5.0), height: 20.0, width: 30.0, layer_state: Some("Plan".into()) });
+    let spline = add(
+        &mut d,
+        &Space::Model,
+        on("0"),
+        json!({"kind": "spline", "degree": 3, "knots": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0], "control": [[0.0, 0.0], [1.0, 2.0], [3.0, 2.0], [4.0, 0.0]],
+            "weights": [1.0, 0.5, 0.5, 1.0], "fit": [], "closed": false, "fitOpts": {"knots": "uniform", "startTangent": [1.0, 0.0], "endTangent": [0.0, -1.0], "tolerance": 0.1}}),
+    );
+    d.groups.push(Group { name: "*A1".into(), description: String::new(), selectable: false, members: vec![spline] });
+    for v in [
+        json!({"kind": "attDef", "tag": "ROOM", "text": {"insert": O, "height": 2.5, "value": "101", "alignPt": [1.0, 0.0, 0.0], "halign": "right", "valign": "top"},
+            "prompt": "Room", "invisible": true, "constant": true}),
+        json!({"kind": "mLeader", "leaders": [], "landing": [0.0, 0.0, 0.0], "dogleg": 2.0, "style": "Callout", "spline": true,
+            "block": {"block": "Door", "insert": [0.0, 0.0, 0.0], "rotation": 0.5}}),
+        json!({"kind": "insert", "block": "Door", "insert": [0.0, 50.0, 0.0], "scale": [2.0, 2.0, 1.0], "cols": 3, "rows": 2, "colSpacing": 10.0, "rowSpacing": 12.0,
+            "attribs": [{"tag": "NO", "text": {"insert": O, "height": 2.5, "value": "8"},
+                "props": {"layer": "Walls", "linetype": "Fence", "lineweight": {"kind": "width", "width": 50}}}]}),
+        json!({"kind": "hatch", "pattern": "BRICKS", "solid": false, "loops": [{"vertices": [{"p": [0.0, 0.0], "bulge": 0.3}, {"p": [10.0, 0.0]}, {"p": [10.0, 10.0]}]}],
+            "scale": 2.0, "angle": 0.25, "associative": true, "style": 1, "background": {"kind": "byLayer"},
+            "patternLines": [{"angle": 0.0, "origin": [0.0, 0.0], "delta": [0.0, 0.25], "dashes": [0.5, -0.5]}, {"angle": 90.0, "origin": [0.0, 0.0], "delta": [0.25, 0.5], "dashes": []}]}),
+        json!({"kind": "image", "insert": O, "u": [0.1, 0.0, 0.0], "v": [0.0, 0.1, 0.0], "size": [64.0, 48.0], "name": "logo",
+            "clip": [[0.0, 0.0], [32.0, 24.0]], "clipping": true, "display": 15, "pixelSize": [0.5, 0.5], "resolutionUnits": 2}),
+        json!({"kind": "point", "p": [5.0, 5.0, 0.0], "angle": 0.5}),
+        json!({"kind": "leader", "vertices": [O, [5.0, 5.0, 0.0], [9.0, 5.0, 0.0]], "arrow": false, "spline": true}),
+    ] {
+        add(&mut d, &Space::Model, on("0"), v);
+    }
+    let mut dim = kind(json!({"kind": "dimension", "dimensionType": {"kind": "aligned"}, "defpt": [5.0, 5.0, 0.0], "textMid": [6.0, 6.0, 0.0],
+        "p13": [1.0, 0.0, 0.0], "p14": [0.0, 1.0, 0.0], "p15": O, "style": "ISO-25", "userTextPos": true, "textRotation": 0.1, "block": "*D1"}));
+    if let EntityKind::Dimension(dm) = &mut dim {
+        dm.kind = DimKind::Angular3P;
+        let style = serde_json::to_value(DimStyle {
+            text_color: Color::Index(1),
+            suppress_ext1: true,
+            decimals: 1,
+            text_height: 3.0,
+            decimal_separator: ",".into(),
+            ..DimStyle::default()
+        })
+        .unwrap();
+        for field in ["textColor", "suppressExt1", "decimals", "textHeight", "decimalSeparator"] {
+            dm.overrides.insert(field.into(), style[field].clone());
+        }
+    }
+    d.add(&Space::Model, on("0"), dim).unwrap();
+    if let Some(EntityKind::Viewport(mut v)) =
+        d.layouts.iter().find(|l| l.name == "Layout1").and_then(|l| l.entities.iter().next()).map(|e| e.kind.clone())
+    {
+        v.frozen_layers = vec!["Walls".into()];
+        v.locked = true;
+        v.id = 3;
+        d.add(&Space::Paper("Layout1".into()), on("0"), EntityKind::Viewport(v)).unwrap();
+    }
+    let pline = d.model.iter().find(|e| matches!(e.kind, EntityKind::LwPolyline(_))).map(|e| e.handle).unwrap();
+    d.constraints.push(Constraint {
+        id: 3,
+        kind: ConstraintKind::Coincident,
+        refs: vec![GeomRef::new(pline, Sub::Vertex(1)), GeomRef::new(line, Sub::End)],
+        name: String::new(),
+        expr: String::new(),
+    });
+    d.constraints.push(Constraint {
+        id: 4,
+        kind: ConstraintKind::Distance(DistAxis::Aligned),
+        refs: vec![GeomRef::new(pline, Sub::Segment(0))],
+        name: "d2".into(),
+        expr: "width/2+d1+missing".into(),
+    });
+    d.parametric.parameters.push(Parameter { name: "width".into(), expr: "40".into(), description: "The room's width".into() });
+    d.parametric.settings.infer = true;
+    d.parametric.settings.bars_visible = false;
+    d.parametric.settings.bar_exceptions = vec![line];
+    d.parametric.settings.dim_exceptions = vec![line, Handle(0xFFFF)];
+    d.parametric.settings.auto_types = vec!["Coincident".into(), "HorizontalDistance".into()];
+    d.plot_style_tables.push(PlotStyleTable::named(
+        "full.stb",
+        "Every setting",
+        vec![PlotStyle {
+            description: "Thick red".into(),
+            color: Some(Rgb(255, 0, 0)),
+            grayscale: true,
+            linetype: Some("Dashed".into()),
+            lineweight: Some(70),
+            end: EndStyle::Round,
+            join: JoinStyle::Bevel,
+            fill: FillStyle::SlantLeft,
+            ..PlotStyle::object("Thick")
+        }],
+    ));
+    d.header.set_str("DWGCODEPAGE", "ANSI_1252");
+    d.header.set_i64("USERI5", 1 << 60);
+    (d, line)
+}
+
+/// A session holding `d` with a comment thread on `on` and a reply.
+fn with_comment(d: &Drawing, on: Handle) -> CadSession {
+    let mut session = CadSession::create(d).unwrap();
+    let caller = Caller { principal: "user:ann", local: true, now: "2026-12-05T00:00:00Z" };
+    session
+        .write_comments("user:ann", |model, tx| {
+            let added = comments::write(
+                model,
+                tx,
+                "comment.add",
+                &json!({"anchor": {"ids": [on.hex()], "point": {"x": 1.0, "y": 2.0}, "label": "Wall"}, "body": "Check"}),
+                &caller,
+            )?;
+            comments::write(model, tx, "comment.reply", &json!({"id": added["thread"], "body": "Done", "name": "Ann"}), &caller)?;
+            comments::write(model, tx, "comment.add", &json!({"anchor": {"page": "model", "point": {"x": 5.0, "y": 5.0}}, "body": "Here"}), &caller)
+        })
+        .unwrap();
+    session
+}
+
+#[test]
+fn a_drawing_with_every_feature_conforms_to_the_schema() {
+    let (d, line) = every_feature();
+    let mut session = with_comment(&d, line);
+    assert_conforms("a drawing with every feature", session.replica());
+    // An edit in the session: entities moved, a group's members pruned, a layer renamed.
+    let mut after = session.drawing().clone();
+    let gone = after.model.iter().find(|e| matches!(e.kind, EntityKind::Circle(_))).map(|e| e.handle).unwrap();
+    after.remove_entity(gone);
+    for g in &mut after.groups {
+        g.members.retain(|h| *h != gone);
+    }
+    if let Some(layer) = after.layer_mut("Walls") {
+        layer.description = "Outer walls".into();
+    }
+    session.record(&Origin::person("user:ann"), &after).unwrap();
+    assert_conforms("the drawing after an edit", session.replica());
+    // The drawing saved as a `.kcad` and opened again.
+    let file = kdm_model::file::save_file(session.replica(), None).unwrap();
+    let opened = kdm_model::file::open_file(&file).unwrap();
+    let reopened = CadSession::open_snapshot(&opened.content).unwrap();
+    assert_conforms("the drawing's .kcad, opened", reopened.replica());
+}
+
+/// A label an older drawing keeps inside its entity's `kind`, edited: the characters deleted from
+/// it are in `removedText`, those typed in the `text` field marked with their place in it.
+#[test]
+fn a_label_kept_inside_the_geometry_conforms_after_typing() {
+    let mut d = Drawing::new_metric();
+    let text = add(&mut d, &Space::Model, on("0"), json!({"kind": "text", "insert": O, "height": 2.5, "value": "Plan"}));
+    let (mut replica, ids) = common::new_replica(&d);
+    let object = ids.entities.object(text).unwrap().clone();
+    replica
+        .transact(&Origin::system("older"), |tx| {
+            let mut register = tx.get(&object, "kind")?;
+            register["value"] = json!("Plan");
+            tx.set(&object, "kind", register)?;
+            let length = tx.text_len(&object, "text")?;
+            if length > 0 {
+                tx.text_delete(&object, "text", 0, length)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let mut session = KitSession::from_replica(replica, Box::new(MemoryBlobs::default())).unwrap();
+    common::edit(&mut session, |d| {
+        d.modify_entity(text, |e| {
+            if let EntityKind::Text(t) = &mut e.kind {
+                t.value = "Pla!".into();
+            }
+        })
+        .unwrap();
+    });
+    let content: Value = serde_json::from_slice(&session.replica().content_snapshot().unwrap()).unwrap();
+    let entity = &content["objects"][object.as_str()];
+    assert_eq!(entity["removedText"], json!({"3": true}), "{entity}");
+    assert_eq!(entity["text"][0]["attributes"]["originalOffset"], json!(3), "{entity}");
+    assert_conforms("an older label after typing", session.replica());
+}
+
+/// Every DXF the repository commits (the conformance files, the cases' inputs, the example and the
+/// editor's sample) that the kit opens, written to a replica.
+#[test]
+fn every_committed_drawing_opens_as_content_that_conforms_to_the_schema() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let mut files = Vec::new();
+    let mut folders: Vec<PathBuf> = ["conformance", "cases", "examples", "web/public/sample"].iter().map(|f| root.join(f)).collect();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap_or_else(|error| panic!("{}: {error}", folder.display())) {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dxf")) {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    let mut opened = Vec::new();
+    for path in &files {
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let bytes = std::fs::read(path).unwrap();
+        // A file the kit refuses (a truncated one, one holding an infinite number) has no content.
+        let Ok(d) = kdm_model::decode(&name, &bytes) else { continue };
+        let Ok(session) = CadSession::create(&d) else { continue };
+        assert_conforms(&path.display().to_string(), session.replica());
+        opened.push(name);
+    }
+    for name in ["apartment.dxf", "Sample.dxf", "basic.dxf"] {
+        assert!(opened.iter().any(|o| o == name), "{name} opens: {opened:?}");
+    }
+}
+
+/// The JSON block of `docs/format.md`'s "A minimal file" section.
+fn minimal_file_on_the_format_page() -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/format.md");
+    let page = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let section = page.split_once("## A minimal file").map_or("", |(_, rest)| rest);
+    let block = section.split_once("```json\n").and_then(|(_, rest)| rest.split_once("\n```")).map(|(block, _)| block);
+    let block = block.unwrap_or_else(|| panic!("docs/format.md: no ```json block under \"A minimal file\""));
+    serde_json::from_str(block).unwrap_or_else(|error| panic!("docs/format.md: the minimal file is not JSON: {error}"))
+}
+
+/// The ids of `content`'s objects by type, for the types that have exactly one object.
+fn ids_by_type(content: &Value) -> BTreeMap<String, Option<String>> {
+    let mut out = BTreeMap::new();
+    for (id, object) in content.get("objects").and_then(Value::as_object).into_iter().flatten() {
+        let ty = object.get("$type").and_then(Value::as_str).unwrap_or_default().to_owned();
+        out.entry(ty).and_modify(|seen| *seen = None).or_insert_with(|| Some(id.clone()));
+    }
+    out
+}
+
+#[test]
+fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
+    // A drawing holding layer 0 and one line, in millimetres.
+    let mut d = Drawing {
+        layers: vec![Layer::default()],
+        linetypes: Vec::new(),
+        text_styles: Vec::new(),
+        dim_styles: Vec::new(),
+        mleader_styles: Vec::new(),
+        table_styles: Vec::new(),
+        layouts: Vec::new(),
+        header: Header::default(),
+        ..Drawing::new_metric()
+    };
+    d.header.set_i64("INSUNITS", 4);
+    add(&mut d, &Space::Model, Common::default(), json!({"kind": "line", "a": O, "b": [100.0, 50.0, 0.0]}));
+    let session = CadSession::create(&d).unwrap();
+    let file = kdm_model::file::save_file(session.replica(), None).unwrap();
+    let opened = kdm_model::file::open_file(&file).unwrap();
+    let stored: Value = serde_json::from_slice(&opened.content).unwrap();
+    let page = minimal_file_on_the_format_page();
+    // The kit mints new ids for every drawing: the page's stand for them, matched by type (each
+    // type has one object here) and the document id by its member.
+    let mut text = stored.to_string();
+    let theirs = ids_by_type(&page);
+    for (ty, ours) in ids_by_type(&stored) {
+        if let (Some(ours), Some(Some(theirs))) = (ours, theirs.get(&ty))
+            && ours != *theirs
+        {
+            text = text.replace(&ours, theirs);
+        }
+    }
+    if let (Some(ours), Some(theirs)) = (stored["docId"].as_str(), page["docId"].as_str()) {
+        text = text.replace(ours, theirs);
+    }
+    let stored: Value = serde_json::from_str(&text).unwrap();
+    let pretty = serde_json::to_string_pretty(&stored).unwrap_or_default();
+    assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
+    assert_conforms("the minimal file", session.replica());
 }

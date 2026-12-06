@@ -41,52 +41,91 @@
         "layoutSeed": { "premiseOnly": true, "description": "Largest layout tab order." }
       },
       "fields": {
-        "header": { "kind": "map" },
-        "recordIdsUsed": { "kind": "map" },
-        "parametric": { "kind": "json", "optional": true },
-        "layers": { "kind": "map", "owns": true, "of": "Layer" },
-        "linetypes": { "kind": "map", "owns": true, "of": "Linetype" },
-        "textStyles": { "kind": "map", "owns": true, "of": "TextStyle" },
-        "dimStyles": { "kind": "map", "owns": true, "of": "DimStyle" },
-        "mleaderStyles": { "kind": "map", "owns": true, "of": "MLeaderStyle" },
-        "tableStyles": { "kind": "map", "owns": true, "of": "TableStyle" },
-        "views": { "kind": "map", "owns": true, "of": "View" },
-        "ucss": { "kind": "map", "owns": true, "of": "Ucs" },
-        "layerStates": { "kind": "map", "owns": true, "of": "LayerState" },
-        "groups": { "kind": "map", "owns": true, "of": "Group" },
-        "plotStyleTables": { "kind": "map", "owns": true, "of": "PlotStyleTable" },
-        "blocks": { "kind": "map", "owns": true, "of": "Block" },
-        "layouts": { "kind": "map", "owns": true, "of": "Layout" },
+        "header": {
+          "kind": "map",
+          "description": "The header variables, keyed by name without the `$` (`LTSCALE`, `INSUNITS`), each with its kind. The current properties each person keeps for themselves (`CLAYER`, `CECOLOR`, ...) are not here.",
+          "entries": { "*": { "type": "HeaderValue" } }
+        },
+        "recordIdsUsed": {
+          "kind": "map",
+          "description": "Every record id the drawing has issued, as `<table>:<id>` (`layer:Walls`), so a deleted or renamed record's id is never given to another.",
+          "entries": { "*": { "const": true } }
+        },
+        "parametric": {
+          "kind": "json",
+          "optional": true,
+          "description": "User parameters and the constraint settings.",
+          "members": {
+            "parameters": {
+              "items": {
+                "members": {
+                  "name": { "kind": "string" },
+                  "expr": { "kind": "string", "description": "The expression; lengths in drawing units, angles in degrees." },
+                  "description": { "kind": "string" }
+                }
+              }
+            },
+            "settings": {
+              "members": {
+                "infer": { "kind": "boolean", "description": "Infers constraints while drawing." },
+                "distanceTolerance": { "kind": "number", "description": "Auto-constrain's distance tolerance, in drawing units." },
+                "angleTolerance": { "unit": "deg", "description": "Auto-constrain's angle tolerance." },
+                "autoTypes": {
+                  "description": "The constraint types auto-constrain applies.",
+                  "items": { "values": ["coincident", "collinear", "concentric", "fix", "parallel", "perpendicular", "horizontal", "vertical", "tangent", "smooth", "symmetric", "equal", "aligned", "horizontalDistance", "verticalDistance", "angular", "radius", "diameter"] }
+                },
+                "barsVisible": { "kind": "boolean", "description": "Constraint bars are shown for every object." },
+                "barExceptions": { "items": { "type": "EntityRef" }, "description": "Objects whose bars are hidden (when `barsVisible`) or shown (otherwise)." },
+                "dimsVisible": { "kind": "boolean", "description": "Dynamic dimensional constraints are shown." },
+                "dimExceptions": { "items": { "type": "EntityRef" } },
+                "barTransparency": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The constraint bars' transparency; the drawing holds whole percents." }
+              }
+            }
+          }
+        },
+        "layers": { "kind": "map", "owns": true, "of": "Layer", "description": "Each layer, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `Layer` object's id." } } },
+        "linetypes": { "kind": "map", "owns": true, "of": "Linetype", "description": "Each linetype, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `Linetype` object's id." } } },
+        "textStyles": { "kind": "map", "owns": true, "of": "TextStyle", "description": "Each text style, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `TextStyle` object's id." } } },
+        "dimStyles": { "kind": "map", "owns": true, "of": "DimStyle", "description": "Each dimension style, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `DimStyle` object's id." } } },
+        "mleaderStyles": { "kind": "map", "owns": true, "of": "MLeaderStyle", "description": "Each multileader style, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `MLeaderStyle` object's id." } } },
+        "tableStyles": { "kind": "map", "owns": true, "of": "TableStyle", "description": "Each table style, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `TableStyle` object's id." } } },
+        "views": { "kind": "map", "owns": true, "of": "View", "description": "Each named view, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `View` object's id." } } },
+        "ucss": { "kind": "map", "owns": true, "of": "Ucs", "description": "Each named coordinate system, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `Ucs` object's id." } } },
+        "layerStates": { "kind": "map", "owns": true, "of": "LayerState", "description": "Each layer state, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `LayerState` object's id." } } },
+        "groups": { "kind": "map", "owns": true, "of": "Group", "description": "Each group, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it); an unnamed group (`*A1`) by `*` and its object id.", "entries": { "*": { "kind": "string", "description": "The `Group` object's id." } } },
+        "plotStyleTables": { "kind": "map", "owns": true, "of": "PlotStyleTable", "description": "Each plot style table, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `PlotStyleTable` object's id." } } },
+        "blocks": { "kind": "map", "owns": true, "of": "Block", "description": "Each block definition, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `Block` object's id." } } },
+        "layouts": { "kind": "map", "owns": true, "of": "Layout", "description": "Each layout, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it).", "entries": { "*": { "kind": "string", "description": "The `Layout` object's id." } } },
         "model": { "kind": "list", "of": "Entity" },
         "constraints": { "kind": "list", "of": "Constraint" },
-        "tableCells": { "kind": "map", "owns": true, "of": "TableCell" }
+        "tableCells": { "kind": "map", "owns": true, "of": "TableCell", "description": "Each table cell's text object, keyed by the table entity's object id and the cell's id in the table (`<entity>:<cell>`).", "entries": { "*": { "kind": "string", "description": "The `TableCell` object's id." } } }
       }
     },
     "Layer": { "batchOps": { "*": { "direct": true } },
       "label": "name",
       "derived": { "canFreeze": { "description": "Whether this layer is not current and may be frozen." } },
-      "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "optional": true, "readOnly": true } },
+      "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "LayerRecord", "description": "The layer's settings." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "optional": true, "readOnly": true } },
       "toolId": { "field": "id", "prefix": "layer:" }
     },
-    "Linetype": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "linetype:" } },
-    "TextStyle": { "batchOps": { "*": { "direct": true } }, "label": "name", "derived": { "canDelete": { "description": "Whether this style is neither protected, current nor used by an entity or auxiliary record." } }, "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "textstyle:" } },
-    "DimStyle": { "batchOps": { "*": { "direct": true } }, "label": "name", "derived": { "canDelete": { "description": "Whether this style is neither protected, current nor used by an entity or auxiliary record." } }, "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "dimstyle:" } },
-    "MLeaderStyle": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "mleaderstyle:" } },
-    "TableStyle": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "tablestyle:" } },
+    "Linetype": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "LinetypeRecord", "description": "The linetype's settings." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "linetype:" } },
+    "TextStyle": { "batchOps": { "*": { "direct": true } }, "label": "name", "derived": { "canDelete": { "description": "Whether this style is neither protected, current nor used by an entity or auxiliary record." } }, "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "TextStyleRecord", "description": "The text style's settings." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "textstyle:" } },
+    "DimStyle": { "batchOps": { "*": { "direct": true } }, "label": "name", "derived": { "canDelete": { "description": "Whether this style is neither protected, current nor used by an entity or auxiliary record." } }, "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "DimStyleRecord", "description": "The dimension style's settings." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "dimstyle:" } },
+    "MLeaderStyle": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "MLeaderStyleRecord", "description": "The multileader style's settings." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "mleaderstyle:" } },
+    "TableStyle": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "TableStyleRecord", "description": "The table style's settings." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "tablestyle:" } },
     "View": { "batchOps": { "*": { "direct": true } },
       "label": "name",
-      "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "optional": true, "readOnly": true } },
+      "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "ViewRecord", "description": "The named view." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "optional": true, "readOnly": true } },
       "toolId": { "field": "id", "prefix": "view:" }
     },
-    "Ucs": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "ucs:" } },
-    "LayerState": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "layerstate:" } },
-    "Group": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "map" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "group:" } },
-    "PlotStyleTable": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json" }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "plotstyletable:" } },
+    "Ucs": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "UcsRecord", "description": "The coordinate system." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "ucs:" } },
+    "LayerState": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "LayerStateRecord", "description": "The saved layer settings." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "layerstate:" } },
+    "Group": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "map", "description": "The group, one entry per member so that each merges on its own.", "entries": { "name": { "kind": "string" }, "description": { "kind": "string" }, "selectable": { "kind": "boolean" }, "members": { "items": { "type": "EntityRef" }, "description": "The grouped entities." } } }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "group:" } },
+    "PlotStyleTable": { "batchOps": { "*": { "direct": true } }, "label": "name", "fields": { "order": { "kind": "number", "sample": false }, "data": { "kind": "json", "type": "PlotStyleTableRecord", "description": "The plot style table." }, "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "readOnly": true } }, "toolId": { "field": "id", "prefix": "plotstyletable:" } },
     "Block": { "batchOps": { "*": { "direct": true } },
       "derived": { "blockCenter": { "premiseOnly": true, "description": "Native visible definition bounds center for a unit reference at the origin, or null when centering applies no offset; includes nested definitions and member-layer visibility." }, "insertAttributes": { "premiseOnly": true, "description": "Ordered nonconstant attribute definitions and the block base used to place copied attributes; ordinary drawing members are excluded." }, "memberOrder": { "premiseOnly": true, "description": "Ordered member identities, excluding carried child fields." } },
       "label": "name",
       "fields": {
-        "data": { "kind": "json" },
+        "data": { "kind": "json", "type": "BlockRecord", "description": "The block's settings; its entities are `entities`." },
         "entities": { "kind": "list", "of": "Entity" },
         "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "optional": true, "readOnly": true }
       },
@@ -97,7 +136,7 @@
       "label": "name",
       "fields": {
         "order": { "kind": "number", "sample": false },
-        "data": { "kind": "json" },
+        "data": { "kind": "json", "type": "LayoutRecord", "description": "The layout's settings; its entities are `entities`." },
         "entities": { "kind": "list", "of": "Entity" },
         "id": { "kind": "string", "optional": true, "readOnly": true, "sample": false }, "name": { "kind": "string", "optional": true, "readOnly": true }
       },
@@ -170,11 +209,185 @@
       "fields": {
         "description": { "kind": "string", "optional": true, "readOnly": true, "sample": false },
         "handle": { "kind": "string", "optional": true, "readOnly": true },
-        "text": { "kind": "text", "marks": { "originalOffset": { "expand": "none" } } },
-        "removedText": { "kind": "map", "label": "Deleted character offsets in an inline label" },
-        "common": { "kind": "json", "members": { "ltscale": { "minimum": 0 } } },
-        "constraintState": { "kind": "json", "optional": true, "readOnly": true, "sample": false },
-        "kind": { "kind": "json" }
+        "text": {
+          "kind": "text",
+          "marks": {
+            "originalOffset": { "expand": "none", "kind": "integer", "minimum": 0, "description": "Where characters typed into a label an older drawing keeps in `kind` go: the place in that label, in characters." }
+          }
+        },
+        "removedText": {
+          "kind": "map",
+          "label": "Deleted character offsets in an inline label",
+          "description": "The characters deleted from a label an older drawing keeps in `kind`, keyed by their place in it (`\"3\"`).",
+          "entries": { "*": { "const": true } }
+        },
+        "common": { "kind": "json", "type": "Common", "members": { "ltscale": { "minimum": 0 } } },
+        "constraintState": {
+          "kind": "json",
+          "optional": true,
+          "readOnly": true,
+          "sample": false,
+          "description": "What the constraint solver reads of this entity: the constraints connected to it and the parameters their expressions use; written so that a change to them reaches the entity.",
+          "members": {
+            "constraints": { "items": { "type": "ConstraintRecord" } },
+            "providers": {
+              "description": "The parameters the expressions use, by name: a dimensional constraint's, a user parameter's, or missing.",
+              "members": {
+                "*": {
+                  "members": {
+                    "constraint": { "kind": "integer", "optional": true, "description": "The constraint whose parameter it is." },
+                    "expr": { "kind": "string", "optional": true },
+                    "missing": { "const": true, "optional": true, "description": "No constraint or parameter has the name." }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "kind": {
+          "kind": "json",
+          "description": "The entity's geometry, told apart by `kind`; lengths in drawing units, angles in radians counter-clockwise.",
+          "tag": "kind",
+          "variants": {
+            "line": { "members": { "a": { "type": "Point3" }, "b": { "type": "Point3" } } },
+            "point": { "members": { "p": { "type": "Point3" }, "angle": { "kind": "number", "description": "The angle of the point's symbol." } } },
+            "circle": { "members": { "center": { "type": "Point3" }, "radius": { "kind": "number" } } },
+            "arc": { "members": { "center": { "type": "Point3" }, "radius": { "kind": "number" }, "start": { "kind": "number" }, "end": { "kind": "number" } } },
+            "ellipse": {
+              "members": {
+                "center": { "type": "Point3" },
+                "major": { "type": "Point3", "description": "The major axis, from the centre." },
+                "ratio": { "unit": "ratio", "description": "The minor axis over the major." },
+                "start": { "kind": "number", "description": "The start parameter." },
+                "end": { "kind": "number", "description": "The end parameter." }
+              }
+            },
+            "lwPolyline": {
+              "members": {
+                "vertices": { "items": { "type": "PolyVertex" } },
+                "closed": { "kind": "boolean" },
+                "constWidth": { "kind": "number" },
+                "elevation": { "kind": "number" },
+                "plinegen": { "kind": "boolean", "description": "The linetype runs on along the whole polyline, not vertex to vertex." }
+              }
+            },
+            "polyline3d": { "members": { "points": { "items": { "type": "Point3" } }, "closed": { "kind": "boolean" } } },
+            "spline": {
+              "members": {
+                "degree": { "kind": "integer", "minimum": 0 },
+                "knots": { "items": { "kind": "number" } },
+                "control": { "items": { "type": "Point2" } },
+                "weights": { "items": { "kind": "number" }, "description": "Empty: not rational." },
+                "fit": { "items": { "type": "Point2" } },
+                "closed": { "kind": "boolean" },
+                "fitOpts": {
+                  "description": "How the curve was built from `fit`, so an edit of the fit points builds it the same way.",
+                  "members": {
+                    "knots": { "values": ["chord", "sqrtChord", "uniform"], "description": "How fit points are spaced in parameter space." },
+                    "startTangent": { "type": "Point2", "optional": true, "description": "A unit vector." },
+                    "endTangent": { "type": "Point2", "optional": true, "description": "A unit vector." },
+                    "tolerance": { "kind": "number", "description": "The largest distance between the curve and a fit point; 0 passes through them." }
+                  }
+                }
+              }
+            },
+            "ray": { "members": { "base": { "type": "Point3" }, "dir": { "type": "Point3" } } },
+            "xLine": { "members": { "base": { "type": "Point3" }, "dir": { "type": "Point3" } } },
+            "text": { "type": "Text" },
+            "mText": { "type": "MText" },
+            "attDef": { "type": "Attrib" },
+            "insert": { "type": "Insert" },
+            "dimension": { "type": "Dimension" },
+            "leader": {
+              "members": {
+                "vertices": { "items": { "type": "Point3" } },
+                "arrow": { "kind": "boolean" },
+                "spline": { "kind": "boolean" },
+                "style": { "kind": "string", "description": "The dimension style, by name." }
+              }
+            },
+            "mLeader": {
+              "members": {
+                "leaders": { "items": { "items": { "type": "Point3" } }, "description": "Each leader line's points, to the landing; none is a multileader without a line." },
+                "landing": { "type": "Point3" },
+                "dogleg": { "kind": "number" },
+                "text": { "type": "MText", "optional": true },
+                "style": { "kind": "string", "description": "The multileader style, by name." },
+                "arrowSize": { "kind": "number" },
+                "spline": { "kind": "boolean", "description": "Leader lines are smooth curves through their points." },
+                "block": { "type": "Insert", "optional": true, "description": "Block content in place of the text." }
+              }
+            },
+            "hatch": { "type": "Hatch" },
+            "solid": { "members": { "corners": { "tuple": [{ "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }], "description": "Four corners, drawn in the order 1, 2, 4, 3." } } },
+            "trace": { "members": { "corners": { "tuple": [{ "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }], "description": "Four corners, drawn in the order 1, 2, 4, 3." } } },
+            "face3d": {
+              "members": {
+                "corners": { "tuple": [{ "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }] },
+                "hiddenEdges": { "kind": "integer", "minimum": 0, "maximum": 15, "description": "Bits of the hidden edges: 1 the first, 2 the second, 4 the third, 8 the fourth." }
+              }
+            },
+            "viewport": {
+              "members": {
+                "center": { "type": "Point3", "description": "On the paper." },
+                "width": { "kind": "number" },
+                "height": { "kind": "number" },
+                "viewCenter": { "type": "Point2", "description": "The model space point it shows at its centre." },
+                "viewHeight": { "kind": "number", "description": "The model space height it shows." },
+                "id": { "kind": "integer", "minimum": 0, "description": "The viewport number." },
+                "locked": { "kind": "boolean" },
+                "frozenLayers": { "items": { "kind": "string" }, "description": "Layers frozen in this viewport, by name." },
+                "layerColors": {
+                  "optional": true,
+                  "description": "Layer colours in this viewport.",
+                  "items": { "members": { "layer": { "kind": "string" }, "color": { "type": "Color" } } }
+                }
+              }
+            },
+            "image": {
+              "members": {
+                "insert": { "type": "Point3" },
+                "u": { "type": "Point3", "description": "One pixel's width, as a vector." },
+                "v": { "type": "Point3", "description": "One pixel's height, as a vector." },
+                "size": { "type": "Point2", "description": "The image's size, in pixels." },
+                "file": { "type": "kdm.Link", "optional": true, "description": "The image file, a `media` link with a path relative to the drawing; left out when the file is not in the workspace." },
+                "name": { "kind": "string", "optional": true, "description": "The image definition's name." },
+                "clip": { "items": { "type": "Point2" }, "optional": true, "description": "The clip boundary in pixels from the image's top left corner, y down: two opposite corners of a rectangle, or a polygon." },
+                "clipping": { "kind": "boolean" },
+                "display": { "kind": "integer", "minimum": 0, "description": "Display bits: 1 shown, 2 shown when not aligned with the screen, 4 clipped, 8 transparency on." },
+                "brightness": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents." },
+                "contrast": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents." },
+                "fade": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents." },
+                "pixelSize": { "type": "Point2", "description": "The definition's size of one pixel, in `resolutionUnits`." },
+                "resolutionUnits": { "kind": "integer", "description": "0 none, 2 centimetres, 5 inches." }
+              }
+            },
+            "wipeout": { "members": { "boundary": { "items": { "type": "Point2" } } } },
+            "table": {
+              "members": {
+                "cellSeed": { "kind": "integer", "minimum": 0, "description": "The largest cell id issued." },
+                "insert": { "type": "Point3" },
+                "colWidths": { "items": { "kind": "number" } },
+                "rowHeights": { "items": { "kind": "number" } },
+                "cells": {
+                  "description": "The grid, by row index and then column index (`\"0\"`, `\"1\"`, ...); each cell's text is its `TableCell` object's.",
+                  "members": { "*": { "members": { "*": { "type": "GridCell" } } } }
+                },
+                "style": { "kind": "string", "description": "The table style, by name." },
+                "textHeight": { "kind": "number" },
+                "title": { "kind": "boolean", "description": "The first row is a title." },
+                "header": { "kind": "boolean", "description": "The row after the title holds column headers." }
+              }
+            },
+            "unknown": {
+              "description": "An entity the kit does not model, kept as the file's groups and written back.",
+              "members": {
+                "dxfType": { "kind": "string", "description": "The DXF entity type (`MLINE`)." },
+                "tags": { "items": { "members": { "code": { "kind": "integer" }, "value": { "kind": "string" } } }, "description": "The DXF groups, in order." }
+              }
+            }
+          }
+        }
       },
       "toolId": { "field": "handle" }
     },
@@ -189,14 +402,542 @@
     "Constraint": { "batchOps": { "*": { "direct": true } },
       "fields": {
         "id": { "kind": "integer", "optional": true, "readOnly": true },
-        "kind": { "kind": "json" },
-        "refs": { "kind": "json" },
+        "kind": { "kind": "json", "type": "ConstraintType" },
+        "refs": {
+          "kind": "json",
+          "description": "The entity parts the constraint holds together.",
+          "items": { "members": { "handle": { "type": "EntityRef" }, "sub": { "type": "Sub" } } }
+        },
         "name": { "kind": "string", "optional": true },
         "expr": { "kind": "string", "optional": true }
       },
       "toolId": { "field": "id", "prefix": "constraint:" }
     },
-    "CommentThread": { "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
+    "CommentThread": { "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json", "type": "kdm.CommentAnchor" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
     "Comment": { "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string" } } }
+  },
+  "definitions": {
+    "Point2": {
+      "description": "A point or a vector in the plane, in drawing units.",
+      "members": { "x": { "kind": "number" }, "y": { "kind": "number" } }
+    },
+    "Point3": {
+      "description": "A point or a vector, in drawing units.",
+      "members": { "x": { "kind": "number" }, "y": { "kind": "number" }, "z": { "kind": "number" } }
+    },
+    "EntityRef": {
+      "kind": "string",
+      "description": "An entity, by its object id; a handle that named no entity when it was written (a file's dangling reference) is `#` and the handle in hexadecimal (`#2A`)."
+    },
+    "Color": {
+      "description": "A colour, told apart by `kind`.",
+      "tag": "kind",
+      "variants": {
+        "byLayer": { "description": "The layer's colour." },
+        "byBlock": { "description": "The colour of the block reference the entity is drawn in." },
+        "index": { "members": { "index": { "kind": "integer", "minimum": 1, "maximum": 255, "description": "An index colour (ACI), 1 to 255." } } },
+        "rgb": { "members": { "rgb": { "format": "rgb", "description": "A true colour, `#rrggbb`." } } }
+      }
+    },
+    "Lineweight": {
+      "description": "A lineweight, told apart by `kind`.",
+      "tag": "kind",
+      "variants": {
+        "byLayer": { "description": "The layer's lineweight." },
+        "byBlock": { "description": "The lineweight of the block reference the entity is drawn in." },
+        "default": { "description": "The drawing's default lineweight." },
+        "width": { "members": { "width": { "kind": "integer", "minimum": 0, "maximum": 211, "description": "The width in hundredths of a millimetre (DXF group 370), 0 to 211." } } }
+      }
+    },
+    "Transparency": {
+      "description": "A transparency, told apart by `kind`.",
+      "tag": "kind",
+      "variants": {
+        "byLayer": { "description": "The layer's transparency." },
+        "byBlock": { "description": "The transparency of the block reference the entity is drawn in." },
+        "amount": { "members": { "amount": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "How transparent, 1 being fully transparent; the drawing holds whole percents." } } }
+      }
+    },
+    "Common": {
+      "description": "The properties every entity has.",
+      "members": {
+        "layer": { "kind": "string", "description": "The layer, by name." },
+        "color": { "type": "Color" },
+        "linetype": { "kind": "string", "description": "The linetype, by name, or `ByLayer` or `ByBlock`." },
+        "lineweight": { "type": "Lineweight" },
+        "ltscale": { "kind": "number", "description": "The linetype scale." },
+        "transparency": { "type": "Transparency" },
+        "visible": { "kind": "boolean" },
+        "thickness": { "kind": "number", "description": "The extrusion thickness, in drawing units." },
+        "extrusion": { "type": "Point3", "description": "The extrusion direction, a unit vector." },
+        "plotStyle": { "kind": "string", "description": "The named plot style: `ByLayer`, `ByBlock` or a style of the layout's named plot style table." }
+      }
+    },
+    "PolyVertex": {
+      "description": "A polyline or hatch boundary vertex; lengths in drawing units.",
+      "members": {
+        "p": { "type": "Point2" },
+        "bulge": { "kind": "number", "description": "The bulge of the segment to the next vertex: the tangent of a quarter of its arc's angle, positive counter-clockwise; 0 is a straight segment." },
+        "startWidth": { "kind": "number" },
+        "endWidth": { "kind": "number" }
+      }
+    },
+    "Text": {
+      "description": "A single line of text; lengths in drawing units, angles in radians counter-clockwise.",
+      "members": {
+        "insert": { "type": "Point3", "description": "The start point (DXF group 10)." },
+        "alignPt": { "type": "Point3", "optional": true, "description": "The alignment point (DXF group 11) of justified text." },
+        "height": { "kind": "number" },
+        "value": { "kind": "string", "optional": true, "description": "The text. A text or attribute definition entity leaves it out: its label is the entity's `text` field." },
+        "rotation": { "kind": "number" },
+        "widthFactor": { "kind": "number" },
+        "oblique": { "kind": "number", "description": "The obliquing angle." },
+        "style": { "kind": "string", "description": "The text style, by name." },
+        "halign": { "values": ["left", "center", "right", "aligned", "middle", "fit"] },
+        "valign": { "values": ["baseline", "bottom", "middle", "top"] }
+      }
+    },
+    "MText": {
+      "description": "Paragraph text; lengths in drawing units, angles in radians counter-clockwise.",
+      "members": {
+        "insert": { "type": "Point3" },
+        "height": { "kind": "number" },
+        "width": { "kind": "number", "description": "The reference rectangle's width; 0 does not wrap." },
+        "attach": { "kind": "integer", "minimum": 1, "maximum": 9, "description": "The attachment point, 1 to 9: top left, top centre, top right, middle left, middle centre, middle right, bottom left, bottom centre, bottom right." },
+        "rotation": { "kind": "number" },
+        "style": { "kind": "string", "description": "The text style, by name." },
+        "contents": { "kind": "string", "optional": true, "description": "The text with its inline format codes (`\\P`, `{\\fArial|b1;…}`). A paragraph text entity leaves it out: its label is the entity's `text` field." },
+        "lineSpacing": { "kind": "number", "description": "The line spacing factor." },
+        "lineSpacingExact": { "kind": "boolean", "description": "Lines are `lineSpacing` apart whatever the character heights; false lets taller characters push lines apart." }
+      }
+    },
+    "Attrib": {
+      "description": "An attribute: its definition in a block, or its value on a block reference.",
+      "members": {
+        "tag": { "kind": "string" },
+        "text": { "type": "Text" },
+        "invisible": { "kind": "boolean" },
+        "constant": { "kind": "boolean" },
+        "prompt": { "kind": "string" },
+        "props": {
+          "optional": true,
+          "description": "The attribute's own properties on a block reference; each one left out follows the attribute definition.",
+          "members": {
+            "layer": { "kind": "string", "optional": true },
+            "color": { "type": "Color", "optional": true },
+            "linetype": { "kind": "string", "optional": true },
+            "lineweight": { "type": "Lineweight", "optional": true }
+          }
+        }
+      }
+    },
+    "Insert": {
+      "description": "A block reference; lengths in drawing units, angles in radians counter-clockwise.",
+      "members": {
+        "block": { "kind": "string", "description": "The block, by name." },
+        "insert": { "type": "Point3" },
+        "scale": { "type": "Point3", "description": "The scale factors along x, y and z." },
+        "rotation": { "kind": "number" },
+        "attribs": { "items": { "type": "Attrib" } },
+        "cols": { "kind": "integer", "minimum": 1, "description": "Columns of a block array." },
+        "rows": { "kind": "integer", "minimum": 1, "description": "Rows of a block array." },
+        "colSpacing": { "kind": "number" },
+        "rowSpacing": { "kind": "number" }
+      }
+    },
+    "DimensionType": {
+      "description": "A dimension's type (DXF group 70), told apart by `kind`.",
+      "tag": "kind",
+      "variants": {
+        "linear": { "members": { "rotation": { "kind": "number", "description": "The dimension line's angle, in radians counter-clockwise: 0 horizontal, a quarter turn vertical." } } },
+        "aligned": {},
+        "angular": {},
+        "angular3P": { "description": "An angular dimension by three points." },
+        "diameter": {},
+        "radius": {},
+        "ordinate": { "members": { "xType": { "kind": "boolean", "description": "Measures the x coordinate; false the y coordinate." } } },
+        "arcLength": {}
+      }
+    },
+    "AssocSnap": {
+      "description": "Where on an object an associative definition point sits, told apart by `kind`.",
+      "tag": "kind",
+      "variants": {
+        "start": { "description": "The start point of a line or an arc, or a polyline's first vertex." },
+        "end": { "description": "The end point of a line or an arc." },
+        "mid": { "description": "The midpoint." },
+        "center": { "description": "The centre of a circle or an arc." },
+        "onCircle": { "members": { "angle": { "kind": "number", "description": "The angle from the centre, in radians counter-clockwise." } } },
+        "intersection": { "members": { "other": { "type": "EntityRef", "description": "The other line." } } },
+        "vertex": { "members": { "index": { "kind": "integer", "minimum": 0, "description": "The polyline vertex." } } }
+      }
+    },
+    "DimStyleRecord": {
+      "description": "A dimension style's settings, each named after its DIM* system variable; lengths in drawing units. A member left out reads as its default. A dimension's `overrides` hold some of them (never `name`).",
+      "members": {
+        "name": { "kind": "string", "default": "Standard" },
+        "scale": { "kind": "number", "default": 1, "description": "DIMSCALE, the overall scale." },
+        "arrowSize": { "kind": "number", "default": 0.18, "description": "DIMASZ." },
+        "extOffset": { "kind": "number", "default": 0.0625, "description": "DIMEXO, the extension line's offset from its origin." },
+        "extExtend": { "kind": "number", "default": 0.18, "description": "DIMEXE, the extension beyond the dimension line." },
+        "textHeight": { "kind": "number", "default": 0.18, "description": "DIMTXT." },
+        "textGap": { "kind": "number", "default": 0.09, "description": "DIMGAP, the gap around the text." },
+        "decimals": { "kind": "integer", "default": 4, "description": "DIMDEC, decimal places." },
+        "angularDecimals": { "kind": "integer", "default": 0, "description": "DIMADEC." },
+        "linearFactor": { "kind": "number", "default": 1, "description": "DIMLFAC, the linear scale factor." },
+        "textAbove": { "kind": "integer", "default": 0, "description": "DIMTAD: 0 centred, 1 above the line." },
+        "textInsideHorizontal": { "kind": "boolean", "default": true, "description": "DIMTIH." },
+        "textOutsideHorizontal": { "kind": "boolean", "default": true, "description": "DIMTOH." },
+        "arrowBlock": { "kind": "string", "default": "", "description": "DIMBLK, the arrowhead's block; empty is closed filled." },
+        "tickSize": { "kind": "number", "default": 0, "description": "DIMTSZ; above 0, ticks replace the arrows." },
+        "dimLineColor": { "type": "Color", "default": { "kind": "byBlock" }, "description": "DIMCLRD." },
+        "extLineColor": { "type": "Color", "default": { "kind": "byBlock" }, "description": "DIMCLRE." },
+        "textColor": { "type": "Color", "default": { "kind": "byBlock" }, "description": "DIMCLRT." },
+        "textStyle": { "kind": "string", "default": "Standard", "description": "DIMTXSTY, by name." },
+        "post": { "kind": "string", "default": "", "description": "DIMPOST, a prefix and suffix around `<>`." },
+        "centerMark": { "kind": "number", "default": 0.09, "description": "DIMCEN; negative draws centre lines." },
+        "zeroSuppression": { "kind": "integer", "default": 0, "description": "DIMZIN bits." },
+        "linearUnit": { "kind": "integer", "default": 2, "description": "DIMLUNIT: 1 scientific, 2 decimal, 3 engineering, 4 architectural, 5 fractional, 6 the system's." },
+        "tolerance": { "kind": "boolean", "default": false, "description": "DIMTOL." },
+        "tolPlus": { "kind": "number", "default": 0, "description": "DIMTP." },
+        "tolMinus": { "kind": "number", "default": 0, "description": "DIMTM." },
+        "baselineSpacing": { "kind": "number", "default": 0.38, "description": "DIMDLI." },
+        "annotative": { "kind": "boolean", "default": false },
+        "arrowBlock1": { "kind": "string", "default": "", "description": "DIMBLK1; empty uses `arrowBlock`." },
+        "arrowBlock2": { "kind": "string", "default": "", "description": "DIMBLK2; empty uses `arrowBlock`." },
+        "dimLineExtend": { "kind": "number", "default": 0, "description": "DIMDLE." },
+        "textJust": { "kind": "integer", "default": 0, "description": "DIMJUST: 0 centred, 1 next to extension line 1, 2 next to extension line 2, 3 over extension line 1, 4 over extension line 2." },
+        "round": { "kind": "number", "default": 0, "description": "DIMRND, the rounding increment; 0 none." },
+        "decimalSeparator": { "kind": "string", "default": ".", "description": "DIMDSEP." },
+        "fractionFormat": { "kind": "integer", "default": 0, "description": "DIMFRAC: 0 horizontal stack, 1 diagonal stack, 2 not stacked." },
+        "limits": { "kind": "boolean", "default": false, "description": "DIMLIM." },
+        "tolDecimals": { "kind": "integer", "default": 4, "description": "DIMTDEC." },
+        "tolScale": { "kind": "number", "default": 1, "description": "DIMTFAC, the tolerance text's height relative to the dimension text." },
+        "tolZeroSuppression": { "kind": "integer", "default": 0, "description": "DIMTZIN bits." },
+        "alt": { "kind": "boolean", "default": false, "description": "DIMALT." },
+        "altFactor": { "kind": "number", "default": 25.4, "description": "DIMALTF." },
+        "altDecimals": { "kind": "integer", "default": 2, "description": "DIMALTD." },
+        "altPost": { "kind": "string", "default": "", "description": "DIMAPOST." },
+        "altRound": { "kind": "number", "default": 0, "description": "DIMALTRND." },
+        "altUnit": { "kind": "integer", "default": 2, "description": "DIMALTU." },
+        "altZeroSuppression": { "kind": "integer", "default": 0, "description": "DIMALTZ bits." },
+        "angularUnit": { "kind": "integer", "default": 0, "description": "DIMAUNIT: 0 decimal degrees, 1 degrees, minutes and seconds, 2 grads, 3 radians." },
+        "suppressExt1": { "kind": "boolean", "default": false, "description": "DIMSE1." },
+        "suppressExt2": { "kind": "boolean", "default": false, "description": "DIMSE2." }
+      }
+    },
+    "Dimension": {
+      "description": "A dimension. Definition points follow DXF: `defpt` (group 10) on the dimension line, `p13` and `p14` the extension line origins, `p15` and `p16` arc and angle points, `textMid` (group 11) the text's middle; all in drawing units.",
+      "members": {
+        "dimensionType": { "type": "DimensionType" },
+        "defpt": { "type": "Point3" },
+        "textMid": { "type": "Point3" },
+        "p13": { "type": "Point3" },
+        "p14": { "type": "Point3" },
+        "p15": { "type": "Point3" },
+        "p16": { "type": "Point3" },
+        "text": { "kind": "string", "optional": true, "description": "Left out: the text is the entity's `text` field (empty the measurement, `<>` in it the measurement's place)." },
+        "style": { "kind": "string", "description": "The dimension style, by name." },
+        "measurement": { "kind": "number" },
+        "textRotation": { "kind": "number", "description": "In radians counter-clockwise." },
+        "userTextPos": { "kind": "boolean", "description": "The text was moved: `textMid` places it." },
+        "block": { "kind": "string", "optional": true, "description": "The anonymous block holding the drawn dimension, as a file gave it; regenerated when the dimension changes." },
+        "overrides": { "type": "DimStyleRecord", "optional": true, "description": "The dimension's own style settings, over its style's." },
+        "assoc": {
+          "optional": true,
+          "description": "The definition points that follow objects.",
+          "items": {
+            "members": {
+              "point": { "values": ["defpt", "p13", "p14", "p15", "p16"] },
+              "handle": { "type": "EntityRef" },
+              "snap": { "type": "AssocSnap" }
+            }
+          }
+        }
+      }
+    },
+    "Hatch": {
+      "description": "A hatch; lengths in drawing units, angles in radians counter-clockwise.",
+      "members": {
+        "pattern": { "kind": "string", "description": "The pattern's name (`SOLID`, `ANSI31`)." },
+        "solid": { "kind": "boolean" },
+        "loops": {
+          "items": {
+            "members": { "vertices": { "items": { "type": "PolyVertex" } }, "outer": { "kind": "boolean" } }
+          },
+          "description": "The boundary loops, each a closed polyline."
+        },
+        "scale": { "kind": "number" },
+        "angle": { "kind": "number" },
+        "associative": { "kind": "boolean" },
+        "style": { "kind": "integer", "minimum": 0, "maximum": 2, "description": "0 normal (odd parity), 1 outer, 2 ignore." },
+        "elevation": { "kind": "number" },
+        "gradient": {
+          "optional": true,
+          "description": "A gradient fill.",
+          "members": {
+            "name": { "kind": "string", "description": "The gradient's name (`LINEAR`, `CYLINDER`)." },
+            "color1": { "type": "Color" },
+            "color2": { "type": "Color" },
+            "angle": { "kind": "number" },
+            "centered": { "kind": "boolean" }
+          }
+        },
+        "origin": { "type": "Point2", "description": "The pattern's origin." },
+        "background": { "type": "Color", "optional": true },
+        "patternLines": {
+          "optional": true,
+          "description": "The pattern's line families as the file defined them, for a pattern the kit's library lacks, at unit scale and angle.",
+          "items": {
+            "members": {
+              "angle": { "unit": "deg", "description": "Counter-clockwise, as pattern files give it." },
+              "origin": { "tuple": [{ "kind": "number" }, { "kind": "number" }], "description": "`[x, y]`." },
+              "delta": { "tuple": [{ "kind": "number" }, { "kind": "number" }], "description": "`[shift along the line, spacing]`." },
+              "dashes": { "items": { "kind": "number" }, "description": "Dashes (positive), gaps (negative) and dots (0)." }
+            }
+          }
+        }
+      }
+    },
+    "GridCell": {
+      "description": "A table cell's place in the grid; its text is its `TableCell` object's.",
+      "members": {
+        "id": { "kind": "integer", "minimum": 0, "description": "The cell's id in the table, which keys its `TableCell`." },
+        "merged": { "tuple": [{ "kind": "integer", "minimum": 1 }, { "kind": "integer", "minimum": 1 }], "optional": true, "description": "`[rows, columns]` a merged cell spans." }
+      }
+    },
+    "ConstraintType": {
+      "description": "A constraint's type, told apart by `kind`.",
+      "tag": "kind",
+      "variants": {
+        "coincident": {},
+        "collinear": {},
+        "concentric": {},
+        "fix": {},
+        "parallel": {},
+        "perpendicular": {},
+        "horizontal": {},
+        "vertical": {},
+        "tangent": {},
+        "smooth": {},
+        "symmetric": {},
+        "equal": {},
+        "distance": { "members": { "axis": { "values": ["aligned", "horizontal", "vertical"] } } },
+        "angular": { "description": "Its expression is in degrees." },
+        "radius": {},
+        "diameter": {}
+      }
+    },
+    "Sub": {
+      "description": "The part of an entity a constraint names, told apart by `kind`.",
+      "tag": "kind",
+      "variants": {
+        "whole": {},
+        "start": {},
+        "end": {},
+        "mid": {},
+        "center": {},
+        "vertex": { "members": { "index": { "kind": "integer", "minimum": 0 } } },
+        "segment": { "members": { "index": { "kind": "integer", "minimum": 0, "description": "The segment from vertex `index` to the next." } } }
+      }
+    },
+    "HeaderValue": {
+      "description": "A header variable's value, told apart by `kind`. A number JSON cannot hold (beyond ±2^53, not finite) is its decimal text.",
+      "tag": "kind",
+      "variants": {
+        "integer": { "members": { "value": { "oneOf": [{ "kind": "integer" }, { "kind": "string", "description": "A whole number beyond ±2^53, in decimal." }] } } },
+        "real": { "members": { "value": { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] } } },
+        "string": { "members": { "value": { "kind": "string" } } },
+        "point": {
+          "members": {
+            "value": {
+              "description": "`[x, y, z]`.",
+              "tuple": [
+                { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] },
+                { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] },
+                { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "LayerRecord": {
+      "description": "A layer's settings.",
+      "members": {
+        "name": { "kind": "string" },
+        "color": { "type": "Color", "description": "An index or true colour, never `byLayer` or `byBlock`." },
+        "linetype": { "kind": "string", "description": "The linetype, by name." },
+        "lineweight": { "type": "Lineweight" },
+        "on": { "kind": "boolean" },
+        "frozen": { "kind": "boolean" },
+        "locked": { "kind": "boolean" },
+        "plot": { "kind": "boolean" },
+        "transparency": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents, 0 to 90." },
+        "description": { "kind": "string" },
+        "plotStyle": { "kind": "string", "description": "The named plot style." },
+        "vpFreezeNew": { "kind": "boolean", "description": "Frozen in viewports made from now on." }
+      }
+    },
+    "PlotStyle": {
+      "description": "One plot style; a member left out keeps the object's property.",
+      "members": {
+        "name": { "kind": "string" },
+        "description": { "kind": "string", "optional": true },
+        "color": { "format": "rgb", "optional": true, "description": "The printed colour, `#rrggbb`." },
+        "grayscale": { "kind": "boolean", "optional": true, "description": "Prints the colour as the grey of its luminance." },
+        "screening": { "unit": "ratio", "minimum": 0, "maximum": 1, "default": 1, "description": "Ink intensity, 0 white to 1 full colour; the drawing holds whole percents." },
+        "linetype": { "kind": "string", "optional": true },
+        "lineweight": { "kind": "integer", "minimum": 0, "maximum": 211, "optional": true, "description": "In hundredths of a millimetre." },
+        "end": { "values": ["object", "butt", "square", "round", "diamond"], "default": "object", "description": "The line end style." },
+        "join": { "values": ["object", "miter", "bevel", "round", "diamond"], "default": "object", "description": "The line join style." },
+        "fill": { "values": ["object", "solid", "checkerboard", "crosshatch", "diamonds", "horizontalBars", "slantLeft", "slantRight", "squareDots", "verticalBars"], "default": "object", "description": "The fill style of filled areas." }
+      }
+    },
+    "ConstraintRecord": {
+      "description": "A constraint as a witness of the solver's premises: its entities by handle number.",
+      "members": {
+        "id": { "kind": "integer" },
+        "kind": { "type": "ConstraintType" },
+        "refs": { "items": { "members": { "handle": { "kind": "integer", "minimum": 0, "description": "The entity's handle." }, "sub": { "type": "Sub" } } } },
+        "name": { "kind": "string" },
+        "expr": { "kind": "string" }
+      }
+    },
+    "LinetypeRecord": {
+      "description": "A linetype; lengths in drawing units.",
+      "members": {
+        "name": { "kind": "string" },
+        "description": { "kind": "string" },
+        "pattern": {
+          "description": "The pattern's elements; empty is a continuous line.",
+          "items": {
+            "members": {
+              "length": { "kind": "number", "description": "A dash (positive), a gap (negative) or a dot (0)." },
+              "text": { "kind": "string", "optional": true, "description": "Text drawn in the element." },
+              "shape": { "kind": "integer", "optional": true, "description": "A shape drawn in the element, by number." },
+              "style": { "kind": "string", "optional": true, "description": "The text style of `text`, or the shape file's." },
+              "scale": { "kind": "number" },
+              "rotation": { "kind": "number", "description": "In radians counter-clockwise." },
+              "offset": { "type": "Point2" },
+              "absolute": { "kind": "boolean", "description": "The rotation is absolute, not relative to the line's direction." }
+            }
+          }
+        }
+      }
+    },
+    "TextStyleRecord": {
+      "description": "A text style.",
+      "members": {
+        "name": { "kind": "string" },
+        "font": { "kind": "string", "description": "The font file or family name." },
+        "bigFont": { "kind": "string" },
+        "height": { "kind": "number", "description": "The fixed text height, in drawing units; 0 is not fixed." },
+        "widthFactor": { "kind": "number" },
+        "oblique": { "kind": "number", "description": "The obliquing angle, in radians." },
+        "backwards": { "kind": "boolean" },
+        "upsideDown": { "kind": "boolean" },
+        "vertical": { "kind": "boolean" },
+        "annotative": { "kind": "boolean" }
+      }
+    },
+    "MLeaderStyleRecord": {
+      "description": "A multileader style; lengths in drawing units.",
+      "members": {
+        "name": { "kind": "string" },
+        "arrowSize": { "kind": "number" },
+        "textHeight": { "kind": "number" },
+        "landingGap": { "kind": "number" },
+        "dogleg": { "kind": "number" },
+        "textStyle": { "kind": "string", "description": "By name." }
+      }
+    },
+    "TableStyleRecord": {
+      "description": "A table style; lengths in drawing units.",
+      "members": {
+        "name": { "kind": "string" },
+        "textHeight": { "kind": "number" },
+        "margin": { "kind": "number" },
+        "title": { "kind": "boolean" },
+        "header": { "kind": "boolean" }
+      }
+    },
+    "ViewRecord": {
+      "description": "A named view; lengths in drawing units.",
+      "members": {
+        "name": { "kind": "string" },
+        "center": { "type": "Point2" },
+        "height": { "kind": "number" },
+        "width": { "kind": "number" },
+        "layerState": { "kind": "string", "optional": true, "description": "The layer state the view restores, by name." }
+      }
+    },
+    "UcsRecord": {
+      "description": "A named coordinate system.",
+      "members": {
+        "name": { "kind": "string" },
+        "origin": { "type": "Point3" },
+        "xAxis": { "type": "Point3" },
+        "yAxis": { "type": "Point3" }
+      }
+    },
+    "LayerStateRecord": {
+      "description": "Saved layer settings.",
+      "members": {
+        "name": { "kind": "string" },
+        "layers": { "items": { "type": "LayerRecord" } }
+      }
+    },
+    "PlotStyleTableRecord": {
+      "description": "A plot style table kept with the drawing; it shadows a built-in table of the same name.",
+      "members": {
+        "name": { "kind": "string", "description": "The file name (`monochrome.ctb`)." },
+        "description": { "kind": "string" },
+        "kind": { "values": ["colorDependent", "named"], "description": "Colour-dependent: style `i - 1` applies to index colour `i`; named: styles are picked by name." },
+        "styles": { "items": { "type": "PlotStyle" } }
+      }
+    },
+    "BlockRecord": {
+      "description": "A block definition's settings.",
+      "members": {
+        "name": { "kind": "string" },
+        "base": { "type": "Point3", "description": "The insertion base point." },
+        "description": { "kind": "string" },
+        "anonymous": { "kind": "boolean" },
+        "xref": { "type": "kdm.Link", "optional": true, "description": "An external reference's drawing file, an `embed` link with a path relative to the drawing." },
+        "explodable": { "kind": "boolean" },
+        "units": { "kind": "integer", "description": "The insertion units, as the drawing's `INSUNITS` codes them (0 none, 1 inches, 4 millimetres, ...)." }
+      }
+    },
+    "LayoutRecord": {
+      "description": "A layout's settings.",
+      "members": {
+        "name": { "kind": "string" },
+        "tabOrder": { "kind": "integer", "minimum": 0 },
+        "page": {
+          "description": "The page setup; paper sizes and margins in millimetres.",
+          "members": {
+            "device": { "kind": "string" },
+            "paper": { "kind": "string", "description": "The paper's name." },
+            "widthMm": { "kind": "number" },
+            "heightMm": { "kind": "number" },
+            "marginsMm": { "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }, { "kind": "number" }], "description": "`[left, bottom, right, top]`." },
+            "landscape": { "kind": "boolean" },
+            "plotArea": { "values": ["layout", "extents", "display", "window", "limits"] },
+            "scaleToFit": { "kind": "boolean" },
+            "scale": { "kind": "number", "description": "The plot scale, a factor (`1:2` is 0.5)." },
+            "plotStyleTable": { "kind": "string", "description": "By file name; empty is none." },
+            "center": { "kind": "boolean" },
+            "lineweights": { "kind": "boolean", "description": "Prints lineweights." },
+            "showPlotStyles": { "kind": "boolean" }
+          }
+        },
+        "view": {
+          "optional": true,
+          "description": "The saved paper view, in paper units.",
+          "members": { "center": { "type": "Point2" }, "height": { "kind": "number" } }
+        }
+      }
+    }
   }
 }

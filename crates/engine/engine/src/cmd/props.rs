@@ -866,13 +866,17 @@ pub(super) fn dim_override(s: &mut Session, p: &Value) -> Result<Value> {
         .as_object()
         .map(|o| o.iter().filter(|(k, _)| !matches!(k.as_str(), "handles" | "handle" | "clear")).map(|(k, v)| (k.clone(), v.clone())).collect())
         .unwrap_or_default();
-    // Validate against a scratch style; store canonical field names.
+    // Validate against a scratch style; store canonical field names and the values as the style
+    // stores them (a colour as a colour, a switch as a boolean, a count as an integer), whatever
+    // form they were typed in (KitModel M28).
     let mut scratch = kition_cad_doc::DimStyle::default();
     let rejected = scratch.apply_fields(&fields);
+    let stored = serde_json::to_value(&scratch).unwrap_or_default();
     let good: serde_json::Map<String, Value> = fields
-        .iter()
-        .filter(|(k, _)| !rejected.contains(k))
-        .filter_map(|(k, v)| kition_cad_doc::DimStyle::field_name(k).map(|f| (f.to_string(), v.clone())))
+        .keys()
+        .filter(|k| !rejected.contains(k))
+        .filter_map(|k| kition_cad_doc::DimStyle::field_name(k.as_str()))
+        .filter_map(|f| Some((f.to_string(), stored.get(f)?.clone())))
         .collect();
     if !clear && good.is_empty() {
         return Err(bad("dimension.override", format!("no valid dimension variables given (ignored: {})", rejected.join(", "))));

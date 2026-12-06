@@ -1,0 +1,27 @@
+format: 1
+id: cad.file.native/described-values
+feature: cad.file.native
+intent: >-
+  The schema describes every value a drawing's replica stores (KitModel M31), and what the kit
+  stores has the described shape: a drawing using every stored feature with comments, the same
+  drawing after an edit and as a .kcad opened again, a label an older drawing keeps inside its
+  geometry after typing, and every committed .dxf opened each pass kition_kdm::testing::conformance
+  with a clean report (nothing undescribed, no violation, no unresolved type); the minimal file
+  docs/format.md shows is literally what the kit stores for a drawing holding layer 0 and one line,
+  its minted ids aside. docs/format.md is generated from the schema.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: crates/kdm/kdm-model/tests/stored_values.rs
+  license: owned
+input: []
+steps:
+  - cargo-test:
+      package: kdm-model
+      test: stored_values
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-06"
