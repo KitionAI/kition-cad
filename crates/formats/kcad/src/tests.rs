@@ -1,3 +1,5 @@
+use std::io::{Cursor, Read, Write};
+
 use super::*;
 
 fn sample() -> Container {
@@ -74,7 +76,7 @@ fn meta_json() -> Vec<u8> {
 fn refuses_foreign_files_as_not_a_drawing() {
     let meta = meta_json();
     let mime = MIME.as_bytes();
-    let not = |bytes: &[u8]| matches!(read(bytes), Err(ContainerError::NotADrawing(_)));
+    let not = |bytes: &[u8]| matches!(read(bytes), Err(ContainerError::NotOurs { code: "not-a-drawing", .. }));
     assert!(not(b""));
     assert!(not(b"not a zip"));
     assert!(not(b"0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nEOF\n"), "a DXF is not a .kcad");
@@ -121,6 +123,59 @@ fn refuses_a_newer_format_with_its_version() {
     let newer = serde_json::to_vec(&serde_json::json!({ "format": FORMAT, "formatVersion": 9 })).unwrap();
     assert_eq!(
         read(&zip_of(&[("mimetype", mime, false), ("meta.json", &newer, true), ("content.json", b"s", false)])),
-        Err(ContainerError::TooNew(9))
+        Err(ContainerError::TooNew { code: "newer-version", product: "Kition CAD", version: 9 })
     );
+}
+
+/// The writer this crate had before the drawing's file moved to kition-sdk's `kition-container`,
+/// kept here only as the reference of the bytes a `.kcad` held: the same entries, in the same order,
+/// with the same compression and no time.
+fn write_as_before(container: &Container) -> Vec<u8> {
+    let mut meta = container.meta.clone();
+    meta.format = FORMAT.to_owned();
+    meta.format_version = FORMAT_VERSION;
+    let mut out = Cursor::new(Vec::new());
+    {
+        let mut zip = zip::ZipWriter::new(&mut out);
+        let stored = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        let deflate = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        zip.start_file("mimetype", stored).unwrap();
+        zip.write_all(MIME.as_bytes()).unwrap();
+        zip.start_file("meta.json", deflate).unwrap();
+        zip.write_all(&serde_json::to_vec_pretty(&meta).unwrap()).unwrap();
+        zip.start_file("content.json", deflate.compression_level(Some(6))).unwrap();
+        zip.write_all(&container.content).unwrap();
+        for (name, bytes) in &container.extra {
+            zip.start_file(name.as_str(), deflate).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+    out.into_inner()
+}
+
+/// A `.kcad` written before the move to the shared container and one written after are the same
+/// bytes, and a file written before reads and writes back to its own bytes through the shared
+/// container: no drawing file changes with the move.
+#[test]
+fn files_written_before_the_shared_container_write_back_to_the_same_bytes() {
+    let content = serde_json::to_vec(&serde_json::json!({
+        "kdm": 1, "kit": "kit.cad", "docId": "0193a5c4-0000-7000-8000-000000000001", "schemaVersion": 1,
+        "objects": { "a": { "$type": "Line", "layer": "0" } }
+    }))
+    .unwrap();
+    let parts = Container {
+        meta: Meta { kit: "kit.cad".into(), kdm: 1, schema_version: 1, doc_id: "0193a5c4-0000-7000-8000-000000000001".into(), ..Default::default() },
+        content,
+        extra: vec![("later/thing.json".into(), b"{}".to_vec()), ("later/b.bin".into(), vec![0, 1, 2, 3])],
+    };
+    for parts in [parts, sample()] {
+        let before = write_as_before(&parts);
+        assert_eq!(write(&parts).unwrap(), before, "the shared container writes the bytes the kit wrote");
+        let back = read(&before).unwrap();
+        assert_eq!(write(&back).unwrap(), before, "a file written before writes back to its own bytes");
+        let mut content = Vec::new();
+        zip::ZipArchive::new(Cursor::new(&before)).unwrap().by_name("content.json").unwrap().read_to_end(&mut content).unwrap();
+        assert_eq!(back.content, content);
+    }
 }

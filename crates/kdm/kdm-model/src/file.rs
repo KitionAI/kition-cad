@@ -2,7 +2,7 @@
 //! (kition-sdk data model 7.3, rule M16b). [`save_file`] writes a replica's content
 //! (`content.json`, the state and nothing else, data model 7.4); [`open_file`] loads it as the same
 //! document (same docId, same object ids); neither writes anything else. The container is
-//! `kition-cad-kcad`'s; entries this build does not know are written back as they were
+//! kition-sdk's `kition-container`, with the format `kition-cad-kcad` declares; entries this build does not know are written back as they were
 //! ([`FileBase::extra`]).
 //!
 //! Each person's current properties ([`crate::CURRENT_VARS`]) are not in a replica, so not in the
@@ -141,6 +141,15 @@ mod tests {
         let again = CadSession::open_snapshot(&opened.content).unwrap();
         assert_eq!(again.doc_id(), session.doc_id());
         assert_eq!(save_file(again.replica(), Some(&opened.base)).unwrap(), bytes, "an unchanged drawing saves to the same bytes");
+    }
+
+    #[test]
+    fn a_saved_drawing_reads_and_writes_back_through_the_shared_container_to_the_same_bytes() {
+        let session = CadSession::create(&drawing()).unwrap();
+        let bytes = save_file(session.replica(), None).unwrap();
+        let parts = kcad::CAD.read(&bytes).unwrap();
+        assert_eq!(parts.meta.doc_id, session.doc_id().to_string());
+        assert_eq!(kcad::CAD.write(&parts).unwrap(), bytes);
     }
 
     #[test]
