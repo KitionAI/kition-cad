@@ -374,7 +374,7 @@ pub fn connected<'a>(d: &'a Drawing, handles: &[Handle]) -> Vec<&'a Constraint> 
 
 /// Constraint membership and the transitive expression environment of these components.
 pub fn premise(d: &Drawing, handles: &[Handle]) -> serde_json::Value {
-    use serde_json::{Value, json};
+    use serde_json::json;
     let constraints = connected(d, handles);
     let mut pending: Vec<String> = constraints.iter().filter(|c| c.kind.is_dimensional()).map(|c| c.expr.clone()).collect();
     let mut providers = BTreeMap::new();
@@ -398,7 +398,7 @@ pub fn premise(d: &Drawing, handles: &[Handle]) -> serde_json::Value {
                 pending.push(expr);
                 providers.insert(name, value);
             } else {
-                providers.insert(name, Value::Null);
+                providers.insert(name, json!({"missing": true}));
             }
         }
     }

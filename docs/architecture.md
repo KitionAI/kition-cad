@@ -192,6 +192,59 @@ often another computer's, stays only in the DXF it was read from, which a save w
 (constraints, associativity details, table flags) travels in xdata under our own application
 name. Detail and gaps: [file-format-parity.md](parity/file-format-parity.md).
 
+## Stored values
+
+The JSON values of a drawing's replica and of a `.kcad`'s `content.json` follow kition-sdk's
+`KitModel` M28 to M30 and KitLinks LR-S1; `inspect`, the drawing premises and the commands that
+answer model values (`entity.list`'s `geometry`, `plot.styleManager`, `constraint.settings`) give
+the same JSON. `crates/kdm/kdm-model/tests/stored_values.rs` scans a drawing holding every entity
+kind for them.
+
+- Member names and words are lower camelCase (`startWidth`, `"sqrtChord"`, `"center"`). Names the
+  drawing gives keep their spelling: layer, linetype, style and block names (`"ByLayer"` is the
+  name of a linetype or plot style), and header variable names (`LTSCALE`), which are map keys.
+- A value of several shapes is an object with a `kind`: an entity's geometry
+  (`{"kind":"line","a":…,"b":…}`; a dimension's own type is its `dimensionType`,
+  `{"kind":"linear","rotation":0}`), a colour (`{"kind":"byLayer"}`, `{"kind":"index","index":7}`,
+  `{"kind":"rgb","rgb":"#ff8000"}`), a lineweight (`{"kind":"byLayer"}`, `byBlock`, `default`,
+  `{"kind":"width","width":25}`), a transparency (`byLayer`, `byBlock`,
+  `{"kind":"amount","amount":0.5}`), an association snap (`{"kind":"onCircle","angle":0.5}`), a
+  constraint type (`{"kind":"distance","axis":"horizontal"}`) and a header variable
+  (`{"kind":"real","value":2.5}`, `integer`, `string`, `point` with `[x, y, z]`). A lineweight and
+  a transparency are objects in every case, the logical values too, so one member never holds a
+  word in one drawing and a number in another.
+- A member that is not set is left out, never `null`; a text, dimension or attribute definition's
+  label is the entity's `text` field, not a member of its geometry.
+- A pair is an object with named members (a viewport's layer colours `[{"layer","color"}]`, a
+  layout's saved view `{"center","height"}`); a table cell's span `merged` is `[rows, columns]`
+  and a hatch pattern line's `origin` and `delta` are `[x, y]`.
+
+Units. A drawing keeps its domain's units, not points and clockwise degrees (M29):
+
+| Value | Unit |
+| --- | --- |
+| Coordinates, lengths, radii, widths, text heights, offsets, elevations, thicknesses | drawing units: the drawing's own unit (`INSUNITS`, `LUNITS` say which), never converted |
+| Angles (rotations, obliquing angles, arc and ellipse ends, a linear dimension's `rotation`, a hatch's `angle`, a gradient's `angle`, a linetype element's `rotation`, an `onCircle` snap's `angle`) | radians, counter-clockwise from the x axis, y up |
+| A hatch pattern line's `angle` (`patternLines`), the constraint settings' `angleTolerance`, angles in constraint expressions | degrees, counter-clockwise, as pattern files and the parametric commands state them |
+| Lineweight (`width`, a plot style's `lineweight`) | hundredths of a millimetre, the DXF code (group 370) kept as the file writes it |
+| A page setup's paper size and margins (`widthMm`, `heightMm`, `marginsMm`) | millimetres |
+| Transparency `amount`, a layer's `transparency`, an image's `brightness`, `contrast` and `fade`, a plot style's `screening`, the constraint bars' `barTransparency` | fractions, 1 being 100%; the drawing and its DXF hold whole percents, so a fraction reads back rounded to one |
+| Integer settings that are DXF codes (an MText's `attach`, a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, the dimension style's `decimals`, `textAbove`, `linearUnit` and the other `DIM*` integer settings) | the code as DXF and the system variables give it |
+| A colour as text | `#rrggbb` |
+
+Commands take and show what a person types at the command line: a lineweight in millimetres or
+by name (`0.25`, `ByLayer`), a transparency in percent, a colour by name or index. Those are the
+commands' parameters, not stored values.
+
+Links. An image's file is its `file`, a `media` link, and an external reference's drawing a
+block's `xref`, an `embed` link, both in KitLinks' stored form:
+`{"kind":"media","target":{"path":"images/site.png"}}`, the path relative to the drawing as the
+DXF names it (an image keeps only a path inside the workspace, above); a whole file is linked, so
+there is no `view`. As a link target, a drawing understands no `view` members yet (LR-S2). The
+kit reports these links in `inspect` (`links`, KHP A42: `block:<id>` and entity handles, kinds
+`embed` and `media`); it does not yet list `links` in `kit.json` nor answer `linksOf()` or
+`link.retarget` (KitLinks LK1, LK2), so a host's link index does not hold a drawing's links.
+
 ## Agent control
 
 Kition's agent drives the engine through `bindings/headless`, a headless executable built on

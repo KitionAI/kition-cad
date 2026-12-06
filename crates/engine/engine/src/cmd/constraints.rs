@@ -96,7 +96,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("constraint.settings", "Constraint Settings", run_constraintsettings)
             .menu(&["Tools", "Parametric", "Constraint Settings"])
             .alias(&["csettings"])
-            .params("{infer?, distanceTolerance?, angleTolerance?, autoTypes?: [names], barsVisible?, barTransparency?, dimsVisible?}"),
+            .params("{infer?, distanceTolerance?, angleTolerance?, autoTypes?: [names], barsVisible?, barTransparency?: 0-0.9 (a fraction), dimsVisible?}"),
         CommandSpec::new("constraint.inspect", "Inspect Constraints", run_inspect).noundo().params("{} → constraints, glyph anchors, parameters, settings"),
     ]
 }
@@ -925,7 +925,8 @@ fn run_constraintsettings(s: &mut Session, p: &Value) -> Result<Value> {
     set.bars_visible = bool_or(p, "barsVisible", set.bars_visible);
     set.dims_visible = bool_or(p, "dimsVisible", set.dims_visible);
     if let Some(t) = p.get("barTransparency").and_then(Value::as_f64).filter(|v| v.is_finite()) {
-        set.bar_transparency = t.clamp(0.0, 90.0) as u8;
+        // A fraction, as the settings are stored and answered.
+        set.bar_transparency = (t.clamp(0.0, 0.9) * 100.0).round() as u8;
     }
     if let Some(t) = p.get("autoTypes").and_then(Value::as_array) {
         set.auto_types = t.iter().filter_map(Value::as_str).filter_map(|n| kind_from_name(n).map(|k| k.name().to_string())).take(32).collect();

@@ -25,8 +25,8 @@ fn rename_away_and_recreate_does_not_reuse_the_old_identity() {
         let replacement = layers.iter().find(|l| l["name"] == "Walls").unwrap()["id"].clone();
         assert_ne!(replacement, "layer:Walls");
         d.execute("layer.set", json!({"name":"layer:Walls","color":"red"})).unwrap();
-        assert_eq!(load(&mut d, "layer:Walls")["data"]["color"], json!({"kind":"index","value":1}));
-        assert_ne!(load(&mut d, replacement.as_str().unwrap())["data"]["color"], json!({"kind":"index","value":1}));
+        assert_eq!(load(&mut d, "layer:Walls")["data"]["color"], json!({"kind":"index","index":1}));
+        assert_ne!(load(&mut d, replacement.as_str().unwrap())["data"]["color"], json!({"kind":"index","index":1}));
     }
 }
 

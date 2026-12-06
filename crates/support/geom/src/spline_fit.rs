@@ -10,6 +10,7 @@ use crate::{Mat3, Spline, Vec2};
 
 /// How fit points are spaced in parameter space (the SPLINE `Knots` option).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum KnotParam {
     /// Proportional to the distance between fit points.
     #[default]
@@ -64,14 +65,15 @@ impl KnotParam {
 /// How a spline is built from its fit points. The default interpolates with chord-length
 /// parameters and free ends.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FitOptions {
     #[serde(default)]
     pub knots: KnotParam,
     /// Unit tangent direction at the first fit point; `None` lets the end follow the points.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_tangent: Option<Vec2>,
     /// Unit tangent direction at the last fit point.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_tangent: Option<Vec2>,
     /// Largest allowed distance between the curve and a fit point; 0 passes through them.
     #[serde(default)]

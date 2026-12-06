@@ -317,7 +317,7 @@ fn table_grid(tx: &Tx<'_>, entity: &ObjectId) -> KdmResult<Option<(Handle, HashS
         return Ok(None);
     }
     let kind = tx.get(entity, "kind")?;
-    if kind.get("type").and_then(Value::as_str) != Some("table") {
+    if kind.get("kind").and_then(Value::as_str) != Some("table") {
         return Ok(None);
     }
     let Some(handle) = tx.get(entity, "handle")?.as_str().and_then(Handle::parse_hex) else { return Ok(None) };
@@ -371,7 +371,7 @@ fn entities_only_and_sound(tx: &Tx<'_>, changed: &BTreeSet<ObjectId>) -> KdmResu
         }
         let common = tx.get(object, "common")?;
         let kind = tx.get(object, "kind")?;
-        let ty = kind.get("type").and_then(Value::as_str).unwrap_or_default();
+        let ty = kind.get("kind").and_then(Value::as_str).unwrap_or_default();
         let style = match ty {
             "line" | "point" | "circle" | "arc" | "ellipse" | "lwPolyline" | "polyline3d" | "spline" | "ray" | "xLine" | "hatch" | "solid"
             | "trace" | "face3d" | "image" | "wipeout" | "unknown" => None,

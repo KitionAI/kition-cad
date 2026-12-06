@@ -13,6 +13,7 @@ mod header;
 pub mod library;
 mod plotstyle;
 mod store;
+mod stored;
 mod tables;
 
 use std::collections::BTreeMap;

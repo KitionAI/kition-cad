@@ -218,7 +218,7 @@ fn expand(fields: &Fields, _stored: Option<&Value>) -> Fields {
             })
             .collect();
         if set.iter().any(|f| f.starts_with("kind.")) {
-            out.insert("kind.type".to_owned());
+            out.insert("kind.kind".to_owned());
         }
         out
     })
@@ -577,7 +577,7 @@ fn every_write_rests_on_what_its_handler_reads() {
                         row.command == "object.matchProperties" && params.get("source").and_then(Value::as_str) == Some(id_of(object).as_str());
                     // annotate.rs:674-677 filters non-dimensions
                     // before modify_entity, so the lock policy does not apply to them.
-                    let ignored = row.command == "dimension.disassociate" && stored(&id_of(object)).is_some_and(|e| e["kind"]["type"] != "dimension");
+                    let ignored = row.command == "dimension.disassociate" && stored(&id_of(object)).is_some_and(|e| e["kind"]["kind"] != "dimension");
                     if !is_source
                         && !ignored
                         && stored(&id_of(object)).is_some()
@@ -816,7 +816,7 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$L1", "kind.type,kind.a,kind.b", "-"),
+            ("$L1", "kind.kind,kind.a,kind.b", "-"),
         ],
     ),
     // dimlinear: explicit text: same holdings as the points path
@@ -874,7 +874,7 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$L1", "kind.type,kind.a,kind.b", "-"),
+            ("$L1", "kind.kind,kind.a,kind.b", "-"),
         ],
     ),
     // dimaligned: points only; scan finds nothing
@@ -934,7 +934,7 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$Circ", "kind.type,kind.center,kind.radius", "-"),
+            ("$Circ", "kind.kind,kind.center,kind.radius", "-"),
         ],
     ),
     // dimradius: no handle: first of the selection ([$Circ])
@@ -954,7 +954,7 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$Circ", "kind.type,kind.center,kind.radius", "-"),
+            ("$Circ", "kind.kind,kind.center,kind.radius", "-"),
         ],
     ),
     // dimradius: centre+point given; scan finds $Circ by centre/radius
@@ -994,7 +994,7 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$Circ", "kind.type,kind.center,kind.radius", "-"),
+            ("$Circ", "kind.kind,kind.center,kind.radius", "-"),
         ],
     ),
     // dimdiameter: no handle: first of the selection ([$Circ])
@@ -1014,7 +1014,7 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$Circ", "kind.type,kind.center,kind.radius", "-"),
+            ("$Circ", "kind.kind,kind.center,kind.radius", "-"),
         ],
     ),
     // dimdiameter: centre+point given; scan finds $Circ by centre/radius
@@ -1052,8 +1052,8 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$L1", "kind.type,kind.a,kind.b", "-"),
-            ("$L2", "kind.type,kind.a,kind.b", "-"),
+            ("$L1", "kind.kind,kind.a,kind.b", "-"),
+            ("$L2", "kind.kind,kind.a,kind.b", "-"),
         ],
     ),
     // dimangular: arc by handle; points and attachments come from $Arc
@@ -1073,7 +1073,7 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$Arc", "kind.type,kind.center,kind.radius,kind.start,kind.end", "-"),
+            ("$Arc", "kind.kind,kind.center,kind.radius,kind.start,kind.end", "-"),
         ],
     ),
     // dimangular: three points; scan finds nothing
@@ -1112,7 +1112,7 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$Arc", "kind.type,kind.center,kind.radius,kind.start,kind.end", "-"),
+            ("$Arc", "kind.kind,kind.center,kind.radius,kind.start,kind.end", "-"),
         ],
     ),
     // dimordinate: feature point free; xtype from leader direction
@@ -1173,7 +1173,7 @@ const ROWS: &[Row] = &[
             ("$0", "name", "-"),
             (
                 "$Dim",
-                "kind.type,kind.kind,kind.defpt,kind.textMid,kind.p13,kind.p14,kind.p15,kind.p16,kind.style,kind.measurement,kind.textRotation,kind.overrides",
+                "kind.kind,kind.dimensionType,kind.defpt,kind.textMid,kind.p13,kind.p14,kind.p15,kind.p16,kind.style,kind.measurement,kind.textRotation,kind.overrides",
                 "-",
             ),
             ("$L2", "kind.a,kind.b", "-"),
@@ -1199,7 +1199,7 @@ const ROWS: &[Row] = &[
             ("$DimStandard", "name,data", "-"),
             (
                 "$Dim",
-                "kind.type,kind.kind,kind.defpt,kind.textMid,kind.p13,kind.p14,kind.p15,kind.p16,kind.style,kind.measurement,kind.textRotation,kind.overrides",
+                "kind.kind,kind.dimensionType,kind.defpt,kind.textMid,kind.p13,kind.p14,kind.p15,kind.p16,kind.style,kind.measurement,kind.textRotation,kind.overrides",
                 "-",
             ),
             ("$L1", "kind.a,kind.b", "-"),
@@ -1223,8 +1223,8 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$L1", "kind.type,kind.a,kind.b", "-"),
-            ("$L2", "kind.type,kind.a,kind.b", "-"),
+            ("$L1", "kind.kind,kind.a,kind.b", "-"),
+            ("$L2", "kind.kind,kind.a,kind.b", "-"),
             ("~place", "kind,~pick", "-"),
         ],
     ),
@@ -1244,8 +1244,8 @@ const ROWS: &[Row] = &[
             ),
             ("$DimStandard", "name,data", "-"),
             ("$0", "name", "-"),
-            ("$L1", "kind.type,kind.a,kind.b", "-"),
-            ("$L2", "kind.type,kind.a,kind.b", "-"),
+            ("$L1", "kind.kind,kind.a,kind.b", "-"),
+            ("$L2", "kind.kind,kind.a,kind.b", "-"),
             ("~place", "kind,~pick", "-"),
         ],
     ),
@@ -1355,26 +1355,26 @@ const ROWS: &[Row] = &[
         "dimension.updateStyle",
         r##"{"handles":["$Dim"]}"##,
         "",
-        &[("drawing", "header.DIMSTYLE", "-"), ("$Dim", "kind.type", "-"), ("$Dim", "kind.style", "-")],
+        &[("drawing", "header.DIMSTYLE", "-"), ("$Dim", "kind.kind", "-"), ("$Dim", "kind.style", "-")],
     ),
     // dimension.updateStyle: selection fallback ([$Circ]): not a dimension, nothing written
-    r("dimension.updateStyle", r##"{}"##, "selection", &[("$Circ", "kind.type", "-")]),
+    r("dimension.updateStyle", r##"{}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // dimoverride: merge override fields into kind.overrides (read-modify-write of the map), clear kind.block
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.override",
         r##"{"handles":["$Dim"],"DIMASZ":2}"##,
         "",
-        &[("$Dim", "kind.type,~dimOverride_arrowSize", "-"), ("$Dim", "~dimOverride_arrowSize", "-")],
+        &[("$Dim", "kind.kind,~dimOverride_arrowSize", "-"), ("$Dim", "~dimOverride_arrowSize", "-")],
     ),
     // dimoverride: clear: kind.overrides replaced by {} (nothing read)
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimension.override", r##"{"handles":["$Dim"],"clear":true}"##, "", &[("$Dim", "kind.type", "-"), ("$Dim", "kind.overrides", "-")]),
+    r("dimension.override", r##"{"handles":["$Dim"],"clear":true}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.overrides", "-")]),
     // annotate.rs:605-620 assigns text as well as clearing its cache.
     // dimoverride: text path: kind.text := text, kind.block cleared
-    r("dimension.override", r##"{"handles":["$Dim"],"text":"X"}"##, "", &[("$Dim", "kind.type,kind.text", "-")]),
+    r("dimension.override", r##"{"handles":["$Dim"],"text":"X"}"##, "", &[("$Dim", "kind.kind,kind.text", "-")]),
     // dimoverride: selection fallback ([$Circ]): not a dimension, nothing changed
-    r("dimension.override", r##"{"DIMASZ":2}"##, "selection", &[("$Circ", "kind.type", "-")]),
+    r("dimension.override", r##"{"DIMASZ":2}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // annotate.rs::run_reassociate scans each target's owning space.
     // dimreassociate: dimension by handle: assoc replaced by a scan of its owning space at p13/p14
     // Source: assoc.rs:92-112 / annotate.rs:149-160,646-668: ranked snap membership is replayed; selected source geometry remains explicit; absolute list indices are not inputs.
@@ -1384,7 +1384,7 @@ const ROWS: &[Row] = &[
         r##"{"handles":["$Dim"]}"##,
         "",
         &[
-            ("$Dim", "kind.type,kind.kind,kind.p13,kind.p14", "-"),
+            ("$Dim", "kind.kind,kind.dimensionType,kind.p13,kind.p14", "-"),
             ("$L1", "kind.a,kind.b", "-"),
             ("$L2", "kind.a,kind.b", "-"),
             ("~place", "kind,~pick", "-"),
@@ -1392,19 +1392,19 @@ const ROWS: &[Row] = &[
         ],
     ),
     // dimreassociate: selection fallback ([$Circ]): not a dimension, nothing written
-    r("dimension.reassociate", r##"{}"##, "selection", &[("$Circ", "kind.type", "-")]),
+    r("dimension.reassociate", r##"{}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // dimdisassociate: dimension by handle: kind.assoc cleared
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimension.disassociate", r##"{"handles":["$Dim"]}"##, "", &[("$Dim", "kind.type", "-"), ("$Dim", "kind.assoc", "-")]),
+    r("dimension.disassociate", r##"{"handles":["$Dim"]}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.assoc", "-")]),
     // dimdisassociate: selection fallback ([$Circ]): not a dimension, nothing written
-    r("dimension.disassociate", r##"{}"##, "selection", &[("$Circ", "kind.type", "-")]),
+    r("dimension.disassociate", r##"{}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // dimtedit: move text: kind.textMid, kind.userTextPos, kind.block written
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.editText",
         r##"{"handles":["$Dim"],"at":[26,-8]}"##,
         "",
-        &[("$Dim", "kind.type", "-"), ("$Dim", "kind.textMid,kind.userTextPos", "-")],
+        &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textMid,kind.userTextPos", "-")],
     ),
     // dimtedit: justify: textJust inserted into kind.overrides (map read-modify-write)
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1412,7 +1412,7 @@ const ROWS: &[Row] = &[
         "dimension.editText",
         r##"{"handles":["$Dim"],"mode":"left"}"##,
         "",
-        &[("$Dim", "kind.type,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
     ),
     // dimtedit: angle: kind.textRotation
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1420,7 +1420,7 @@ const ROWS: &[Row] = &[
         "dimension.editText",
         r##"{"handles":["$Dim"],"mode":"angle","angle":30}"##,
         "",
-        &[("$Dim", "kind.type", "-"), ("$Dim", "kind.textRotation", "-")],
+        &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textRotation", "-")],
     ),
     // dimension.textHome: home: run_dimtedit mode home; userTextPos/textRotation reset, textJust removed from kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1428,7 +1428,7 @@ const ROWS: &[Row] = &[
         "dimension.textHome",
         r##"{"handles":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.type,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,kind.textRotation,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,kind.textRotation,~dimOverride_textJust", "-")],
     ),
     // dimension.textLeft: left: run_dimtedit mode left; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1436,7 +1436,7 @@ const ROWS: &[Row] = &[
         "dimension.textLeft",
         r##"{"handles":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.type,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
     ),
     // dimension.textCenter: center: run_dimtedit mode center; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1444,7 +1444,7 @@ const ROWS: &[Row] = &[
         "dimension.textCenter",
         r##"{"handles":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.type,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
     ),
     // dimension.textRight: right: run_dimtedit mode right; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1452,22 +1452,22 @@ const ROWS: &[Row] = &[
         "dimension.textRight",
         r##"{"handles":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.type,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
     ),
     // dimension.textAngle: angle: kind.textRotation
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimension.textAngle", r##"{"handles":["$Dim"],"angle":30}"##, "", &[("$Dim", "kind.type", "-"), ("$Dim", "kind.textRotation", "-")]),
+    r("dimension.textAngle", r##"{"handles":["$Dim"],"angle":30}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textRotation", "-")]),
     // annotate.rs:742-789 filters the base and non-linear targets;
     // eligibility alone controls success when no dimension is moved.
     // The fixture has one dimension so no other dimension is spaced; with others the base's defpt/p13/p14/style/overrides, DIMSCALE (spacing omitted) and every other's kind.defpt would be held
     // dimspace: base by handle; base filtered out of the others -> nothing moved; only base kind decides success
-    r("dimension.space", r##"{"base":"$Dim","handles":["$Dim"]}"##, "", &[("$Dim", "kind.type,~linearDimension", "-")]),
+    r("dimension.space", r##"{"base":"$Dim","handles":["$Dim"]}"##, "", &[("$Dim", "kind.kind,~linearDimension", "-")]),
     // dimspace: others from the selection ([$Circ]): not a dimension, nothing moved
     r(
         "dimension.space",
         r##"{"base":"$Dim","spacing":5}"##,
         "selection",
-        &[("$Dim", "kind.type,~linearDimension", "-"), ("$Circ", "kind.type", "-")],
+        &[("$Dim", "kind.kind,~linearDimension", "-"), ("$Circ", "kind.kind", "-")],
     ),
     // attedit: insert by handle: values written into kind.attribs[*].text.value by tag (Door has no attributes: changed 0)
     // same-field decision: hold the values this write replaces.
@@ -1475,24 +1475,24 @@ const ROWS: &[Row] = &[
         "attribute.edit",
         r##"{"handle":"$Ins","values":{"TAG":"v"}}"##,
         "",
-        &[("$Ins", "kind.type,~attributes[tag=\"tag\"].constants", "-"), ("$Ins", "~attributes[tag=\"tag\"].values", "-")],
+        &[("$Ins", "kind.kind,~attributes[tag=\"tag\"].constants", "-"), ("$Ins", "~attributes[tag=\"tag\"].values", "-")],
     ),
     // attedit: selection fallback: first selected ([$Circ]), not an insert -> changed 0
-    r("attribute.edit", r##"{"values":{"TAG":"v"}}"##, "selection", &[("$Circ", "kind.type", "-")]),
-    // UNSURE: the space scan is held as ~queries; every entity's kind.type also decides membership
+    r("attribute.edit", r##"{"values":{"TAG":"v"}}"##, "selection", &[("$Circ", "kind.kind", "-")]),
+    // UNSURE: the space scan is held as ~queries; every entity's kind.kind also decides membership
     // -attedit: no handle: every object of the current space; inserts matching block/tag/value specs get find->replace
     r(
         "attribute.editGlobal",
         r##"{"find":"a","replace":"b"}"##,
         "part",
-        &[("drawing", "~queries", "-"), ("$Ins", "kind.type,kind.block,~attributes", "-")],
+        &[("drawing", "~queries", "-"), ("$Ins", "kind.kind,kind.block,~attributes", "-")],
     ),
     // -attedit: one insert by handle
     r(
         "attribute.editGlobal",
         r##"{"handle":"$Ins","find":"a","replace":"b","block":"Door"}"##,
         "",
-        &[("$Ins", "kind.type,kind.block,~attributes", "-")],
+        &[("$Ins", "kind.kind,kind.block,~attributes", "-")],
     ),
     // attdisp: sets header.ATTMODE = 2, reads nothing
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
@@ -1512,7 +1512,7 @@ const ROWS: &[Row] = &[
         r##"{"handle":"$Ins"}"##,
         "",
         // [corrected: crates/engine/engine/src/cmd/blocks/attribs.rs:114-136 filters nonconstant AttDefs; ordinary block members are unused]
-        &[("drawing", "~insertRefs", "-"), ("$Door", "name,~insertAttributes", "-"), ("$Ins", "kind.type,kind.block", "-")],
+        &[("drawing", "~insertRefs", "-"), ("$Door", "name,~insertAttributes", "-"), ("$Ins", "kind.kind,kind.block", "-")],
     ),
     // ---- Reading B ----
     // Group B expected rows (from blind reading of draw.rs, draw2.rs, spline_opts.rs, hatch.rs, props.rs, table.rs)
@@ -1739,14 +1739,14 @@ const ROWS: &[Row] = &[
         "spline.add",
         r##"{"object":"$Rect"}"##,
         "",
-        &[("$Rect", "kind.type,kind.vertices,kind.closed,~locked", "-"), ("drawing", "header.SPLKNOTS", "-")],
+        &[("$Rect", "kind.kind,kind.vertices,kind.closed,~locked", "-"), ("drawing", "header.SPLKNOTS", "-")],
     ),
     // spline: convert polyline via object:true + handles, knots given
     r(
         "spline.add",
         r##"{"object":true,"handles":["$Rect"],"knots":"uniform"}"##,
         "",
-        &[("$Rect", "kind.type,kind.vertices,kind.closed,~locked", "-")],
+        &[("$Rect", "kind.kind,kind.vertices,kind.closed,~locked", "-")],
     ),
     // text: height given, style from TEXTSTYLE
     r(
@@ -1800,7 +1800,7 @@ const ROWS: &[Row] = &[
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
-            ("$L1", "kind.type,kind.a,kind.b", "-"),
+            ("$L1", "kind.kind,kind.a,kind.b", "-"),
         ],
     ),
     // xline: through point parallel to a line by handle
@@ -1811,7 +1811,7 @@ const ROWS: &[Row] = &[
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
-            ("$L1", "kind.type,kind.a,kind.b", "-"),
+            ("$L1", "kind.kind,kind.a,kind.b", "-"),
         ],
     ),
     // boundary: pick by internal point: scan of the current space
@@ -1837,7 +1837,7 @@ const ROWS: &[Row] = &[
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
-            ("$Rect", "kind.type,kind.vertices,kind.closed", "-"),
+            ("$Rect", "kind.kind,kind.vertices,kind.closed", "-"),
             ("drawing", "header.HPNAME,header.HPSCALE,header.HPANG", "-"),
         ],
     ),
@@ -1849,7 +1849,7 @@ const ROWS: &[Row] = &[
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
-            ("$Rect", "kind.type,kind.vertices,kind.closed", "-"),
+            ("$Rect", "kind.kind,kind.vertices,kind.closed", "-"),
         ],
     ),
     // hatch: selection fallback ($Circ), header defaults
@@ -1860,7 +1860,7 @@ const ROWS: &[Row] = &[
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
-            ("$Circ", "kind.type,kind.center,kind.radius", "-"),
+            ("$Circ", "kind.kind,kind.center,kind.radius", "-"),
             ("drawing", "header.HPNAME,header.HPSCALE,header.HPANG", "-"),
         ],
     ),
@@ -1903,7 +1903,7 @@ const ROWS: &[Row] = &[
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
-            ("$Rect", "kind.type,kind.vertices,kind.closed", "-"),
+            ("$Rect", "kind.kind,kind.vertices,kind.closed", "-"),
             ("drawing", "header.HPSCALE,header.HPANG", "-"),
         ],
     ),
@@ -1915,7 +1915,7 @@ const ROWS: &[Row] = &[
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
-            ("$Rect", "kind.type,kind.vertices,kind.closed", "-"),
+            ("$Rect", "kind.kind,kind.vertices,kind.closed", "-"),
         ],
     ),
     // gradient: selection fallback ($Circ)
@@ -1926,7 +1926,7 @@ const ROWS: &[Row] = &[
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
-            ("$Circ", "kind.type,kind.center,kind.radius", "-"),
+            ("$Circ", "kind.kind,kind.center,kind.radius", "-"),
             ("drawing", "header.HPSCALE,header.HPANG", "-"),
         ],
     ),
@@ -1950,18 +1950,18 @@ const ROWS: &[Row] = &[
         "hatch.edit",
         r##"{"handles":["$Hatch"],"pattern":"ANSI37","scale":2,"angle":30}"##,
         "",
-        &[("$Hatch", "kind.type,kind.pattern,kind.solid,kind.gradient,kind.scale,kind.angle,~locked", "-")],
+        &[("$Hatch", "kind.kind,kind.pattern,kind.solid,kind.gradient,kind.scale,kind.angle,~locked", "-")],
     ),
     // hatchedit: selection fallback ($Circ): object.setProperties dispatches on kind, circle unchanged
-    r("hatch.edit", r##"{"scale":2}"##, "selection", &[("$Circ", "kind.type", "-")]),
+    r("hatch.edit", r##"{"scale":2}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // region: closed object by handle -> closed lwpolyline (kind replaced)
-    r("region.add", r##"{"handles":["$Circ"]}"##, "", &[("$Circ", "kind.type,kind.center,kind.radius", "-")]),
+    r("region.add", r##"{"handles":["$Circ"]}"##, "", &[("$Circ", "kind.kind,kind.center,kind.radius", "-")]),
     // region: closed polyline by handle
-    r("region.add", r##"{"handles":["$Rect"]}"##, "", &[("$Rect", "kind.type,kind.vertices,kind.closed", "-")]),
+    r("region.add", r##"{"handles":["$Rect"]}"##, "", &[("$Rect", "kind.kind,kind.vertices,kind.closed", "-")]),
     // region: non-closed object skipped silently
-    r("region.add", r##"{"handles":["$L1"]}"##, "", &[("$L1", "kind.type", "-")]),
+    r("region.add", r##"{"handles":["$L1"]}"##, "", &[("$L1", "kind.kind", "-")]),
     // region: selection fallback ($Circ)
-    r("region.add", r##"{}"##, "selection", &[("$Circ", "kind.type,kind.center,kind.radius", "-")]),
+    r("region.add", r##"{}"##, "selection", &[("$Circ", "kind.kind,kind.center,kind.radius", "-")]),
     // table: style from CTABLESTYLE, text height from style, col width from MEASUREMENT
     r(
         "table.add",
@@ -2001,7 +2001,7 @@ const ROWS: &[Row] = &[
         "table.set",
         r##"{"handle":"$Tab","row":1,"col":0,"text":"x"}"##,
         "",
-        &[("$Tab", "kind.type,kind.cells.1.0.id,kind.cells.0.0.merged,kind.cells.1.0.merged", "-"), ("$TabCell10", "text", "-")],
+        &[("$Tab", "kind.kind,kind.cells.1.0.id,kind.cells.0.0.merged,kind.cells.1.0.merged", "-"), ("$TabCell10", "text", "-")],
     ),
     // table.insertRow: row inserted before index; kind replaced whole
     // Review R4 (lost update): the handler replaces the whole value on the drawing as it is when the
@@ -2012,7 +2012,7 @@ const ROWS: &[Row] = &[
         "",
         &[(
             "$Tab",
-            "kind.type,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols,kind.rowHeights.1",
+            "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols,kind.rowHeights.1",
             "-",
         )],
     ),
@@ -2025,7 +2025,7 @@ const ROWS: &[Row] = &[
         "",
         &[(
             "$Tab",
-            "kind.type,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols,kind.rowHeights.1",
+            "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols,kind.rowHeights.1",
             "-",
         )],
     ),
@@ -2038,7 +2038,7 @@ const ROWS: &[Row] = &[
         "",
         &[(
             "$Tab",
-            "kind.type,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols",
+            "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols",
             "-",
         )],
     ),
@@ -2051,7 +2051,7 @@ const ROWS: &[Row] = &[
         "",
         &[(
             "$Tab",
-            "kind.type,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols",
+            "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols",
             "-",
         )],
     ),
@@ -2064,7 +2064,7 @@ const ROWS: &[Row] = &[
         "",
         &[(
             "$Tab",
-            "kind.type,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols,kind.colWidths.1",
+            "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols,kind.colWidths.1",
             "-",
         )],
     ),
@@ -2077,7 +2077,7 @@ const ROWS: &[Row] = &[
         "",
         &[(
             "$Tab",
-            "kind.type,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols",
+            "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols",
             "-",
         )],
     ),
@@ -2091,7 +2091,7 @@ const ROWS: &[Row] = &[
         &[
             (
                 "$Tab",
-                "kind.type,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols",
+                "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols",
                 "-",
             ),
             ("$TabCell10", "text", "-"),
@@ -2101,7 +2101,7 @@ const ROWS: &[Row] = &[
     // table.unmerge: unmerge the merge covering a cell
     // Review R4 (lost update): the handler replaces the whole value on the drawing as it is when the
     // write runs, so no other writer's field is lost; the row holds what decides the result.
-    r("table.unmerge", r##"{"handle":"$Tab","row":0,"col":0}"##, "", &[("$Tab", "kind.type,kind.cells.0.0.id,kind.cells.0.0.merged", "-")]),
+    r("table.unmerge", r##"{"handle":"$Tab","row":0,"col":0}"##, "", &[("$Tab", "kind.kind,kind.cells.0.0.id,kind.cells.0.0.merged", "-")]),
     // ---- Reading C ----
     // arc.addStartCenterEnd: start, center, end -> new arc with current properties
     r(
@@ -2201,7 +2201,7 @@ const ROWS: &[Row] = &[
         r##"{"end":[55,5]}"##,
         "active,part",
         &[
-            ("$Arc", "kind.center,kind.end,kind.radius,kind.type", "-"),
+            ("$Arc", "kind.center,kind.end,kind.radius,kind.kind", "-"),
             ("~place", "kind,~pick", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
@@ -2260,8 +2260,8 @@ const ROWS: &[Row] = &[
         r##"{"h1":"$L1","p1":[25,0],"h2":"$Circ","p2":[50,0],"radius":3}"##,
         "active,part",
         &[
-            ("$L1", "kind.a,kind.b,kind.type", "-"),
-            ("$Circ", "kind.center,kind.radius,kind.type", "-"),
+            ("$L1", "kind.a,kind.b,kind.kind", "-"),
+            ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
             ("drawing", "header.CIRCLERAD", "-"),
@@ -2274,9 +2274,9 @@ const ROWS: &[Row] = &[
         r##"{"h1":"$L1","p1":[25,0],"h2":"$L2","p2":[30,5],"h3":"$Circ","p3":[45,5]}"##,
         "active,part",
         &[
-            ("$L1", "kind.a,kind.b,kind.type", "-"),
-            ("$L2", "kind.a,kind.b,kind.type", "-"),
-            ("$Circ", "kind.center,kind.radius,kind.type", "-"),
+            ("$L1", "kind.a,kind.b,kind.kind", "-"),
+            ("$L2", "kind.a,kind.b,kind.kind", "-"),
+            ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
             ("drawing", "header.CIRCLERAD", "-"),
@@ -2308,7 +2308,7 @@ const ROWS: &[Row] = &[
         r##"{"handle":"$Circ","segments":4}"##,
         "active,part",
         &[
-            ("$Circ", "kind.center,kind.radius,kind.type", "-"),
+            ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
         ],
@@ -2319,7 +2319,7 @@ const ROWS: &[Row] = &[
         r##"{"segments":4}"##,
         "active,part,selection",
         &[
-            ("$Circ", "kind.center,kind.radius,kind.type", "-"),
+            ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
         ],
@@ -2331,7 +2331,7 @@ const ROWS: &[Row] = &[
         r##"{"handle":"$L1","segments":3,"block":"Door"}"##,
         "active,part",
         &[
-            ("$L1", "kind.a,kind.b,kind.type", "-"),
+            ("$L1", "kind.a,kind.b,kind.kind", "-"),
             ("$Door", "~insertAttributes,name", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
@@ -2343,7 +2343,7 @@ const ROWS: &[Row] = &[
         r##"{"handle":"$L1","length":3}"##,
         "active,part",
         &[
-            ("$L1", "kind.a,kind.b,kind.type", "-"),
+            ("$L1", "kind.a,kind.b,kind.kind", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
         ],
@@ -2354,7 +2354,7 @@ const ROWS: &[Row] = &[
         r##"{"length":5}"##,
         "active,part,selection",
         &[
-            ("$Circ", "kind.center,kind.radius,kind.type", "-"),
+            ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
         ],
@@ -2366,7 +2366,7 @@ const ROWS: &[Row] = &[
         r##"{"handle":"$L1","length":3,"block":"Door","from":[30,0]}"##,
         "active,part",
         &[
-            ("$L1", "kind.a,kind.b,kind.type", "-"),
+            ("$L1", "kind.a,kind.b,kind.kind", "-"),
             ("$Door", "~insertAttributes,name", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
@@ -2428,7 +2428,7 @@ const ROWS: &[Row] = &[
         r##"{"handle":"$Rect"}"##,
         "active,part",
         &[
-            ("$Rect", "kind.closed,kind.type,kind.vertices", "-"),
+            ("$Rect", "kind.closed,kind.kind,kind.vertices", "-"),
             ("drawing", "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELTYPE,header.CELWEIGHT,header.CLAYER,header.CPLOTSTYLE", "-"),
             ("$0", "name", "-"),
         ],
@@ -2514,7 +2514,7 @@ const ROWS: &[Row] = &[
         r##"{"handle":"$Circ"}"##,
         "active,part",
         &[
-            ("$Circ", "kind.center,kind.radius,kind.type", "-"),
+            ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
             (
                 "drawing",
                 "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELWEIGHT,header.CENTEREXE,header.CLAYER,header.CPLOTSTYLE,header.MEASUREMENT,~recordNames.linetype:center",
@@ -2529,7 +2529,7 @@ const ROWS: &[Row] = &[
         r##"{}"##,
         "active,part,selection",
         &[
-            ("$Circ", "kind.center,kind.radius,kind.type", "-"),
+            ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
             (
                 "drawing",
                 "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELWEIGHT,header.CENTEREXE,header.CLAYER,header.CPLOTSTYLE,header.MEASUREMENT,~recordNames.linetype:center",
@@ -2544,8 +2544,8 @@ const ROWS: &[Row] = &[
         r##"{"h1":"$L1","h2":"$L2"}"##,
         "active,part",
         &[
-            ("$L1", "kind.a,kind.b,kind.type", "-"),
-            ("$L2", "kind.a,kind.b,kind.type", "-"),
+            ("$L1", "kind.a,kind.b,kind.kind", "-"),
+            ("$L2", "kind.a,kind.b,kind.kind", "-"),
             (
                 "drawing",
                 "header.CECOLOR,header.CECOLOR_RGB,header.CELTSCALE,header.CELWEIGHT,header.CENTEREXE,header.CLAYER,header.CPLOTSTYLE,header.MEASUREMENT,~recordNames.linetype:center",
@@ -2774,7 +2774,7 @@ const ROWS: &[Row] = &[
         &[("$Dim", "*", "-"), ("$DimStandard", "name,data", "-"), ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-")],
     ),
     // explode: selection fallback; a circle is not explodable (silent no-op), lock checked first
-    r("object.explode", r##"{}"##, "selection", &[("$Circ", "kind.type,~locked", "-")]),
+    r("object.explode", r##"{}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // modify.rs::run_front/run_back resolve space_of(handle);
     // explicit handles no longer read the current part.
     // Source: modify.rs:1301-1319 changes order in space; display/pick eligibility is unused.
@@ -3188,7 +3188,7 @@ const ROWS: &[Row] = &[
         r##"{"handles":["$L1"],"to":"Layout1"}"##,
         "part",
         &[
-            ("$L1", "kind.type,kind.a,kind.b,~space,~locked,~solve", "-"),
+            ("$L1", "kind.kind,kind.a,kind.b,~space,~locked,~solve", "-"),
             ("$Dim", "kind,common.layer", "-"),
             ("$0", "name,data.locked", "-"),
             ("$DimStandard", "name,data", "-"),
@@ -3203,7 +3203,7 @@ const ROWS: &[Row] = &[
         r##"{}"##,
         "part,selection",
         &[
-            ("$Circ", "kind.type,kind.center,kind.radius,~space,~locked,~solve", "-"),
+            ("$Circ", "kind.kind,kind.center,kind.radius,~space,~locked,~solve", "-"),
             ("drawing", "layouts", "-"),
             ("$Layout1", "name,data.tabOrder,~chspaceViewport", "-"),
             ("$Layout2", "data.tabOrder", "-"),
@@ -3211,9 +3211,9 @@ const ROWS: &[Row] = &[
         ],
     ),
     // flatten: z zeroed, thickness 0 (locked skipped)
-    r("object.flatten", r##"{"handles":["$L1"]}"##, "", &[("$L1", "kind.type,kind.a.z,kind.b.z,common.thickness,~locked", "-")]),
+    r("object.flatten", r##"{"handles":["$L1"]}"##, "", &[("$L1", "kind.kind,kind.a.z,kind.b.z,common.thickness,~locked", "-")]),
     // flatten: selection fallback
-    r("object.flatten", r##"{}"##, "selection", &[("$Circ", "kind.type,kind.center.z,common.thickness,~locked", "-")]),
+    r("object.flatten", r##"{}"##, "selection", &[("$Circ", "kind.kind,kind.center.z,common.thickness,~locked", "-")]),
     // lengthen: measure only (answer), no write
     r("object.lengthen", r##"{"handle":"$L1"}"##, "", &[]),
     // lengthen: delta on a line at the end nearest pick (locked ⇒ error)
@@ -3221,7 +3221,7 @@ const ROWS: &[Row] = &[
     // lengthen: arc by angle
     r("object.lengthen", r##"{"handle":"$Arc","deltaAngle":10}"##, "", &[("$Arc", "kind.center,kind.radius,kind.start,kind.end,~locked", "-")]),
     // lengthen: selection fallback ($Circ is not lengthenable ⇒ error)
-    r("object.lengthen", r##"{"delta":5}"##, "selection", &[("$Circ", "kind.type,~locked", "-")]),
+    r("object.lengthen", r##"{"delta":5}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // ncopy: all leaves of the reference, moved by delta, into the current space with the leaves' own props
     r(
         "object.copyNested",
@@ -3238,7 +3238,7 @@ const ROWS: &[Row] = &[
     ),
     // pedit: open a polyline (locked ⇒ error)
     // modify2.rs:272-273 assigns closed even for OPEN; coordinates are preserved.
-    r("polyline.edit", r##"{"handle":"$Rect","option":"open"}"##, "", &[("$Rect", "kind.type,kind.closed,~locked", "-")]),
+    r("polyline.edit", r##"{"handle":"$Rect","option":"open"}"##, "", &[("$Rect", "kind.kind,kind.closed,~locked", "-")]),
     // pedit: line converted to a polyline and closed
     r("polyline.edit", r##"{"handle":"$L1","option":"close"}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // pedit: vertex move by index
@@ -3251,13 +3251,13 @@ const ROWS: &[Row] = &[
     // pedit: join — connected others are merged and erased (their lock is not checked)
     r("polyline.edit", r##"{"handle":"$L1","option":"join","handles2":["$L2"]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-"), ("$L2", "*", "-")]),
     // pedit: selection fallback ($Circ ⇒ "not a polyline" error)
-    r("polyline.edit", r##"{"option":"width","width":1}"##, "selection", &[("$Circ", "kind.type,~locked", "-")]),
+    r("polyline.edit", r##"{"option":"width","width":1}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // reverse: line endpoints swapped (locked skipped)
     r("object.reverse", r##"{"handles":["$L1"]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // reverse: spline
     r("object.reverse", r##"{"handles":["$Spline"]}"##, "", &[("$Spline", "kind,~locked", "-")]),
     // reverse: selection fallback (circle not reversible ⇒ nothing written)
-    r("object.reverse", r##"{}"##, "selection", &[("$Circ", "kind.type,~locked", "-")]),
+    r("object.reverse", r##"{}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // splinedit: reverse
     r("spline.edit", r##"{"handle":"$Spline","option":"reverse"}"##, "", &[("$Spline", "kind,~locked", "-")]),
     // splinedit: move a fit point by index (refit)
@@ -3265,15 +3265,15 @@ const ROWS: &[Row] = &[
     // splinedit: convert to polyline
     r("spline.edit", r##"{"handle":"$Spline","option":"polyline","precision":4}"##, "", &[("$Spline", "kind,~locked", "-")]),
     // splinedit: selection fallback ($Circ ⇒ "not a spline" error)
-    r("spline.edit", r##"{"option":"reverse"}"##, "selection", &[("$Circ", "kind.type,~locked", "-")]),
+    r("spline.edit", r##"{"option":"reverse"}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // textedit: text value
     // same-field decision: hold the values this write replaces.
-    r("text.edit", r##"{"handle":"$Text","text":"Bye"}"##, "", &[("$Text", "kind.type,~locked", "-"), ("$Text", "kind.value", "-")]),
+    r("text.edit", r##"{"handle":"$Text","text":"Bye"}"##, "", &[("$Text", "kind.kind,~locked", "-"), ("$Text", "kind.value", "-")]),
     // textedit: dimension override (dimension block cleared)
     // same-field decision: hold the values this write replaces.
-    r("text.edit", r##"{"handle":"$Dim","text":"<> mm"}"##, "", &[("$Dim", "kind.type,~locked", "-"), ("$Dim", "kind.text", "-")]),
+    r("text.edit", r##"{"handle":"$Dim","text":"<> mm"}"##, "", &[("$Dim", "kind.kind,~locked", "-"), ("$Dim", "kind.text", "-")]),
     // textedit: selection fallback ($Circ ⇒ error)
-    r("text.edit", r##"{"text":"x"}"##, "selection", &[("$Circ", "kind.type,~locked", "-")]),
+    r("text.edit", r##"{"text":"x"}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // find: matches in the current space become the selection (no drawing write)
     // Source: utility.rs:246-301: matching membership and matched words are required; nonmatching text is preserved, and the matching predicate is replayed.
     // Source: utility.rs:296-300 writes only the matching handle selection;
@@ -3764,11 +3764,11 @@ const ROWS: &[Row] = &[
         "viewport.set",
         r##"{"handle":"$Vp","scale":"1:50"}"##,
         "",
-        &[("$Vp", "kind.type,kind.id,kind.height,kind.viewHeight,kind.locked,~locked", "-")],
+        &[("$Vp", "kind.kind,kind.id,kind.height,kind.viewHeight,kind.locked,~locked", "-")],
     ),
     // viewport.set: no handle ⇒ selected viewports, else the active MSPACE viewport
     // UNSURE: on the fixture the selection [$Circ] is filtered out and there is no active viewport ⇒ error
-    r("viewport.set", r##"{"locked":true}"##, "part,selection", &[("$Circ", "kind.type", "-")]),
+    r("viewport.set", r##"{"locked":true}"##, "part,selection", &[("$Circ", "kind.kind", "-")]),
     // vplayer: same handler; layer names are stored as typed, not resolved
     // UNSURE: needs a viewport (`$Vp`), absent from the fixture
     // Source: layout.rs:692-706 edits only the named layer list and resolves its named reference.
@@ -3776,14 +3776,14 @@ const ROWS: &[Row] = &[
         "viewport.freezeLayer",
         r##"{"handle":"$Vp","freeze":["Walls"]}"##,
         "",
-        &[("$Vp", "kind.type,kind.id,kind.frozenLayers,~locked", "-"), ("$Walls", "name", "-")],
+        &[("$Vp", "kind.kind,kind.id,kind.frozenLayers,~locked", "-"), ("$Walls", "name", "-")],
     ),
     // Source: layout.rs:692-706 edits only the named layer list and resolves its named reference.
     r(
         "viewport.freezeLayer",
         r##"{"handle":"$Vp","colors":{"Walls":"red"}}"##,
         "",
-        &[("$Vp", "kind.type,kind.id,kind.layerColors,~locked", "-"), ("$Walls", "name", "-")],
+        &[("$Vp", "kind.kind,kind.id,kind.layerColors,~locked", "-"), ("$Walls", "name", "-")],
     ),
     // pagesetup: page of Layout1 cloned, edited and written back whole
     r("plot.pageSetup", r##"{"layout":"Layout1","paper":"A3","landscape":true}"##, "", &[("$Layout1", "name,data.page", "-")]),
@@ -3939,9 +3939,9 @@ const ROWS: &[Row] = &[
     r("dimensionStyle.delete", r##"{"name":"D2"}"##, "", &[("dimstyle:D2", "*", "-"), ("dimstyle:D2", "~canDelete", "-")]),
     // dimensionStyle.override: by handle; only a Dimension's overrides map is merged
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimensionStyle.override", r##"{"handles":["$Dim"],"DIMASZ":3}"##, "", &[("$Dim", "kind.type", "-"), ("$Dim", "~dimOverride_arrowSize", "-")]),
+    r("dimensionStyle.override", r##"{"handles":["$Dim"],"DIMASZ":3}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "~dimOverride_arrowSize", "-")]),
     // dimensionStyle.override: selection fallback ($Circ is not a dimension: skipped, nothing written)
-    r("dimensionStyle.override", r##"{"DIMASZ":3}"##, "selection", &[("$Circ", "kind.type", "-")]),
+    r("dimensionStyle.override", r##"{"DIMASZ":3}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // dimensionStyle.rename: renames the record, DIMSTYLE if current, and dims/leaders in model+layouts using it
     // UNSURE: Standard cannot be renamed and the fixture has no other dimension style
     // [corrected: crates/engine/engine/src/cmd/layer.rs:185-233; crates/engine/engine/src/cmd/props.rs:565-578,744-757,927-980; crates/engine/engine/src/cmd/props/rename.rs:41-55,83-102 check typed destination occupancy; add name-gap replay]
@@ -3993,7 +3993,7 @@ const ROWS: &[Row] = &[
         "object.setProperties",
         r##"{"handles":["$Circ","$L1"],"radius":8,"start":[20,5]}"##,
         "",
-        &[("$Circ", "kind.type", "-"), ("$L1", "kind.type", "-"), ("$Circ", "kind.radius", "-"), ("$L1", "kind.a", "-")],
+        &[("$Circ", "kind.kind", "-"), ("$L1", "kind.kind", "-"), ("$Circ", "kind.radius", "-"), ("$L1", "kind.a", "-")],
     ),
     // object.setProperties: layer reassignment by name (ensure_layer creates it when missing)
     // same-field decision: hold the values this write replaces.
@@ -4005,7 +4005,7 @@ const ROWS: &[Row] = &[
     ),
     // object.setProperties: text write on a TEXT (kind.value)
     // same-field decision: hold the values this write replaces.
-    r("object.setProperties", r##"{"handles":["$Text"],"text":"Bye"}"##, "", &[("$Text", "kind.type", "-"), ("$Text", "kind.value", "-")]),
+    r("object.setProperties", r##"{"handles":["$Text"],"text":"Bye"}"##, "", &[("$Text", "kind.kind", "-"), ("$Text", "kind.value", "-")]),
     // rename: layer -> layer.set {name,newName}: copies the whole layer record back, repoints members, CLAYER
     // [corrected: crates/engine/engine/src/cmd/layer.rs:185-233; crates/engine/engine/src/cmd/props.rs:565-578,744-757,927-980; crates/engine/engine/src/cmd/props/rename.rs:41-55,83-102 check typed destination occupancy; add name-gap replay]
     r(
@@ -4117,7 +4117,7 @@ const CONSTRAINED: &[Row] = &[
     ),
     // autoconstrain: no handles -> selection [$Circ]; a lone circle infers nothing, so no write
     // [corrected: crates/engine/constraints/src/auto.rs:32-57,97-139,192-199 yields no candidate for one circle; constraints.rs:794-797 writes only when a candidate was added; retain kind, remove geometry and options]
-    r_c("constraint.auto", r##"{}"##, "selection", &[("$Circ", "kind.type", "-")]),
+    r_c("constraint.auto", r##"{}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // constraintbar: hide given handles (exception list edited against barsVisible); parametric change -> global re-solve
     r_c(
         "constraint.bars",

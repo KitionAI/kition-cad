@@ -493,7 +493,7 @@ fn property_fields(e: &Entity, p: &Value) -> Vec<String> {
             (EntityKind::Text(_) | EntityKind::MText(_) | EntityKind::Insert(_), "rotation") => "rotation",
             (EntityKind::Text(_), "widthFactor") => "widthFactor",
             (EntityKind::LwPolyline(_), "closed") => "closed",
-            (EntityKind::LwPolyline(_), "width") => "const_width",
+            (EntityKind::LwPolyline(_), "width") => "constWidth",
             (EntityKind::MText(_), "width") => "width",
             (EntityKind::Insert(_), "scale") => "scale",
             _ => {
@@ -506,7 +506,7 @@ fn property_fields(e: &Entity, p: &Value) -> Vec<String> {
         kind.push(format!("kind.{field}"));
     }
     if !kind.is_empty() {
-        fields.push("kind.type".into());
+        fields.push("kind.kind".into());
         fields.extend(kind);
     }
     fields
@@ -873,7 +873,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         && hs.len() == 1
         && hs.first().and_then(|h| entity(d, *h)).is_some_and(|e| matches!(e.kind, EntityKind::Circle(_)))
     {
-        return Ok(Some(Under { premises: hs.iter().map(|h| need(h.hex(), vec!["kind.type".into()])).collect(), ..Default::default() }));
+        return Ok(Some(Under { premises: hs.iter().map(|h| need(h.hex(), vec!["kind.kind".into()])).collect(), ..Default::default() }));
     }
     let mut premises = Vec::new();
     if matches!(command, "constraint.bars" | "constraint.dynamicDimensions") {
@@ -893,7 +893,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         && targets.iter().filter_map(|h| entity(d, *h)).all(|e| !matches!(e.kind, EntityKind::Dimension(_)))
     {
         premises.extend(hs.iter().map(|h| {
-            need(h.hex(), if command == "dimension.updateStyle" { vec!["kind.type".into(), "~locked".into()] } else { vec!["kind.type".into()] })
+            need(h.hex(), if command == "dimension.updateStyle" { vec!["kind.kind".into(), "~locked".into()] } else { vec!["kind.kind".into()] })
         }));
         if command == "dimension.updateStyle" {
             for e in hs.iter().filter_map(|h| entity(d, *h)) {
@@ -913,7 +913,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
             .any(|e| matches!(&e.kind, EntityKind::Dimension(dm) if matches!(dm.kind, DimKind::Linear { .. } | DimKind::Aligned)));
         if !writes {
             for h in &hs {
-                let mut fields = vec!["kind.type".into()];
+                let mut fields = vec!["kind.kind".into()];
                 if entity(d, *h).is_some_and(|e| matches!(e.kind, EntityKind::Dimension(_))) {
                     fields.push("~linearDimension".into());
                 }
@@ -1108,7 +1108,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         let has_definitions =
             d.block(&block).is_some_and(|block| block.entities.iter().any(|e| matches!(&e.kind, EntityKind::AttDef(a) if !a.constant)));
         let fields: &[&str] = if has_definitions {
-            &["kind.type", "kind.block", "kind.insert", "kind.scale", "kind.rotation", "kind.attribs", "~locked"]
+            &["kind.kind", "kind.block", "kind.insert", "kind.scale", "kind.rotation", "kind.attribs", "~locked"]
         } else {
             &["kind.block"]
         };
@@ -1491,7 +1491,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
     if command == "attribute.editGlobal" && p.get("handle").is_none() && p.get("handles").is_none() {
         premises.push(need("drawing", vec!["~queries".into()]));
         for e in all(d).filter(|e| matches!(e.kind, EntityKind::Insert(_))) {
-            premises.push(need(e.handle.hex(), vec!["kind.type".into(), "~attributes".into(), "kind.block".into(), "~locked".into()]));
+            premises.push(need(e.handle.hex(), vec!["kind.kind".into(), "~attributes".into(), "kind.block".into(), "~locked".into()]));
         }
     }
     let defaults: &[(&str, &str)] = match command {
@@ -1583,11 +1583,11 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
             Some(fields)
         } else if command == "dimension.space" {
             Some(if p.get("base").and_then(handle) == Some(*h) {
-                vec!["kind.type".into(), "kind.kind".into(), "kind.p13".into(), "kind.p14".into(), "kind.defpt".into()]
+                vec!["kind.kind".into(), "kind.dimensionType".into(), "kind.p13".into(), "kind.p14".into(), "kind.defpt".into()]
             } else if matches!(&e.kind, EntityKind::Dimension(dm) if matches!(dm.kind, DimKind::Linear { .. } | DimKind::Aligned)) {
                 vec!["kind".into(), "common.layer".into()]
             } else {
-                vec!["kind.type".into(), "~linearDimension".into()]
+                vec!["kind.kind".into(), "~linearDimension".into()]
             })
         } else if let Some(fields) = crate::read_fields::target_fields(command, p, e) {
             Some(fields)
@@ -1646,7 +1646,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
                 }
                 Some(fields)
             } else {
-                Some(vec!["kind.type".into()])
+                Some(vec!["kind.kind".into()])
             }
         } else {
             None
@@ -1744,7 +1744,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
                     } else if ty == "Block" && !matches!(command, "block.addDialog" | "block.add" | "block.write") {
                         let mut fields = vec!["name".into(), "data.base".into(), "~memberOrder".into()];
                         if command == "block.insert" {
-                            fields.push("data.xrefPath".into());
+                            fields.push("data.xref".into());
                         }
                         fields
                     } else if command == "layer.merge" && *key == "to" {

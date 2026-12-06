@@ -305,6 +305,7 @@ pub(crate) fn nearest_on_polyline(pts: &[Vec2], p: Vec2) -> Option<Vec2> {
 
 /// A primitive segment: a line or an arc (polyline pieces, boundary loops, offsets).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Segment {
     Line(Line),
     /// An arc with direction: `ccw == false` runs from end to start in arc terms.
@@ -412,6 +413,7 @@ impl Segment {
 
 /// A polyline vertex: position, bulge to the next vertex (tan(θ/4)), and optional widths.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PolyVertex {
     pub p: Vec2,
     #[serde(default)]

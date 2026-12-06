@@ -30,7 +30,7 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
         }
         "arrange.bringToFront" | "arrange.sendToBack" => fields(&["~pick.order", "~space"]),
         "hatch.edit" => {
-            let mut f = fields(&["kind.type"]);
+            let mut f = fields(&["kind.kind"]);
             if matches!(e.kind, EntityKind::Hatch(_)) {
                 f.push("~locked".into());
                 for key in ["pattern", "scale", "angle"] {
@@ -45,7 +45,7 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
             f
         }
         "viewport.set" | "viewport.freezeLayer" => {
-            let mut f = fields(&["kind.type"]);
+            let mut f = fields(&["kind.kind"]);
             if matches!(e.kind, EntityKind::Viewport(_)) {
                 f.extend(fields(&["kind.id", "~locked"]));
                 if p.get("scale").is_some() {
@@ -70,9 +70,9 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
             f
         }
         "object.copyNested" => fields(if matches!(e.kind, EntityKind::Insert(_)) {
-            &["kind.type", "kind.block", "kind.insert", "kind.scale", "kind.rotation"]
+            &["kind.kind", "kind.block", "kind.insert", "kind.scale", "kind.rotation"]
         } else {
-            &["kind.type"]
+            &["kind.kind"]
         }),
         "wipeout.add" if p.get("erase").and_then(Value::as_bool) != Some(true) => curve_fields(e),
         "object.offset" if p.get("erase").and_then(Value::as_bool) != Some(true) => {
@@ -107,10 +107,10 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
         "polyline.edit" if !p.get("option").and_then(Value::as_str).is_some_and(|o| matches!(o.to_ascii_lowercase().as_str(), "join" | "j")) => {
             let option = p.get("option").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
             match (&e.kind, option.as_str()) {
-                (EntityKind::LwPolyline(_), "open" | "o") => fields(&["kind.type", "kind.closed"]),
-                (EntityKind::LwPolyline(_), "close" | "c") => fields(&["kind.type", "kind.closed", "~polylineCanClose"]),
+                (EntityKind::LwPolyline(_), "open" | "o") => fields(&["kind.kind", "kind.closed"]),
+                (EntityKind::LwPolyline(_), "close" | "c") => fields(&["kind.kind", "kind.closed", "~polylineCanClose"]),
                 (EntityKind::LwPolyline(_) | EntityKind::Line(_) | EntityKind::Arc(_), _) => fields(&["kind"]),
-                _ => fields(&["kind.type"]),
+                _ => fields(&["kind.kind"]),
             }
         }
         // groups.rs::make_group/add_members only resolve membership by handle.
@@ -119,18 +119,18 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
         "plot.style" => fields(&["common.plotStyle", "~locked"]),
         // blocks/attedit.rs::run and run_global: the insert transform is not consulted.
         // Tag/value membership is a content region over stored attribs, including absence.
-        "attribute.edit" => fields(&["kind.type"]),
-        "attribute.sync" => fields(if matches!(e.kind, EntityKind::Insert(_)) { &["kind.type", "kind.block"] } else { &["kind.type"] }),
+        "attribute.edit" => fields(&["kind.kind"]),
+        "attribute.sync" => fields(if matches!(e.kind, EntityKind::Insert(_)) { &["kind.kind", "kind.block"] } else { &["kind.kind"] }),
         "attribute.editGlobal" => {
-            fields(if matches!(e.kind, EntityKind::Insert(_)) { &["kind.type", "kind.block", "~attributes"] } else { &["kind.type"] })
+            fields(if matches!(e.kind, EntityKind::Insert(_)) { &["kind.kind", "kind.block", "~attributes"] } else { &["kind.kind"] })
         }
         // annotate.rs::run_update and run_disassociate inspect the kind, then assign fields.
-        "dimension.updateStyle" => fields(if matches!(e.kind, EntityKind::Dimension(_)) { &["kind.type", "kind.style"] } else { &["kind.type"] }),
-        "dimension.disassociate" => fields(if matches!(e.kind, EntityKind::Dimension(_)) { &["kind.type", "kind.assoc"] } else { &["kind.type"] }),
+        "dimension.updateStyle" => fields(if matches!(e.kind, EntityKind::Dimension(_)) { &["kind.kind", "kind.style"] } else { &["kind.kind"] }),
+        "dimension.disassociate" => fields(if matches!(e.kind, EntityKind::Dimension(_)) { &["kind.kind", "kind.assoc"] } else { &["kind.kind"] }),
         // props.rs::dim_override inserts/removes requested keys without reading other map
         // values. annotate.rs::run_dimtedit does the same for textJust.
         "dimension.override" | "dimensionStyle.override" => {
-            let mut f = fields(&["kind.type"]);
+            let mut f = fields(&["kind.kind"]);
             if matches!(e.kind, EntityKind::Dimension(_)) {
                 if command == "dimension.override" && p.get("text").is_some() {
                     f.push("kind.text".into());
@@ -149,7 +149,7 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
             f
         }
         id if id == "dimension.editText" || crate::acts::dimension_text_mode(id).is_some() => {
-            let mut f = fields(&["kind.type"]);
+            let mut f = fields(&["kind.kind"]);
             if matches!(e.kind, EntityKind::Dimension(_)) {
                 if p.get("at").is_some() {
                     f.extend(fields(&["kind.textMid", "kind.userTextPos"]));
@@ -171,9 +171,9 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
                 // still required. Apply this policy only to the dimension target.
                 return None;
             }
-            let mut f = fields(&["kind.type", "kind.assoc", "~space"]);
+            let mut f = fields(&["kind.kind", "kind.assoc", "~space"]);
             if let EntityKind::Dimension(dm) = &e.kind {
-                f.push("kind.kind".into());
+                f.push("kind.dimensionType".into());
                 f.extend(fields(match dm.kind {
                     DimKind::Linear { .. } | DimKind::Aligned => &["kind.p13", "kind.p14"],
                     DimKind::Radius | DimKind::Diameter => &["kind.defpt", "kind.p15"],
@@ -188,19 +188,19 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
         "object.reverse" => match e.kind {
             EntityKind::Line(_) => fields(&["kind.a", "kind.b", "~locked"]),
             EntityKind::LwPolyline(_) | EntityKind::Polyline3d(_) | EntityKind::Spline(_) => fields(&["kind", "~locked"]),
-            _ => fields(&["kind.type", "~locked"]),
+            _ => fields(&["kind.kind", "~locked"]),
         },
         // modify2.rs::lengthen_kind computes new endpoints from these geometry fields.
         "object.lengthen" => match e.kind {
             EntityKind::Line(_) => fields(&["kind.a", "kind.b", "~locked"]),
             EntityKind::Arc(_) => fields(&["kind.center", "kind.radius", "kind.start", "kind.end", "~locked"]),
             EntityKind::LwPolyline(_) => fields(&["kind", "~locked"]),
-            _ => fields(&["kind.type", "~locked"]),
+            _ => fields(&["kind.kind", "~locked"]),
         },
         // FLATTEN assigns z/elevation/thickness. Ray directions are renormalized; polyline-3d
         // vertices become new 2d vertices, so those two paths also consume stored coordinates.
         "object.flatten" => {
-            let mut f = fields(&["kind.type", "common.thickness", "~locked"]);
+            let mut f = fields(&["kind.kind", "common.thickness", "~locked"]);
             fn coordinates(value: &Value, path: &str, out: &mut Vec<String>) {
                 match value {
                     Value::Object(m) => {
@@ -233,15 +233,15 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
         }
         // modify2.rs::set_text replaces one string and clears the cached dimension block.
         "text.edit" => fields(match e.kind {
-            EntityKind::Text(_) => &["kind.type", "kind.value", "~locked"],
-            EntityKind::MText(_) => &["kind.type", "kind.contents", "~locked"],
-            EntityKind::Dimension(_) => &["kind.type", "kind.text", "~locked"],
-            _ => &["kind.type", "~locked"],
+            EntityKind::Text(_) => &["kind.kind", "kind.value", "~locked"],
+            EntityKind::MText(_) => &["kind.kind", "kind.contents", "~locked"],
+            EntityKind::Dimension(_) => &["kind.kind", "kind.text", "~locked"],
+            _ => &["kind.kind", "~locked"],
         }),
         // draw2.rs::center_mark/center_line use only the source geometry; output properties
         // come from current_common, not from the addressed circle/line.
-        "centerMark.add" => fields(&["kind.type", "kind.center", "kind.radius"]),
-        "centerLine.add" => fields(&["kind.type", "kind.a", "kind.b"]),
+        "centerMark.add" => fields(&["kind.kind", "kind.center", "kind.radius"]),
+        "centerLine.add" => fields(&["kind.kind", "kind.a", "kind.b"]),
         // draw2::divide/measure sample geometry; continuation takes the saved endpoint/tangent.
         "point.divide" | "point.measure" | "arc.addContinue" => match e.kind {
             EntityKind::Line(_) => fields(&["kind.a", "kind.b"]),
@@ -269,13 +269,13 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
         }
         // hatch.rs::closed_loop converts only these source geometry fields.
         "region.add" => match e.kind {
-            EntityKind::Circle(_) => fields(&["kind.type", "kind.center", "kind.radius"]),
-            EntityKind::LwPolyline(_) => fields(&["kind.type", "kind.vertices", "kind.closed"]),
+            EntityKind::Circle(_) => fields(&["kind.kind", "kind.center", "kind.radius"]),
+            EntityKind::LwPolyline(_) => fields(&["kind.kind", "kind.vertices", "kind.closed"]),
             EntityKind::Ellipse(_) | EntityKind::Spline(_) => fields(&["kind"]),
-            _ => fields(&["kind.type"]),
+            _ => fields(&["kind.kind"]),
         },
         // SPLINEDIT replaces the supported spline kind, without reading common properties.
-        "spline.edit" => fields(if matches!(e.kind, EntityKind::Spline(_)) { &["kind", "~locked"] } else { &["kind.type", "~locked"] }),
+        "spline.edit" => fields(if matches!(e.kind, EntityKind::Spline(_)) { &["kind", "~locked"] } else { &["kind.kind", "~locked"] }),
         // ALIGN applies one transform to the kind; common properties remain untouched.
         "object.align" => fields(&["kind", "~locked"]),
         _ => return None,
@@ -295,9 +295,9 @@ pub(crate) fn declare(c: &mut KitCommand) {
         Value::Bool(_) | Value::Number(_) => json!({"oneOf":[{"type":"boolean"},{"type":"number"},{"type":"string"}]}),
         Value::String(_) => json!({"oneOf":[{"type":"string"},{"type":"number"}]}),
         Value::Object(_) => json!({"oneOf":[
-            {"type":"object","properties":{"kind":{"type":"string","enum":["byLayer","byBlock","aci","rgb"]},
-                "value":{"oneOf":[{"type":"integer"},
-                    {"type":"array","items":{"type":"integer"}}]}},
+            {"type":"object","properties":{"kind":{"type":"string","enum":["byLayer","byBlock","index","rgb"]},
+                "index":{"type":"integer","minimum":1,"maximum":255},
+                "rgb":{"type":"string"}},
                 "additionalProperties":false},
             {"type":"number"},{"type":"string"}]}),
         _ => json!({}),
@@ -403,7 +403,7 @@ pub(crate) fn writes_existing(command: &str, p: &Value, h: Handle) -> bool {
 /// table's fields and the ids of the cells whose text is consumed (a cell's text is its
 /// `TableCell` object's `text`, `cell:<table handle>-<cell id>`).
 pub(crate) fn table_fields(command: &str, p: &Value, t: &kition_cad_doc::Table) -> (Vec<String>, Vec<u32>) {
-    let mut f = vec!["kind.type".into()];
+    let mut f = vec!["kind.kind".into()];
     let mut texts = Vec::new();
     let id_at = |row: usize, col: usize| t.cells.get(row).and_then(|r| r.get(col)).map(|c| c.id);
     let index = |key: &str| p.get(key).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok());
@@ -464,10 +464,10 @@ pub(crate) fn table_fields(command: &str, p: &Value, t: &kition_cad_doc::Table) 
 /// Geometric inputs of curve sampling; explicit source display properties are preserved.
 pub(crate) fn curve_fields(e: &Entity) -> Vec<String> {
     fields(match e.kind {
-        EntityKind::Line(_) => &["kind.type", "kind.a", "kind.b"],
-        EntityKind::Circle(_) => &["kind.type", "kind.center", "kind.radius"],
-        EntityKind::Arc(_) => &["kind.type", "kind.center", "kind.radius", "kind.start", "kind.end"],
-        EntityKind::LwPolyline(_) => &["kind.type", "kind.vertices", "kind.closed"],
+        EntityKind::Line(_) => &["kind.kind", "kind.a", "kind.b"],
+        EntityKind::Circle(_) => &["kind.kind", "kind.center", "kind.radius"],
+        EntityKind::Arc(_) => &["kind.kind", "kind.center", "kind.radius", "kind.start", "kind.end"],
+        EntityKind::LwPolyline(_) => &["kind.kind", "kind.vertices", "kind.closed"],
         _ => &["kind"],
     })
 }

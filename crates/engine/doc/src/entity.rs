@@ -19,9 +19,11 @@ impl Handle {
     }
 }
 
-/// Lineweight in hundredths of a millimetre, or a logical value.
+/// Lineweight in hundredths of a millimetre, or a logical value. Stored as `{"kind":"byLayer"}`,
+/// `{"kind":"byBlock"}`, `{"kind":"default"}` or `{"kind":"width","width":25}` (`width` in
+/// hundredths of a millimetre, DXF group 370).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(into = "LineweightForm", from = "LineweightForm")]
 pub enum Lineweight {
     #[default]
     ByLayer,
@@ -29,6 +31,38 @@ pub enum Lineweight {
     Default,
     /// 0..=211 (hundredths of mm).
     Mm100(u16),
+}
+
+/// A lineweight as it is stored.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum LineweightForm {
+    ByLayer,
+    ByBlock,
+    Default,
+    Width { width: u16 },
+}
+
+impl From<Lineweight> for LineweightForm {
+    fn from(w: Lineweight) -> Self {
+        match w {
+            Lineweight::ByLayer => LineweightForm::ByLayer,
+            Lineweight::ByBlock => LineweightForm::ByBlock,
+            Lineweight::Default => LineweightForm::Default,
+            Lineweight::Mm100(width) => LineweightForm::Width { width },
+        }
+    }
+}
+
+impl From<LineweightForm> for Lineweight {
+    fn from(w: LineweightForm) -> Self {
+        match w {
+            LineweightForm::ByLayer => Lineweight::ByLayer,
+            LineweightForm::ByBlock => Lineweight::ByBlock,
+            LineweightForm::Default => Lineweight::Default,
+            LineweightForm::Width { width } => Lineweight::Mm100(width),
+        }
+    }
 }
 
 impl Lineweight {
@@ -60,14 +94,46 @@ impl Lineweight {
     }
 }
 
-/// Transparency: ByLayer, ByBlock, or 0..=90 percent.
+/// Transparency: ByLayer, ByBlock, or 0..=90 percent. Stored as `{"kind":"byLayer"}`,
+/// `{"kind":"byBlock"}` or `{"kind":"amount","amount":0.5}` (a fraction, 1 being fully transparent).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(into = "TransparencyForm", try_from = "TransparencyForm")]
 pub enum Transparency {
     #[default]
     ByLayer,
     ByBlock,
     Percent(u8),
+}
+
+/// A transparency as it is stored.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum TransparencyForm {
+    ByLayer,
+    ByBlock,
+    Amount { amount: f64 },
+}
+
+impl From<Transparency> for TransparencyForm {
+    fn from(t: Transparency) -> Self {
+        match t {
+            Transparency::ByLayer => TransparencyForm::ByLayer,
+            Transparency::ByBlock => TransparencyForm::ByBlock,
+            Transparency::Percent(p) => TransparencyForm::Amount { amount: f64::from(p) / 100.0 },
+        }
+    }
+}
+
+impl TryFrom<TransparencyForm> for Transparency {
+    type Error = String;
+    fn try_from(t: TransparencyForm) -> Result<Self, String> {
+        Ok(match t {
+            TransparencyForm::ByLayer => Transparency::ByLayer,
+            TransparencyForm::ByBlock => Transparency::ByBlock,
+            TransparencyForm::Amount { amount } if (0.0..=1.0).contains(&amount) => Transparency::Percent((amount * 100.0).round() as u8),
+            TransparencyForm::Amount { amount } => return Err(format!("transparency {amount} is not a fraction from 0 to 1")),
+        })
+    }
 }
 
 impl Transparency {
@@ -163,6 +229,7 @@ pub struct Ellipse {
     pub end: f64,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LwPolyline {
     pub vertices: Vec<PolyVertex>,
     pub closed: bool,
@@ -203,7 +270,7 @@ pub enum VAlign {
 #[serde(rename_all = "camelCase")]
 pub struct Text {
     pub insert: Vec3,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub align_pt: Option<Vec3>,
     pub height: f64,
     pub value: String,
@@ -349,6 +416,7 @@ impl Insert {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all_fields = "camelCase")]
 pub enum DimKind {
     /// Rotated linear dimension (horizontal = 0, vertical = 90°).
     Linear {
@@ -369,6 +437,9 @@ pub enum DimKind {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Dimension {
+    /// The dimension's type (DXF group 70), `dimensionType` in JSON: the entity's `kind` names
+    /// the entity.
+    #[serde(rename = "dimensionType")]
     pub kind: DimKind,
     pub defpt: Vec3,
     pub text_mid: Vec3,
@@ -393,7 +464,7 @@ pub struct Dimension {
     #[serde(default)]
     pub user_text_pos: bool,
     /// Anonymous block with the rendered geometry (from files); regenerated when edited.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block: Option<String>,
     /// Per-dimension style overrides (DIMOVERRIDE): DimStyle field names (camelCase) → values,
     /// merged over the named style.
@@ -417,7 +488,7 @@ pub struct DimAssoc {
 
 /// Where on the object an associative definition point sits.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum AssocSnap {
     /// Start point of a line/arc (or polyline vertex 0).
     Start,
@@ -459,6 +530,7 @@ pub struct MLeader {
     pub leaders: Vec<Vec<Vec3>>,
     pub landing: Vec3,
     pub dogleg: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<MText>,
     #[serde(default = "standard")]
     pub style: String,
@@ -469,7 +541,7 @@ pub struct MLeader {
     #[serde(default)]
     pub spline: bool,
     /// Block content in place of the text: a block reference placed at the landing.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block: Option<Insert>,
 }
 
@@ -510,11 +582,11 @@ pub struct Hatch {
     #[serde(default)]
     pub elevation: f64,
     /// Gradient fill: name + second colour.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient: Option<Gradient>,
     #[serde(default)]
     pub origin: Vec2,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<Color>,
     /// The pattern's line families as a file defined them, for a pattern that isn't in the
     /// standard library (unit scale and angle, like the library's; empty otherwise).
@@ -538,6 +610,7 @@ pub struct Solid {
     pub corners: [Vec3; 4],
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Face3d {
     pub corners: [Vec3; 4],
     #[serde(default)]
@@ -563,7 +636,7 @@ pub struct Viewport {
     #[serde(default)]
     pub frozen_layers: Vec<String>,
     /// Per-viewport layer colour overrides (VP Color in the Layer Properties Manager).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty", with = "crate::stored::layer_colors")]
     pub layer_colors: Vec<(String, Color)>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -575,7 +648,9 @@ pub struct Image {
     pub v: Vec3,
     /// Image size in pixels.
     pub size: Vec2,
-    /// The image file (its IMAGEDEF object's path).
+    /// The image file (its IMAGEDEF object's path), stored as a `media` link (`file`); an image
+    /// without a file leaves it out.
+    #[serde(rename = "file", default, skip_serializing_if = "String::is_empty", with = "crate::stored::media_link")]
     pub path: String,
     /// The image definition's name (its key in the drawing's image dictionary).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -591,12 +666,12 @@ pub struct Image {
     /// clip boundary, 8 transparency on.
     #[serde(default = "image_display")]
     pub display: u16,
-    /// Brightness, contrast and fade, 0..=100.
-    #[serde(default = "image_fifty")]
+    /// Brightness, contrast and fade, 0..=100 (DXF groups 281 to 283); stored as fractions.
+    #[serde(default = "image_fifty", with = "crate::stored::percent")]
     pub brightness: u8,
-    #[serde(default = "image_fifty")]
+    #[serde(default = "image_fifty", with = "crate::stored::percent")]
     pub contrast: u8,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::percent")]
     pub fade: u8,
     /// The definition's default size of one pixel and its resolution unit (0 none, 2 cm, 5 inch).
     #[serde(default = "image_pixel")]
@@ -643,7 +718,8 @@ pub struct TableCell {
     #[serde(default)]
     pub id: u32,
     pub text: String,
-    #[serde(default)]
+    /// The rows and columns a merged cell spans, `[rows, columns]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub merged: Option<(u32, u32)>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -692,13 +768,14 @@ pub struct RawTag {
     pub value: String,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Unknown {
     pub dxf_type: String,
     pub tags: Vec<RawTag>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum EntityKind {
     Line(Line),
     Point(Point),

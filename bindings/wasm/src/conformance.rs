@@ -131,7 +131,7 @@ fn fixture(code: &str) -> Drawing {
         }
         "cad.dimension-text-overridden" => {
             let dimension = serde_json::from_value(json!({
-                "kind": kition_cad_doc::DimKind::Aligned, "defpt": [0.0, -10.0, 0.0], "textMid": [50.0, -10.0, 0.0], "text": "1200"
+                "dimensionType": kition_cad_doc::DimKind::Aligned, "defpt": [0.0, -10.0, 0.0], "textMid": [50.0, -10.0, 0.0], "text": "1200"
             }))
             .expect("dimension");
             d.add(&Space::Model, Common::default(), EntityKind::Dimension(dimension)).expect("dimension");

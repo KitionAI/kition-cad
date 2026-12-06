@@ -70,7 +70,7 @@ fn as_saved(v: Value) -> Value {
     fn dimensions(v: &mut Value) {
         match v {
             Value::Object(o) => {
-                if o.get("type") == Some(&json!("dimension")) && o.contains_key("userTextPos") {
+                if o.get("kind") == Some(&json!("dimension")) && o.contains_key("userTextPos") {
                     o.remove("block");
                     if o.get("userTextPos") == Some(&json!(false)) {
                         o.remove("textMid");

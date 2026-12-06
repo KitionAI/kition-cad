@@ -250,10 +250,10 @@ async fn page_setup_holds_the_page_it_copies() {
 async fn hosted_plot_style_commands_are_disabled_without_writing() {
     let f = Fixture::new();
     let basis = f.basis().await;
-    f.colleague(&[("plot.styleManager", json!({"action":"set","name":"monochrome.ctb","style":{"name":"Color_2","screening":20}}))]);
+    f.colleague(&[("plot.styleManager", json!({"action":"set","name":"monochrome.ctb","style":{"name":"Color_2","screening":0.2}}))]);
     let before = f.disk();
     let e = f
-        .write(basis, "plot.styleManager", json!({"action":"set","name":"monochrome.ctb","style":{"name":"Color_1","screening":50}}))
+        .write(basis, "plot.styleManager", json!({"action":"set","name":"monochrome.ctb","style":{"name":"Color_1","screening":0.5}}))
         .await
         .unwrap_err();
     // A correct premise may refuse this before the handler's disabled-command check.

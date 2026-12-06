@@ -85,9 +85,10 @@ pub enum DistAxis {
     Vertical,
 }
 
-/// Constraint types.
+/// Constraint types. Stored as `{"kind":"parallel"}`, a distance as
+/// `{"kind":"distance","axis":"horizontal"}`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(into = "KindForm", from = "KindForm")]
 pub enum ConstraintKind {
     // geometric
     Coincident,
@@ -109,6 +110,74 @@ pub enum ConstraintKind {
     Angular,
     Radius,
     Diameter,
+}
+
+/// A constraint type as it is stored.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum KindForm {
+    Coincident,
+    Collinear,
+    Concentric,
+    Fix,
+    Parallel,
+    Perpendicular,
+    Horizontal,
+    Vertical,
+    Tangent,
+    Smooth,
+    Symmetric,
+    Equal,
+    Distance { axis: DistAxis },
+    Angular,
+    Radius,
+    Diameter,
+}
+
+impl From<ConstraintKind> for KindForm {
+    fn from(k: ConstraintKind) -> Self {
+        match k {
+            ConstraintKind::Coincident => KindForm::Coincident,
+            ConstraintKind::Collinear => KindForm::Collinear,
+            ConstraintKind::Concentric => KindForm::Concentric,
+            ConstraintKind::Fix => KindForm::Fix,
+            ConstraintKind::Parallel => KindForm::Parallel,
+            ConstraintKind::Perpendicular => KindForm::Perpendicular,
+            ConstraintKind::Horizontal => KindForm::Horizontal,
+            ConstraintKind::Vertical => KindForm::Vertical,
+            ConstraintKind::Tangent => KindForm::Tangent,
+            ConstraintKind::Smooth => KindForm::Smooth,
+            ConstraintKind::Symmetric => KindForm::Symmetric,
+            ConstraintKind::Equal => KindForm::Equal,
+            ConstraintKind::Distance(axis) => KindForm::Distance { axis },
+            ConstraintKind::Angular => KindForm::Angular,
+            ConstraintKind::Radius => KindForm::Radius,
+            ConstraintKind::Diameter => KindForm::Diameter,
+        }
+    }
+}
+
+impl From<KindForm> for ConstraintKind {
+    fn from(k: KindForm) -> Self {
+        match k {
+            KindForm::Coincident => ConstraintKind::Coincident,
+            KindForm::Collinear => ConstraintKind::Collinear,
+            KindForm::Concentric => ConstraintKind::Concentric,
+            KindForm::Fix => ConstraintKind::Fix,
+            KindForm::Parallel => ConstraintKind::Parallel,
+            KindForm::Perpendicular => ConstraintKind::Perpendicular,
+            KindForm::Horizontal => ConstraintKind::Horizontal,
+            KindForm::Vertical => ConstraintKind::Vertical,
+            KindForm::Tangent => ConstraintKind::Tangent,
+            KindForm::Smooth => ConstraintKind::Smooth,
+            KindForm::Symmetric => ConstraintKind::Symmetric,
+            KindForm::Equal => ConstraintKind::Equal,
+            KindForm::Distance { axis } => ConstraintKind::Distance(axis),
+            KindForm::Angular => ConstraintKind::Angular,
+            KindForm::Radius => ConstraintKind::Radius,
+            KindForm::Diameter => ConstraintKind::Diameter,
+        }
+    }
 }
 
 impl ConstraintKind {
@@ -186,7 +255,9 @@ pub struct ParametricSettings {
     pub distance_tolerance: f64,
     /// AUTOCONSTRAIN angle tolerance (degrees).
     pub angle_tolerance: f64,
-    /// Constraint types AUTOCONSTRAIN may apply (names as in [`ConstraintKind::name`]).
+    /// Constraint types AUTOCONSTRAIN may apply (names as in [`ConstraintKind::name`]), stored
+    /// as lower camelCase words.
+    #[serde(with = "crate::stored::type_words")]
     pub auto_types: Vec<String>,
     /// Constraint bars shown for all objects.
     pub bars_visible: bool,
@@ -195,7 +266,8 @@ pub struct ParametricSettings {
     /// Dynamic dimensional constraints shown.
     pub dims_visible: bool,
     pub dim_exceptions: Vec<Handle>,
-    /// Constraint bar transparency, percent.
+    /// Constraint bar transparency, percent; stored as a fraction.
+    #[serde(with = "crate::stored::percent")]
     pub bar_transparency: u8,
 }
 

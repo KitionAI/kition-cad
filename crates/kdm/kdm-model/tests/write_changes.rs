@@ -123,7 +123,7 @@ fn a_header_change_writes_one_key() {
     let mut after = before.clone();
     after.header.set_f64("LTSCALE", 4.0);
     assert_eq!(write(&mut replica, &mut ids, &before, &after), BTreeSet::from([root()]));
-    assert_eq!(replica.map_get(&root(), "header", "LTSCALE").unwrap_or_default()["r"].as_f64(), Some(4.0));
+    assert_eq!(replica.map_get(&root(), "header", "LTSCALE").unwrap_or_default()["value"].as_f64(), Some(4.0));
 }
 
 #[test]

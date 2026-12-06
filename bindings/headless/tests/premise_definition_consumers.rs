@@ -31,7 +31,7 @@ async fn definition_input(command: &str) {
                 .unwrap();
             let mut changed = (**member).clone();
             let (field, value) = if command == "multileader.add" && !refuse {
-                changed.common.color = serde_json::from_value(json!({"kind":"index","value":5})).unwrap();
+                changed.common.color = serde_json::from_value(json!({"kind":"index","index":5})).unwrap();
                 ("common", serde_json::to_value(&changed.common).unwrap())
             } else {
                 match &mut changed.kind {

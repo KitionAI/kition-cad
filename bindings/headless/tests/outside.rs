@@ -90,7 +90,7 @@ async fn unrelated_change_applies_and_others_names_only_the_changed_entity() {
     let ids: Vec<_> = answer["others"]["changed"].as_array().unwrap().iter().map(|e| e["id"].clone()).collect();
     assert_eq!(ids, vec![f.b.clone()], "{answer}");
     let entity = answer["others"]["changed"].as_array().unwrap().iter().find(|e| e["id"] == f.b).unwrap();
-    assert_eq!(entity["fields"], json!(["common.color.kind", "common.color.value"]), "public receipts contain only the proven stored edits");
+    assert_eq!(entity["fields"], json!(["common.color.index", "common.color.kind"]), "public receipts contain only the proven stored edits");
     f.stop().await;
 }
 

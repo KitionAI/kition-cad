@@ -169,7 +169,7 @@ async fn receipts_name_entities_by_handle_with_before_and_after() {
     let ran = f.ok("run", json!({ "steps": [{ "command": "object.setProperties", "params": { "handles": [d.b], "color": "red" } }] })).await;
     let common = entry(&ran["changes"]["changed"], &d.b);
     assert_eq!(edit(&common, "common.color.kind"), json!({"field":"common.color.kind","before":"byLayer","after":"index"}));
-    assert_eq!(edit(&common, "common.color.value"), json!({"field":"common.color.value","before":null,"after":1}));
+    assert_eq!(edit(&common, "common.color.index"), json!({"field":"common.color.index","before":null,"after":1}));
     // A vertex edit: the polyline itself, its `kind` holding the vertices.
     let ran = f.ok("run", json!({ "steps": [{ "command": "grip.stretch", "params": { "handle": d.r, "index": 2, "to": [120, 60] } }] })).await;
     let vertex = entry(&ran["changes"]["changed"], &d.r);

@@ -134,7 +134,7 @@ fn bars_settings_and_autoconstrain_json() {
     assert!(s.execute("constraint.bars", &json!({ "mode": "bogus", "handles": [a] })).is_err());
     let r = s.execute("constraint.settings", &json!({ "angleTolerance": 2.5, "autoTypes": ["Horizontal", "nope"], "infer": true })).unwrap();
     assert_eq!(r["angleTolerance"], 2.5);
-    assert_eq!(r["autoTypes"], json!(["Horizontal"]));
+    assert_eq!(r["autoTypes"], json!(["horizontal"]));
     let b = line(&mut s, [0.0, 5.0], [0.01, 9.0]);
     let r = s.execute("constraint.auto", &json!({ "handles": [a, b] })).unwrap();
     // Only Horizontal is enabled: a is horizontal; b (near vertical) is left alone.
@@ -149,7 +149,7 @@ fn auto_types_spellings_are_stored_canonically() {
         let a = line(&mut s, [0.0, 0.0], [10.0, 10.0]);
         let b = line(&mut s, [0.0, 3.0], [10.0, 13.01]);
         let r = s.execute("constraint.settings", &json!({ "autoTypes": [spelling], "angleTolerance": 1 })).unwrap();
-        assert_eq!(r["autoTypes"], json!(["Parallel"]));
+        assert_eq!(r["autoTypes"], json!(["parallel"]));
         let r = s.execute("constraint.auto", &json!({ "handles": [a, b] })).unwrap();
         assert_eq!(r["added"], 1, "{spelling}");
         assert_eq!(s.doc().unwrap().constraints[0].kind, ConstraintKind::Parallel);

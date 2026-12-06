@@ -100,8 +100,8 @@ pub struct PlotStyle {
     /// Print the colour as the grey of its luminance.
     #[serde(skip_serializing_if = "is_false")]
     pub grayscale: bool,
-    /// Ink intensity in percent, 0 (white) to 100 (full colour).
-    #[serde(skip_serializing_if = "is_full")]
+    /// Ink intensity in percent, 0 (white) to 100 (full colour); stored as a fraction.
+    #[serde(skip_serializing_if = "is_full", with = "crate::stored::percent")]
     pub screening: u8,
     /// Linetype name; `None` uses the object's linetype.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -512,7 +512,8 @@ mod tests {
         let mtext: MText = serde_json::from_value(json!({ "insert": [0.0, 0.0, 0.0], "height": 2.5, "contents": "\\P" })).unwrap();
         d.add(&Space::Model, Common::default(), EntityKind::MText(mtext)).unwrap();
         let dimension = |text: &str| -> Dimension {
-            serde_json::from_value(json!({ "kind": DimKind::Aligned, "defpt": [0.0, 0.0, 0.0], "textMid": [0.0, 0.0, 0.0], "text": text })).unwrap()
+            serde_json::from_value(json!({ "dimensionType": DimKind::Aligned, "defpt": [0.0, 0.0, 0.0], "textMid": [0.0, 0.0, 0.0], "text": text }))
+                .unwrap()
         };
         let fixed = d.add(&Space::Model, Common::default(), EntityKind::Dimension(dimension("1200"))).unwrap();
         d.add(&Space::Model, Common::default(), EntityKind::Dimension(dimension("<> mm"))).unwrap();

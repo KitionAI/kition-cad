@@ -33,9 +33,10 @@ impl Rgb {
     }
 }
 
-/// An entity or layer colour.
+/// An entity or layer colour. Stored (`KitModel` M28) as `{"kind":"byLayer"}`, `{"kind":"byBlock"}`,
+/// `{"kind":"index","index":7}` (an AutoCAD Color Index, 1 to 255) or `{"kind":"rgb","rgb":"#ff8000"}`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+#[serde(into = "ColorForm", try_from = "ColorForm")]
 pub enum Color {
     #[default]
     ByLayer,
@@ -43,6 +44,42 @@ pub enum Color {
     /// ACI 1..=255.
     Index(u8),
     True(Rgb),
+}
+
+/// A colour as it is stored and written in JSON.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum ColorForm {
+    ByLayer,
+    ByBlock,
+    Index { index: u8 },
+    Rgb { rgb: String },
+}
+
+impl From<Color> for ColorForm {
+    fn from(c: Color) -> Self {
+        match c {
+            Color::ByLayer => ColorForm::ByLayer,
+            Color::ByBlock => ColorForm::ByBlock,
+            Color::Index(index) => ColorForm::Index { index },
+            Color::True(rgb) => ColorForm::Rgb { rgb: rgb.hex() },
+        }
+    }
+}
+
+impl TryFrom<ColorForm> for Color {
+    type Error = String;
+    fn try_from(form: ColorForm) -> Result<Self, String> {
+        Ok(match form {
+            ColorForm::ByLayer => Color::ByLayer,
+            ColorForm::ByBlock => Color::ByBlock,
+            ColorForm::Index { index } => Color::Index(index),
+            ColorForm::Rgb { rgb } if rgb.starts_with('#') => {
+                Color::True(Rgb::parse_hex(&rgb).ok_or_else(|| format!("`{rgb}` is not a #rrggbb colour"))?)
+            }
+            ColorForm::Rgb { rgb } => return Err(format!("`{rgb}` is not a #rrggbb colour")),
+        })
+    }
 }
 
 impl Color {

@@ -64,7 +64,7 @@ fn entity_value(entity: &Entity) -> Value {
     let mut kind = serde_json::to_value(&entity.kind).unwrap_or(Value::Null);
     let mut ty = String::from("unknown");
     if let Value::Object(map) = &mut kind {
-        if let Some(Value::String(name)) = map.remove("type") {
+        if let Some(Value::String(name)) = map.remove("kind") {
             ty = name;
         }
         map.insert("handle".into(), json!(entity.handle.0));

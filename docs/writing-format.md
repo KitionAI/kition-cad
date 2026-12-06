@@ -2203,7 +2203,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `name` string
   - `path` file, load/save; save without one returns `text`
   - `removeStyle` string, set, named tables
-  - `style` object, {name, color?: "#rrggbb"|null, grayscale?, screening?: 0-100, linetype?: name|null, lineweight?: mm|null, end?, join?, fill?, description?} (set); set
+  - `style` object, {name, color?: "#rrggbb"|null, grayscale?, screening?: 0-1 (ink intensity, a fraction), linetype?: name|null, lineweight?: mm|null, end?, join?, fill?, description?} (set); set
   - `text` string, load
 
 ### Modify > Properties
@@ -2864,7 +2864,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `constraint.settings` (writes): Sets constraint inference, distance and angle tolerances, auto-constrain types, and constraint bar and dimension visibility.
   - `angleTolerance` number
   - `autoTypes` json[], [names]
-  - `barTransparency` number
+  - `barTransparency` number, 0-0.9 (a fraction)
   - `barsVisible` boolean
   - `dimsVisible` boolean
   - `distanceTolerance` number

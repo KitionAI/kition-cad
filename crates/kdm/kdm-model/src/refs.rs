@@ -1,7 +1,8 @@
 //! Handles stored as data, inside the JSON of a register: written as the object id of the entity
 //! they name, read back as that entity's handle (`tests/id_fields.rs` lists every model field
 //! that holds a handle, so a new one fails a test until it is handled here):
-//! - a dimension's associations: `assoc[].handle` and an intersection snap's `other`;
+//! - a dimension's associations: `assoc[].handle` and an intersection snap's `other`
+//!   (`{"kind":"intersection","other":…}`);
 //! - a group's `members`;
 //! - a constraint's `refs[].handle`;
 //! - the parametric settings' `barExceptions` and `dimExceptions`.
@@ -10,9 +11,9 @@
 //! `"#<hex>"` and read back as that handle; an object id the reader does not hold (an entity a
 //! merge deleted) reads as "none": the reference is dropped.
 //!
-//! Header values are written tagged (`{"i": …}`, `{"r": …}`, `{"s": …}`, `{"p": [x, y, z]}`):
-//! the KDM writes a whole double as an integer, and an untagged real would read back as an
-//! integer variable.
+//! Header values are written with their kind (`{"kind":"integer","value":…}`, `real`, `string`,
+//! `point` with `[x, y, z]`): the KDM writes a whole double as an integer, and an untagged real
+//! would read back as an integer variable.
 
 use kition_cad_doc::geom::Vec3;
 use kition_cad_doc::{EntityKind, HVal, Handle};
@@ -46,7 +47,7 @@ pub(crate) fn handle_in(v: &Value, ids: &Ids) -> Option<Handle> {
 
 /// Every handle-valued slot of an entity's `kind` JSON (a dimension's associations).
 fn each_kind_handle(v: &mut Value, f: &mut dyn FnMut(&mut Value)) {
-    if v.get("type").and_then(Value::as_str) != Some("dimension") {
+    if v.get("kind").and_then(Value::as_str) != Some("dimension") {
         return;
     }
     let Some(assoc) = v.get_mut("assoc").and_then(Value::as_array_mut) else { return };
@@ -54,7 +55,7 @@ fn each_kind_handle(v: &mut Value, f: &mut dyn FnMut(&mut Value)) {
         if let Some(h) = a.get_mut("handle") {
             f(h);
         }
-        if let Some(other) = a.get_mut("snap").and_then(|s| s.get_mut("intersection")).and_then(|i| i.get_mut("other")) {
+        if let Some(other) = a.get_mut("snap").and_then(|s| s.get_mut("other")) {
             f(other);
         }
     }
@@ -63,7 +64,7 @@ fn each_kind_handle(v: &mut Value, f: &mut dyn FnMut(&mut Value)) {
 /// The editable DXF body. The geometry register can also arrive from an older
 /// checkpoint or a direct object-model write carrying the string at this path.
 pub(crate) fn body_path(kind: &Value) -> Option<&'static str> {
-    match kind["type"].as_str()? {
+    match kind["kind"].as_str()? {
         "text" => Some("/value"),
         "mText" | "mtext" => Some("/contents"),
         "dimension" => Some("/text"),
@@ -72,9 +73,22 @@ pub(crate) fn body_path(kind: &Value) -> Option<&'static str> {
     }
 }
 
+/// The label's slot in a kind's register, made (holding `null`, in memory only, never written)
+/// when the register leaves it out: a register whose label is the entity's `text` field does not
+/// hold it.
+pub(crate) fn body_slot(kind: &mut Value) -> Option<&mut Value> {
+    let path = body_path(kind)?;
+    let (parent, key) = path.rsplit_once('/')?;
+    let parent = if parent.is_empty() { kind } else { kind.pointer_mut(parent)? };
+    Some(parent.as_object_mut()?.entry(key).or_insert(Value::Null))
+}
+
+/// Takes the label out of a kind's register (the member is left out, never written as `null`).
 pub(crate) fn split_body(kind: &mut Value) -> Option<String> {
     let path = body_path(kind)?;
-    kind.pointer_mut(path)?.take().as_str().map(str::to_owned)
+    let (parent, key) = path.rsplit_once('/')?;
+    let parent = if parent.is_empty() { kind } else { kind.pointer_mut(parent)? };
+    parent.as_object_mut()?.remove(key)?.as_str().map(str::to_owned)
 }
 
 /// A text field's characters as a change journal gives its value (a string, or its runs).
@@ -107,7 +121,7 @@ pub(crate) fn kind_then(now: Option<&EntityKind>, before: &serde_json::Map<Strin
     };
     // The label goes where the kind keeps it; a kind with no label takes none.
     let fill = |kind: &mut Value| -> bool {
-        let Some(slot) = body_path(kind).and_then(|path| kind.pointer_mut(path)) else { return true };
+        let Some(slot) = body_slot(kind) else { return true };
         let Some(label) = &label else { return false };
         *slot = Value::String(label.clone());
         true
@@ -182,14 +196,20 @@ pub fn workspace_path(path: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// An image `kind` (JSON) with its path as [`workspace_path`] keeps it; other kinds unchanged.
+/// An image `kind` (JSON) with its file's link (`file`, `{"kind":"media","target":{"path":…}}`)
+/// as [`workspace_path`] keeps it, or without one; other kinds unchanged.
 pub(crate) fn workspace_image_path(kind: &mut Value) {
-    if kind.get("type").and_then(Value::as_str) != Some("image") {
+    if kind.get("kind").and_then(Value::as_str) != Some("image") {
         return;
     }
-    if let Some(slot) = kind.get_mut("path") {
-        let kept = slot.as_str().and_then(workspace_path).unwrap_or_default();
-        *slot = Value::String(kept);
+    let kept = kind.pointer("/file/target/path").and_then(Value::as_str).and_then(workspace_path);
+    match (kept, kind.pointer_mut("/file/target/path")) {
+        (Some(path), Some(slot)) => *slot = Value::String(path),
+        _ => {
+            if let Some(kind) = kind.as_object_mut() {
+                kind.remove("file");
+            }
+        }
     }
 }
 
@@ -197,7 +217,7 @@ pub(crate) fn workspace_image_path(kind: &mut Value) {
 /// hold are dropped. A table's cells read with empty text: their text is their `TableCell`
 /// objects' (the reader fills it in).
 pub fn kind_in(mut v: Value, ids: &Ids) -> KdmResult<EntityKind> {
-    if v.get("type").and_then(Value::as_str) == Some("table")
+    if v.get("kind").and_then(Value::as_str) == Some("table")
         && let Some(cells) = v.get_mut("cells")
     {
         fn ordered(v: &Value) -> KdmResult<Vec<Value>> {
@@ -225,7 +245,7 @@ pub fn kind_in(mut v: Value, ids: &Ids) -> KdmResult<EntityKind> {
         }
         *cells = Value::Array(grid);
     }
-    if v.get("type").and_then(Value::as_str) == Some("dimension")
+    if v.get("kind").and_then(Value::as_str) == Some("dimension")
         && let Some(assoc) = v.get_mut("assoc").and_then(Value::as_array_mut)
     {
         assoc.retain_mut(|a| {
@@ -237,7 +257,7 @@ pub fn kind_in(mut v: Value, ids: &Ids) -> KdmResult<EntityKind> {
             if let Some(h) = a.get_mut("handle") {
                 fix(h);
             }
-            if let Some(other) = a.get_mut("snap").and_then(|s| s.get_mut("intersection")).and_then(|i| i.get_mut("other")) {
+            if let Some(other) = a.get_mut("snap").and_then(|s| s.get_mut("other")) {
                 fix(other);
             }
             ok
@@ -255,13 +275,13 @@ fn gone_ref(v: &Value, gone: &dyn Fn(&ObjectId) -> bool) -> bool {
 /// Drops a dimension's associations with entities that are gone from its `kind` register;
 /// answers whether it dropped any.
 pub(crate) fn drop_gone_assoc(v: &mut Value, gone: &dyn Fn(&ObjectId) -> bool) -> bool {
-    if v.get("type").and_then(Value::as_str) != Some("dimension") {
+    if v.get("kind").and_then(Value::as_str) != Some("dimension") {
         return false;
     }
     let Some(assoc) = v.get_mut("assoc").and_then(Value::as_array_mut) else { return false };
     let before = assoc.len();
     assoc.retain(|a| {
-        let other = a.get("snap").and_then(|s| s.get("intersection")).and_then(|i| i.get("other"));
+        let other = a.get("snap").and_then(|s| s.get("other"));
         !a.get("handle").is_some_and(|h| gone_ref(h, gone)) && !other.is_some_and(|h| gone_ref(h, gone))
     });
     assoc.len() != before
@@ -347,31 +367,30 @@ fn num_in(v: &Value) -> Option<f64> {
 /// A header variable's register.
 pub(crate) fn hval_out(v: &HVal) -> Value {
     match v {
-        HVal::Int(i) if i.unsigned_abs() <= SAFE => json!({ "i": i }),
-        HVal::Int(i) => json!({ "i": i.to_string() }),
-        HVal::Real(r) => json!({ "r": num_out(*r) }),
-        HVal::Str(s) => json!({ "s": s }),
-        HVal::Point(p) => json!({ "p": [num_out(p.x), num_out(p.y), num_out(p.z)] }),
+        HVal::Int(i) if i.unsigned_abs() <= SAFE => json!({ "kind": "integer", "value": i }),
+        HVal::Int(i) => json!({ "kind": "integer", "value": i.to_string() }),
+        HVal::Real(r) => json!({ "kind": "real", "value": num_out(*r) }),
+        HVal::Str(s) => json!({ "kind": "string", "value": s }),
+        HVal::Point(p) => json!({ "kind": "point", "value": [num_out(p.x), num_out(p.y), num_out(p.z)] }),
     }
 }
 
 /// A header variable read back (an untagged value, from another writer, as the model reads it).
 pub(crate) fn hval_in(v: Value) -> Option<HVal> {
-    if let Some(i) = v.get("i") {
-        return match i {
+    let value = v.get("value");
+    match v.get("kind").and_then(Value::as_str) {
+        Some("integer") => match value? {
             Value::String(s) => s.parse().ok().map(HVal::Int),
             other => other.as_i64().map(HVal::Int),
-        };
+        },
+        Some("real") => num_in(value?).map(HVal::Real),
+        Some("string") => value?.as_str().map(|s| HVal::Str(s.to_owned())),
+        Some("point") => {
+            let p = value?.as_array()?;
+            let c = |i: usize| p.get(i).and_then(num_in);
+            Some(HVal::Point(Vec3::new(c(0)?, c(1)?, c(2)?)))
+        }
+        Some(_) => None,
+        None => serde_json::from_value(v).ok(),
     }
-    if let Some(r) = v.get("r") {
-        return num_in(r).map(HVal::Real);
-    }
-    if let Some(s) = v.get("s") {
-        return s.as_str().map(|s| HVal::Str(s.to_owned()));
-    }
-    if let Some(p) = v.get("p").and_then(Value::as_array) {
-        let c = |i: usize| p.get(i).and_then(num_in);
-        return Some(HVal::Point(Vec3::new(c(0)?, c(1)?, c(2)?)));
-    }
-    serde_json::from_value(v).ok()
 }

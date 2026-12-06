@@ -21,7 +21,8 @@ pub struct Layer {
     pub frozen: bool,
     pub locked: bool,
     pub plot: bool,
-    /// 0..=90 percent.
+    /// 0..=90 percent; stored as a fraction.
+    #[serde(with = "crate::stored::percent")]
     pub transparency: u8,
     pub description: String,
     pub plot_style: String,
@@ -62,11 +63,11 @@ impl Layer {
 #[serde(rename_all = "camelCase")]
 pub struct DashElement {
     pub length: f64,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<u16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<String>,
     #[serde(default)]
     pub scale: f64,
@@ -510,7 +511,8 @@ pub struct Block {
     /// Anonymous (`*D12`, `*U3`…) blocks are generated geometry.
     #[serde(default)]
     pub anonymous: bool,
-    #[serde(default)]
+    /// An external reference's drawing file, stored as an `embed` link (`xref`).
+    #[serde(rename = "xref", default, skip_serializing_if = "Option::is_none", with = "crate::stored::embed_link")]
     pub xref_path: Option<String>,
     #[serde(default)]
     pub explodable: bool,
@@ -585,8 +587,8 @@ pub struct Layout {
     pub page: PageSetup,
     #[serde(skip)]
     pub entities: EntityStore,
-    /// Saved paper-space view (centre, height).
-    #[serde(default)]
+    /// Saved paper-space view (centre, height), stored as `{"center":…,"height":…}`.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::stored::layout_view")]
     pub view: Option<(Vec2, f64)>,
 }
 
@@ -603,7 +605,7 @@ pub struct NamedView {
     pub center: Vec2,
     pub height: f64,
     pub width: f64,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layer_state: Option<String>,
 }
 

@@ -107,9 +107,8 @@ impl<S: Source> Reader<'_, S> {
     fn entity(&self, object: &ObjectId, handle: Handle) -> KdmResult<Entity> {
         let common: Common = from(self.src.get(object, "common")?)?;
         let mut geometry = self.src.get(object, "kind")?;
-        if let Some(path) = crate::refs::body_path(&geometry)
-            && let Some(slot) = geometry.pointer_mut(path)
-        {
+        if let Some(slot) = crate::refs::body_slot(&mut geometry) {
+            // A register without the label leaves it to the `text` field; an older one held it.
             *slot = Value::String(if let Some(base) = slot.as_str() {
                 crate::inline_text::read(self.src, object, base)?
             } else {

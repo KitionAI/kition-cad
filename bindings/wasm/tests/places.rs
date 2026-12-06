@@ -40,7 +40,7 @@ fn a_move_holds_geometry_and_the_layer_lock() {
     let (mut doc, h) = drawing();
     let under = doc.under("object.move", &json!({"handles":[h],"delta":[5,0]})).unwrap().unwrap();
     let p = under.premises.iter().find(|p| p.id == h).unwrap();
-    assert_eq!(p.fields, Some(["kind.a", "kind.b", "kind.type", "~locked", "~solve"].into_iter().map(str::to_owned).collect()));
+    assert_eq!(p.fields, Some(["kind.a", "kind.b", "kind.kind", "~locked", "~solve"].into_iter().map(str::to_owned).collect()));
     let before = doc.derived(std::slice::from_ref(&h), &["locked".into()]).unwrap();
     assert_eq!(before[0].values["locked"], false);
     doc.execute("layer.set", json!({"name":"0","locked":true})).unwrap();
@@ -79,7 +79,7 @@ fn table_cells_hold_the_cell_and_merge_topology_not_every_other_cell() {
     assert_eq!(
         p.fields,
         Some(
-            ["~locked", "kind.type", "kind.cells.1.0.id", "kind.cells.0.0.merged", "kind.cells.1.0.merged"].into_iter().map(str::to_owned).collect()
+            ["~locked", "kind.kind", "kind.cells.1.0.id", "kind.cells.0.0.merged", "kind.cells.1.0.merged"].into_iter().map(str::to_owned).collect()
         )
     );
     // same-field decision: the addressed text is replaced. A cell's text is its own object's

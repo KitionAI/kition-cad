@@ -5,6 +5,7 @@ use crate::{Bounds2, Vec2};
 
 /// A (possibly rational) B-spline curve, DXF SPLINE style.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Spline {
     pub degree: usize,
     pub knots: Vec<f64>,

@@ -9,7 +9,7 @@ async fn constraints_hideall_preserves_transparency() {
     check_with_setup(
         |_| ("constraint.hideAllBars", json!({})),
         |_| vec![("constraint.settings", json!({"barsVisible":false}))],
-        |_| vec![("constraint.settings", json!({"barTransparency":40}))],
+        |_| vec![("constraint.settings", json!({"barTransparency":0.4}))],
         |f| vec![("constraint.perpendicular", json!({"h1":f.line,"h2":f.joined}))],
     )
     .await;
@@ -19,7 +19,7 @@ async fn constraints_setting_preserves_other_setting() {
     check_with_setup(
         |_| ("constraint.settings", json!({"distanceTolerance":0.1})),
         |_| vec![("constraint.settings", json!({"distanceTolerance":0.2}))],
-        |_| vec![("constraint.settings", json!({"barTransparency":40}))],
+        |_| vec![("constraint.settings", json!({"barTransparency":0.4}))],
         |f| vec![("constraint.perpendicular", json!({"h1":f.line,"h2":f.joined}))],
     )
     .await;
