@@ -265,6 +265,28 @@ Generated from the kit's `model/schema.json` (`kit.cad`, schema version 1). The 
 | `parameters` | array of object: `name`, `expr`, `description` |  | required |  |
 | `settings` | object: `infer`, `distanceTolerance`, `angleTolerance`, `autoTypes`, `barsVisible`, `barExceptions`, `dimsVisible`, `dimExceptions` and 1 more |  | required |  |
 
+`Drawing.parametric.parameters[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required |  |
+| `expr` | string |  | required | The expression; lengths in drawing units, angles in degrees. |
+| `description` | string |  | required |  |
+
+`Drawing.parametric.settings` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `infer` | boolean |  | required | Infers constraints while drawing. |
+| `distanceTolerance` | number |  | required | Auto-constrain's distance tolerance, in drawing units. |
+| `angleTolerance` | number | degrees | required | Auto-constrain's angle tolerance. |
+| `autoTypes` | array of one of `coincident`, `collinear`, `concentric`, `fix`, `parallel`, `perpendicular`, `horizontal`, `vertical`, `tangent`, `smooth`, `symmetric`, `equal` and 6 more |  | required | The constraint types auto-constrain applies. |
+| `barsVisible` | boolean |  | required | Constraint bars are shown for every object. |
+| `barExceptions` | array of [`EntityRef`](#entityref) |  | required | Objects whose bars are hidden (when `barsVisible`) or shown (otherwise). |
+| `dimsVisible` | boolean |  | required | Dynamic dimensional constraints are shown. |
+| `dimExceptions` | array of [`EntityRef`](#entityref) |  | required |  |
+| `barTransparency` | number (≥ 0, ≤ 1) | fraction | required | The constraint bars' transparency; the drawing holds whole percents. |
+
 `Drawing.plotStyleTables` entries:
 
 | Member | Value | Unit | Default | Meaning |
@@ -347,6 +369,13 @@ tool id `constraint:` + `id`.
 | `name` | string |  | optional |
 | `refs` | json | array of object: `handle`, `sub` | The entity parts the constraint holds together. |
 
+`Constraint.refs[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `handle` | [`EntityRef`](#entityref) |  | required |  |
+| `sub` | [`Sub`](#sub) |  | required |  |
+
 ### `DimStyle`
 
 tool id `dimstyle:` + `id`.
@@ -385,9 +414,14 @@ tool id `` + `handle`.
 | `constraints` | array of [`ConstraintRecord`](#constraintrecord) |  | required |  |
 | `providers` | object of object: `constraint`, `expr`, `missing` |  | required | The parameters the expressions use, by name: a dimensional constraint's, a user parameter's, or missing. |
 
+`Entity.constraintState.providers` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | object: `constraint`, `expr`, `missing` |  | required |  |
+
 `Entity.kind` variants:
 
-Value: object tagged by `kind`: `line`, `point`, `circle`, `arc`, `ellipse`, `lwPolyline`, `polyline3d`, `spline`, `ray`, `xLine`, `text`, `mText` and 14 more.
 Told apart by `kind`:
 - `line`: `a`: [`Point3`](#point3); `b`: [`Point3`](#point3)
 - `point`: `p`: [`Point3`](#point3); `angle`: number
@@ -399,14 +433,14 @@ Told apart by `kind`:
 - `spline`: `degree`: integer (≥ 0); `knots`: array of number; `control`: array of [`Point2`](#point2); `weights`: array of number; `fit`: array of [`Point2`](#point2); `closed`: boolean; `fitOpts`: object: `knots`, `startTangent`, `endTangent`, `tolerance`
 - `ray`: `base`: [`Point3`](#point3); `dir`: [`Point3`](#point3)
 - `xLine`: `base`: [`Point3`](#point3); `dir`: [`Point3`](#point3)
-- `text`: no further members
-- `mText`: no further members
-- `attDef`: no further members
-- `insert`: no further members
-- `dimension`: no further members
+- `text`: [`Text`](#text)
+- `mText`: [`MText`](#mtext)
+- `attDef`: [`Attrib`](#attrib)
+- `insert`: [`Insert`](#insert)
+- `dimension`: [`Dimension`](#dimension)
 - `leader`: `vertices`: array of [`Point3`](#point3); `arrow`: boolean; `spline`: boolean; `style`: string
 - `mLeader`: `leaders`: array of array of [`Point3`](#point3); `landing`: [`Point3`](#point3); `dogleg`: number; `text`: [`MText`](#mtext) (optional); `style`: string; `arrowSize`: number; `spline`: boolean; `block`: [`Insert`](#insert) (optional)
-- `hatch`: no further members
+- `hatch`: [`Hatch`](#hatch)
 - `solid`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]
 - `trace`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]
 - `face3d`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]; `hiddenEdges`: integer (≥ 0, ≤ 15)
@@ -415,6 +449,35 @@ Told apart by `kind`:
 - `wipeout`: `boundary`: array of [`Point2`](#point2)
 - `table`: `cellSeed`: integer (≥ 0); `insert`: [`Point3`](#point3); `colWidths`: array of number; `rowHeights`: array of number; `cells`: object of object of [`GridCell`](#gridcell); `style`: string; `textHeight`: number; `title`: boolean; `header`: boolean
 - `unknown`: `dxfType`: string; `tags`: array of object: `code`, `value`
+
+`Entity.kind.fitOpts` members (variant `spline`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `knots` | one of `chord`, `sqrtChord`, `uniform` |  | required | How fit points are spaced in parameter space. |
+| `startTangent` | [`Point2`](#point2) |  |  | A unit vector. |
+| `endTangent` | [`Point2`](#point2) |  |  | A unit vector. |
+| `tolerance` | number |  | required | The largest distance between the curve and a fit point; 0 passes through them. |
+
+`Entity.kind.layerColors[]` members (variant `viewport`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `layer` | string |  | required |  |
+| `color` | [`Color`](#color) |  | required |  |
+
+`Entity.kind.cells` members (variant `table`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `*` | object of [`GridCell`](#gridcell) |  | required |  |
+
+`Entity.kind.tags[]` members (variant `unknown`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `code` | integer |  | required |  |
+| `value` | string |  | required |  |
 
 `Entity.removedText` entries:
 
@@ -601,6 +664,15 @@ An attribute: its definition in a block, or its value on a block reference.
 | `prompt` | string |  | required |  |
 | `props` | object: `layer`, `color`, `linetype`, `lineweight` |  |  | The attribute's own properties on a block reference; each one left out follows the attribute definition. |
 
+`Attrib.props` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `layer` | string |  |  |  |
+| `color` | [`Color`](#color) |  |  |  |
+| `linetype` | string |  |  |  |
+| `lineweight` | [`Lineweight`](#lineweight) |  |  |  |
+
 ### `BlockRecord`
 
 A block definition's settings.
@@ -656,6 +728,13 @@ A constraint as a witness of the solver's premises: its entities by handle numbe
 | `refs` | array of object: `handle`, `sub` |  | required |  |
 | `name` | string |  | required |  |
 | `expr` | string |  | required |  |
+
+`ConstraintRecord.refs[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `handle` | integer (≥ 0) |  | required | The entity's handle. |
+| `sub` | [`Sub`](#sub) |  | required |  |
 
 ### `ConstraintType`
 
@@ -760,6 +839,14 @@ A dimension. Definition points follow DXF: `defpt` (group 10) on the dimension l
 | `overrides` | [`DimStyleRecord`](#dimstylerecord) |  |  | The dimension's own style settings, over its style's. |
 | `assoc` | array of object: `point`, `handle`, `snap` |  |  | The definition points that follow objects. |
 
+`Dimension.assoc[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `point` | one of `defpt`, `p13`, `p14`, `p15`, `p16` |  | required |  |
+| `handle` | [`EntityRef`](#entityref) |  | required |  |
+| `snap` | [`AssocSnap`](#assocsnap) |  | required |  |
+
 ### `DimensionType`
 
 A dimension's type (DXF group 70), told apart by `kind`.
@@ -810,6 +897,32 @@ A hatch; lengths in drawing units, angles in radians counter-clockwise.
 | `origin` | [`Point2`](#point2) |  | required | The pattern's origin. |
 | `background` | [`Color`](#color) |  |  |  |
 | `patternLines` | array of object: `angle`, `origin`, `delta`, `dashes` |  |  | The pattern's line families as the file defined them, for a pattern the kit's library lacks, at unit scale and angle. |
+
+`Hatch.loops[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `vertices` | array of [`PolyVertex`](#polyvertex) |  | required |  |
+| `outer` | boolean |  | required |  |
+
+`Hatch.gradient` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | string |  | required | The gradient's name (`LINEAR`, `CYLINDER`). |
+| `color1` | [`Color`](#color) |  | required |  |
+| `color2` | [`Color`](#color) |  | required |  |
+| `angle` | number |  | required |  |
+| `centered` | boolean |  | required |  |
+
+`Hatch.patternLines[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `angle` | number | degrees | required | Counter-clockwise, as pattern files give it. |
+| `origin` | [number, number] |  | required | `[x, y]`. |
+| `delta` | [number, number] |  | required | `[shift along the line, spacing]`. |
+| `dashes` | array of number |  | required | Dashes (positive), gaps (negative) and dots (0). |
 
 ### `HeaderValue`
 
@@ -879,6 +992,31 @@ A layout's settings.
 | `page` | object: `device`, `paper`, `widthMm`, `heightMm`, `marginsMm`, `landscape`, `plotArea`, `scaleToFit` and 5 more |  | required | The page setup; paper sizes and margins in millimetres. |
 | `view` | object: `center`, `height` |  |  | The saved paper view, in paper units. |
 
+`LayoutRecord.page` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `device` | string |  | required |  |
+| `paper` | string |  | required | The paper's name. |
+| `widthMm` | number |  | required |  |
+| `heightMm` | number |  | required |  |
+| `marginsMm` | [number, number, number, number] |  | required | `[left, bottom, right, top]`. |
+| `landscape` | boolean |  | required |  |
+| `plotArea` | one of `layout`, `extents`, `display`, `window`, `limits` |  | required |  |
+| `scaleToFit` | boolean |  | required |  |
+| `scale` | number |  | required | The plot scale, a factor (`1:2` is 0.5). |
+| `plotStyleTable` | string |  | required | By file name; empty is none. |
+| `center` | boolean |  | required |  |
+| `lineweights` | boolean |  | required | Prints lineweights. |
+| `showPlotStyles` | boolean |  | required |  |
+
+`LayoutRecord.view` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `center` | [`Point2`](#point2) |  | required |  |
+| `height` | number |  | required |  |
+
 ### `LinetypeRecord`
 
 A linetype; lengths in drawing units.
@@ -888,6 +1026,19 @@ A linetype; lengths in drawing units.
 | `name` | string |  | required |  |
 | `description` | string |  | required |  |
 | `pattern` | array of object: `length`, `text`, `shape`, `style`, `scale`, `rotation`, `offset`, `absolute` |  | required | The pattern's elements; empty is a continuous line. |
+
+`LinetypeRecord.pattern[]` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `length` | number |  | required | A dash (positive), a gap (negative) or a dot (0). |
+| `text` | string |  |  | Text drawn in the element. |
+| `shape` | integer |  |  | A shape drawn in the element, by number. |
+| `style` | string |  |  | The text style of `text`, or the shape file's. |
+| `scale` | number |  | required |  |
+| `rotation` | number |  | required | In radians counter-clockwise. |
+| `offset` | [`Point2`](#point2) |  | required |  |
+| `absolute` | boolean |  | required | The rotation is absolute, not relative to the line's direction. |
 
 ### `Lineweight`
 
