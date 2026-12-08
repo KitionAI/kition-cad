@@ -175,13 +175,13 @@ async fn receipts_name_entities_by_handle_with_before_and_after() {
     let vertex = entry(&ran["changes"]["changed"], &d.r);
     assert_eq!(edit(&vertex, "kind.vertices.1.p.x"), json!({"field":"kind.vertices.1.p.x","before":100,"after":120}));
     assert_eq!(edit(&vertex, "kind.vertices.1.p.y"), json!({"field":"kind.vertices.1.p.y","before":0,"after":60}));
-    // The raw common replacement leaves this child unreadable to the native view.
-    // The SDK refreshes indirect guard facts for references and their block privately;
+    // The raw common replacement (its colour index 0 is no colour) leaves this child unreadable
+    // to the native view. The SDK refreshes indirect guard facts for references and their block privately;
     // public changes contain only stored edits and proven public bounds.
     let ran = f
         .ok(
             "batch",
-            json!({ "ops": [{ "op": "set", "target": d.door_line, "field": "common", "value": { "layer": "0", "color": { "index": 3 } } }] }),
+            json!({ "ops": [{ "op": "set", "target": d.door_line, "field": "common", "value": { "layer": "0", "color": { "index": 0 } } }] }),
         )
         .await;
     let mut changed = vec![d.door_line.clone(), "drawing".into()];
