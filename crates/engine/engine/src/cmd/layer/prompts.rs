@@ -47,12 +47,21 @@ enum Change {
     Thaw,
     Lock,
     Unlock,
-    Color(String),
+    Color(Color),
     Ltype(String),
     Lweight(f64),
     Transparency(u64),
     Plot(bool),
     Description(String),
+}
+
+/// A colour as the prompts echo it: its index, or `r,g,b`.
+fn color_text(c: Color) -> String {
+    match c {
+        Color::True(rgb) => format!("{},{},{}", rgb.0, rgb.1, rgb.2),
+        Color::Index(i) => i.to_string(),
+        other => other.name(),
+    }
 }
 
 impl Change {
@@ -64,7 +73,7 @@ impl Change {
             Change::Thaw => json!({ "frozen": false }),
             Change::Lock => json!({ "locked": true }),
             Change::Unlock => json!({ "locked": false }),
-            Change::Color(c) => json!({ "color": c }),
+            Change::Color(c) => json!({ "color": super::super::color_json(*c) }),
             Change::Ltype(l) => json!({ "linetype": l }),
             Change::Lweight(mm) => json!({ "lineweight": mm }),
             Change::Transparency(t) => json!({ "opacity": kition_cad_doc::opacity_of(u8::try_from((*t).min(90)).unwrap_or(90)) }),
@@ -81,7 +90,7 @@ impl Change {
             Change::Thaw => ("Enter name list of layer(s) to thaw".into(), false),
             Change::Lock => ("Enter name list of layer(s) to lock".into(), false),
             Change::Unlock => ("Enter name list of layer(s) to unlock".into(), false),
-            Change::Color(c) => (format!("Enter name list of layer(s) for color {c}"), true),
+            Change::Color(c) => (format!("Enter name list of layer(s) for color {}", color_text(*c)), true),
             Change::Ltype(l) => (format!("Enter name list of layer(s) for linetype \"{l}\""), true),
             Change::Lweight(mm) => (format!("Enter name list of layer(s) for lineweight {mm:.2}mm"), true),
             Change::Transparency(t) => (format!("Enter name list of layer(s) for transparency {t}%"), true),
@@ -323,8 +332,7 @@ impl LayerM {
                 }
                 (_, None) => Ok(Step::Continue),
                 (_, Some(t)) => match Color::parse(&t) {
-                    Some(Color::Index(c)) => back(self, Stage::Layers(Change::Color(c.to_string()))),
-                    Some(Color::True(rgb)) => back(self, Stage::Layers(Change::Color(format!("{},{},{}", rgb.0, rgb.1, rgb.2)))),
+                    Some(c @ (Color::Index(_) | Color::True(_))) => back(self, Stage::Layers(Change::Color(c))),
                     _ => {
                         self.stage = Stage::Color;
                         Err(retry("Enter a color name or a number from 1 to 255."))
@@ -333,7 +341,7 @@ impl LayerM {
             },
             Stage::TrueColor => match text.as_deref().map(Color::parse) {
                 None => Ok(Step::Continue),
-                Some(Some(Color::True(rgb))) => back(self, Stage::Layers(Change::Color(format!("{},{},{}", rgb.0, rgb.1, rgb.2)))),
+                Some(Some(c @ Color::True(_))) => back(self, Stage::Layers(Change::Color(c))),
                 Some(_) => {
                     self.stage = Stage::TrueColor;
                     Err(retry("Enter three values from 0 to 255, separated by commas."))

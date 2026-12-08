@@ -976,8 +976,8 @@ mod tests {
         s.execute("viewport.freezeLayer", &json!({"id": h, "thaw": "walls"})).unwrap();
         let v = viewports(&s, "Layout1");
         assert_eq!(v[0].1.frozen_layers, vec!["0".to_string()]);
-        s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"Walls": "red"}})).unwrap();
-        assert!(s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"Walls": "bylayer"}})).is_err());
+        s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"Walls": {"index": 1}}})).unwrap();
+        assert!(s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"Walls": {"byLayer": true}}})).is_err());
         assert!(s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"Walls": [1]}})).is_err());
         let vv = viewports(&s, "Layout1");
         assert_eq!(vv[0].1.layer_colors, vec![("Walls".to_string(), kition_cad_color::Color::Index(1))]);

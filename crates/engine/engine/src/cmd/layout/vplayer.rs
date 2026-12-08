@@ -89,11 +89,11 @@ fn matching(s: &mut Session, list: &str) -> Vec<String> {
     out
 }
 
+/// The viewport layer colour as `viewport.set` takes it; ByLayer and ByBlock clear the override.
 fn color_value(c: Color) -> Value {
     match c {
-        Color::Index(i) => json!(i),
-        Color::True(rgb) => json!(format!("{},{},{}", rgb.0, rgb.1, rgb.2)),
         Color::ByLayer | Color::ByBlock => Value::Null,
+        c => super::super::color_json(c),
     }
 }
 

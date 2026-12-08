@@ -89,7 +89,7 @@ async fn unrelated_change_applies_and_others_names_only_the_changed_entity() {
     let ids: Vec<_> = answer["others"]["changed"].as_array().unwrap().iter().map(|e| e["id"].clone()).collect();
     assert_eq!(ids, vec![f.b.clone()], "{answer}");
     let entity = answer["others"]["changed"].as_array().unwrap().iter().find(|e| e["id"] == f.b).unwrap();
-    assert_eq!(entity["fields"], json!(["common.color.index", "common.color.kind"]), "public receipts contain only the proven stored edits");
+    assert_eq!(entity["fields"], json!(["common.color.byLayer", "common.color.index"]), "public receipts contain only the proven stored edits");
     f.stop().await;
 }
 
@@ -290,7 +290,9 @@ async fn fifty_unrelated_rounds() {
         for round in 0..50 {
             let basis = f.basis().await;
             f.colleague(&[("object.move", json!({"ids":[f.b],"delta":[1,0]}))]);
-            let r = f.write(basis, guard, "object.setProperties", json!({"ids":[f.a],"color":if round%2==0 {"red"}else{"green"}})).await;
+            let r = f
+                .write(basis, guard, "object.setProperties", json!({"ids":[f.a],"color":if round%2==0 {json!({"index":1})}else{json!({"index":3})}}))
+                .await;
             refused += usize::from(r.is_err());
         }
         println!("UNRELATED {guard}: rounds=50 applied={} refused={refused}", 50 - refused);

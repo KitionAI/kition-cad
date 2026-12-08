@@ -4664,7 +4664,24 @@
         "type": "string"
        },
        "value": {
-        "type": "string"
+        "additionalProperties": false,
+        "properties": {
+         "byBlock": {
+          "type": "boolean"
+         },
+         "byLayer": {
+          "type": "boolean"
+         },
+         "index": {
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "rgb": {
+          "type": "string"
+         }
+        },
+        "type": "object"
        }
       },
       "type": "object"

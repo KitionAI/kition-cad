@@ -649,7 +649,7 @@ async fn viewport_color_keys_hold_layer_identity() {
         } else {
             f.colleague(&[("layer.set", json!({"name":"B","color":{"index":5}}))]);
         }
-        f.write(basis, "viewport.set", json!({"id":vp,"colors":{"A":"red"}}), relevant).await;
+        f.write(basis, "viewport.set", json!({"id":vp,"colors":{"A":{"index":1}}}), relevant).await;
         f.kits.shutdown().await;
     }
 }

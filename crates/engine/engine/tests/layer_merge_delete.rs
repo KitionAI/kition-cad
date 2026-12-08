@@ -27,7 +27,7 @@ fn drawing() -> Session {
     line_on(&mut s, "A", 3.0);
     s.execute("layer.setCurrent", &json!({ "name": "0" })).unwrap();
     let vp = s.execute("viewport.add", &json!({ "layout": "Layout1" })).unwrap()["viewports"][0].as_str().unwrap().to_string();
-    s.execute("viewport.set", &json!({ "id": vp, "freeze": ["A", "C"], "colors": { "B": 1 } })).unwrap();
+    s.execute("viewport.set", &json!({ "id": vp, "freeze": ["A", "C"], "colors": { "B": {"index": 1} } })).unwrap();
     s.execute("layout.set", &json!({ "name": "Model" })).unwrap();
     s
 }

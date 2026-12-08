@@ -462,7 +462,7 @@ mod tests {
             assert_eq!(PlotStyleTable::from_file_text(&text).unwrap(), t, "{name}");
         }
         let mono = PlotStyleTable::builtin(MONOCHROME_CTB).unwrap().to_file_text();
-        assert!(mono.contains("\"color\": \"#000000\""), "colours as hex");
+        assert!(mono.contains("\"rgb\": \"#000000\""), "colours as hex");
         assert!(!mono.contains("screening"), "defaults are left out");
         assert!(PlotStyleTable::from_file_text("{}").is_err());
         assert!(PlotStyleTable::from_file_text("{\"kitionCadPlotStyleTable\": 9}").is_err());

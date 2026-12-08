@@ -3741,7 +3741,7 @@ const ROWS: &[Row] = &[
     // Source: layout.rs:692-706 edits only the named layer list and resolves its named reference.
     r(
         "viewport.freezeLayer",
-        r##"{"id":"$Vp","colors":{"Walls":"red"}}"##,
+        r##"{"id":"$Vp","colors":{"Walls":{"index":1}}}"##,
         "",
         &[("$Vp", "kind.kind,kind.id,kind.layerColors,~locked", "-"), ("$Walls", "name", "-")],
     ),
