@@ -324,7 +324,7 @@
             "face3d": {
               "members": {
                 "corners": { "tuple": [{ "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }] },
-                "hiddenEdges": { "kind": "integer", "minimum": 0, "maximum": 15, "description": "Bits of the hidden edges: 1 the first, 2 the second, 4 the third, 8 the fourth." }
+                "hiddenEdges": { "items": { "values": ["first", "second", "third", "fourth"] }, "description": "The edges that are not drawn, by their place among the corners: `first` from the first corner to the second, and so on to `fourth` from the fourth back to the first." }
               }
             },
             "viewport": {
@@ -354,7 +354,7 @@
                 "name": { "kind": "string", "optional": true, "description": "The image definition's name." },
                 "clip": { "items": { "type": "Point2" }, "optional": true, "description": "The clip boundary in pixels from the image's top left corner, y down: two opposite corners of a rectangle, or a polygon." },
                 "clipping": { "kind": "boolean" },
-                "display": { "kind": "integer", "minimum": 0, "description": "Display bits: 1 shown, 2 shown when not aligned with the screen, 4 clipped, 8 transparency on." },
+                "display": { "items": { "values": ["shown", "shownWhenNotAligned", "clipped", "transparent"] }, "description": "How the image shows: `shown` draws it, `shownWhenNotAligned` also when it is not aligned with the screen, `clipped` applies the clip boundary, `transparent` lets transparent pixels show what is behind." },
                 "brightness": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents." },
                 "contrast": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents." },
                 "fade": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents." },
@@ -586,7 +586,7 @@
         "textStyle": { "kind": "string", "default": "Standard", "description": "DIMTXSTY, by name." },
         "post": { "kind": "string", "default": "", "description": "DIMPOST, a prefix and suffix around `<>`." },
         "centerMark": { "kind": "number", "default": 0.09, "description": "DIMCEN; negative draws centre lines." },
-        "zeroSuppression": { "kind": "integer", "default": 0, "description": "DIMZIN bits." },
+        "zeroSuppression": { "items": { "values": ["zeroFeet", "zeroInches", "leadingZeros", "trailingZeros"] }, "default": ["zeroFeet", "zeroInches"], "description": "DIMZIN, the zeros measurements leave out: zero feet and zero inches of feet-and-inches values, the zero before a decimal point, trailing decimal zeros." },
         "linearUnit": { "values": ["scientific", "decimal", "engineering", "architectural", "fractional", "system"], "default": "decimal", "description": "DIMLUNIT, the format of linear measurements; `system` follows the operating system's number settings." },
         "tolerance": { "kind": "boolean", "default": false, "description": "DIMTOL." },
         "tolPlus": { "kind": "number", "default": 0, "description": "DIMTP." },
@@ -603,14 +603,14 @@
         "limits": { "kind": "boolean", "default": false, "description": "DIMLIM." },
         "tolDecimals": { "kind": "integer", "default": 4, "description": "DIMTDEC." },
         "tolScale": { "kind": "number", "default": 1, "description": "DIMTFAC, the tolerance text's height relative to the dimension text." },
-        "tolZeroSuppression": { "kind": "integer", "default": 0, "description": "DIMTZIN bits." },
+        "tolZeroSuppression": { "items": { "values": ["zeroFeet", "zeroInches", "leadingZeros", "trailingZeros"] }, "default": ["zeroFeet", "zeroInches"], "description": "DIMTZIN, the zeros tolerance values leave out, as `zeroSuppression`." },
         "alt": { "kind": "boolean", "default": false, "description": "DIMALT." },
         "altFactor": { "kind": "number", "default": 25.4, "description": "DIMALTF." },
         "altDecimals": { "kind": "integer", "default": 2, "description": "DIMALTD." },
         "altPost": { "kind": "string", "default": "", "description": "DIMAPOST." },
         "altRound": { "kind": "number", "default": 0, "description": "DIMALTRND." },
         "altUnit": { "values": ["scientific", "decimal", "engineering", "architecturalStacked", "fractionalStacked", "architectural", "fractional", "system"], "default": "decimal", "description": "DIMALTU, the format of alternate units." },
-        "altZeroSuppression": { "kind": "integer", "default": 0, "description": "DIMALTZ bits." },
+        "altZeroSuppression": { "items": { "values": ["zeroFeet", "zeroInches", "leadingZeros", "trailingZeros"] }, "default": ["zeroFeet", "zeroInches"], "description": "DIMALTZ, the zeros alternate units leave out, as `zeroSuppression`." },
         "angularUnit": { "values": ["decimalDegrees", "degreesMinutesSeconds", "gradians", "radians", "surveyor"], "default": "decimalDegrees", "description": "DIMAUNIT, the format of angles." },
         "suppressExt1": { "kind": "boolean", "default": false, "description": "DIMSE1." },
         "suppressExt2": { "kind": "boolean", "default": false, "description": "DIMSE2." }

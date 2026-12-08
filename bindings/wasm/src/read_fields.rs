@@ -303,6 +303,10 @@ pub(crate) fn declare(c: &mut KitCommand) {
             // A setting stored as a word takes only its words.
             let words: Vec<&str> = words.iter().map(|(_, w)| *w).collect();
             schema.insert(field.clone(), json!({"type": "string", "enum": words}));
+        } else if let Some(words) = DimStyle::flag_words(field) {
+            // A setting stored as an array of words takes only an array of its words.
+            let words: Vec<&str> = words.iter().map(|(_, w)| *w).collect();
+            schema.insert(field.clone(), json!({"type": "array", "items": {"type": "string", "enum": words}}));
         } else if field != "name" && DimStyle::field(field).is_some() {
             schema.entry(field.clone()).or_insert_with(|| schema_for(value));
         }

@@ -858,10 +858,10 @@ impl Interactive for OverrideM {
                 self.selecting = Some(super::machines::SelectPhase::default());
             }
             (Some(v), Input::Text(t)) => {
-                // A setting stored as a word takes its word or the DIM* variable's code.
-                let code = t.trim().parse::<i64>().ok().and_then(|c| kition_cad_doc::DimStyle::word(&v, c));
+                // A setting stored as a word or an array of words takes the DIM* variable's code.
+                let code = t.trim().parse::<i64>().ok().and_then(|c| kition_cad_doc::DimStyle::stored_of_code(&v, c));
                 let val = match code {
-                    Some(w) => json!(w),
+                    Some(w) => w,
                     None => t.trim().parse::<f64>().map(|x| json!(x)).unwrap_or_else(|_| json!(t.trim())),
                 };
                 self.vars.insert(v, val);

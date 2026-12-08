@@ -106,8 +106,9 @@ pub fn get(s: &Session, name: &str) -> Option<Value> {
                     let field = kition_cad_doc::DIMVARS.iter().find(|(v, _)| *v == n)?.1;
                     let st = d.dim_style(&d.header.str("DIMSTYLE", "Standard"))?;
                     let v = serde_json::to_value(st).ok()?.get(field)?.clone();
-                    // A setting the style stores as a word is its code in the variable.
-                    match v.as_str().and_then(|w| kition_cad_doc::DimStyle::code(field, w)) {
+                    // A setting the style stores as a word or an array of words is its code in
+                    // the variable.
+                    match kition_cad_doc::DimStyle::code_of_stored(field, &v) {
                         Some(c) => json!(c),
                         None => v,
                     }

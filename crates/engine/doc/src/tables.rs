@@ -187,7 +187,9 @@ pub struct DimStyle {
     pub post: String,
     /// DIMCEN centre mark size (negative = lines).
     pub center_mark: f64,
-    /// DIMZIN zero suppression bits.
+    /// DIMZIN, the zeros numbers leave out; stored as an array of words
+    /// ([`crate::ZERO_SUPPRESSION_WORDS`]).
+    #[serde(with = "crate::stored::zero_suppression")]
     pub zero_suppression: u8,
     /// DIMLUNIT, the linear unit format; stored as a word ([`DIM_WORDS`]).
     #[serde(with = "crate::stored::linear_unit")]
@@ -220,7 +222,8 @@ pub struct DimStyle {
     pub tol_decimals: u8,
     /// DIMTFAC tolerance text height relative to the dimension text.
     pub tol_scale: f64,
-    /// DIMTZIN zero suppression of tolerance values (DIMZIN bits).
+    /// DIMTZIN, the zeros tolerance values leave out; stored like `zero_suppression`.
+    #[serde(with = "crate::stored::zero_suppression")]
     pub tol_zero_suppression: u8,
     /// DIMALT alternate units, DIMALTF factor, DIMALTD decimals, DIMAPOST template.
     pub alt: bool,
@@ -232,7 +235,8 @@ pub struct DimStyle {
     /// DIMALTU, the alternate units' format; stored as a word ([`DIM_WORDS`]).
     #[serde(with = "crate::stored::alt_unit")]
     pub alt_unit: u8,
-    /// DIMALTZ zero suppression of alternate units (DIMZIN bits).
+    /// DIMALTZ, the zeros alternate units leave out; stored like `zero_suppression`.
+    #[serde(with = "crate::stored::zero_suppression")]
     pub alt_zero_suppression: u8,
     /// DIMAUNIT, the angle format; stored as a word ([`DIM_WORDS`]).
     #[serde(with = "crate::stored::angular_unit")]
@@ -326,6 +330,10 @@ pub const DIM_WORDS: &[(&str, &[(u8, &str)])] = &[
     ("angularUnit", &[(0, "decimalDegrees"), (1, "degreesMinutesSeconds"), (2, "gradians"), (3, "radians"), (4, "surveyor")]),
 ];
 
+/// The dimension style settings that DXF and the DIM* system variables hold as zero suppression
+/// bits; the drawing stores each as an array of words ([`crate::ZERO_SUPPRESSION_WORDS`]).
+pub const ZERO_SUPPRESSION_FIELDS: &[&str] = &["zeroSuppression", "tolZeroSuppression", "altZeroSuppression"];
+
 impl Default for DimStyle {
     fn default() -> Self {
         DimStyle {
@@ -398,6 +406,34 @@ impl DimStyle {
         DimStyle::words(field)?.iter().find(|(_, w)| *w == word).map(|(c, _)| *c)
     }
 
+    /// The words a field stored as an array of words takes (the zero suppression fields).
+    pub fn flag_words(field: &str) -> Option<&'static [(u16, &'static str)]> {
+        ZERO_SUPPRESSION_FIELDS.contains(&field).then_some(crate::ZERO_SUPPRESSION_WORDS)
+    }
+
+    /// The stored form of a DIM* variable's code for a field stored as a word or as an array of
+    /// words (`textAbove` 1 -> `"above"`, `zeroSuppression` 8 -> `["zeroFeet", "zeroInches",
+    /// "trailingZeros"]`); `None` for other fields and codes no word names.
+    pub fn stored_of_code(field: &str, code: i64) -> Option<serde_json::Value> {
+        if let Some(w) = DimStyle::word(field, code) {
+            return Some(serde_json::json!(w));
+        }
+        DimStyle::flag_words(field)?;
+        let code = u8::try_from(code).ok().filter(|c| *c < 16)?;
+        Some(serde_json::json!(crate::zero_suppression_words(code)))
+    }
+
+    /// The DIM* variable's code of the stored form of a field stored as a word or as an array of
+    /// words; `None` for other fields and values that are not its words.
+    pub fn code_of_stored(field: &str, v: &serde_json::Value) -> Option<i64> {
+        if let Some(w) = v.as_str() {
+            return DimStyle::code(field, w).map(i64::from);
+        }
+        DimStyle::flag_words(field)?;
+        let list: Vec<String> = serde_json::from_value(v.clone()).ok()?;
+        crate::zero_suppression_code(&list).ok().map(i64::from)
+    }
+
     /// The field a name refers to: a camelCase field name or a DIM* variable name.
     pub fn field_name(name: &str) -> Option<&'static str> {
         DIMVARS
@@ -419,8 +455,8 @@ impl DimStyle {
     }
 
     /// Set fields from a JSON object of field or DIM* variable names (numbers, booleans as
-    /// 0/1, colours as ACI numbers or names; a setting stored as a word takes the word, or its
-    /// code under a DIM* variable name). Returns the names that were not recognised or
+    /// 0/1, colours as ACI numbers or names; a setting stored as a word or an array of words
+    /// takes the word or the words, or its code under a DIM* variable name). Returns the names that were not recognised or
     /// had unusable values.
     pub fn apply_fields(&mut self, src: &serde_json::Map<String, serde_json::Value>) -> Vec<String> {
         use serde_json::Value;
@@ -442,11 +478,9 @@ impl DimStyle {
                 Value::String(t) => t.trim().parse::<i64>().ok(),
                 _ => None,
             };
-            let word = code.filter(|_| DimStyle::variable_field(k).is_some()).and_then(|c| DimStyle::word(field, c));
-            let v = &match word {
-                Some(w) => Value::String(w.to_string()),
-                None => v.clone(),
-            };
+            // ... and a setting stored as an array of words by its bits.
+            let stored = code.filter(|_| DimStyle::variable_field(k).is_some()).and_then(|c| DimStyle::stored_of_code(field, c));
+            let v = &stored.unwrap_or_else(|| v.clone());
             let coerced = match (&old, v) {
                 (Value::Bool(_), Value::Number(n)) => Value::Bool(n.as_f64().is_some_and(|x| x != 0.0)),
                 (Value::Bool(_), Value::String(t)) => Value::Bool(matches!(t.to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")),

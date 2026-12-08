@@ -1711,7 +1711,7 @@ fn header_dim_variables_are_not_overrides() {
         let (code, val) = match kind {
             K::Real => (40, v.as_f64().unwrap().to_string()),
             K::Int => (70, v.as_i64().unwrap().to_string()),
-            K::Word(f) => (70, DimStyle::code(f, v.as_str().unwrap()).unwrap().to_string()),
+            K::Word(f) => (70, DimStyle::code_of_stored(f, v).unwrap().to_string()),
             K::Bool => (70, i64::from(v.as_bool().unwrap()).to_string()),
             K::Color => (70, serde_json::from_value::<Color>(v.clone()).unwrap().to_aci().to_string()),
             K::Char => (70, u32::from(v.as_str().unwrap().chars().next().unwrap()).to_string()),

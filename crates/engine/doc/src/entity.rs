@@ -645,7 +645,9 @@ pub struct Solid {
 #[serde(rename_all = "camelCase")]
 pub struct Face3d {
     pub corners: [Vec3; 4],
-    #[serde(default)]
+    /// The hidden edges as their DXF bits (1 the first ... 8 the fourth), stored as an array of
+    /// words ([`crate::HIDDEN_EDGE_WORDS`]).
+    #[serde(default, with = "crate::stored::hidden_edges")]
     pub hidden_edges: u8,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -695,9 +697,10 @@ pub struct Image {
     /// The clip boundary is applied.
     #[serde(default)]
     pub clipping: bool,
-    /// Display flags: 1 show the image, 2 show it when not aligned with the screen, 4 use the
-    /// clip boundary, 8 transparency on.
-    #[serde(default = "image_display")]
+    /// Display flags as their DXF bits: 1 show the image, 2 show it when not aligned with the
+    /// screen, 4 use the clip boundary, 8 transparency on; stored as an array of words
+    /// ([`crate::IMAGE_DISPLAY_WORDS`]).
+    #[serde(default = "image_display", with = "crate::stored::image_display")]
     pub display: u16,
     /// Brightness, contrast and fade, 0..=100 (DXF groups 281 to 283); stored as fractions.
     #[serde(default = "image_fifty", with = "crate::stored::percent")]

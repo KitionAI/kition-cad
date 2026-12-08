@@ -126,7 +126,8 @@ text is `#rrggbb`. Otherwise a drawing keeps its domain's units, not points and 
 | A page setup's `width`, `height` and `margins` | millimetres |
 | An opacity's `amount`, a layer's `opacity`, the constraint bars' `barOpacity` (1 opaque, 0.1 the most transparent), an image's `brightness`, `contrast` and `fade`, a plot style's `screening` | fractions; the drawing and its DXF hold whole percents (of transparency, for an opacity), so a fraction reads back rounded to one |
 | An image's `size` and `clip` | pixels |
-| Integer settings that are DXF bits (an image's `display`, a 3D face's `hiddenEdges`, a dimension style's zero suppression bits) and counts (a dimension style's `decimals`) | the code as DXF and the system variables give it |
+| Counts (a dimension style's `decimals`) | the count as DXF and the system variables give it |
+| Sets of flags that DXF holds as bits: an image's `display`, a 3D face's `hiddenEdges`, a dimension style's `zeroSuppression`, `tolZeroSuppression` and `altZeroSuppression` | arrays of words (`shown`, `shownWhenNotAligned`, `clipped`, `transparent`; `first`, `second`, `third`, `fourth`; `zeroFeet`, `zeroInches`, `leadingZeros`, `trailingZeros`), in any order; the `DIM*` system variables and the DXF file give their bits |
 | A hatch's island `style`, an image's `resolutionUnits`, a block's `units` | words (`normal`, `outer`, `ignore`; `none`, `centimeters`, `inches`; `unitless`, `inches`, `millimeters`, ... as `INSUNITS` lists them); the DXF file gives their codes |
 | A dimension style's formats and placements (`textAbove`, `textJust`, `linearUnit`, `altUnit`, `angularUnit`, `fractionFormat`) | words (`above`, `nearFirstExtensionLine`, `architectural`, `degreesMinutesSeconds`, `diagonal`, ...); the `DIM*` system variables and the DXF file give their codes |
 

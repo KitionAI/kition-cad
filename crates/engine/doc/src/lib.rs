@@ -28,7 +28,10 @@ pub use plotstyle::*;
 pub use store::EntityStore;
 /// The words an MText attachment point is written as, in the order of its codes 1 to 9.
 pub use stored::attach::WORDS as ATTACH_WORDS;
-pub use stored::{HATCH_STYLE_WORDS, INSERT_UNIT_WORDS, RESOLUTION_UNIT_WORDS, known_code};
+pub use stored::{
+    HATCH_STYLE_WORDS, HIDDEN_EDGE_WORDS, IMAGE_DISPLAY_WORDS, INSERT_UNIT_WORDS, RESOLUTION_UNIT_WORDS, ZERO_SUPPRESSION_WORDS, flag_code,
+    flag_words, known_code, zero_suppression_code, zero_suppression_words,
+};
 pub use tables::*;
 
 /// The header variable holding the dimension scale one person draws new dimensions at, once
@@ -271,7 +274,7 @@ impl Drawing {
         for (var, field) in DIMVARS {
             let Some(v) = self.my_dim_var(var).and_then(|h| serde_json::to_value(h).ok()) else { continue };
             let mut cand = st.clone();
-            // Under its variable's name, so a setting stored as a word takes the variable's code.
+            // Under its variable's name, so a setting stored as words takes the variable's code.
             if !cand.apply_fields(&serde_json::Map::from_iter([((*var).to_string(), v)])).is_empty() {
                 continue;
             }
@@ -305,9 +308,11 @@ impl Drawing {
             let Some(old) = self.my_dim_var(name) else { continue };
             let new = match (old, v.get(*field)) {
                 (HVal::Int(_), Some(serde_json::Value::Bool(b))) => Some(HVal::Int(i64::from(*b))),
-                // A setting stored as a word is its code in the variable.
-                (HVal::Int(_), Some(serde_json::Value::String(w))) if DimStyle::words(field).is_some() => {
-                    DimStyle::code(field, w).map(|c| HVal::Int(i64::from(c)))
+                // A setting stored as a word or an array of words is its code in the variable.
+                (HVal::Int(_), Some(w @ (serde_json::Value::String(_) | serde_json::Value::Array(_))))
+                    if DimStyle::words(field).is_some() || DimStyle::flag_words(field).is_some() =>
+                {
+                    DimStyle::code_of_stored(field, w).map(HVal::Int)
                 }
                 (HVal::Int(_), Some(serde_json::Value::Number(n))) => {
                     n.as_i64().or_else(|| n.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e15).map(|f| f as i64)).map(HVal::Int)

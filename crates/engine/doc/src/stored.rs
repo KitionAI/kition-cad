@@ -213,6 +213,87 @@ code_word_field!(
     insert_units = "units", INSERT_UNIT_WORDS;
 );
 
+/// An image's display flags, by their DXF bits (IMAGE group 70).
+pub const IMAGE_DISPLAY_WORDS: &[(u16, &str)] = &[(1, "shown"), (2, "shownWhenNotAligned"), (4, "clipped"), (8, "transparent")];
+
+/// A 3D face's hidden edges, by their DXF bits (3DFACE group 70).
+pub const HIDDEN_EDGE_WORDS: &[(u16, &str)] = &[(1, "first"), (2, "second"), (4, "third"), (8, "fourth")];
+
+/// What a dimension style's zero suppression (DIMZIN, DIMTZIN, DIMALTZ) leaves out, one word per
+/// kind of zero. The words are flags here; [`zero_suppression_words`] and
+/// [`zero_suppression_code`] turn them into the format's code, whose low two bits are one choice
+/// of four (0 leaves out zero feet and zero inches, 1 neither, 2 zero inches, 3 zero feet).
+pub const ZERO_SUPPRESSION_WORDS: &[(u16, &str)] = &[(1, "zeroFeet"), (2, "zeroInches"), (4, "leadingZeros"), (8, "trailingZeros")];
+
+/// The words of the bits `code` has set, in the table's order; bits the table does not name are
+/// left out.
+pub fn flag_words(words: &[(u16, &'static str)], code: u16) -> Vec<&'static str> {
+    words.iter().filter(|(bit, _)| code & bit != 0).map(|(_, w)| *w).collect()
+}
+
+/// The bits a list of words sets, or the first word the table does not name.
+pub fn flag_code<'a>(words: &[(u16, &str)], list: &'a [String]) -> Result<u16, &'a str> {
+    list.iter().try_fold(0u16, |code, w| words.iter().find(|(_, x)| *x == w.as_str()).map(|(bit, _)| code | *bit).ok_or(w.as_str()))
+}
+
+/// The words of a zero suppression code (DIMZIN bits).
+pub fn zero_suppression_words(code: u8) -> Vec<&'static str> {
+    // The low two bits are a choice: 0 both zeros left out, 1 neither, 2 inches, 3 feet.
+    let feet_inches = [3, 0, 2, 1][usize::from(code & 3)];
+    flag_words(ZERO_SUPPRESSION_WORDS, feet_inches | u16::from(code & 12))
+}
+
+/// The zero suppression code (DIMZIN bits) of a list of words, or the first word that is not one.
+pub fn zero_suppression_code(list: &[String]) -> Result<u8, &str> {
+    let flags = flag_code(ZERO_SUPPRESSION_WORDS, list)?;
+    let mode = [1, 3, 2, 0][usize::from(flags & 3)];
+    Ok(mode | (flags & 12) as u8)
+}
+
+fn word_set_error<E: serde::de::Error>(name: &str, words: &[(u16, &str)], bad: &str) -> E {
+    let all: Vec<&str> = words.iter().map(|(_, w)| *w).collect();
+    E::custom(format!("`{name}` holds {bad:?}: write an array of {}", all.join(", ")))
+}
+
+/// A set of flags the Rust model keeps as a file format's bits written as an array of words.
+macro_rules! flag_set_field {
+    ($($module:ident = $name:literal, $words:ident, $int:ty);* $(;)?) => {$(
+        pub(crate) mod $module {
+            use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+            pub fn serialize<S: Serializer>(code: &$int, s: S) -> Result<S::Ok, S::Error> {
+                super::flag_words(super::$words, u16::from(*code)).serialize(s)
+            }
+
+            pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<$int, D::Error> {
+                let list = Vec::<String>::deserialize(d)?;
+                let code = super::flag_code(super::$words, &list).map_err(|w| super::word_set_error::<D::Error>($name, super::$words, w))?;
+                Ok(code as $int)
+            }
+        }
+    )*};
+}
+
+flag_set_field!(
+    image_display = "display", IMAGE_DISPLAY_WORDS, u16;
+    hidden_edges = "hiddenEdges", HIDDEN_EDGE_WORDS, u8;
+);
+
+/// A dimension style's zero suppression bits (DIMZIN) written as an array of words
+/// ([`ZERO_SUPPRESSION_WORDS`]).
+pub(crate) mod zero_suppression {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(code: &u8, s: S) -> Result<S::Ok, S::Error> {
+        zero_suppression_words(*code).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+        let list = Vec::<String>::deserialize(d)?;
+        zero_suppression_code(&list).map_err(|w| word_set_error::<D::Error>("zeroSuppression", ZERO_SUPPRESSION_WORDS, w))
+    }
+}
+
 /// A flag the Rust model keeps as its opposite (`visible`) written as `hidden`.
 pub(crate) mod inverted {
     use super::*;

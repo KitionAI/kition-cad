@@ -97,7 +97,7 @@ fn drawing() -> (Drawing, Handle) {
             "text": {"insert": [11.0, 5.0, 0.0], "height": 2.5, "contents": "Note"}}),
         json!({"kind": "solid", "corners": [O, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]]}),
         json!({"kind": "trace", "corners": [O, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]]}),
-        json!({"kind": "face3d", "corners": [O, [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]], "hiddenEdges": 2}),
+        json!({"kind": "face3d", "corners": [O, [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]], "hiddenEdges": ["second"]}),
         json!({"kind": "image", "insert": O, "u": [0.1, 0.0, 0.0], "v": [0.0, 0.1, 0.0], "size": [640.0, 480.0],
             "file": {"kind": "media", "target": {"path": "images/site.png"}}, "brightness": 0.6, "contrast": 0.4, "fade": 0.1}),
         json!({"kind": "wipeout", "boundary": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]}),
@@ -440,7 +440,7 @@ fn every_feature() -> (Drawing, Handle) {
             "scale": 2.0, "angle": 0.25, "associative": true, "style": "outer", "background": {"byLayer": true},
             "patternLines": [{"angle": 0.0, "origin": [0.0, 0.0], "delta": [0.0, 0.25], "dashes": [0.5, -0.5]}, {"angle": 90.0, "origin": [0.0, 0.0], "delta": [0.25, 0.5], "dashes": []}]}),
         json!({"kind": "image", "insert": O, "u": [0.1, 0.0, 0.0], "v": [0.0, 0.1, 0.0], "size": [64.0, 48.0], "name": "logo",
-            "clip": [[0.0, 0.0], [32.0, 24.0]], "clipping": true, "display": 15, "pixelSize": [0.5, 0.5], "resolutionUnits": "centimeters"}),
+            "clip": [[0.0, 0.0], [32.0, 24.0]], "clipping": true, "display": ["shown", "shownWhenNotAligned", "clipped", "transparent"], "pixelSize": [0.5, 0.5], "resolutionUnits": "centimeters"}),
         json!({"kind": "point", "p": [5.0, 5.0, 0.0], "angle": 0.5}),
         json!({"kind": "leader", "vertices": [O, [5.0, 5.0, 0.0], [9.0, 5.0, 0.0]], "arrow": false, "spline": true}),
     ] {

@@ -93,8 +93,9 @@ pub(crate) const MAX_STYLE_FONTS: usize = 100_000;
 /// How a dimension variable is stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum K {
-    /// A setting the drawing stores as a word ([`kition_cad_doc::DIM_WORDS`]), the integer code
-    /// in the file.
+    /// A setting the drawing stores as a word ([`kition_cad_doc::DIM_WORDS`]) or as an array of
+    /// words (the zero suppression bits, [`kition_cad_doc::ZERO_SUPPRESSION_WORDS`]), the integer
+    /// code in the file.
     Word(&'static str),
     Real,
     Int,
@@ -142,7 +143,7 @@ pub(crate) const DIM_CODES: &[(&str, i32, K)] = &[
     ("suppressExt1", 75, K::Bool),
     ("suppressExt2", 76, K::Bool),
     ("textAbove", 77, K::Word("textAbove")),
-    ("zeroSuppression", 78, K::Int),
+    ("zeroSuppression", 78, K::Word("zeroSuppression")),
     ("alt", 170, K::Bool),
     ("altDecimals", 171, K::Int),
     ("dimLineColor", 176, K::Color),
@@ -157,8 +158,8 @@ pub(crate) const DIM_CODES: &[(&str, i32, K)] = &[
     ("linearUnit", 277, K::Word("linearUnit")),
     ("decimalSeparator", 278, K::Char),
     ("textJust", 280, K::Word("textJust")),
-    ("tolZeroSuppression", 284, K::Int),
-    ("altZeroSuppression", 285, K::Int),
+    ("tolZeroSuppression", 284, K::Word("tolZeroSuppression")),
+    ("altZeroSuppression", 285, K::Word("altZeroSuppression")),
     ("textStyle", DIMTXSTY, K::TextStyle),
     ("arrowBlock", 342, K::Block),
     ("arrowBlock1", 343, K::Block),
@@ -204,7 +205,7 @@ pub(crate) fn encode(kind: K, v: &Value, style: &dyn Fn(&str) -> Option<String>,
     Some(match kind {
         K::Real => DimVal::Real(v.as_f64().filter(|x| x.is_finite())?),
         K::Int => DimVal::Int(v.as_i64()?),
-        K::Word(field) => DimVal::Int(i64::from(DimStyle::code(field, v.as_str()?)?)),
+        K::Word(field) => DimVal::Int(DimStyle::code_of_stored(field, v)?),
         K::Bool => DimVal::Int(i64::from(v.as_bool()?)),
         K::Str => DimVal::Str(v.as_str()?.to_string()),
         K::Color => DimVal::Int(i64::from(serde_json::from_value::<Color>(v.clone()).ok()?.to_aci())),
@@ -232,7 +233,7 @@ pub(crate) fn decode(kind: K, t: &Tag, styles: &HashMap<String, String>, blocks:
         }
         K::Int => serde_json::json!(t.i64()),
         // A code no word names is left out: the style keeps its default.
-        K::Word(field) => Value::String(DimStyle::word(field, t.i64())?.to_string()),
+        K::Word(field) => DimStyle::stored_of_code(field, t.i64())?,
         K::Bool => Value::Bool(t.i64() != 0),
         K::Str => Value::String(t.str()),
         K::Color => serde_json::to_value(Color::from_aci(i16::try_from(t.i64()).ok()?)).ok()?,
