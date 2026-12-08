@@ -122,7 +122,7 @@ fn spline_text_insert_and_dimension_grips() {
     s.grip_edit(cv, 2, v(5.0, 9.0), GripMode::Stretch).unwrap();
     assert!(matches!(kind(&s, cv), EntityKind::Spline(x) if near(x.control[2], 5.0, 9.0)));
 
-    let t = h(&s.execute("text.add", &json!({"at": [1, 1], "text": "Hi", "justify": "C"})).unwrap());
+    let t = h(&s.execute("text.add", &json!({"at": [1, 1], "text": "Hi", "align": "center"})).unwrap());
     s.grip_edit(t, 0, v(3.0, 4.0), GripMode::Stretch).unwrap();
     assert!(matches!(kind(&s, t), EntityKind::Text(x) if near(x.insert.xy(), 3.0, 4.0) && near(x.align_pt.unwrap().xy(), 3.0, 4.0)));
 

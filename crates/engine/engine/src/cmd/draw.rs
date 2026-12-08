@@ -79,7 +79,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("text.add", "Single Line Text", run_text)
             .menu(&["Draw", "Text", "Single Line Text"])
             .alias(&["dt", "dtext"])
-            .params("{at, text, height?, rotation? (degrees), justify?: L|C|R|M|TL|TC|TR|ML|MC|MR|BL|BC|BR}")
+            .params("{at, text, height?, rotation? (degrees), align?: left|center|right|aligned|middle|fit (default left), verticalAlign?: baseline|bottom|center|top (default baseline)}")
             .interactive(|s| Ok(Box::new(TextM::new(s)))),
         CommandSpec::new("multilineText.add", "Multiline Text", run_mtext)
             .menu(&["Draw", "Text", "Multiline Text..."])
@@ -316,7 +316,7 @@ fn run_donut(s: &mut Session, p: &Value) -> Result<Value> {
     added(s.add_entity(donut(c, inside, outside))?)
 }
 
-/// Justification code → (halign, valign).
+/// A justification typed at the command line's Justify prompt (`TL`, `MC`, `R`) → (halign, valign).
 pub(crate) fn justify(j: &str) -> Option<(HAlign, VAlign)> {
     Some(match j.to_ascii_uppercase().as_str() {
         "L" | "LEFT" => (HAlign::Left, VAlign::Baseline),
@@ -363,9 +363,28 @@ fn run_text(s: &mut Session, p: &Value) -> Result<Value> {
     if height <= 0.0 {
         return Err(bad("text.add", "height must be positive"));
     }
-    let j = justify(str_param(p, "justify").unwrap_or("L")).ok_or_else(|| bad("text.add", "unknown justification"))?;
-    let k = make_text(s, at, text, height, f64_or(p, "rotation", 0.0).to_radians(), j);
+    let h = word_param("text.add", p, "align", &TEXT_ALIGN_WORDS)?.unwrap_or_default();
+    let v = word_param("text.add", p, "verticalAlign", &TEXT_VERTICAL_ALIGN_WORDS)?.unwrap_or_default();
+    let k = make_text(s, at, text, height, f64_or(p, "rotation", 0.0).to_radians(), (h, v));
     added(s.add_entity(k)?)
+}
+
+/// The words a text's `align` takes, as it stores them.
+const TEXT_ALIGN_WORDS: [&str; 6] = ["left", "center", "right", "aligned", "middle", "fit"];
+/// The words a text's `verticalAlign` takes, as it stores them.
+const TEXT_VERTICAL_ALIGN_WORDS: [&str; 4] = ["baseline", "bottom", "center", "top"];
+
+/// An optional parameter that is one of `words`, read as the stored value it names.
+fn word_param<T: serde::de::DeserializeOwned>(command: &str, p: &Value, name: &str, words: &[&str]) -> Result<Option<T>> {
+    match p.get(name) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_str()
+            .filter(|w| words.contains(w))
+            .and_then(|_| serde_json::from_value(v.clone()).ok())
+            .map(Some)
+            .ok_or_else(|| bad(command, format!("`{name}` is {v}: write one of {}", words.join(", ")))),
+    }
 }
 
 fn run_mtext(s: &mut Session, p: &Value) -> Result<Value> {

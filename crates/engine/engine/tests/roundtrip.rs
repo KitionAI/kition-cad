@@ -137,7 +137,7 @@ fn lines_curves_and_polylines_survive_save_and_reopen() {
 #[test]
 fn text_and_mtext_survive_save_and_reopen() {
     let mut s = Session::new();
-    ok(&mut s, "text.add", json!({ "at": [5, 5], "text": "Plan A", "height": 2.5, "justify": "TL" }));
+    ok(&mut s, "text.add", json!({ "at": [5, 5], "text": "Plan A", "height": 2.5, "align": "left", "verticalAlign": "top" }));
     ok(
         &mut s,
         "multilineText.add",
