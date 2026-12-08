@@ -696,6 +696,12 @@ pub(super) fn style_fields(
                         ),
                     ));
                 }
+                if let Some(words) = kition_cad_doc::DimStyle::words(f)
+                    && !v.as_str().is_some_and(|w| words.iter().any(|(_, x)| *x == w))
+                {
+                    let words: Vec<&str> = words.iter().map(|(_, w)| *w).collect();
+                    return Err(bad(command, format!("`{f}` is {v}: write one of {}", words.join(", "))));
+                }
                 fields.insert(f.to_string(), v.clone());
             }
             None => match kition_cad_doc::DimStyle::variable_field(k) {

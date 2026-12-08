@@ -156,7 +156,8 @@ fn dim_xdata(w: &mut W, dm: &Dimension, cx: &Ctx) {
     for (k, v) in &dm.overrides {
         let Some(field) = DimStyle::field_name(k) else { continue };
         let Some((code, kind)) = dxf_ext::dim_code(field) else { continue };
-        let Some(val) = dxf_ext::canonical(field, v) else { continue };
+        // Under the key it is stored by, so a DIM* name gives a word setting by its code.
+        let Some(val) = dxf_ext::canonical(k, v) else { continue };
         let Some(enc) = cx.encode(kind, &val) else { continue };
         sah |= matches!(code, 343 | 344);
         ov.i(1070, i64::from(code));
@@ -311,7 +312,7 @@ fn header_vars(w: &mut W, d: &Drawing) {
         let Some((_, kind)) = dxf_ext::dim_code(field) else { continue };
         let encoded = match kind {
             K::Real => value.as_f64().map(DimVal::Real),
-            K::Int | K::Bool | K::Color => value.as_i64().map(DimVal::Int),
+            K::Int | K::Word(_) | K::Bool | K::Color => value.as_i64().map(DimVal::Int),
             K::Char => value.as_str().and_then(|s| s.chars().next()).map(|c| DimVal::Int(i64::from(u32::from(c)))),
             K::Str | K::TextStyle | K::Block => value.as_str().map(|s| DimVal::Str(s.into())),
         };

@@ -726,9 +726,9 @@ fn run_dimtedit(s: &mut Session, p: &Value) -> Result<Value> {
                 "left" | "center" | "right" => {
                     dm.user_text_pos = false;
                     let j = match mode.as_str() {
-                        "left" => 1,
-                        "right" => 2,
-                        _ => 0,
+                        "left" => "nearFirstExtensionLine",
+                        "right" => "nearSecondExtensionLine",
+                        _ => "center",
                     };
                     dm.overrides.insert("textJust".into(), json!(j));
                 }
@@ -858,7 +858,12 @@ impl Interactive for OverrideM {
                 self.selecting = Some(super::machines::SelectPhase::default());
             }
             (Some(v), Input::Text(t)) => {
-                let val = t.trim().parse::<f64>().map(|x| json!(x)).unwrap_or_else(|_| json!(t.trim()));
+                // A setting stored as a word takes its word or the DIM* variable's code.
+                let code = t.trim().parse::<i64>().ok().and_then(|c| kition_cad_doc::DimStyle::word(&v, c));
+                let val = match code {
+                    Some(w) => json!(w),
+                    None => t.trim().parse::<f64>().map(|x| json!(x)).unwrap_or_else(|_| json!(t.trim())),
+                };
                 self.vars.insert(v, val);
             }
             (Some(v), _) => self.var = Some(v),

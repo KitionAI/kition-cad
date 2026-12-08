@@ -270,7 +270,8 @@ impl Drawing {
         for (var, field) in DIMVARS {
             let Some(v) = self.my_dim_var(var).and_then(|h| serde_json::to_value(h).ok()) else { continue };
             let mut cand = st.clone();
-            if !cand.apply_fields(&serde_json::Map::from_iter([((*field).to_string(), v)])).is_empty() {
+            // Under its variable's name, so a setting stored as a word takes the variable's code.
+            if !cand.apply_fields(&serde_json::Map::from_iter([((*var).to_string(), v)])).is_empty() {
                 continue;
             }
             let Some(cv) = serde_json::to_value(&cand).ok().and_then(|c| c.get(*field).cloned()) else { continue };
@@ -303,6 +304,10 @@ impl Drawing {
             let Some(old) = self.my_dim_var(name) else { continue };
             let new = match (old, v.get(*field)) {
                 (HVal::Int(_), Some(serde_json::Value::Bool(b))) => Some(HVal::Int(i64::from(*b))),
+                // A setting stored as a word is its code in the variable.
+                (HVal::Int(_), Some(serde_json::Value::String(w))) if DimStyle::words(field).is_some() => {
+                    DimStyle::code(field, w).map(|c| HVal::Int(i64::from(c)))
+                }
                 (HVal::Int(_), Some(serde_json::Value::Number(n))) => {
                     n.as_i64().or_else(|| n.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e15).map(|f| f as i64)).map(HVal::Int)
                 }

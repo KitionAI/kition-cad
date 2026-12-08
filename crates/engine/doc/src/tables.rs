@@ -168,7 +168,8 @@ pub struct DimStyle {
     pub angular_decimals: u8,
     /// DIMLFAC linear scale factor.
     pub linear_factor: f64,
-    /// DIMTAD text above line (0 centred, 1 above).
+    /// DIMTAD, the text's place across the dimension line; stored as a word ([`DIM_WORDS`]).
+    #[serde(with = "crate::stored::text_above")]
     pub text_above: u8,
     /// DIMTIH / DIMTOH text inside/outside horizontal.
     pub text_inside_horizontal: bool,
@@ -188,7 +189,8 @@ pub struct DimStyle {
     pub center_mark: f64,
     /// DIMZIN zero suppression bits.
     pub zero_suppression: u8,
-    /// DIMLUNIT: 1 sci, 2 dec, 3 eng, 4 arch, 5 frac, 6 windows.
+    /// DIMLUNIT, the linear unit format; stored as a word ([`DIM_WORDS`]).
+    #[serde(with = "crate::stored::linear_unit")]
     pub linear_unit: u8,
     /// DIMTOL / DIMLIM, DIMTP/DIMTM.
     pub tolerance: bool,
@@ -202,13 +204,15 @@ pub struct DimStyle {
     pub arrow_block2: String,
     /// DIMDLE dimension line extension past the extension lines (ticks / oblique arrows).
     pub dim_line_extend: f64,
-    /// DIMJUST: 0 centred, 1 next to ext line 1, 2 next to ext line 2, 3 over ext line 1, 4 over ext line 2.
+    /// DIMJUST, the text's place along the dimension line; stored as a word ([`DIM_WORDS`]).
+    #[serde(with = "crate::stored::text_just")]
     pub text_just: u8,
     /// DIMRND rounding increment (0 = none).
     pub round: f64,
     /// DIMDSEP decimal separator.
     pub decimal_separator: String,
-    /// DIMFRAC: 0 horizontal stack, 1 diagonal stack, 2 not stacked.
+    /// DIMFRAC, how fractions stack; stored as a word ([`DIM_WORDS`]).
+    #[serde(with = "crate::stored::fraction_format")]
     pub fraction_format: u8,
     /// DIMLIM: show limits (upper over lower) instead of the measurement.
     pub limits: bool,
@@ -225,11 +229,13 @@ pub struct DimStyle {
     pub alt_post: String,
     /// DIMALTRND rounding increment of alternate units (0 = none); DIMRND doesn't apply to them.
     pub alt_round: f64,
-    /// DIMALTU: 1 sci, 2 dec, 3 eng, 4 arch stacked, 5 frac stacked, 6 arch, 7 frac, 8 windows.
+    /// DIMALTU, the alternate units' format; stored as a word ([`DIM_WORDS`]).
+    #[serde(with = "crate::stored::alt_unit")]
     pub alt_unit: u8,
     /// DIMALTZ zero suppression of alternate units (DIMZIN bits).
     pub alt_zero_suppression: u8,
-    /// DIMAUNIT: 0 decimal degrees, 1 deg/min/sec, 2 grads, 3 radians.
+    /// DIMAUNIT, the angle format; stored as a word ([`DIM_WORDS`]).
+    #[serde(with = "crate::stored::angular_unit")]
     pub angular_unit: u8,
     /// DIMSE1 / DIMSE2 suppress extension lines.
     pub suppress_ext1: bool,
@@ -285,6 +291,39 @@ pub const DIMVARS: &[(&str, &str)] = &[
     ("DIMAUNIT", "angularUnit"),
     ("DIMSE1", "suppressExt1"),
     ("DIMSE2", "suppressExt2"),
+];
+
+/// The dimension style settings that DXF and the DIM* system variables hold as integer codes.
+/// The drawing stores each as a word, commands take the word and readouts give it; the codes
+/// are the DXF codec's and the system variables' business. `(field, [(code, word)])`.
+pub const DIM_WORDS: &[(&str, &[(u8, &str)])] = &[
+    ("textAbove", &[(0, "center"), (1, "above"), (2, "outside"), (3, "jis"), (4, "below")]),
+    ("linearUnit", &[(1, "scientific"), (2, "decimal"), (3, "engineering"), (4, "architectural"), (5, "fractional"), (6, "system")]),
+    (
+        "textJust",
+        &[
+            (0, "center"),
+            (1, "nearFirstExtensionLine"),
+            (2, "nearSecondExtensionLine"),
+            (3, "overFirstExtensionLine"),
+            (4, "overSecondExtensionLine"),
+        ],
+    ),
+    ("fractionFormat", &[(0, "horizontal"), (1, "diagonal"), (2, "notStacked")]),
+    (
+        "altUnit",
+        &[
+            (1, "scientific"),
+            (2, "decimal"),
+            (3, "engineering"),
+            (4, "architecturalStacked"),
+            (5, "fractionalStacked"),
+            (6, "architectural"),
+            (7, "fractional"),
+            (8, "system"),
+        ],
+    ),
+    ("angularUnit", &[(0, "decimalDegrees"), (1, "degreesMinutesSeconds"), (2, "gradians"), (3, "radians"), (4, "surveyor")]),
 ];
 
 impl Default for DimStyle {
@@ -344,6 +383,21 @@ impl Default for DimStyle {
 }
 
 impl DimStyle {
+    /// The words a field stored as a word takes, with their codes (`textAbove`, `linearUnit`, ...).
+    pub fn words(field: &str) -> Option<&'static [(u8, &'static str)]> {
+        DIM_WORDS.iter().find(|(f, _)| *f == field).map(|(_, w)| *w)
+    }
+
+    /// The word of a code of a field stored as a word (`textAbove` 1 -> `above`).
+    pub fn word(field: &str, code: i64) -> Option<&'static str> {
+        DimStyle::words(field)?.iter().find(|(c, _)| i64::from(*c) == code).map(|(_, w)| *w)
+    }
+
+    /// The code of a word of a field stored as a word (`textAbove` `above` -> 1).
+    pub fn code(field: &str, word: &str) -> Option<u8> {
+        DimStyle::words(field)?.iter().find(|(_, w)| *w == word).map(|(c, _)| *c)
+    }
+
     /// The field a name refers to: a camelCase field name or a DIM* variable name.
     pub fn field_name(name: &str) -> Option<&'static str> {
         DIMVARS
@@ -365,7 +419,8 @@ impl DimStyle {
     }
 
     /// Set fields from a JSON object of field or DIM* variable names (numbers, booleans as
-    /// 0/1, colours as ACI numbers or names). Returns the names that were not recognised or
+    /// 0/1, colours as ACI numbers or names; a setting stored as a word takes the word, or its
+    /// code under a DIM* variable name). Returns the names that were not recognised or
     /// had unusable values.
     pub fn apply_fields(&mut self, src: &serde_json::Map<String, serde_json::Value>) -> Vec<String> {
         use serde_json::Value;
@@ -380,6 +435,17 @@ impl DimStyle {
             let Some(old) = obj.get(field).cloned() else {
                 rejected.push(k.clone());
                 continue;
+            };
+            // A DIM* system variable gives a setting stored as a word by its code.
+            let code = match v {
+                Value::Number(n) => n.as_i64(),
+                Value::String(t) => t.trim().parse::<i64>().ok(),
+                _ => None,
+            };
+            let word = code.filter(|_| DimStyle::variable_field(k).is_some()).and_then(|c| DimStyle::word(field, c));
+            let v = &match word {
+                Some(w) => Value::String(w.to_string()),
+                None => v.clone(),
             };
             let coerced = match (&old, v) {
                 (Value::Bool(_), Value::Number(n)) => Value::Bool(n.as_f64().is_some_and(|x| x != 0.0)),

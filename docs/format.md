@@ -126,7 +126,8 @@ text is `#rrggbb`. Otherwise a drawing keeps its domain's units, not points and 
 | A page setup's `width`, `height` and `margins` | millimetres |
 | An opacity's `amount`, a layer's `opacity`, the constraint bars' `barOpacity` (1 opaque, 0.1 the most transparent), an image's `brightness`, `contrast` and `fade`, a plot style's `screening` | fractions; the drawing and its DXF hold whole percents (of transparency, for an opacity), so a fraction reads back rounded to one |
 | An image's `size` and `clip` | pixels |
-| Integer settings that are DXF codes (a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, a dimension style's `decimals`, `textAbove`, `linearUnit` and its other integer settings) | the code as DXF and the system variables give it |
+| Integer settings that are DXF codes (a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, a dimension style's zero suppression bits) and counts (a dimension style's `decimals`) | the code as DXF and the system variables give it |
+| A dimension style's formats and placements (`textAbove`, `textJust`, `linearUnit`, `altUnit`, `angularUnit`, `fractionFormat`) | words (`above`, `nearFirstExtensionLine`, `architectural`, `degreesMinutesSeconds`, `diagonal`, ...); the `DIM*` system variables and the DXF file give their codes |
 
 ## Kept members
 

@@ -91,6 +91,52 @@ pub(crate) mod attach {
     }
 }
 
+/// A dimension style setting the Rust model keeps as its DXF code written as its word
+/// ([`crate::DIM_WORDS`]). A code no word names (only the Rust model can hold one) is written as
+/// the default's word.
+fn dim_word_out<S: Serializer>(field: &str, code: u8, s: S) -> Result<S::Ok, S::Error> {
+    match crate::DimStyle::word(field, i64::from(code)) {
+        Some(w) => w.serialize(s),
+        None => {
+            let default = serde_json::to_value(crate::DimStyle::default()).ok();
+            default.as_ref().and_then(|v| v.get(field)).and_then(serde_json::Value::as_str).unwrap_or_default().serialize(s)
+        }
+    }
+}
+
+fn dim_word_in<'de, D: Deserializer<'de>>(field: &str, d: D) -> Result<u8, D::Error> {
+    let word = String::deserialize(d)?;
+    crate::DimStyle::code(field, &word).ok_or_else(|| {
+        let words: Vec<&str> = crate::DimStyle::words(field).unwrap_or_default().iter().map(|(_, w)| *w).collect();
+        serde::de::Error::custom(format!("`{field}` is {word:?}: write one of {}", words.join(", ")))
+    })
+}
+
+macro_rules! dim_word_field {
+    ($($module:ident = $field:literal),* $(,)?) => {$(
+        pub(crate) mod $module {
+            use serde::{Deserializer, Serializer};
+
+            pub fn serialize<S: Serializer>(code: &u8, s: S) -> Result<S::Ok, S::Error> {
+                super::dim_word_out($field, *code, s)
+            }
+
+            pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+                super::dim_word_in($field, d)
+            }
+        }
+    )*};
+}
+
+dim_word_field!(
+    text_above = "textAbove",
+    linear_unit = "linearUnit",
+    text_just = "textJust",
+    fraction_format = "fractionFormat",
+    alt_unit = "altUnit",
+    angular_unit = "angularUnit",
+);
+
 /// A flag the Rust model keeps as its opposite (`visible`) written as `hidden`.
 pub(crate) mod inverted {
     use super::*;

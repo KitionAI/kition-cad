@@ -34,7 +34,7 @@ fn dimtedit_moves_justifies_rotates_and_homes_typed_text() {
     assert!(!the_dim(&s).user_text_pos, "Home puts the text back");
 
     s.script("dimtedit 2,3 l\n").unwrap();
-    assert_eq!(the_dim(&s).overrides.get("textJust").and_then(|v| v.as_i64()), Some(1));
+    assert_eq!(the_dim(&s).overrides.get("textJust").and_then(|v| v.as_str()), Some("nearFirstExtensionLine"));
 
     s.script("dimtedit 2,3 a 30\n").unwrap();
     assert!(s.running.is_none());
@@ -45,5 +45,5 @@ fn dimtedit_moves_justifies_rotates_and_homes_typed_text() {
     assert!(s.prompt_text().contains("Select dimension"), "{}", s.prompt_text());
     s.script("2,3 c\n").unwrap();
     assert!(s.running.is_none());
-    assert_eq!(the_dim(&s).overrides.get("textJust").and_then(|v| v.as_i64()), Some(0));
+    assert_eq!(the_dim(&s).overrides.get("textJust").and_then(|v| v.as_str()), Some("center"));
 }

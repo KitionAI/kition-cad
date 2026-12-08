@@ -281,8 +281,8 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
 
 /// Publish exactly the camelCase dimension style fields the commands take (the DIM* system
 /// variable names are refused). Their coercions are part of the handler contract: booleans and
-/// numbers accept numeric text, a colour is the stored kdm.Color form, and a string field also
-/// accepts a number as text. Unknown keys remain absent.
+/// numbers accept numeric text, a colour is the stored kdm.Color form, a setting stored as a word
+/// takes one of its words, and a string field also accepts a number as text. Unknown keys remain absent.
 pub(crate) fn declare(c: &mut KitCommand) {
     if !matches!(c.id.as_str(), "dimensionStyle.open" | "dimensionStyle.openManager" | "dimensionStyle.override" | "dimension.override") {
         return;
@@ -299,7 +299,11 @@ pub(crate) fn declare(c: &mut KitCommand) {
         _ => json!({}),
     };
     for (field, value) in default {
-        if field != "name" && DimStyle::field(field).is_some() {
+        if let Some(words) = DimStyle::words(field) {
+            // A setting stored as a word takes only its words.
+            let words: Vec<&str> = words.iter().map(|(_, w)| *w).collect();
+            schema.insert(field.clone(), json!({"type": "string", "enum": words}));
+        } else if field != "name" && DimStyle::field(field).is_some() {
             schema.entry(field.clone()).or_insert_with(|| schema_for(value));
         }
     }

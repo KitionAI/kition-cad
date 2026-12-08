@@ -2356,7 +2356,14 @@
     "type": "string"
    },
    "textAbove": {
-    "type": "integer"
+    "enum": [
+     "center",
+     "above",
+     "outside",
+     "jis",
+     "below"
+    ],
+    "type": "string"
    },
    "tickSize": {
     "type": "number"
@@ -2370,7 +2377,14 @@
     "type": "string"
    },
    "textAbove": {
-    "type": "integer"
+    "enum": [
+     "center",
+     "above",
+     "outside",
+     "jis",
+     "below"
+    ],
+    "type": "string"
    },
    "tickSize": {
     "type": "number"
@@ -6155,13 +6169,33 @@
   }
  },
  "text.add": {
-  "description": "Draws single-line text at a point with optional height, rotation and justification, in the current text style.",
+  "description": "Draws single-line text at a point with optional height, rotation and alignment, in the current text style.",
   "params": {
+   "align": {
+    "enum": [
+     "left",
+     "center",
+     "right",
+     "aligned",
+     "middle",
+     "fit"
+    ],
+    "type": "string"
+   },
    "at": {
     "items": {
      "type": "number"
     },
     "type": "array"
+   },
+   "verticalAlign": {
+    "enum": [
+     "baseline",
+     "bottom",
+     "center",
+     "top"
+    ],
+    "type": "string"
    }
   }
  },

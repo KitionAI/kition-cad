@@ -220,7 +220,7 @@ fn dimstyle_commands() {
     let r = s
         .execute(
             "dimensionStyle.open",
-            &json!({ "name": "Arch", "tickSize": 0.1, "arrowBlock": "_ARCHTICK", "linearUnit": 4, "textAbove": 1, "bogus": 3 }),
+            &json!({ "name": "Arch", "tickSize": 0.1, "arrowBlock": "_ARCHTICK", "linearUnit": "architectural", "textAbove": "above", "bogus": 3 }),
         )
         .unwrap();
     assert_eq!(r["ignored"], json!(["bogus"]));

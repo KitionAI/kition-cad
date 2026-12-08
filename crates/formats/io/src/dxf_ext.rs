@@ -93,6 +93,9 @@ pub(crate) const MAX_STYLE_FONTS: usize = 100_000;
 /// How a dimension variable is stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum K {
+    /// A setting the drawing stores as a word ([`kition_cad_doc::DIM_WORDS`]), the integer code
+    /// in the file.
+    Word(&'static str),
     Real,
     Int,
     Bool,
@@ -138,7 +141,7 @@ pub(crate) const DIM_CODES: &[(&str, i32, K)] = &[
     ("textOutsideHorizontal", 74, K::Bool),
     ("suppressExt1", 75, K::Bool),
     ("suppressExt2", 76, K::Bool),
-    ("textAbove", 77, K::Int),
+    ("textAbove", 77, K::Word("textAbove")),
     ("zeroSuppression", 78, K::Int),
     ("alt", 170, K::Bool),
     ("altDecimals", 171, K::Int),
@@ -148,12 +151,12 @@ pub(crate) const DIM_CODES: &[(&str, i32, K)] = &[
     ("angularDecimals", 179, K::Int),
     ("decimals", 271, K::Int),
     ("tolDecimals", 272, K::Int),
-    ("altUnit", 273, K::Int),
-    ("angularUnit", 275, K::Int),
-    ("fractionFormat", 276, K::Int),
-    ("linearUnit", 277, K::Int),
+    ("altUnit", 273, K::Word("altUnit")),
+    ("angularUnit", 275, K::Word("angularUnit")),
+    ("fractionFormat", 276, K::Word("fractionFormat")),
+    ("linearUnit", 277, K::Word("linearUnit")),
     ("decimalSeparator", 278, K::Char),
-    ("textJust", 280, K::Int),
+    ("textJust", 280, K::Word("textJust")),
     ("tolZeroSuppression", 284, K::Int),
     ("altZeroSuppression", 285, K::Int),
     ("textStyle", DIMTXSTY, K::TextStyle),
@@ -174,11 +177,13 @@ pub(crate) fn dim_field(code: i32) -> Option<(&'static str, K)> {
 
 /// The canonical JSON of a dimension-variable value (as a serialised [`DimStyle`] holds it),
 /// or `None` when the value is unusable for the field.
-pub(crate) fn canonical(field: &str, v: &Value) -> Option<Value> {
-    let field = DimStyle::field_name(field)?;
+/// `key` is a field or a DIM* variable name (under which a setting stored as a word may be its
+/// code).
+pub(crate) fn canonical(key: &str, v: &Value) -> Option<Value> {
+    let field = DimStyle::field_name(key)?;
     let mut st = DimStyle::default();
     let mut m = serde_json::Map::new();
-    m.insert(field.to_string(), v.clone());
+    m.insert(key.to_string(), v.clone());
     if !st.apply_fields(&m).is_empty() {
         return None;
     }
@@ -199,6 +204,7 @@ pub(crate) fn encode(kind: K, v: &Value, style: &dyn Fn(&str) -> Option<String>,
     Some(match kind {
         K::Real => DimVal::Real(v.as_f64().filter(|x| x.is_finite())?),
         K::Int => DimVal::Int(v.as_i64()?),
+        K::Word(field) => DimVal::Int(i64::from(DimStyle::code(field, v.as_str()?)?)),
         K::Bool => DimVal::Int(i64::from(v.as_bool()?)),
         K::Str => DimVal::Str(v.as_str()?.to_string()),
         K::Color => DimVal::Int(i64::from(serde_json::from_value::<Color>(v.clone()).ok()?.to_aci())),
@@ -225,6 +231,8 @@ pub(crate) fn decode(kind: K, t: &Tag, styles: &HashMap<String, String>, blocks:
             serde_json::json!(x)
         }
         K::Int => serde_json::json!(t.i64()),
+        // A code no word names is left out: the style keeps its default.
+        K::Word(field) => Value::String(DimStyle::word(field, t.i64())?.to_string()),
         K::Bool => Value::Bool(t.i64() != 0),
         K::Str => Value::String(t.str()),
         K::Color => serde_json::to_value(Color::from_aci(i16::try_from(t.i64()).ok()?)).ok()?,
