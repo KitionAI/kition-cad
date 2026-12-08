@@ -67,10 +67,10 @@ fn array_asks_for_the_type_and_continues_as_that_array() {
     // The JSON form dispatches on `type`.
     let mut s = Session::new();
     let r = s.execute("circle.add", &json!({"center": [10, 0], "radius": 1})).unwrap();
-    let h = r["handle"].clone();
-    let r = s.execute("object.array", &json!({"type": "polar", "handles": [h], "center": [0, 0], "count": 3})).unwrap();
+    let h = r["id"].clone();
+    let r = s.execute("object.array", &json!({"type": "polar", "ids": [h], "center": [0, 0], "count": 3})).unwrap();
     assert_eq!(r["created"], 2);
-    assert!(s.execute("object.array", &json!({"type": "spiral", "handles": [h]})).is_err());
+    assert!(s.execute("object.array", &json!({"type": "spiral", "ids": [h]})).is_err());
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn arrayrect_edits_the_array_in_a_loop_until_exit() {
     // The JSON form is unchanged.
     let mut s = Session::new();
     let r = s.execute("circle.add", &json!({"center": [0, 0], "radius": 0.5})).unwrap();
-    let r = s.execute("object.arrayRectangular", &json!({"handles": [r["handle"]], "rows": 2, "cols": 3, "rowSpacing": 4, "colSpacing": 2})).unwrap();
+    let r = s.execute("object.arrayRectangular", &json!({"ids": [r["id"]], "rows": 2, "cols": 3, "rowSpacing": 4, "colSpacing": 2})).unwrap();
     assert_eq!(r["created"], 5);
     assert!(has(&circle_centers(&s), 4.0, 4.0));
 }
@@ -173,23 +173,21 @@ fn arrays_over_maxarray_are_refused_not_shrunk() {
     // JSON: a million × a million rows/cols (or items) is refused up front, nothing is created.
     let mut s = Session::new();
     let c = s.execute("circle.add", &json!({"center": [0, 0], "radius": 1})).unwrap();
-    let h = c["handle"].clone();
+    let h = c["id"].clone();
     let before = s.doc().unwrap().model.iter().count();
-    let e = s.execute("object.arrayRectangular", &json!({"handles": [h], "rows": 1_000_000, "cols": 1_000_000})).unwrap_err();
+    let e = s.execute("object.arrayRectangular", &json!({"ids": [h], "rows": 1_000_000, "cols": 1_000_000})).unwrap_err();
     assert!(e.to_string().contains("MAXARRAY"), "{e}");
-    assert!(
-        s.execute("object.arrayPolar", &json!({"handles": [h], "center": [5, 5], "count": 200_000})).unwrap_err().to_string().contains("MAXARRAY")
-    );
-    let path = s.execute("line.add", &json!({"points": [[0, 5], [100, 5]]})).unwrap()["handles"][0].clone();
-    let e = s.execute("object.arrayPath", &json!({"handles": [h], "path": path, "spacing": 1e-6})).unwrap_err();
+    assert!(s.execute("object.arrayPolar", &json!({"ids": [h], "center": [5, 5], "count": 200_000})).unwrap_err().to_string().contains("MAXARRAY"));
+    let path = s.execute("line.add", &json!({"points": [[0, 5], [100, 5]]})).unwrap()["ids"][0].clone();
+    let e = s.execute("object.arrayPath", &json!({"ids": [h], "path": path, "spacing": 1e-6})).unwrap_err();
     assert!(e.to_string().contains("MAXARRAY"), "{e}");
     assert_eq!(s.doc().unwrap().model.iter().count(), before + 1);
 
     // The limit counts every selected object, and MAXARRAY is a settable system variable.
     s.execute("variable.set", &json!({"name": "MAXARRAY", "value": 100})).unwrap();
-    let h2 = s.execute("circle.add", &json!({"center": [3, 0], "radius": 1})).unwrap()["handle"].clone();
-    assert!(s.execute("object.arrayRectangular", &json!({"handles": [h, h2], "rows": 10, "cols": 6})).is_err());
-    assert_eq!(s.execute("object.arrayRectangular", &json!({"handles": [h, h2], "rows": 10, "cols": 5})).unwrap()["created"], 98);
+    let h2 = s.execute("circle.add", &json!({"center": [3, 0], "radius": 1})).unwrap()["id"].clone();
+    assert!(s.execute("object.arrayRectangular", &json!({"ids": [h, h2], "rows": 10, "cols": 6})).is_err());
+    assert_eq!(s.execute("object.arrayRectangular", &json!({"ids": [h, h2], "rows": 10, "cols": 5})).unwrap()["created"], 98);
 
     // Interactive: a count over the limit is rejected at its prompt and the loop keeps going.
     let mut s = Session::new();

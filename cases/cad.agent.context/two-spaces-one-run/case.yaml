@@ -37,7 +37,7 @@ expected:
   - actual: out:model
     compare: values
     value:
-      completed.0.result.entities: { any: { handle: "100", geometry.a.y: -10, geometry.b.y: -10 } }
+      completed.0.result.entities: { any: { id: "100", geometry.a.y: -10, geometry.b.y: -10 } }
   - actual: out:diagnostics
     compare: diagnostics
     value: { max_errors: 0 }
@@ -46,7 +46,7 @@ expected:
     collateral: true
     value:
       completed.0.result.count: 5
-      completed.0.result.entities: { any: { handle: "102", geometry.a.y: 60 } }
+      completed.0.result.entities: { any: { id: "102", geometry.a.y: 60 } }
 solution:
   - tool: cad_inspect
     args: { path: plan.dxf }

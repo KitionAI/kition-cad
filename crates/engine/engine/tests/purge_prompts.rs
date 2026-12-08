@@ -94,9 +94,9 @@ fn json_type_and_names_and_kept_linetypes() {
     // A linetype used only inside a block definition, or the current linetype, is kept.
     s.execute("property.linetype", &json!({ "load": "HIDDEN" })).unwrap();
     s.execute("property.linetype", &json!({ "load": "CENTER" })).unwrap();
-    let l = s.execute("line.add", &json!({ "points": [[0, 0], [1, 0]] })).unwrap()["handles"][0].as_str().unwrap().to_string();
-    s.execute("object.setProperties", &json!({ "handles": [l], "linetype": "HIDDEN" })).unwrap();
-    s.execute("block.addDialog", &json!({ "name": "Part", "base": [0, 0], "handles": [l], "keep": "convert" })).unwrap();
+    let l = s.execute("line.add", &json!({ "points": [[0, 0], [1, 0]] })).unwrap()["ids"][0].as_str().unwrap().to_string();
+    s.execute("object.setProperties", &json!({ "ids": [l], "linetype": "HIDDEN" })).unwrap();
+    s.execute("block.addDialog", &json!({ "name": "Part", "base": [0, 0], "ids": [l], "keep": "convert" })).unwrap();
     s.execute("property.linetype", &json!({ "current": "CENTER" })).unwrap();
     s.execute("file.purge", &json!({ "type": "ltypes" })).unwrap();
     let d = s.doc().unwrap();

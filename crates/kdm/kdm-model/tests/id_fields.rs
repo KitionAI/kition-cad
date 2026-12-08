@@ -16,12 +16,12 @@ const SOURCES: &[(&str, &str)] = &[
 
 /// `file: field` for every field whose type names a handle, and how the bridge handles it.
 const HANDLED: &[&str] = &[
-    // Entity.handle: the entity's own identity, its `handle` register (replicated, as DXF keeps
-    // it); also DimAssoc.handle: refs::kind_out/kind_in, the dimension's `assoc[].handle`.
+    // Entity.handle: the entity's own identity, its `id` register (replicated, as DXF keeps
+    // it); also DimAssoc.handle: refs::kind_out/kind_in, the dimension's `assoc[].id`.
     "entity.rs: handle: Handle",
     // AssocSnap::Intersection { other }: refs::kind_out/kind_in, `assoc[].snap.other` of an intersection snap.
     "entity.rs: other: Handle",
-    // GeomRef.handle: refs::each_ref_handle, a constraint's `refs[].handle`.
+    // GeomRef.handle: refs::each_ref_handle, a constraint's `refs[].id`.
     "constraint.rs: handle: Handle",
     // ParametricSettings: refs::each_parametric_list.
     "constraint.rs: bar_exceptions: Vec<Handle>",

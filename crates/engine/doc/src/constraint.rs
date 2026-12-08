@@ -61,6 +61,7 @@ impl Sub {
 /// A reference to (part of) an entity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct GeomRef {
+    #[serde(rename = "id")]
     pub handle: Handle,
     #[serde(default)]
     pub sub: Sub,

@@ -34,7 +34,7 @@ impl CadDocument {
             .collect();
         let handles: Vec<String> = similar.iter().map(|handle| handle.hex()).collect();
         self.session.set_selection(similar);
-        Ok(json!({ "selected": handles.len(), "handles": handles }))
+        Ok(json!({ "selected": handles.len(), "ids": handles }))
     }
 }
 

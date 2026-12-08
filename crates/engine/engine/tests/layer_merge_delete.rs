@@ -7,7 +7,7 @@ use serde_json::json;
 
 fn line_on(s: &mut Session, layer: &str, y: f64) -> String {
     s.execute("layer.setCurrent", &json!({ "name": layer })).unwrap();
-    s.execute("line.add", &json!({ "points": [[0, y], [10, y]] })).unwrap()["handles"][0].as_str().unwrap().to_string()
+    s.execute("line.add", &json!({ "points": [[0, y], [10, y]] })).unwrap()["ids"][0].as_str().unwrap().to_string()
 }
 
 /// Layers A and B with a line each in model space, a block "Part" holding an A line, a paper-space
@@ -18,7 +18,7 @@ fn drawing() -> Session {
         s.execute("layer.add", &json!({ "name": n })).unwrap();
     }
     let a = line_on(&mut s, "A", 0.0);
-    s.execute("block.addDialog", &json!({ "name": "Part", "base": [0, 0], "handles": [a], "keep": "delete" })).unwrap();
+    s.execute("block.addDialog", &json!({ "name": "Part", "base": [0, 0], "ids": [a], "keep": "delete" })).unwrap();
     line_on(&mut s, "A", 1.0);
     line_on(&mut s, "B", 2.0);
     s.execute("layer.setCurrent", &json!({ "name": "0" })).unwrap();
@@ -27,7 +27,7 @@ fn drawing() -> Session {
     line_on(&mut s, "A", 3.0);
     s.execute("layer.setCurrent", &json!({ "name": "0" })).unwrap();
     let vp = s.execute("viewport.add", &json!({ "layout": "Layout1" })).unwrap()["viewports"][0].as_str().unwrap().to_string();
-    s.execute("viewport.set", &json!({ "handle": vp, "freeze": ["A", "C"], "colors": { "B": 1 } })).unwrap();
+    s.execute("viewport.set", &json!({ "id": vp, "freeze": ["A", "C"], "colors": { "B": 1 } })).unwrap();
     s.execute("layout.set", &json!({ "name": "Model" })).unwrap();
     s
 }

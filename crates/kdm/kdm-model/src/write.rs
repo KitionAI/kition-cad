@@ -220,7 +220,7 @@ impl Writer<'_, '_> {
             let mut kind = kind_out(&e.kind, self.ids)?;
             let body = crate::refs::split_body(&mut kind);
             let f = fields(vec![
-                ("handle", json!(e.handle.hex())),
+                ("id", json!(e.handle.hex())),
                 ("description", json!(entity_description(e))),
                 ("common", common_out(e)?),
                 ("kind", kind),

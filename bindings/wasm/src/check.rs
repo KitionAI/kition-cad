@@ -161,7 +161,7 @@ fn of_entity(handle: Handle) -> Target {
 }
 
 fn erase(handle: Handle) -> serde_json::Value {
-    json!({ "handles": [handle.hex()] })
+    json!({ "ids": [handle.hex()] })
 }
 
 /// Every entity: model space, the layouts, and the block definitions.
@@ -302,7 +302,7 @@ fn entity(e: &Entity, found: &mut Found) {
                 format!("Dimension {} shows \"{}\" instead of its measurement, so it won't follow edits to the geometry.", h.hex(), dim.text),
             )
             .on(of_entity(h))
-            .fix("object.setProperties", Some(json!({ "handles": [h.hex()], "textOverride": "" }))),
+            .fix("object.setProperties", Some(json!({ "ids": [h.hex()], "textOverride": "" }))),
         ),
         _ => {}
     }
@@ -523,7 +523,7 @@ mod tests {
         let overridden: Vec<_> = found.iter().filter(|x| x.code == "cad.dimension-text-overridden").collect();
         assert_eq!(overridden.len(), 1);
         assert_eq!(overridden[0].severity, Severity::Info);
-        assert_eq!(overridden[0].fix.as_ref().unwrap().params, Some(json!({ "handles": [fixed.hex()], "textOverride": "" })));
+        assert_eq!(overridden[0].fix.as_ref().unwrap().params, Some(json!({ "ids": [fixed.hex()], "textOverride": "" })));
     }
 
     #[test]

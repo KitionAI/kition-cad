@@ -27,46 +27,46 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("spline.edit", "Spline", run_splinedit)
             .menu(&["Modify", "Object", "Spline"])
             .alias(&["spe"])
-            .params("{handle, option: close|open|reverse|refit|purge|polyline|move, fit?, index?, to?, precision?}")
+            .params("{id, option: close|open|reverse|refit|purge|polyline|move, fit?, index?, to?, precision?}")
             .interactive(|_| Ok(Box::new(SplineditM::default()))),
         CommandSpec::new("object.lengthen", "Lengthen", run_lengthen)
             .menu(&["Modify", "Lengthen"])
             .alias(&["len"])
-            .params("{handle, pick?: [x,y] (end), delta? | deltaAngle? (deg) | percent? | total? | totalAngle? (deg) | to?: [x,y]} ({handle} alone measures)")
+            .params("{id, pick?: [x,y] (end), delta? | deltaAngle? (deg) | percent? | total? | totalAngle? (deg) | to?: [x,y]} ({id} alone measures)")
             .interactive(|_| Ok(Box::new(LengthenM::default()))),
         CommandSpec::new("object.align", "Align", run_align)
             .menu(&["Modify", "3D Operations", "Align"])
             .alias(&["al"])
-            .params("{handles?, s1, d1, s2?, d2?, scale?: bool}")
+            .params("{ids?, s1, d1, s2?, d2?, scale?: bool}")
             .interactive(|_| Ok(Box::new(AlignM::default()))),
         CommandSpec::new("object.blend", "Blend", run_blend)
             .menu(&["Modify", "Blend"])
             .alias(&["blendcurves"])
-            .params("{h1, p1, h2, p2, continuity?: tangent|smooth}")
+            .params("{id1, p1, id2, p2, continuity?: tangent|smooth}")
             .interactive(|_| Ok(Box::new(BlendM::default()))),
         CommandSpec::new("object.reverse", "Reverse", run_reverse)
-            .params("{handles?} (lines, polylines, 3D polylines, splines)")
+            .params("{ids?} (lines, polylines, 3D polylines, splines)")
             .interactive(|_| Ok(Box::new(SelOp::new(SelKind::Reverse)))),
         CommandSpec::new("object.copyNested", "Copy Nested Objects", run_ncopy)
             .menu(&["Modify", "Copy Nested Objects"])
-            .params("{handle (block reference), pick?: [x,y] (nearest nested object; default all), delta?: [dx,dy], from?: [x,y], to?: [x,y]} (delta, or from with to)")
+            .params("{id (block reference), pick?: [x,y] (nearest nested object; default all), delta?: [dx,dy], from?: [x,y], to?: [x,y]} (delta, or from with to)")
             .interactive(|_| Ok(Box::new(NcopyM::default()))),
         CommandSpec::new("object.changeSpace", "Change Space", run_chspace)
             .menu(&["Modify", "Change Space"])
-            .params("{handles?, to?: \"model\" | layout name, viewport?: handle}")
+            .params("{ids?, to?: \"model\" | layout name, viewport?: id}")
             .interactive(|_| Ok(Box::new(SelOp::new(SelKind::Chspace)))),
         CommandSpec::new("object.flatten", "Flatten Objects", run_flatten)
             .menu(&["Modify", "Flatten Objects"])
-            .params("{handles?} (z = 0, 3D polylines become polylines)")
+            .params("{ids?} (z = 0, 3D polylines become polylines)")
             .interactive(|_| Ok(Box::new(SelOp::new(SelKind::Flatten)))),
         CommandSpec::new("object.arrayPath", "Path Array", run_arraypath)
             .menu(&["Modify", "Array", "Path Array"])
-            .params("{handles?, path (handle), count? (default 6), spacing?: number (instead of count), align?: bool (default true)}")
+            .params("{ids?, path (an id), count? (default 6), spacing?: number (instead of count), align?: bool (default true)}")
             .interactive(|_| Ok(Box::new(PathArrayM::default()))),
         CommandSpec::new("text.edit", "Edit Text...", run_textedit)
             .menu(&["Modify", "Object", "Edit Text..."])
             .alias(&["ed", "ddedit"])
-            .params("{handle, text, baseText?} (text, mtext, attribute definitions, dimension text override)")
+            .params("{id, text, baseText?} (text, mtext, attribute definitions, dimension text override)")
             .interactive(|_| Ok(Box::new(TextEditM::default()))),
     ]
 }
@@ -296,13 +296,13 @@ fn pedit_apply(s: &mut Session, h: Handle, opt: &str, p: &Value) -> Result<Value
         "join" | "j" => {
             set_kind(s, h, EntityKind::LwPolyline(pl))?;
             let others: Vec<Handle> = p
-                .get("handles2")
+                .get("joinIds")
                 .or_else(|| p.get("join"))
                 .and_then(Value::as_array)
                 .map(|a| a.iter().filter_map(curves::handle_value).collect())
                 .unwrap_or_default();
             let n = pedit_join(s, h, &others, f64_or(p, "fuzz", 0.0))?;
-            return Ok(json!({ "handle": h.hex(), "joined": n }));
+            return Ok(json!({ "id": h.hex(), "joined": n }));
         }
         "vertex" | "e" => {
             let i = p.get("index").and_then(Value::as_u64).ok_or_else(|| bad("polyline.edit", "`index` is required"))? as usize;
@@ -359,13 +359,13 @@ fn pedit_apply(s: &mut Session, h: Handle, opt: &str, p: &Value) -> Result<Value
         _ => return Err(bad("polyline.edit", "unknown option")),
     }
     set_kind(s, h, EntityKind::LwPolyline(pl))?;
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
 fn run_pedit(s: &mut Session, p: &Value) -> Result<Value> {
     let hs = targets(s, p)?;
     if hs.is_empty() {
-        return Err(bad("polyline.edit", "`handle` is required"));
+        return Err(bad("polyline.edit", "`id` is required"));
     }
     let opt = str_param(p, "option").ok_or_else(|| bad("polyline.edit", "`option` is required"))?.to_ascii_lowercase();
     let mut out = Vec::new();
@@ -698,7 +698,7 @@ pub(crate) fn spline_to_poly(sp: &Spline, precision: usize) -> LwPolyline {
 }
 
 fn run_splinedit(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("spline.edit", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("spline.edit", "`id` is required"))?;
     let e = curves::entity(s, h)?;
     if curves::is_locked(s, h) {
         return Err(other("The object is on a locked layer."));
@@ -735,7 +735,7 @@ fn run_splinedit(s: &mut Session, p: &Value) -> Result<Value> {
         _ => return Err(bad("spline.edit", "unknown option")),
     };
     set_kind(s, h, k)?;
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
 #[derive(Default)]
@@ -784,7 +784,7 @@ impl Interactive for SplineditM {
         };
         let mut apply = |s: &mut Session, opt: &str| -> Result<()> {
             let before = curves::entity(s, h)?.kind;
-            run_splinedit(s, &json!({ "handle": h.hex(), "option": opt }))?;
+            run_splinedit(s, &json!({ "id": h.hex(), "option": opt }))?;
             self.history.push(before);
             Ok(())
         };
@@ -971,7 +971,7 @@ fn len_mode(p: &Value) -> Option<LenMode> {
 }
 
 fn run_lengthen(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.lengthen", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.lengthen", "`id` is required"))?;
     let e = curves::entity(s, h)?;
     let Some(mode) = len_mode(p) else {
         let (l, a) = measure_len(&e.kind).ok_or_else(|| other("Cannot measure that object."))?;
@@ -983,7 +983,7 @@ fn run_lengthen(s: &mut Session, p: &Value) -> Result<Value> {
     let k = lengthen_kind(&e.kind, point_param(p, "pick"), mode)?;
     let l = measure_len(&k).map(|x| x.0).unwrap_or(0.0);
     set_kind(s, h, k)?;
-    Ok(json!({ "handle": h.hex(), "length": l }))
+    Ok(json!({ "id": h.hex(), "length": l }))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1159,7 +1159,7 @@ fn run_align(s: &mut Session, p: &Value) -> Result<Value> {
     let pair2 = point_param(p, "s2").zip(point_param(p, "d2"));
     let m = align_matrix(s1, d1, pair2, bool_or(p, "scale", false));
     let r = super::modify::transform_entities(s, &hs, &m, false)?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 #[derive(Default)]
@@ -1303,13 +1303,13 @@ fn blend(s: &mut Session, h1: Handle, p1: Vec2, h2: Handle, p2: Vec2, smooth: bo
 }
 
 fn run_blend(s: &mut Session, p: &Value) -> Result<Value> {
-    let h1 = curves::handle_param(p, "h1").ok_or_else(|| bad("object.blend", "`h1` is required"))?;
-    let h2 = curves::handle_param(p, "h2").ok_or_else(|| bad("object.blend", "`h2` is required"))?;
+    let h1 = curves::handle_param(p, "id1").ok_or_else(|| bad("object.blend", "`id1` is required"))?;
+    let h2 = curves::handle_param(p, "id2").ok_or_else(|| bad("object.blend", "`id2` is required"))?;
     let p1 = point_req("object.blend", p, "p1")?;
     let p2 = point_req("object.blend", p, "p2")?;
     let smooth = str_param(p, "continuity").is_some_and(|c| c.eq_ignore_ascii_case("smooth"));
     let h = blend(s, h1, p1, h2, p2, smooth)?;
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
 #[derive(Default)]
@@ -1705,7 +1705,7 @@ fn place_copies(s: &mut Session, items: &[(Common, EntityKind)], delta: Vec2) ->
 }
 
 fn run_ncopy(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.copyNested", "`handle` (block reference) is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.copyNested", "`id` (block reference) is required"))?;
     let leaves = leaves_of(s, h)?;
     let items: Vec<(Common, EntityKind)> = match point_param(p, "pick") {
         Some(q) => nearest_leaf(leaves, q).into_iter().collect(),
@@ -1720,7 +1720,7 @@ fn run_ncopy(s: &mut Session, p: &Value) -> Result<Value> {
         _ => Vec2::ZERO,
     };
     let hs = place_copies(s, &items, delta)?;
-    Ok(json!({ "handles": hs.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": hs.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 #[derive(Default)]
@@ -2199,11 +2199,11 @@ pub(crate) fn arraypath(
 
 pub(super) fn run_arraypath(s: &mut Session, p: &Value) -> Result<Value> {
     let hs = targets(s, p)?;
-    let path = curves::handle_param(p, "path").ok_or_else(|| bad("object.arrayPath", "`path` (handle) is required"))?;
+    let path = curves::handle_param(p, "path").ok_or_else(|| bad("object.arrayPath", "`path` (an id) is required"))?;
     let count = p.get("count").and_then(Value::as_u64).map(|n| usize::try_from(n).unwrap_or(usize::MAX));
     let spacing = p.get("spacing").and_then(Value::as_f64);
     let r = arraypath(s, &hs, path, count, spacing, bool_or(p, "align", true))?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 #[derive(Default)]
@@ -2331,7 +2331,7 @@ fn merge_typing(base: &str, current: &str, typed: &str) -> String {
 }
 
 fn run_textedit(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("text.edit", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("text.edit", "`id` is required"))?;
     let text = str_param(p, "text").ok_or_else(|| bad("text.edit", "`text` is required"))?;
     if text.len() > 1_000_000 {
         return Err(bad("text.edit", "text is too long"));
@@ -2351,7 +2351,7 @@ fn run_textedit(s: &mut Session, p: &Value) -> Result<Value> {
         text
     };
     set_text(s, h, text)?;
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
 #[derive(Default)]

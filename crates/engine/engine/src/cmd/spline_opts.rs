@@ -212,15 +212,15 @@ pub(super) fn json_options(s: &Session, p: &Value) -> Result<FitOptions> {
     Ok(FitOptions { knots, start_tangent: tangent("startTangent")?, end_tangent: tangent("endTangent")?, tolerance })
 }
 
-/// `{object: true, handles?}`: convert polylines (or the selection) into splines.
+/// `{convert: true, ids?}`: convert polylines (`ids`, or the selection) into splines.
 pub(super) fn run_object(s: &mut Session, p: &Value) -> Result<Value> {
-    let hs = match p.get("object") {
+    let hs = match p.get("convert") {
         Some(Value::Bool(true)) => targets(s, p)?,
-        Some(v) => vec![curves::handle_value(v).ok_or_else(|| bad("spline.add", "`object` must be a handle or true"))?],
-        None => return Err(bad("spline.add", "`object` is required")),
+        Some(v) => return Err(bad("spline.add", format!("`convert` must be true (got {v}); the polylines are `ids`"))),
+        None => return Err(bad("spline.add", "`convert` is required")),
     };
     if hs.is_empty() {
-        return Err(bad("spline.add", "no polyline to convert: give `object` a handle or select polylines"));
+        return Err(bad("spline.add", "no polyline to convert: give `ids` or select polylines"));
     }
     let opts = json_options(s, p)?;
     let mut converted = Vec::new();
@@ -233,5 +233,5 @@ pub(super) fn run_object(s: &mut Session, p: &Value) -> Result<Value> {
         s.doc_mut()?.modify_entity(*h, |e| e.kind = EntityKind::Spline(sp))?;
         converted.push(h.hex());
     }
-    Ok(json!({ "handles": converted }))
+    Ok(json!({ "ids": converted }))
 }

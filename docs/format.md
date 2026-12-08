@@ -346,7 +346,7 @@ tool id `block:` + `id`.
 | --- | --- | --- | --- |
 | `author` | string |  |  |
 | `body` | text | plain text |  |
-| `created` | string |  |  |
+| `created` | string |  | optional, When it was written, ISO 8601 UTC; left out when the time is not known. |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -367,13 +367,13 @@ tool id `constraint:` + `id`.
 | `id` | integer |  | optional, read-only |
 | `kind` | json | [`ConstraintType`](#constrainttype) |  |
 | `name` | string |  | optional |
-| `refs` | json | array of object: `handle`, `sub` | The entity parts the constraint holds together. |
+| `refs` | json | array of object: `id`, `sub` | The entity parts the constraint holds together. |
 
 `Constraint.refs[]` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `handle` | [`EntityRef`](#entityref) |  | required |  |
+| `id` | [`EntityRef`](#entityref) |  | required |  |
 | `sub` | [`Sub`](#sub) |  | required |  |
 
 ### `DimStyle`
@@ -389,14 +389,14 @@ tool id `dimstyle:` + `id`.
 
 ### `Entity`
 
-tool id `` + `handle`.
+tool id `` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `common` | json | [`Common`](#common); members `ltscale` |  |
 | `constraintState` | json | members `constraints`, `providers` | optional, read-only, What the constraint solver reads of this entity: the constraints connected to it and the parameters their expressions use; written so that a change to them reaches the entity. |
 | `description` | string |  | optional, read-only |
-| `handle` | string |  | optional, read-only |
+| `id` | string |  | optional, read-only, The entity's id: its handle in the drawing, in hexadecimal (`2A`). |
 | `kind` | json | object tagged by `kind`: `line`, `point`, `circle`, `arc`, `ellipse`, `lwPolyline`, `polyline3d`, `spline`, `ray`, `xLine`, `text`, `mText` and 14 more | The entity's geometry, told apart by `kind`; lengths in drawing units, angles in radians counter-clockwise. |
 | `removedText` | map | entries `*` | "Deleted character offsets in an inline label", The characters deleted from a label an older drawing keeps in `kind`, keyed by their place in it (`"3"`). |
 | `text` | text | rich text (marks below) |  |
@@ -444,7 +444,7 @@ Told apart by `kind`:
 - `solid`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]
 - `trace`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]
 - `face3d`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]; `hiddenEdges`: integer (≥ 0, ≤ 15)
-- `viewport`: `center`: [`Point3`](#point3); `width`: number; `height`: number; `viewCenter`: [`Point2`](#point2); `viewHeight`: number; `id`: integer (≥ 0); `locked`: boolean; `frozenLayers`: array of string; `layerColors`: array of object: `layer`, `color` (optional)
+- `viewport`: `center`: [`Point3`](#point3); `width`: number; `height`: number; `viewCenter`: [`Point2`](#point2); `viewHeight`: number; `number`: integer (≥ 0); `locked`: boolean; `frozenLayers`: array of string; `layerColors`: array of object: `layer`, `color` (optional)
 - `image`: `insert`: [`Point3`](#point3); `u`: [`Point3`](#point3); `v`: [`Point3`](#point3); `size`: [`Point2`](#point2); `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `name`: string (optional); `clip`: array of [`Point2`](#point2) (optional); `clipping`: boolean; `display`: integer (≥ 0); `brightness`: number (≥ 0, ≤ 1); `contrast`: number (≥ 0, ≤ 1); `fade`: number (≥ 0, ≤ 1); `pixelSize`: [`Point2`](#point2); `resolutionUnits`: integer
 - `wipeout`: `boundary`: array of [`Point2`](#point2)
 - `table`: `cellSeed`: integer (≥ 0); `insert`: [`Point3`](#point3); `colWidths`: array of number; `rowHeights`: array of number; `cells`: object of object of [`GridCell`](#gridcell); `style`: string; `textHeight`: number; `title`: boolean; `header`: boolean
@@ -725,7 +725,7 @@ A constraint as a witness of the solver's premises: its entities by handle numbe
 | --- | --- | --- | --- | --- |
 | `id` | integer |  | required |  |
 | `kind` | [`ConstraintType`](#constrainttype) |  | required |  |
-| `refs` | array of object: `handle`, `sub` |  | required |  |
+| `refs` | array of object: `id`, `sub` |  | required |  |
 | `name` | string |  | required |  |
 | `expr` | string |  | required |  |
 
@@ -733,7 +733,7 @@ A constraint as a witness of the solver's premises: its entities by handle numbe
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `handle` | integer (≥ 0) |  | required | The entity's handle. |
+| `id` | integer (≥ 0) |  | required | The entity's handle, as a number. |
 | `sub` | [`Sub`](#sub) |  | required |  |
 
 ### `ConstraintType`
@@ -837,14 +837,14 @@ A dimension. Definition points follow DXF: `defpt` (group 10) on the dimension l
 | `userTextPos` | boolean |  | required | The text was moved: `textMid` places it. |
 | `block` | string |  |  | The anonymous block holding the drawn dimension, as a file gave it; regenerated when the dimension changes. |
 | `overrides` | [`DimStyleRecord`](#dimstylerecord) |  |  | The dimension's own style settings, over its style's. |
-| `assoc` | array of object: `point`, `handle`, `snap` |  |  | The definition points that follow objects. |
+| `assoc` | array of object: `point`, `id`, `snap` |  |  | The definition points that follow objects. |
 
 `Dimension.assoc[]` members:
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `point` | one of `defpt`, `p13`, `p14`, `p15`, `p16` |  | required |  |
-| `handle` | [`EntityRef`](#entityref) |  | required |  |
+| `id` | [`EntityRef`](#entityref) |  | required |  |
 | `snap` | [`AssocSnap`](#assocsnap) |  | required |  |
 
 ### `DimensionType`
@@ -1307,7 +1307,7 @@ header variables, each in the form shown here.
     },
     "01a24b1e-4471-71fb-8f8a-2decbd8aea38": {
       "$type": "Entity",
-      "handle": "100",
+      "id": "100",
       "description": "Line on layer 0",
       "common": {
         "layer": "0",
@@ -1338,7 +1338,7 @@ header variables, each in the form shown here.
 - The `Layer`: its record id `0` (its name when it was made, kept through renames), its name, its
   place in the table (`order`) and its settings: colour 7, the `Continuous` linetype, the default
   lineweight, on, thawed, unlocked, plotted, opaque, the `Normal` plot style.
-- The `Entity`: its DXF handle `100`, a description of its type and layer, its common properties
+- The `Entity`: its id `100` (its DXF handle), a description of its type and layer, its common properties
   (all `ByLayer` but the layer itself, linetype scale 1, visible, no thickness, extruded along z),
   its geometry, a line from (0, 0, 0) to (100, 50, 0) in drawing units, and the constraint
   solver's witness, empty. A line has no label, so its `text` is empty and left out.

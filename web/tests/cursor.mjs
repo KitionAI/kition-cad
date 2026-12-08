@@ -302,8 +302,8 @@ try {
       const query = await ai.run([{ command: 'object.query', params: { type: 'line' } }], false)
       const found = query.completed?.[0]?.result ?? query.completed?.[0]?.value ?? query.completed?.[0]
       const last = (found?.entities ?? []).at(-1)
-      const handle = last?.handle ?? last?.id
-      return ai.run([{ command: 'object.arrayRectangular', params: { handles: [handle], rows: 50, cols: 100, rowSpacing: 3, colSpacing: 4 } }], false)
+      const handle = last?.id
+      return ai.run([{ command: 'object.arrayRectangular', params: { ids: [handle], rows: 50, cols: 100, rowSpacing: 3, colSpacing: 4 } }], false)
     })
     step('5000 more objects', await until(async () => (await details()).entities >= 5000, 100), `${(await details()).entities} ${JSON.stringify(made).slice(0, 200)}`)
     await kit.getByTestId('cad-status-zoom-extents').click()

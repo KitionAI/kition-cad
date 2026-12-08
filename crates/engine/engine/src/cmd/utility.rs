@@ -28,11 +28,11 @@ pub fn specs() -> Vec<CommandSpec> {
             .params("{text: string, replacement: string, matchCase?: bool, wholeWord?: bool, all?: bool} → {count, current, replaced}"),
         CommandSpec::new("measure.massProperties", "Region/Mass Properties", run_massprop)
             .menu(&["Tools", "Inquiry", "Region/Mass Properties"])
-            .params("{handles?}")
+            .params("{ids?}")
             .noundo(),
-        CommandSpec::new("measure.geometry", "Measure Geometry", run_measuregeom).params("{mode: distance|radius|angle|area, p1?: [x,y], p2?: [x,y] (distance, angle), vertex?: [x,y] (angle), handle?, handles? (radius, area), points?: [[x,y],...] (area)}").noundo(),
-        CommandSpec::new("measure.radius", "Radius", run_radius).menu(&["Tools", "Inquiry", "Radius"]).params("{handle}").noundo(),
-        CommandSpec::new("measure.angle", "Angle", run_angle).menu(&["Tools", "Inquiry", "Angle"]).params("{vertex, p1, p2} | {h1, h2}").noundo(),
+        CommandSpec::new("measure.geometry", "Measure Geometry", run_measuregeom).params("{mode: distance|radius|angle|area, p1?: [x,y], p2?: [x,y] (distance, angle), vertex?: [x,y] (angle), id?, ids? (radius, area), points?: [[x,y],...] (area)}").noundo(),
+        CommandSpec::new("measure.radius", "Radius", run_radius).menu(&["Tools", "Inquiry", "Radius"]).params("{id}").noundo(),
+        CommandSpec::new("measure.angle", "Angle", run_angle).menu(&["Tools", "Inquiry", "Angle"]).params("{vertex, p1, p2} | {id1, id2}").noundo(),
     ]
 }
 
@@ -362,7 +362,7 @@ fn run_find(s: &mut Session, p: &Value) -> Result<Value> {
         "count": count,
         "current": at.map_or(0, |i| i + 1),
         "total": total,
-        "matches": found.iter().map(|(h, ty, hits)| json!({ "handle": h.hex(), "type": ty, "count": hits })).collect::<Vec<_>>(),
+        "matches": found.iter().map(|(h, ty, hits)| json!({ "id": h.hex(), "type": ty, "count": hits })).collect::<Vec<_>>(),
         "message": message,
     }))
 }
@@ -464,7 +464,7 @@ fn run_massprop(s: &mut Session, p: &Value) -> Result<Value> {
         let Some(e) = d.entity(h) else { continue };
         let Some((a, per, c, ixx, iyy)) = closed_points(&e.kind).and_then(|v| region_props(&v)) else { continue };
         lines.push(format!("----------------   REGIONS   ----------------\nArea:                    {a:.4}\nPerimeter:               {per:.4}\nCentroid:                X: {:.4}  Y: {:.4}\nMoments of inertia:      X: {ixx:.4}  Y: {iyy:.4}", c.x, c.y));
-        out.push(json!({ "handle": h.hex(), "area": a, "perimeter": per, "centroid": [c.x, c.y], "ixx": ixx, "iyy": iyy }));
+        out.push(json!({ "id": h.hex(), "area": a, "perimeter": per, "centroid": [c.x, c.y], "ixx": ixx, "iyy": iyy }));
     }
     if out.is_empty() {
         return Err(EngineError::Other("Select closed objects (regions, closed polylines, circles).".into()));
@@ -473,7 +473,7 @@ fn run_massprop(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn run_radius(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("measure.radius", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("measure.radius", "`id` is required"))?;
     let r = match s.doc()?.entity(h).map(|e| e.kind.clone()) {
         Some(EntityKind::Circle(c)) => c.radius,
         Some(EntityKind::Arc(a)) => a.radius,
@@ -487,7 +487,7 @@ fn run_angle(s: &mut Session, p: &Value) -> Result<Value> {
         (v, a, b)
     } else {
         let hp = |k: &str| p.get(k).and_then(Value::as_str).and_then(Handle::parse_hex);
-        let (Some(h1), Some(h2)) = (hp("h1"), hp("h2")) else { return Err(bad("measure.angle", "give {vertex,p1,p2} or {h1,h2}")) };
+        let (Some(h1), Some(h2)) = (hp("id1"), hp("id2")) else { return Err(bad("measure.angle", "give {vertex,p1,p2} or {h1,h2}")) };
         let d = s.doc()?;
         let line = |h: Handle| match d.entity(h).map(|e| e.kind.clone()) {
             Some(EntityKind::Line(l)) => Some((l.a.xy(), l.b.xy())),
@@ -548,8 +548,7 @@ mod tests {
     #[test]
     fn find_steps_through_matches_and_replace_writes_them() {
         let mut s = Session::new();
-        let text =
-            |s: &mut Session, at: [f64; 2], t: &str| s.execute("text.add", &json!({"at": at, "text": t, "height": 2})).unwrap()["handle"].clone();
+        let text = |s: &mut Session, at: [f64; 2], t: &str| s.execute("text.add", &json!({"at": at, "text": t, "height": 2})).unwrap()["id"].clone();
         let a = text(&mut s, [0.0, 0.0], "Door A");
         let _b = text(&mut s, [50.0, 0.0], "Window");
         let c = text(&mut s, [100.0, 0.0], "door C");
@@ -577,7 +576,7 @@ mod tests {
         assert_eq!((r["count"].clone(), r["current"].clone(), r["replaced"].clone()), (json!(1), json!(1), json!(1)), "{r}");
         assert_eq!((value(&s, &a), value(&s, &c)), ("Door A".to_string(), "Gate C".to_string()));
         // With `all`, every match; one undo takes it back.
-        s.execute("text.edit", &json!({"handle": c, "text": "door C"})).unwrap();
+        s.execute("text.edit", &json!({"id": c, "text": "door C"})).unwrap();
         let r = s.execute("edit.replace", &json!({"text": "door", "replacement": "Gate", "all": true})).unwrap();
         assert_eq!((r["count"].clone(), r["replaced"].clone()), (json!(0), json!(2)), "{r}");
         assert_eq!((value(&s, &a), value(&s, &c)), ("Gate A".to_string(), "Gate C".to_string()));

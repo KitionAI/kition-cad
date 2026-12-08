@@ -11,7 +11,7 @@
 //!   moving an entity writes one register and two people editing different entities never
 //!   meet). Every entity object gets a minted id, never one derived from its handle or the file
 //!   ([`Ids::entities`] maps handles to objects); a file read again pairs its entities with the
-//!   replica's by their stored `handle`;
+//!   replica's by their stored `id`;
 //! - a table entity's `kind` holds its grid (row heights, column widths, each cell's id and
 //!   merge span); each cell's text is a `TableCell` object's `text`, in the root's `tableCells`
 //!   map under `<entity object>:<cell id>`, so two people typing in one table, or in one cell,
@@ -42,7 +42,7 @@
 //! written as the object id of the entity it names (`refs`), or as `"#<hex>"` when it names
 //! nothing (a file's dangling reference), and read back as that entity's handle.
 //!
-//! An entity's `handle` is the kit's to write: the schema marks it `readOnly` (KitObjectModel
+//! An entity's `id` is the kit's to write: the schema marks it `readOnly` (KitObjectModel
 //! OM8), so an object-model batch that sets one fails with `read-only`. The binding's
 //! transaction settler also refuses a supplied creation handle with `invalid-value` and a
 //! read-only explanation; neither changes the drawing (KHP A50). It is
@@ -50,7 +50,7 @@
 //! free handle.
 //!
 //! **Tool ids** (KitObjectModel OM9). The object model names an entity by its handle (`Entity`'s
-//! `toolId` is its `handle`), the name inspect, commands and diagnostics use, so an entity made in
+//! `toolId` is its `id`), the name inspect, commands and diagnostics use, so an entity made in
 //! a session is named by the handle the saved file gives it from the moment it exists. Layers,
 //! named views, blocks and layouts are named by their name in their table (`layer:Walls`,
 //! `view:Front`, `block:Door`, `layout:Layout1`, a read-only `name` field the write path and the

@@ -25,29 +25,29 @@ pub fn specs() -> Vec<CommandSpec> {
             .alias(&["clayer"])
             .params("{name}"),
         CommandSpec::new("layer.delete", "Delete Layer", run_delete).params("{name}"),
-        CommandSpec::new("layer.makeObjectCurrent", "Make Object's Layer Current", run_laymcur).params("{handles?}"),
-        CommandSpec::new("layer.match", "Layer Match", run_laymch).menu(&["Format", "Layer Tools", "Layer Match"]).params("{handles?, layer: string (the target layer's name)}"),
+        CommandSpec::new("layer.makeObjectCurrent", "Make Object's Layer Current", run_laymcur).params("{ids?}"),
+        CommandSpec::new("layer.match", "Layer Match", run_laymch).menu(&["Format", "Layer Tools", "Layer Match"]).params("{ids?, layer: string (the target layer's name)}"),
         CommandSpec::new("layer.changeToCurrent", "Change to Current Layer", run_laycur)
             .menu(&["Format", "Layer Tools", "Change to Current Layer"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::new("layer.changeToCurrent", "LAYCUR")))),
-        CommandSpec::new("layer.isolate", "Isolate Layer", run_layiso).menu(&["Format", "Layer Tools", "Isolate Layer"]).params("{handles?}"),
+        CommandSpec::new("layer.isolate", "Isolate Layer", run_layiso).menu(&["Format", "Layer Tools", "Isolate Layer"]).params("{ids?}"),
         CommandSpec::new("layer.unisolate", "Unisolate Layer", run_layuniso).menu(&["Format", "Layer Tools", "Unisolate Layer"]),
         CommandSpec::new("layer.freeze", "Freeze Layer", |s, p| set_obj_layers(s, p, |l| l.frozen = true))
             .menu(&["Format", "Layer Tools", "Freeze Layer"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::single("layer.freeze", "LAYFRZ", "Select an object on the layer to be frozen")))),
         CommandSpec::new("layer.off", "Layer Off", |s, p| set_obj_layers(s, p, |l| l.on = false))
             .menu(&["Format", "Layer Tools", "Layer Off"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::single("layer.off", "LAYOFF", "Select an object on the layer to be turned off")))),
         CommandSpec::new("layer.lock", "Lock Layer", |s, p| set_obj_layers(s, p, |l| l.locked = true))
             .menu(&["Format", "Layer Tools", "Lock Layer"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::single("layer.lock", "LAYLCK", "Select an object on the layer to be locked")))),
         CommandSpec::new("layer.unlock", "Unlock Layer", |s, p| set_obj_layers(s, p, |l| l.locked = false))
             .menu(&["Format", "Layer Tools", "Unlock Layer"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::single("layer.unlock", "LAYULK", "Select an object on the layer to be unlocked")))),
         CommandSpec::new("layer.allOn", "Turn All Layers On", |s, _| all_layers(s, |l| l.on = true)),
         CommandSpec::new("layer.thawAll", "Thaw All Layers", |s, _| all_layers(s, |l| l.frozen = false)),
@@ -507,8 +507,8 @@ mod tests {
         let mut s = Session::new();
         s.execute("layer.add", &json!({ "name": "A", "color": 1 })).unwrap();
         s.execute("layer.setCurrent", &json!({ "name": "A" })).unwrap();
-        let l = s.execute("line.add", &json!({ "points": [[0, 0], [1, 1]] })).unwrap()["handles"][0].as_str().unwrap().to_string();
-        s.execute("block.addDialog", &json!({ "name": "B", "base": [0, 0], "handles": [l], "keep": "delete" })).unwrap();
+        let l = s.execute("line.add", &json!({ "points": [[0, 0], [1, 1]] })).unwrap()["ids"][0].as_str().unwrap().to_string();
+        s.execute("block.addDialog", &json!({ "name": "B", "base": [0, 0], "ids": [l], "keep": "delete" })).unwrap();
         s.execute("layer.setCurrent", &json!({ "name": "0" })).unwrap();
         s.execute("block.insert", &json!({ "name": "B", "at": [5, 5] })).unwrap();
         assert!(s.execute("layer.delete", &json!({ "name": "A" })).is_err());

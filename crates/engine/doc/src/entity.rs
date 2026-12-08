@@ -184,6 +184,7 @@ impl Default for Common {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Entity {
+    #[serde(rename = "id")]
     pub handle: Handle,
     #[serde(default)]
     pub common: Common,
@@ -482,6 +483,7 @@ pub struct DimAssoc {
     /// Definition point: "defpt", "p13", "p14", "p15" or "p16".
     pub point: String,
     /// The object it is attached to.
+    #[serde(rename = "id")]
     pub handle: Handle,
     pub snap: AssocSnap,
 }
@@ -629,7 +631,8 @@ pub struct Viewport {
     pub height: f64,
     pub view_center: Vec2,
     pub view_height: f64,
-    #[serde(default)]
+    /// The viewport number.
+    #[serde(default, rename = "number")]
     pub id: u32,
     #[serde(default)]
     pub locked: bool,

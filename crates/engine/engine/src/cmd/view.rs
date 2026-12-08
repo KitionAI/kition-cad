@@ -35,10 +35,10 @@ pub fn specs() -> Vec<CommandSpec> {
             .noundo()
             .transparent(),
         CommandSpec::new("view.zoomObject", "Zoom Object", |s, p| {
-            zoom(s, &json!({"mode":"object", "handles": p.get("handles").cloned().unwrap_or(Value::Null)}))
+            zoom(s, &json!({"mode":"object", "ids": p.get("ids").cloned().unwrap_or(Value::Null)}))
         })
         .menu(&["View", "Zoom", "Object"])
-        .params("{handles?}")
+        .params("{ids?}")
         .noundo()
         .transparent()
         .interactive(|_| Ok(Box::new(SelectRun::new("view.zoomObject", "ZOOM")))),

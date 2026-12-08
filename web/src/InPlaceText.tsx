@@ -65,7 +65,7 @@ export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSe
     const baseText = sent.current
     sent.current = value
     pending.current++
-    void editor.run('text.edit', { handle:edit.handle, baseText, text:value }).finally(() => { pending.current-- })
+    void editor.run('text.edit', { id:edit.handle, baseText, text:value }).finally(() => { pending.current-- })
   }
   useLayoutEffect(() => {
     const el = field.current
@@ -126,7 +126,7 @@ export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSe
         if (edit.kind !== 'dimension') return
         value = '<>'
       }
-      if (value !== edit.text) await editor.run('text.edit', { handle: edit.handle, text: value })
+      if (value !== edit.text) await editor.run('text.edit', { id: edit.handle, text: value })
       return
     }
     const value = paragraphs ? text.split(/\r?\n/).join('\\P') : text

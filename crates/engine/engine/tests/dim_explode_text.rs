@@ -14,12 +14,12 @@ fn explode_vertical(setup: &[(&str, Value)]) -> (f64, f64, MText) {
         s.execute(cmd, p).unwrap();
     }
     let r = s.execute("dimension.addLinear", &json!({"p1": [0, 0], "p2": [0, 30], "at": [5, 15]})).unwrap();
-    let h = Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap();
+    let h = Handle::parse_hex(r["id"].as_str().unwrap()).unwrap();
     let drawn = match &s.doc().unwrap().entity(h).unwrap().kind {
         EntityKind::Dimension(dm) => kition_cad_engine::render::dimension_in(s.doc().unwrap(), dm),
         k => panic!("not a dimension: {k:?}"),
     };
-    s.execute("object.explode", &json!({"handles": [h.hex()]})).unwrap();
+    s.execute("object.explode", &json!({"ids": [h.hex()]})).unwrap();
     let mut texts = s.doc().unwrap().model.iter().filter_map(|e| match &e.kind {
         EntityKind::MText(m) => Some(m.clone()),
         _ => None,

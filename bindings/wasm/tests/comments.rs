@@ -25,7 +25,7 @@ fn entities(doc: &mut CadDocument) -> u64 {
 }
 
 fn line(doc: &mut CadDocument, from: [f64; 2], to: [f64; 2]) -> String {
-    run(doc, "line.add", json!({ "points": [from, to] }))["handles"][0].as_str().unwrap().to_owned()
+    run(doc, "line.add", json!({ "points": [from, to] }))["ids"][0].as_str().unwrap().to_owned()
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
     assert_eq!(listed[0]["comments"][0]["body"], "Too thin at 100?");
 
     // The pin follows its entity.
-    run(&mut doc, "object.move", json!({ "handles": [wall], "from": [0, 0], "to": [10, 5] }));
+    run(&mut doc, "object.move", json!({ "ids": [wall], "from": [0, 0], "to": [10, 5] }));
     assert_eq!(threads(&mut doc)[0]["at"], json!([110.0, 5.0]));
 
     // A point in a space, a move there, resolving, and the entity's deletion orphaning a thread.
@@ -65,7 +65,7 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
     let point = listed.iter().find(|t| t["id"] == point_thread).unwrap();
     assert_eq!((point["at"].clone(), point["resolved"].clone()), (json!([60.0, 40.0]), json!(true)));
     assert_eq!(run(&mut doc, "comment.list", json!({ "resolved": false }))["threads"].as_array().unwrap().len(), 1);
-    run(&mut doc, "object.delete", json!({ "handles": [wall] }));
+    run(&mut doc, "object.delete", json!({ "ids": [wall] }));
     let listed = threads(&mut doc);
     assert_eq!(listed.iter().find(|t| t["id"] == thread).unwrap()["orphaned"], true);
 

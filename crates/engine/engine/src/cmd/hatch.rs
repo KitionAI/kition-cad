@@ -11,11 +11,28 @@ use crate::{Accept, EngineError, Input, Interactive, Prompt, Result, Session, St
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        CommandSpec::new("hatch.add", "Hatch...", run_hatch).menu(&["Draw", "Hatch..."]).alias(&["h", "bh", "-hatch"]).params("{points?: [[x,y]] (internal points) | handles?: [str] (handles of closed objects), pattern?: \"ANSI31\", scale?, angle? (degrees), associative?}").interactive(|s| Ok(Box::new(HatchM::new(s, false)))),
-        CommandSpec::new("hatch.addGradient", "Gradient...", run_gradient).menu(&["Draw", "Gradient..."]).alias(&["gd"]).params("{points? | handles?, color1?, color2?, angle?}").interactive(|s| Ok(Box::new(HatchM::new(s, true)))),
-        CommandSpec::new("boundary.add", "Boundary...", run_boundary).menu(&["Draw", "Boundary..."]).alias(&["bo", "bpoly"]).params("{points: [[x,y]]}").interactive(|_| Ok(Box::new(BoundaryM { region: false }))),
-        CommandSpec::new("region.add", "Region", run_region).menu(&["Draw", "Region"]).alias(&["reg"]).params("{handles?}"),
-        CommandSpec::new("hatch.edit", "Hatch Edit", run_hatchedit).menu(&["Modify", "Object", "Hatch..."]).alias(&["he"]).params("{handles?, pattern?, scale?, angle?}"),
+        CommandSpec::new("hatch.add", "Hatch...", run_hatch)
+            .menu(&["Draw", "Hatch..."])
+            .alias(&["h", "bh", "-hatch"])
+            .params(
+                "{points?: [[x,y]] (internal points) | ids?: [str] (closed objects), pattern?: \"ANSI31\", scale?, angle? (degrees), associative?}",
+            )
+            .interactive(|s| Ok(Box::new(HatchM::new(s, false)))),
+        CommandSpec::new("hatch.addGradient", "Gradient...", run_gradient)
+            .menu(&["Draw", "Gradient..."])
+            .alias(&["gd"])
+            .params("{points? | ids?, color1?, color2?, angle?}")
+            .interactive(|s| Ok(Box::new(HatchM::new(s, true)))),
+        CommandSpec::new("boundary.add", "Boundary...", run_boundary)
+            .menu(&["Draw", "Boundary..."])
+            .alias(&["bo", "bpoly"])
+            .params("{points: [[x,y]]}")
+            .interactive(|_| Ok(Box::new(BoundaryM { region: false }))),
+        CommandSpec::new("region.add", "Region", run_region).menu(&["Draw", "Region"]).alias(&["reg"]).params("{ids?}"),
+        CommandSpec::new("hatch.edit", "Hatch Edit", run_hatchedit)
+            .menu(&["Modify", "Object", "Hatch..."])
+            .alias(&["he"])
+            .params("{ids?, pattern?, scale?, angle?}"),
     ]
 }
 
@@ -246,7 +263,7 @@ fn make(s: &mut Session, p: &Value, gradient: bool) -> Result<Value> {
         loops = loops_from_handles(s, &hs)?;
     }
     if loops.is_empty() {
-        return Err(bad("hatch.add", "give internal `points` or boundary `handles`"));
+        return Err(bad("hatch.add", "give internal `points` or boundary `ids`"));
     }
     let h = s.add_entity(st.hatch(loops))?;
     // Hatches go under other objects (HPDRAWORDER = behind boundary).
@@ -254,7 +271,7 @@ fn make(s: &mut Session, p: &Value, gradient: bool) -> Result<Value> {
     if let Some(store) = s.doc_mut()?.space_mut(&space) {
         store.send_to_back(h);
     }
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
 fn run_hatch(s: &mut Session, p: &Value) -> Result<Value> {
@@ -279,7 +296,7 @@ fn run_boundary(s: &mut Session, p: &Value) -> Result<Value> {
     for q in pts {
         out.extend(boundary_at(s, q)?.into_iter().map(|h| h.hex()));
     }
-    Ok(json!({ "handles": out, "message": format!("BOUNDARY created {} polyline(s)", out.len()) }))
+    Ok(json!({ "ids": out, "message": format!("BOUNDARY created {} polyline(s)", out.len()) }))
 }
 
 /// REGION: closed objects become closed polylines (our region representation for now).
@@ -308,7 +325,7 @@ fn run_hatchedit(s: &mut Session, p: &Value) -> Result<Value> {
     if hs.is_empty() || hs.iter().any(|h| !s.doc().is_ok_and(|d| d.entity(*h).is_some_and(|e| matches!(e.kind, EntityKind::Hatch(_))))) {
         return Err(bad("hatch.edit", "give hatch objects only"));
     }
-    let mut q = json!({"handles":hs.iter().map(|h| h.hex()).collect::<Vec<_>>()});
+    let mut q = json!({"ids":hs.iter().map(|h| h.hex()).collect::<Vec<_>>()});
     for key in ["pattern", "scale", "angle"] {
         if let Some(value) = p.get(key) {
             q[key] = value.clone();
@@ -534,9 +551,9 @@ mod tests {
         let (h, hatch) = only_hatch(&s);
         assert!(hatch.gradient.is_some());
         // Scale-only and angle-only edits keep the gradient.
-        s.execute("hatch.edit", &json!({ "handles": [h.clone()], "scale": 2, "angle": 30 })).unwrap();
+        s.execute("hatch.edit", &json!({ "ids": [h.clone()], "scale": 2, "angle": 30 })).unwrap();
         assert!(only_hatch(&s).1.gradient.is_some());
-        s.execute("hatch.edit", &json!({ "handles": [h], "pattern": "ANSI31" })).unwrap();
+        s.execute("hatch.edit", &json!({ "ids": [h], "pattern": "ANSI31" })).unwrap();
         let hatch = only_hatch(&s).1;
         assert_eq!(hatch.pattern, "ANSI31");
         assert!(!hatch.solid);

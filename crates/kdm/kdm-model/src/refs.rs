@@ -1,10 +1,10 @@
 //! Handles stored as data, inside the JSON of a register: written as the object id of the entity
 //! they name, read back as that entity's handle (`tests/id_fields.rs` lists every model field
 //! that holds a handle, so a new one fails a test until it is handled here):
-//! - a dimension's associations: `assoc[].handle` and an intersection snap's `other`
+//! - a dimension's associations: `assoc[].id` and an intersection snap's `other`
 //!   (`{"kind":"intersection","other":…}`);
 //! - a group's `members`;
-//! - a constraint's `refs[].handle`;
+//! - a constraint's `refs[].id`;
 //! - the parametric settings' `barExceptions` and `dimExceptions`.
 //!
 //! A handle that names no entity of the view (a file's dangling reference) is written as
@@ -52,7 +52,7 @@ fn each_kind_handle(v: &mut Value, f: &mut dyn FnMut(&mut Value)) {
     }
     let Some(assoc) = v.get_mut("assoc").and_then(Value::as_array_mut) else { return };
     for a in assoc {
-        if let Some(h) = a.get_mut("handle") {
+        if let Some(h) = a.get_mut("id") {
             f(h);
         }
         if let Some(other) = a.get_mut("snap").and_then(|s| s.get_mut("other")) {
@@ -254,7 +254,7 @@ pub fn kind_in(mut v: Value, ids: &Ids) -> KdmResult<EntityKind> {
                 Some(h) => *slot = json!(h.0),
                 None => ok = false,
             };
-            if let Some(h) = a.get_mut("handle") {
+            if let Some(h) = a.get_mut("id") {
                 fix(h);
             }
             if let Some(other) = a.get_mut("snap").and_then(|s| s.get_mut("other")) {
@@ -282,7 +282,7 @@ pub(crate) fn drop_gone_assoc(v: &mut Value, gone: &dyn Fn(&ObjectId) -> bool) -
     let before = assoc.len();
     assoc.retain(|a| {
         let other = a.get("snap").and_then(|s| s.get("other"));
-        !a.get("handle").is_some_and(|h| gone_ref(h, gone)) && !other.is_some_and(|h| gone_ref(h, gone))
+        !a.get("id").is_some_and(|h| gone_ref(h, gone)) && !other.is_some_and(|h| gone_ref(h, gone))
     });
     assoc.len() != before
 }
@@ -298,7 +298,7 @@ pub(crate) fn drop_gone(v: &mut Value, gone: &dyn Fn(&ObjectId) -> bool) -> bool
 
 /// Whether any of a constraint's `refs` names an entity that is gone.
 pub(crate) fn refs_gone(v: &Value, gone: &dyn Fn(&ObjectId) -> bool) -> bool {
-    v.as_array().is_some_and(|items| items.iter().any(|r| r.get("handle").is_some_and(|h| gone_ref(h, gone))))
+    v.as_array().is_some_and(|items| items.iter().any(|r| r.get("id").is_some_and(|h| gone_ref(h, gone))))
 }
 
 /// Handles in a JSON array at `v` (group members, exceptions), written.
@@ -336,11 +336,11 @@ pub(crate) fn each_parametric_list(v: &mut Value, f: &mut dyn FnMut(&mut Value))
     }
 }
 
-/// A constraint's `refs`, through `f` (each reference's `handle`).
+/// A constraint's `refs`, through `f` (each reference's `id`).
 pub(crate) fn each_ref_handle(v: &mut Value, f: &mut dyn FnMut(&mut Value)) {
     if let Some(items) = v.as_array_mut() {
         for item in items {
-            if let Some(h) = item.get_mut("handle") {
+            if let Some(h) = item.get_mut("id") {
                 f(h);
             }
         }

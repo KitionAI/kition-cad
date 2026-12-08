@@ -31,18 +31,18 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("edit.cut", "Cut", run_cut)
             .menu(&["Edit", "Cut"])
             .key("Cmd+X")
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::new("edit.cut", "CUTCLIP")))),
         CommandSpec::new("edit.copy", "Copy", run_copyclip)
             .menu(&["Edit", "Copy"])
             .key("Cmd+C")
-            .params("{handles?}")
+            .params("{ids?}")
             .noundo()
             .interactive(|_| Ok(Box::new(SelectRun::new("edit.copy", "COPYCLIP")))),
         CommandSpec::new("edit.copyWithBasePoint", "Copy with Base Point", run_copybase)
             .menu(&["Edit", "Copy with Base Point"])
             .key("Cmd+Shift+C")
-            .params("{handles?, base: [x,y]}")
+            .params("{ids?, base: [x,y]}")
             .noundo()
             .interactive(|_| Ok(Box::new(CopyBaseM::default()))),
         CommandSpec::new("edit.paste", "Paste", run_paste)
@@ -66,7 +66,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("edit.selectAll", "Select All", run_selectall).menu(&["Edit", "Select All"]).key("Cmd+A").alias(&["ai_selall"]).noundo(),
         CommandSpec::new("edit.deselectAll", "Deselect All", run_deselect).params("{}").noundo(),
         CommandSpec::new("select.set", "Select", run_select)
-            .params("{handles: [str] (handles)} | {window: [[x,y],[x,y]], crossing?: bool} | {at: [x,y], aperture?: number (drawing units: how far from the point an object may be; default the pick box at the view, or for an agent 0.5% of the larger side of the space's extents)} | {fence: [[x,y],...]} | {clear: true} | {add?: bool}")
+            .params("{ids: [str]} | {window: [[x,y],[x,y]], crossing?: bool} | {at: [x,y], aperture?: number (drawing units: how far from the point an object may be; default the pick box at the view, or for an agent 0.5% of the larger side of the space's extents)} | {fence: [[x,y],...]} | {clear: true} | {add?: bool}")
             .noundo()
             .interactive(|_| Ok(Box::new(SelectM::default()))),
     ]
@@ -219,7 +219,7 @@ fn run_paste(s: &mut Session, p: &Value) -> Result<Value> {
         None => Vec2::ZERO,
     };
     let r = paste(s, off)?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 fn run_pasteblock(s: &mut Session, p: &Value) -> Result<Value> {
@@ -229,12 +229,12 @@ fn run_pasteblock(s: &mut Session, p: &Value) -> Result<Value> {
         Some(kition_cad_doc::EntityKind::Insert(i)) => i.block.clone(),
         _ => String::new(),
     };
-    Ok(json!({ "handle": h.hex(), "block": block }))
+    Ok(json!({ "id": h.hex(), "block": block }))
 }
 
 fn run_pasteorig(s: &mut Session, _p: &Value) -> Result<Value> {
     let r = paste(s, Vec2::ZERO)?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 fn run_clear(s: &mut Session, _p: &Value) -> Result<Value> {
@@ -290,7 +290,7 @@ fn run_select(s: &mut Session, p: &Value) -> Result<Value> {
     sel.extend(picked);
     s.set_selection(sel);
     let sel = s.selection();
-    Ok(json!({ "selected": sel.len(), "handles": sel.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "selected": sel.len(), "ids": sel.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 #[derive(Clone, Copy, PartialEq)]

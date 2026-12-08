@@ -61,10 +61,10 @@ fn issue_webkit_block_pick_takes_the_object_under_the_cursor() {
 fn issue_block_pick_outline_takes_what_is_drawn() {
     let mut s = Session::new();
     let made = s.execute("circle.add", &json!({ "center": [400, 250], "radius": 4 })).unwrap();
-    let chair = made["handle"].as_str().unwrap().to_owned();
+    let chair = made["id"].as_str().unwrap().to_owned();
     let label = s.execute("text.add", &json!({ "at": [398, 249], "height": 1, "text": "CH" })).unwrap();
-    let label = label["handle"].as_str().unwrap().to_owned();
-    s.execute("block.add", &json!({ "name": "Chair", "base": [400, 250], "handles": [chair, label] })).unwrap();
+    let label = label["id"].as_str().unwrap().to_owned();
+    s.execute("block.add", &json!({ "name": "Chair", "base": [400, 250], "ids": [chair, label] })).unwrap();
     s.execute("block.insert", &json!({ "name": "Chair", "at": [400, 250] })).unwrap();
     let doc = s.doc().unwrap();
     let insert = doc.model.iter().find(|e| matches!(e.kind, EntityKind::Insert(_))).unwrap().clone();

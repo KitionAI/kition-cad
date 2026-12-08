@@ -50,15 +50,15 @@ fn block_and_the_json_forms_keep_their_defaults() {
     s.script("LINE 0,0 10,0\n\nBLOCK A 0,0 L\n\n").unwrap();
     assert_eq!(references(&s), 1);
     // JSON: block converts unless `keep` says otherwise; -block deletes unless it says otherwise.
-    let l = |s: &mut Session| s.execute("line.add", &json!({ "points": [[0, 0], [1, 1]] })).unwrap()["handles"][0].clone();
+    let l = |s: &mut Session| s.execute("line.add", &json!({ "points": [[0, 0], [1, 1]] })).unwrap()["ids"][0].clone();
     let h = l(&mut s);
-    let r = s.execute("block.addDialog", &json!({ "name": "C", "base": [0, 0], "handles": [h] })).unwrap();
+    let r = s.execute("block.addDialog", &json!({ "name": "C", "base": [0, 0], "ids": [h] })).unwrap();
     assert!(r["insert"].is_string());
     let h = l(&mut s);
-    let r = s.execute("block.add", &json!({ "name": "D", "base": [0, 0], "handles": [h] })).unwrap();
+    let r = s.execute("block.add", &json!({ "name": "D", "base": [0, 0], "ids": [h] })).unwrap();
     assert!(r["insert"].is_null());
     let h = l(&mut s);
-    s.execute("block.add", &json!({ "name": "E", "base": [0, 0], "handles": [h], "keep": "retain" })).unwrap();
+    s.execute("block.add", &json!({ "name": "E", "base": [0, 0], "ids": [h], "keep": "retain" })).unwrap();
     assert_eq!(references(&s), 2);
     assert_eq!(s.doc().unwrap().model.len(), 3, "A and C references, E's retained line");
 }

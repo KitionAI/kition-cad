@@ -20,8 +20,8 @@ fn logged(s: &Session, text: &str) -> bool {
 /// A session with block "TAG": a 2 x 2 square around its base point (0, 0).
 fn with_block() -> Session {
     let mut s = Session::new();
-    let sq = s.execute("polyline.add", &json!({"vertices": [[-1, -1], [1, -1], [1, 1], [-1, 1]], "closed": true})).unwrap()["handle"].clone();
-    s.execute("block.addDialog", &json!({"name": "TAG", "base": [-1, -1], "handles": [sq], "keep": "delete"})).unwrap();
+    let sq = s.execute("polyline.add", &json!({"vertices": [[-1, -1], [1, -1], [1, 1], [-1, 1]], "closed": true})).unwrap()["id"].clone();
+    s.execute("block.addDialog", &json!({"name": "TAG", "base": [-1, -1], "ids": [sq], "keep": "delete"})).unwrap();
     s
 }
 
@@ -91,8 +91,7 @@ fn block_content_inserts_the_block_at_the_landing() {
 #[test]
 fn block_content_keeps_the_block_alive() {
     let mut s = with_block();
-    let h =
-        s.execute("multileader.add", &json!({"points": [[0, 0], [10, 5]], "block": "tag", "blockAttach": "insertion"})).unwrap()["handle"].clone();
+    let h = s.execute("multileader.add", &json!({"points": [[0, 0], [10, 5]], "block": "tag", "blockAttach": "insertion"})).unwrap()["id"].clone();
     // PURGE keeps a block used only as multileader content.
     s.execute("file.purge", &json!({"type": "blocks"})).ok();
     assert!(s.doc().unwrap().block("TAG").is_some(), "purged a block in use");
@@ -101,7 +100,7 @@ fn block_content_keeps_the_block_alive() {
     assert_eq!(last_mleader(&s).block.unwrap().block, "NOTE");
     // MOVE carries the block along.
     let before = last_mleader(&s).block.unwrap().insert.xy();
-    s.execute("object.move", &json!({"handles": [h], "from": [0, 0], "to": [5, 5]})).unwrap();
+    s.execute("object.move", &json!({"ids": [h], "from": [0, 0], "to": [5, 5]})).unwrap();
     assert!(last_mleader(&s).block.unwrap().insert.xy().near(before + Vec2::new(5.0, 5.0), 1e-9));
 }
 

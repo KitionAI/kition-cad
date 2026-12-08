@@ -175,10 +175,10 @@ fn run(s: &mut Session, p: &Value, extending: bool) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(Value::Array(a)) => Some(
             a.iter()
-                .map(|v| v.as_str().and_then(Handle::parse_hex).ok_or_else(|| bad(cmd, "every `edges` entry must be an object handle")))
+                .map(|v| v.as_str().and_then(Handle::parse_hex).ok_or_else(|| bad(cmd, "every `edges` entry must be an object id")))
                 .collect::<Result<_>>()?,
         ),
-        Some(_) => return Err(bad(cmd, "`edges` must be an array of object handles")),
+        Some(_) => return Err(bad(cmd, "`edges` must be an array of object ids")),
     };
     let edges = Edges { only: only.as_deref(), implied: edge_mode_param(cmd, p)? };
     let quick = match p.get("mode") {
@@ -203,10 +203,10 @@ fn run(s: &mut Session, p: &Value, extending: bool) -> Result<Value> {
         let n = crossing(s, *a, *b, extending, edges, quick)?;
         return Ok(json!({ key: n }));
     }
-    let h = super::targets(s, p)?.first().copied().ok_or_else(|| bad(cmd, "`handle` is required"))?;
+    let h = super::targets(s, p)?.first().copied().ok_or_else(|| bad(cmd, "`id` is required"))?;
     let pick = point_param(p, "pick").ok_or_else(|| bad(cmd, "`pick` ([x, y]) is required"))?;
     let r = apply(s, h, pick, extending, edges, quick)?;
-    if extending { Ok(Value::Null) } else { Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() })) }
+    if extending { Ok(Value::Null) } else { Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() })) }
 }
 
 pub(crate) fn run_trim(s: &mut Session, p: &Value) -> Result<Value> {

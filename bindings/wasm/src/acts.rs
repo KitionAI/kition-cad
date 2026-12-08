@@ -242,8 +242,8 @@ pub fn reads(id: &str) -> &'static [EditorState] {
     }
 }
 
-/// The parameter an agent's `on` fills for engine command `measure.point`: `handles` where the command reads
-/// it (through `targets`, which falls back to the selection), `handle` where that is the one
+/// The parameter an agent's `on` fills for engine command `measure.point`: `ids` where the command reads
+/// it (through `targets`, which falls back to the selection), `id` where that is the one
 /// handle it takes. Derived from the code (`tests/acts.rs`).
 pub fn targets(id: &str) -> Option<&'static str> {
     match id {
@@ -269,7 +269,7 @@ pub fn targets(id: &str) -> Option<&'static str> {
         | "text.edit"
         | "object.trim"
         | "wipeout.add"
-        | "constructionLine.add" => Some("handle"),
+        | "constructionLine.add" => Some("id"),
         "attribute.editGlobal"
         | "block.add"
         | "object.align"
@@ -341,7 +341,7 @@ pub fn targets(id: &str) -> Option<&'static str> {
         | "viewport.set"
         | "viewport.freezeLayer"
         | "block.write"
-        | "view.zoomObject" => Some("handles"),
+        | "view.zoomObject" => Some("ids"),
         _ => None,
     }
 }
@@ -441,7 +441,7 @@ pub const BINDING_COMMANDS: &[(&str, &[EditorState], Option<&str>)] = &[
     ("drafting.setDynamicEntry", &[], None),
     ("grip.edit", SELECTION, None),
     ("select.similar", SELECTION_AND_PART, None),
-    ("object.describeProperties", SELECTION, Some("handles")),
+    ("object.describeProperties", SELECTION, Some("ids")),
     // Comment threads (`comments.rs`): beside the drawing, named by their parameters alone.
     ("comment.list", &[], None),
     ("comment.add", &[], None),

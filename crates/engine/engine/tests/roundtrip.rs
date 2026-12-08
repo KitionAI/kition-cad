@@ -32,7 +32,7 @@ fn ok(s: &mut Session, cmd: &str, p: Value) -> Value {
 }
 
 fn handle(r: &Value) -> Value {
-    r.get("handle").cloned().unwrap_or_else(|| r["handles"][0].clone())
+    r.get("id").cloned().unwrap_or_else(|| r["ids"][0].clone())
 }
 
 /// The first JSON pointer at which two drawings differ, for a readable failure.
@@ -167,7 +167,7 @@ fn blocks_and_inserts_survive_save_and_reopen() {
     let mut s = Session::new();
     let a = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 0], [10, 0]] })));
     let b = handle(&ok(&mut s, "circle.add", json!({ "center": [5, 5], "radius": 3 })));
-    ok(&mut s, "block.addDialog", json!({ "name": "Washer", "base": [0, 0], "handles": [a, b], "keep": "convert" }));
+    ok(&mut s, "block.addDialog", json!({ "name": "Washer", "base": [0, 0], "ids": [a, b], "keep": "convert" }));
     ok(&mut s, "block.insert", json!({ "name": "Washer", "at": [100, 0] }));
     ok(&mut s, "block.insert", json!({ "name": "Washer", "at": [200, 50] }));
     // The originals became an insert too (`keep: convert`).
@@ -182,7 +182,7 @@ fn dimensions_survive_save_and_reopen() {
     ok(&mut s, "dimension.addLinear", json!({ "p1": [0, 0], "p2": [40, 0], "at": [20, -6] }));
     ok(&mut s, "dimension.addAligned", json!({ "p1": [0, 10], "p2": [30, 30], "at": [10, 30] }));
     let c = handle(&ok(&mut s, "circle.add", json!({ "center": [80, 20], "radius": 10 })));
-    ok(&mut s, "dimension.addRadius", json!({ "handle": c, "at": [95, 25] }));
+    ok(&mut s, "dimension.addRadius", json!({ "id": c, "at": [95, 25] }));
     assert_eq!(kinds(&s).iter().filter(|k| *k == "Dimension").count(), 3, "{:?}", kinds(&s));
     survives_save_and_reopen(&mut s, "dimensions");
 }
@@ -192,14 +192,14 @@ fn modified_and_arrayed_objects_survive_save_and_reopen() {
     let mut s = Session::new();
     let l = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 0], [10, 0]] })));
     let c = handle(&ok(&mut s, "circle.add", json!({ "center": [20, 0], "radius": 2 })));
-    ok(&mut s, "object.move", json!({ "handles": [l], "delta": [3, 2] }));
-    ok(&mut s, "object.rotate", json!({ "handles": [l], "base": [0, 0], "angle": 30 }));
-    ok(&mut s, "object.scale", json!({ "handles": [c], "base": [20, 0], "factor": 2 }));
-    ok(&mut s, "object.copy", json!({ "handles": [c], "delta": [0, 30] }));
-    ok(&mut s, "object.mirror", json!({ "handles": [l], "p1": [-1, 0], "p2": [-1, 1] }));
-    ok(&mut s, "object.array", json!({ "type": "polar", "handles": [c], "center": [0, 0], "count": 3 }));
+    ok(&mut s, "object.move", json!({ "ids": [l], "delta": [3, 2] }));
+    ok(&mut s, "object.rotate", json!({ "ids": [l], "base": [0, 0], "angle": 30 }));
+    ok(&mut s, "object.scale", json!({ "ids": [c], "base": [20, 0], "factor": 2 }));
+    ok(&mut s, "object.copy", json!({ "ids": [c], "delta": [0, 30] }));
+    ok(&mut s, "object.mirror", json!({ "ids": [l], "p1": [-1, 0], "p2": [-1, 1] }));
+    ok(&mut s, "object.array", json!({ "type": "polar", "ids": [c], "center": [0, 0], "count": 3 }));
     let r = handle(&ok(&mut s, "rectangle.add", json!({ "p1": [40, 40], "p2": [60, 60] })));
-    ok(&mut s, "hatch.add", json!({ "handles": [r] }));
+    ok(&mut s, "hatch.add", json!({ "ids": [r] }));
     assert!(kinds(&s).iter().any(|k| k == "Hatch"), "{:?}", kinds(&s));
     survives_save_and_reopen(&mut s, "modify");
 }
@@ -227,7 +227,7 @@ fn saved_extents_cover_dimensions_as_drawn_on_every_save() {
     real_files();
     let mut s = Session::new();
     let c = handle(&ok(&mut s, "circle.add", json!({ "center": [80, 20], "radius": 10 })));
-    ok(&mut s, "dimension.addRadius", json!({ "handle": c, "at": [95, 25] }));
+    ok(&mut s, "dimension.addRadius", json!({ "id": c, "at": [95, 25] }));
     ok(&mut s, "dimension.addLinear", json!({ "p1": [0, 0], "p2": [40, 0], "at": [20, -6], "text": "Overall length of the bracket <>" }));
     let dir = std::env::temp_dir().join(format!("kition-cad-extents-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

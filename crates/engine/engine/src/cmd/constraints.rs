@@ -20,7 +20,7 @@ macro_rules! gc {
     ($id:literal, $label:literal, $kind:expr, $menu:literal) => {
         CommandSpec::new($id, $label, |s, p| run_gc(s, p, $kind))
             .menu(&["Tools", "Parametric", "Geometric Constraints", $menu])
-            .params("{h1, p1?, h2?, p2?, h3?, p3?} (h = handle; p = \"start\"/\"end\"/\"mid\"/\"center\"/\"v<i>\"/\"seg<i>\"/\"object\" or a pick point [x, y])")
+            .params("{id1, p1?, id2?, p2?, id3?, p3?} (idN: an object; pN = \"start\"/\"end\"/\"mid\"/\"center\"/\"v<i>\"/\"seg<i>\"/\"object\" or a pick point [x, y])")
             .interactive(|_| Ok(Box::new(GcM::new($kind))))
     };
 }
@@ -29,7 +29,7 @@ macro_rules! dc {
     ($id:literal, $label:literal, $dc:expr, $menu:literal) => {
         CommandSpec::new($id, $label, |s, p| run_dc(s, p, $dc))
             .menu(&["Tools", "Parametric", "Dimensional Constraints", $menu])
-            .params("{h1, p1?, h2?, p2?, expr? | value?, name?}")
+            .params("{id1, p1?, id2?, p2?, expr? | value?, name?}")
             .interactive(|_| Ok(Box::new(DcM::new(Some($dc)))))
     };
 }
@@ -38,7 +38,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("constraint.addGeometric", "Geometric Constraint", run_geomconstraint)
             .alias(&["gcon"])
-            .params("{type: coincident|collinear|concentric|fix|parallel|perpendicular|horizontal|vertical|tangent|smooth|symmetric|equal, h1, p1?, h2?, p2?, h3?, p3?}")
+            .params("{type: coincident|collinear|concentric|fix|parallel|perpendicular|horizontal|vertical|tangent|smooth|symmetric|equal, id1, p1?, id2?, p2?, id3?, p3?}")
             .interactive(|_| Ok(Box::new(GeomM::default()))),
         gc!("constraint.coincident", "Coincident", K::Coincident, "Coincident"),
         gc!("constraint.perpendicular", "Perpendicular", K::Perpendicular, "Perpendicular"),
@@ -54,11 +54,11 @@ pub fn specs() -> Vec<CommandSpec> {
         gc!("constraint.fix", "Fix", K::Fix, "Fix"),
         CommandSpec::new("constraint.auto", "AutoConstrain", run_autoconstrain)
             .menu(&["Tools", "Parametric", "AutoConstrain"])
-            .params("{handles?, tolerance?, angleTolerance? (degrees), types?: [names]}")
+            .params("{ids?, tolerance?, angleTolerance? (degrees), types?: [names]}")
             .interactive(|_| Ok(Box::new(SelM::new(SelOp::Auto)))),
         CommandSpec::new("constraint.bars", "Constraint Bars", run_constraintbar)
             .menu(&["Tools", "Parametric", "Constraint Bars", "Select Objects"])
-            .params("{mode?: show|hide|showall|hideall, handles?}")
+            .params("{mode?: show|hide|showall|hideall, ids?}")
             .interactive(|_| Ok(Box::new(SelM::new(SelOp::Bars)))),
         CommandSpec::new("constraint.showAllBars", "Show All Constraint Bars", |s, _| set_bars(s, false, "showall", &[]))
             .menu(&["Tools", "Parametric", "Constraint Bars", "Show All"]),
@@ -66,7 +66,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .menu(&["Tools", "Parametric", "Constraint Bars", "Hide All"]),
         CommandSpec::new("constraint.addDimensional", "Dimensional Constraint", run_dimconstraint)
             .alias(&["dcon"])
-            .params("{type: linear|aligned|horizontal|vertical|angular|radius|diameter, h1, p1?, h2?, p2?, expr? | value?, name?}")
+            .params("{type: linear|aligned|horizontal|vertical|angular|radius|diameter, id1, p1?, id2?, p2?, expr? | value?, name?}")
             .interactive(|_| Ok(Box::new(DcM::new(None)))),
         dc!("constraint.dimensionAligned", "Aligned", Dc::Aligned, "Aligned"),
         dc!("constraint.dimensionHorizontal", "Horizontal", Dc::Horizontal, "Horizontal"),
@@ -75,11 +75,11 @@ pub fn specs() -> Vec<CommandSpec> {
         dc!("constraint.dimensionRadius", "Radius", Dc::Radius, "Radius"),
         dc!("constraint.dimensionDiameter", "Diameter", Dc::Diameter, "Diameter"),
         CommandSpec::new("constraint.dimensionLinear", "Linear", |s, p| run_dc(s, p, Dc::Linear))
-            .params("{h1, p1?, h2?, p2?, expr? | value?, name?}")
+            .params("{id1, p1?, id2?, p2?, expr? | value?, name?}")
             .interactive(|_| Ok(Box::new(DcM::new(Some(Dc::Linear))))),
         CommandSpec::new("constraint.dynamicDimensions", "Dynamic Dimensions", run_dcdisplay)
             .menu(&["Tools", "Parametric", "Dynamic Dimensions", "Select Objects"])
-            .params("{mode?: show|hide|showall|hideall, handles?}")
+            .params("{mode?: show|hide|showall|hideall, ids?}")
             .interactive(|_| Ok(Box::new(SelM::new(SelOp::Dims)))),
         CommandSpec::new("constraint.showAllDynamicDimensions", "Show All Dynamic Dimensions", |s, _| set_bars(s, true, "showall", &[]))
             .menu(&["Tools", "Parametric", "Dynamic Dimensions", "Show All"]),
@@ -87,7 +87,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .menu(&["Tools", "Parametric", "Dynamic Dimensions", "Hide All"]),
         CommandSpec::new("constraint.delete", "Delete Constraints", run_delconstraint)
             .menu(&["Tools", "Parametric", "Delete Constraints"])
-            .params("{handles? | ids?: [n]}")
+            .params("{ids? | ids?: [n]}")
             .interactive(|_| Ok(Box::new(SelM::new(SelOp::Delete)))),
         CommandSpec::new("constraint.parameters", "Parameters Manager", run_parameters)
             .menu(&["Tools", "Parametric", "Parameters Manager"])
@@ -301,7 +301,7 @@ fn add_constraint(s: &mut Session, c: Constraint) -> Result<u32> {
 fn constraint_json(d: &Drawing, id: u32) -> Value {
     match d.constraints.iter().find(|c| c.id == id) {
         Some(c) => {
-            let mut v = json!({ "id": id, "type": c.kind.name(), "refs": c.refs.iter().map(|r| json!({"handle": r.handle.hex(), "sub": r.sub.label()})).collect::<Vec<_>>() });
+            let mut v = json!({ "id": id, "type": c.kind.name(), "refs": c.refs.iter().map(|r| json!({"id": r.handle.hex(), "sub": r.sub.label()})).collect::<Vec<_>>() });
             if c.kind.is_dimensional() {
                 v["name"] = json!(c.name);
                 v["expr"] = json!(c.expr);
@@ -341,20 +341,20 @@ fn run_geomconstraint(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_gc(s: &mut Session, p: &Value, kind: K) -> Result<Value> {
     let cmd = "constraint.addGeometric";
-    if h_param(p, "h1").is_none() {
-        return Err(bad(cmd, "a valid `h1` is required"));
+    if h_param(p, "id1").is_none() {
+        return Err(bad(cmd, "a valid `id1` is required"));
     }
     let mut picks = Vec::new();
-    for (hk, pk) in [("h1", "p1"), ("h2", "p2"), ("h3", "p3")] {
+    for (hk, pk) in [("id1", "p1"), ("id2", "p2"), ("id3", "p3")] {
         let hint = hint_param(cmd, p, pk)?;
         let handle = h_param(p, hk);
         if handle.is_none() && p.get(hk).is_some_and(|v| !v.is_null()) {
-            return Err(bad(cmd, format!("`{hk}` is not an object handle")));
+            return Err(bad(cmd, format!("`{hk}` is not an object id")));
         }
         match handle {
             Some(h) => picks.push((h, hint)),
             // Two points on the same object: {h1, p1, p2}.
-            None if hint != Hint::None && hk == "h2" => {
+            None if hint != Hint::None && hk == "id2" => {
                 if let Some(first) = picks.first().map(|x: &(Handle, Hint)| x.0) {
                     picks.push((first, hint));
                 }
@@ -542,9 +542,9 @@ fn run_dimconstraint(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_dc(s: &mut Session, p: &Value, dc: Dc) -> Result<Value> {
     let cmd = "constraint.addDimensional";
-    let h1 = h_param(p, "h1").ok_or_else(|| bad(cmd, "`h1` is required"))?;
+    let h1 = h_param(p, "id1").ok_or_else(|| bad(cmd, "`id1` is required"))?;
     let (p1, p2) = (hint_param(cmd, p, "p1")?, hint_param(cmd, p, "p2")?);
-    let h2 = h_param(p, "h2");
+    let h2 = h_param(p, "id2");
     let d = s.doc()?;
     let ap = aperture(s);
     let r = |h, hint, w| resolve(d, h, hint, w, ap).map_err(|m| bad(cmd, m));
@@ -731,8 +731,8 @@ impl SelM {
     fn apply(&self, s: &mut Session, hs: Vec<Handle>) -> Result<Step> {
         let handles = json!(hs.iter().map(|h| h.hex()).collect::<Vec<_>>());
         let r = match self.op {
-            SelOp::Auto => run_autoconstrain(s, &json!({ "handles": handles })),
-            SelOp::Delete => run_delconstraint(s, &json!({ "handles": handles })),
+            SelOp::Auto => run_autoconstrain(s, &json!({ "ids": handles })),
+            SelOp::Delete => run_delconstraint(s, &json!({ "entityIds": handles })),
             SelOp::Bars => set_bars(s, false, "show", &hs),
             SelOp::Dims => set_bars(s, true, "show", &hs),
         };
@@ -781,7 +781,7 @@ impl Interactive for SelM {
 fn run_autoconstrain(s: &mut Session, p: &Value) -> Result<Value> {
     let hs = targets(s, p)?;
     if hs.is_empty() {
-        return Err(bad("constraint.auto", "select objects (or pass `handles`)"));
+        return Err(bad("constraint.auto", "select objects (or pass `ids`)"));
     }
     let set = &s.doc()?.parametric.settings;
     let mut o = cs::InferOptions { distance_tolerance: set.distance_tolerance, angle_tolerance: set.angle_tolerance, types: set.auto_types.clone() };
@@ -801,9 +801,13 @@ fn run_autoconstrain(s: &mut Session, p: &Value) -> Result<Value> {
 fn run_delconstraint(s: &mut Session, p: &Value) -> Result<Value> {
     let ids: Option<Vec<u32>> =
         p.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).filter_map(|v| u32::try_from(v).ok()).collect());
-    let hs = targets(s, p)?;
+    // `ids` are the constraints' own ids; `entityIds` the objects whose constraints go.
+    let hs = targets(s, &json!({ "ids": p.get("entityIds").cloned().unwrap_or(Value::Null) }))?;
     if ids.is_none() && hs.is_empty() {
-        return Err(bad("constraint.delete", "select objects (or pass `handles` / `ids`)"));
+        return Err(bad(
+            "constraint.delete",
+            "select objects (or pass `ids`, the constraints' ids, or `entityIds`, the objects whose constraints go)",
+        ));
     }
     let doomed = |c: &Constraint| match &ids {
         Some(ids) => ids.contains(&c.id),
@@ -903,7 +907,7 @@ fn bar_cmd(s: &mut Session, p: &Value, dims: bool) -> Result<Value> {
     let mode = str_param(p, "mode").unwrap_or("show").to_ascii_lowercase();
     let hs = targets(s, p)?;
     if matches!(mode.as_str(), "show" | "hide") && hs.is_empty() {
-        return Err(bad(if dims { "constraint.dynamicDimensions" } else { "constraint.bars" }, "select objects (or pass `handles`)"));
+        return Err(bad(if dims { "constraint.dynamicDimensions" } else { "constraint.bars" }, "select objects (or pass `ids`)"));
     }
     set_bars(s, dims, &mode, &hs)
 }

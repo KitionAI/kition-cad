@@ -16,7 +16,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("dimension.addLinear", "Linear", run_linear)
             .menu(&["Dimension", "Linear"])
             .alias(&["dli", "dimlin"])
-            .params("{p1, p2, at, rotation? (degrees; default: horizontal/vertical from `at`), text?} | {object: str (a handle), at} (associative)")
+            .params("{p1, p2, at, rotation? (degrees; default: horizontal/vertical from `at`), text?} | {source: str (the id of the line, arc, circle or polyline segment to measure), at} (associative)")
             .interactive(|_| Ok(Box::new(LinearM::new(false)))),
         CommandSpec::new("dimension.addAligned", "Aligned", run_aligned)
             .menu(&["Dimension", "Aligned"])
@@ -26,22 +26,22 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("dimension.addRadius", "Radius", run_radius)
             .menu(&["Dimension", "Radius"])
             .alias(&["dra", "dimrad"])
-            .params("{handle, at? (where the text goes; default: beyond the arrowhead)} | {center, point, at?}")
+            .params("{id, at? (where the text goes; default: beyond the arrowhead)} | {center, point, at?}")
             .interactive(|_| Ok(Box::new(RadialM::new(false)))),
         CommandSpec::new("dimension.addDiameter", "Diameter", run_diameter)
             .menu(&["Dimension", "Diameter"])
             .alias(&["ddi", "dimdia"])
-            .params("{handle, at? (where the text goes; default: beyond the arrowhead)} | {center, point, at?}")
+            .params("{id, at? (where the text goes; default: beyond the arrowhead)} | {center, point, at?}")
             .interactive(|_| Ok(Box::new(RadialM::new(true)))),
         CommandSpec::new("dimension.addAngular", "Angular", run_angular)
             .menu(&["Dimension", "Angular"])
             .alias(&["dan", "dimang"])
-            .params("{vertex, p1, p2, at} | {lines: [str, str] (two handles), at} | {arc: str (a handle), at} (associative)")
+            .params("{vertex, p1, p2, at} | {lines: [str, str] (two ids), at} | {arc: str (an id), at} (associative)")
             .interactive(|_| Ok(Box::new(AngularM::default()))),
         CommandSpec::new("dimension.addArcLength", "Arc Length", run_arclen)
             .menu(&["Dimension", "Arc Length"])
             .alias(&["dar"])
-            .params("{handle, at}")
+            .params("{id, at}")
             .interactive(|_| Ok(Box::new(ArcLenM::default()))),
         CommandSpec::new("dimension.addOrdinate", "Ordinate", run_ordinate)
             .menu(&["Dimension", "Ordinate"])
@@ -60,10 +60,10 @@ pub fn specs() -> Vec<CommandSpec> {
             .interactive(|s| Ok(Box::new(ChainM::new(s, true)))),
         CommandSpec::new("dimension.addQuick", "Quick Dimension", run_qdim)
             .menu(&["Dimension", "Quick Dimension"])
-            .params("{handles?, at: [x,y], vertical?: bool}"),
+            .params("{ids?, at: [x,y], vertical?: bool}"),
         CommandSpec::new("dimension.add", "Dimension", run_linear)
             .menu(&["Dimension", "Dimension"])
-            .params("{p1, p2, at, rotation? (degrees; default: horizontal/vertical from `at`), text?} | {object: str (a handle), at} (associative)")
+            .params("{p1, p2, at, rotation? (degrees; default: horizontal/vertical from `at`), text?} | {source: str (the id of the line, arc, circle or polyline segment to measure), at} (associative)")
             .interactive(|_| Ok(Box::new(LinearM::new(false)))),
         CommandSpec::new("multileader.add", "Multileader", run_mleader)
             .menu(&["Dimension", "Multileader"])
@@ -73,38 +73,38 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("leader.add", "Leader", run_leader).alias(&["lead"]).params("{points: [[x,y]...], text?}"),
         CommandSpec::new("dimension.updateStyle", "Update", run_update)
             .menu(&["Dimension", "Update"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::new("dimension.updateStyle", "DIMSTYLE")))),
         CommandSpec::new("dimension.override", "Override", run_override)
             .menu(&["Dimension", "Override"])
             .alias(&["dov", "dimover"])
-            .params("{handles?, …any dimension style field or DIM* variable as its own key with its value, clear?: bool, text?: override text}")
+            .params("{ids?, …any dimension style field or DIM* variable as its own key with its value, clear?: bool, text?: override text}")
             .interactive(|s| Ok(Box::new(OverrideM::new(s)))),
         CommandSpec::new("dimension.reassociate", "Reassociate Dimensions", run_reassociate)
             .menu(&["Dimension", "Reassociate Dimensions"])
             .alias(&["dre"])
-            .params("{handles?} (dimensions; attaches their definition points to the objects under them)")
+            .params("{ids?} (dimensions; attaches their definition points to the objects under them)")
             .interactive(|_| Ok(Box::new(SelectRun::new("dimension.reassociate", "DIMREASSOCIATE")))),
         CommandSpec::new("dimension.disassociate", "Disassociate Dimensions", run_disassociate)
             .alias(&["dda"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::new("dimension.disassociate", "DIMDISASSOCIATE")))),
-        CommandSpec::new("dimension.textHome", "Home", |s, p| run_tedit(s, p, "home")).menu(&["Dimension", "Align Text", "Home"]).params("{handles?}"),
+        CommandSpec::new("dimension.textHome", "Home", |s, p| run_tedit(s, p, "home")).menu(&["Dimension", "Align Text", "Home"]).params("{ids?}"),
         CommandSpec::new("dimension.textAngle", "Angle", |s, p| run_tedit(s, p, "angle"))
             .menu(&["Dimension", "Align Text", "Angle"])
-            .params("{handles?, angle: degrees}"),
-        CommandSpec::new("dimension.textLeft", "Left", |s, p| run_tedit(s, p, "left")).menu(&["Dimension", "Align Text", "Left"]).params("{handles?}"),
+            .params("{ids?, angle: degrees}"),
+        CommandSpec::new("dimension.textLeft", "Left", |s, p| run_tedit(s, p, "left")).menu(&["Dimension", "Align Text", "Left"]).params("{ids?}"),
         CommandSpec::new("dimension.textCenter", "Center", |s, p| run_tedit(s, p, "center"))
             .menu(&["Dimension", "Align Text", "Center"])
-            .params("{handles?}"),
-        CommandSpec::new("dimension.textRight", "Right", |s, p| run_tedit(s, p, "right")).menu(&["Dimension", "Align Text", "Right"]).params("{handles?}"),
+            .params("{ids?}"),
+        CommandSpec::new("dimension.textRight", "Right", |s, p| run_tedit(s, p, "right")).menu(&["Dimension", "Align Text", "Right"]).params("{ids?}"),
         CommandSpec::new("dimension.editText", "Dimension Text Edit", run_dimtedit)
             .alias(&["dimted"])
-            .params("{handles?, at?: [x,y], mode?: home|angle|left|center|right, angle?}")
+            .params("{ids?, at?: [x,y], mode?: home|angle|left|center|right, angle?}")
             .interactive(|_| Ok(Box::new(tedit::TEditM::default()))),
         CommandSpec::new("dimension.space", "Dimension Space", run_dimspace)
             .menu(&["Dimension", "Dimension Space"])
-            .params("{base: str (a handle), handles: [str] (handles), spacing?: number (default DIMDLI)}"),
+            .params("{base: str (an id), ids: [str], spacing?: number (default DIMDLI)}"),
     ]
 }
 
@@ -233,15 +233,15 @@ fn angular_from_lines(s: &Session, h1: Handle, h2: Handle, at: Vec2) -> Option<E
 }
 
 fn run_linear(s: &mut Session, p: &Value) -> Result<Value> {
-    let source = hex_param(p, "object");
+    let source = hex_param(p, "source");
     let (a, b) = match source {
-        Some(h) => object_extent(s, h).ok_or_else(|| bad("dimension.addLinear", "`object` must be a line, arc, circle or polyline segment"))?,
+        Some(h) => object_extent(s, h).ok_or_else(|| bad("dimension.addLinear", "`source` must be a line, arc, circle or polyline segment"))?,
         None => (point_req("dimension.addLinear", p, "p1")?, point_req("dimension.addLinear", p, "p2")?),
     };
     let at = point_req("dimension.addLinear", p, "at")?;
     let rot = p.get("rotation").and_then(Value::as_f64).map(f64::to_radians);
     let k = dim(s, linear_kind(a, b, at, rot, false), at, a, b, Vec2::ZERO, Vec2::ZERO, str_param(p, "text").unwrap_or(""));
-    Ok(json!({ "handle": add_dim(s, k, source)?.hex() }))
+    Ok(json!({ "id": add_dim(s, k, source)?.hex() }))
 }
 
 fn run_aligned(s: &mut Session, p: &Value) -> Result<Value> {
@@ -249,7 +249,7 @@ fn run_aligned(s: &mut Session, p: &Value) -> Result<Value> {
     let b = point_req("dimension.addAligned", p, "p2")?;
     let at = point_req("dimension.addAligned", p, "at")?;
     let k = dim(s, DimKind::Aligned, at, a, b, Vec2::ZERO, Vec2::ZERO, str_param(p, "text").unwrap_or(""));
-    Ok(json!({ "handle": add_dim(s, k, None)?.hex() }))
+    Ok(json!({ "id": add_dim(s, k, None)?.hex() }))
 }
 
 /// Centre and radius of a circle/arc entity.
@@ -271,7 +271,7 @@ fn radial(s: &mut Session, p: &Value, diameter: bool) -> Result<Value> {
             None => (c, pt, None, None),
         }
     } else {
-        let h = targets(s, p)?.first().copied().ok_or_else(|| bad(id, "`handle` of a circle/arc, or {center, point}"))?;
+        let h = targets(s, p)?.first().copied().ok_or_else(|| bad(id, "`id` of a circle/arc, or {center, point}"))?;
         let (c, r) = circle_of(s, h).ok_or_else(|| bad(id, "object is not a circle or arc"))?;
         let at = point_param(p, "at");
         let dir = at.unwrap_or(c + Vec2::from_angle(std::f64::consts::FRAC_PI_4));
@@ -289,7 +289,7 @@ fn radial(s: &mut Session, p: &Value, diameter: bool) -> Result<Value> {
         Some(at) => text_at(k, c, at),
         None => k,
     };
-    Ok(json!({ "handle": add_dim(s, k, source)?.hex() }))
+    Ok(json!({ "id": add_dim(s, k, source)?.hex() }))
 }
 
 /// A radius/diameter dimension line location puts the text there: inside the circle on the
@@ -319,10 +319,10 @@ fn hex_param(p: &Value, key: &str) -> Option<Handle> {
 fn run_angular(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(ls) = p.get("lines").and_then(Value::as_array) {
         let hs: Vec<Handle> = ls.iter().filter_map(|v| v.as_str().and_then(Handle::parse_hex).or_else(|| v.as_u64().map(Handle))).collect();
-        let (Some(h1), Some(h2)) = (hs.first(), hs.get(1)) else { return Err(bad("dimension.addAngular", "`lines` needs two line handles")) };
+        let (Some(h1), Some(h2)) = (hs.first(), hs.get(1)) else { return Err(bad("dimension.addAngular", "`lines` needs two line ids")) };
         let at = point_req("dimension.addAngular", p, "at")?;
         let k = angular_from_lines(s, *h1, *h2, at).ok_or_else(|| bad("dimension.addAngular", "objects must be two non-parallel lines"))?;
-        return Ok(json!({ "handle": add_dim(s, k, None)?.hex() }));
+        return Ok(json!({ "id": add_dim(s, k, None)?.hex() }));
     }
     if let Some(h) = hex_param(p, "arc") {
         let at = point_req("dimension.addAngular", p, "at")?;
@@ -332,7 +332,7 @@ fn run_angular(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let g = kition_cad_geom::Arc::new(a.center.xy(), a.radius, a.start, a.end);
         let k = dim(s, DimKind::Angular3P, at, g.start_point(), g.end_point(), g.center, Vec2::ZERO, "");
-        return Ok(json!({ "handle": add_dim(s, k, Some(h))?.hex() }));
+        return Ok(json!({ "id": add_dim(s, k, Some(h))?.hex() }));
     }
     let v = point_req("dimension.addAngular", p, "vertex")?;
     let a = point_req("dimension.addAngular", p, "p1")?;
@@ -342,11 +342,11 @@ fn run_angular(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("dimension.addAngular", "`p1` and `p2` must differ from `vertex`"));
     }
     let k = dim(s, DimKind::Angular3P, at, a, b, v, Vec2::ZERO, "");
-    Ok(json!({ "handle": add_dim(s, k, None)?.hex() }))
+    Ok(json!({ "id": add_dim(s, k, None)?.hex() }))
 }
 
 fn run_arclen(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("dimension.addArcLength", "`handle` of an arc is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("dimension.addArcLength", "`id` of an arc is required"))?;
     let at = point_req("dimension.addArcLength", p, "at")?;
     let a = match s.doc()?.entity(h).map(|e| e.kind.clone()) {
         Some(EntityKind::Arc(a)) => a,
@@ -354,7 +354,7 @@ fn run_arclen(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let ga = kition_cad_geom::Arc::new(a.center.xy(), a.radius, a.start, a.end);
     let k = dim(s, DimKind::ArcLength, at, ga.start_point(), ga.end_point(), ga.center, Vec2::ZERO, "");
-    Ok(json!({ "handle": add_dim(s, k, Some(h))?.hex() }))
+    Ok(json!({ "id": add_dim(s, k, Some(h))?.hex() }))
 }
 
 fn run_ordinate(s: &mut Session, p: &Value) -> Result<Value> {
@@ -362,7 +362,7 @@ fn run_ordinate(s: &mut Session, p: &Value) -> Result<Value> {
     let l = point_req("dimension.addOrdinate", p, "leader")?;
     let xtype = p.get("xtype").and_then(Value::as_bool).unwrap_or((l - f).y.abs() > (l - f).x.abs());
     let k = dim(s, DimKind::Ordinate { x_type: xtype }, Vec2::ZERO, f, l, Vec2::ZERO, Vec2::ZERO, "");
-    Ok(json!({ "handle": add_dim(s, k, None)?.hex() }))
+    Ok(json!({ "id": add_dim(s, k, None)?.hex() }))
 }
 
 /// The last linear/aligned dimension (for CONTINUE/BASELINE).
@@ -435,7 +435,7 @@ fn chain_run(s: &mut Session, p: &Value, baseline: bool) -> Result<Value> {
         s.last_dim = Some(h);
         out.push(h.hex());
     }
-    Ok(json!({ "handles": out }))
+    Ok(json!({ "ids": out }))
 }
 
 fn run_continue(s: &mut Session, p: &Value) -> Result<Value> {
@@ -492,7 +492,7 @@ fn run_qdim(s: &mut Session, p: &Value) -> Result<Value> {
             out.push(h.hex());
         }
     }
-    Ok(json!({ "handles": out }))
+    Ok(json!({ "ids": out }))
 }
 
 /// A multileader from arrowhead to landing; `landing` false leaves out the landing line (dogleg).
@@ -539,7 +539,7 @@ fn run_mleader(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let k = mleader_kind(s, &pts, str_param(p, "text").unwrap_or(""), true).ok_or_else(|| bad("multileader.add", "bad points"))?;
     let k = super::mleader_content::apply(s, k, &content)?;
-    Ok(json!({ "handle": s.add_entity(k)?.hex() }))
+    Ok(json!({ "id": s.add_entity(k)?.hex() }))
 }
 
 fn run_leader(s: &mut Session, p: &Value) -> Result<Value> {
@@ -572,7 +572,7 @@ fn run_leader(s: &mut Session, p: &Value) -> Result<Value> {
             .hex(),
         );
     }
-    Ok(json!({ "handles": out }))
+    Ok(json!({ "ids": out }))
 }
 
 fn run_update(s: &mut Session, p: &Value) -> Result<Value> {
@@ -602,12 +602,12 @@ fn run_override(s: &mut Session, p: &Value) -> Result<Value> {
     // Dimension variables given next to `text` are applied first, so an unknown name still errors before anything changes.
     let vars: serde_json::Map<String, Value> = p
         .as_object()
-        .map(|o| o.iter().filter(|(k, _)| !matches!(k.as_str(), "text" | "handles" | "handle")).map(|(k, v)| (k.clone(), v.clone())).collect())
+        .map(|o| o.iter().filter(|(k, _)| !matches!(k.as_str(), "text" | "ids" | "id")).map(|(k, v)| (k.clone(), v.clone())).collect())
         .unwrap_or_default();
     let mut ignored = Value::Null;
     if !vars.is_empty() {
         let mut rest = vars;
-        rest.insert("handles".into(), json!(hs.iter().map(|h| h.hex()).collect::<Vec<_>>()));
+        rest.insert("ids".into(), json!(hs.iter().map(|h| h.hex()).collect::<Vec<_>>()));
         ignored = super::props::dim_override(s, &Value::Object(rest))?.get("ignored").cloned().unwrap_or(Value::Null);
     }
     let d = s.doc_mut()?;
@@ -803,7 +803,7 @@ impl OverrideM {
     }
     fn apply(&self, s: &mut Session, hs: Vec<Handle>) -> Result<Step> {
         let mut p = self.vars.clone();
-        p.insert("handles".into(), json!(hs.iter().map(|h| h.hex()).collect::<Vec<_>>()));
+        p.insert("ids".into(), json!(hs.iter().map(|h| h.hex()).collect::<Vec<_>>()));
         if self.clear {
             p.insert("clear".into(), json!(true));
         }

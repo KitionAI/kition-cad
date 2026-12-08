@@ -27,11 +27,11 @@ try {
     const mod = await import('/engine/kition_cad_kit.js')
     await mod.default()
     const doc = mod.CadDocument.create('Plan.dxf', 0, 0)
-    const run = (command, params) => JSON.parse(doc.execute(command, JSON.stringify(params))).handle
+    const run = (command, params) => JSON.parse(doc.execute(command, JSON.stringify(params))).id
     const label = run('text.add', { text: 'Room', at: [45,45], height: 5 })
     const circle = run('circle.add', { center: [80,80], radius: 10 })
     const member = run('circle.add', {center:[30,30],radius:2})
-    run('arrange.group', {name:'Wiring',handles:[member,circle]})
+    run('arrange.group', {name:'Wiring',ids:[member,circle]})
     const bytes = doc.save('Plan.dxf').slice().buffer
     doc.free()
     await host.open('Plan.dxf', bytes)
@@ -106,12 +106,12 @@ try {
   const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
   const before = await version()
   for (const [command, params, held] of [
-    ['object.move', {handles:[ids.label,ids.circle], delta:[5,0]}, scope],
-    ['object.delete', {handles:[ids.circle]}, scope],
+    ['object.move', {ids:[ids.label,ids.circle], delta:[5,0]}, scope],
+    ['object.delete', {ids:[ids.circle]}, scope],
     ['arrange.ungroup', {name:'Wiring'}, scope],
-    ['object.move', {handles:[ids.circle],delta:[1,0]}, JSON.stringify({type:'page',page:ids.group})],
-    ['arrange.bringToFront', {handles:[ids.label]}, scope],
-    ['object.move', {handles:[ids.circle], delta:[5,0]}, JSON.stringify({type:'page', page:'model'})],
+    ['object.move', {ids:[ids.circle],delta:[1,0]}, JSON.stringify({type:'page',page:ids.group})],
+    ['arrange.bringToFront', {ids:[ids.label]}, scope],
+    ['object.move', {ids:[ids.circle], delta:[5,0]}, JSON.stringify({type:'page', page:'model'})],
   ]) {
     await marks([], held)
     const refusal = await page.evaluate(async step => {
@@ -130,7 +130,7 @@ try {
   await page.mouse.click(ring.x + ring.width / 2,ring.y + ring.height/2)
   const gripActive = () => page.evaluate(async () => (await window.devHost.connection().ai.inspect()).details.prompt.startsWith('STRETCH '))
   await page.waitForFunction(async () => (await window.devHost.connection().ai.inspect()).details.prompt.startsWith('STRETCH '))
-  await page.evaluate(id => window.remote('text.edit', {handle:id,text:'Room!'}), ids.label)
+  await page.evaluate(id => window.remote('text.edit', {id:id,text:'Room!'}), ids.label)
   assert(await gripActive(), 'remote typing preserves the active grip')
   await page.keyboard.press('Escape')
   await marks([ids.textId], null)
@@ -146,10 +146,10 @@ try {
   const viewport = () => page.evaluate(() => window.devHost.presences.at(-1)?.viewport)
   const view = await viewport()
   assert(view?.zoom > 0)
-  await page.evaluate(id => window.remote('object.move', {handles:[id], delta:[2,0]}), ids.circle)
+  await page.evaluate(id => window.remote('object.move', {ids:[id], delta:[2,0]}), ids.circle)
   assert.deepEqual(await field.evaluate(el => [el === document.activeElement, el.selectionStart, el.selectionEnd, el.value]), [true,2,2,'Room!'])
   assert.deepEqual(await viewport(), view)
-  await page.evaluate(id => window.remote('text.edit', {handle:id,text:'Room!?'}), ids.label)
+  await page.evaluate(id => window.remote('text.edit', {id:id,text:'Room!?'}), ids.label)
   assert.equal(await field.inputValue(),'Room!', 'the composing field keeps its buffer')
   await field.evaluate(el => {
     const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set
@@ -163,7 +163,7 @@ try {
     poll()
   }))
   await page.evaluate(() => window.ack())
-  await page.evaluate(id => window.remote('object.delete', {handles:[id]}), ids.label)
+  await page.evaluate(id => window.remote('object.delete', {ids:[id]}), ids.label)
   await field.waitFor({state:'detached'})
   await page.waitForFunction(() => /delet|remov/i.test(document.querySelector('#status').textContent))
   assert(!(await page.evaluate(() => window.devHost.presences.at(-1)?.selection)).includes(ids.textId))

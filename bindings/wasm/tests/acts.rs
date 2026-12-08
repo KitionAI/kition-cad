@@ -286,8 +286,8 @@ fn reach(code: &[u8], with_strings: &[u8]) -> Reach {
     }
     found.ids.extend(HANDLE_HELPERS.iter().flat_map(|helper| string_args(strings, code, helper)));
     if has("targets(") {
-        found.ids.insert("handles".to_owned());
-        found.ids.insert("handle".to_owned());
+        found.ids.insert("ids".to_owned());
+        found.ids.insert("id".to_owned());
     }
     for at in 0..code.len() {
         let starts =
@@ -645,16 +645,16 @@ fn derived() -> BTreeMap<String, Reached> {
     commands
 }
 
-/// The target parameter `ids` names, as `schema` takes it: `handles` when the code reads it (through
-/// `targets`, which also takes `handle`), else the one handle parameter the code reads.
+/// The target parameter `ids` names, as `schema` takes it: `ids` when the code reads it (through
+/// `targets`, which also takes `id`), else the one handle parameter the code reads.
 fn target_of(ids: &BTreeSet<String>, schema: Option<&serde_json::Value>) -> Option<&'static str> {
     let ok = |key: &str| schema.is_some_and(|schema| schema.get(key).is_some() && kition_kit::schema::check_targets(schema, key).is_ok());
-    if ids.contains("handles") && ok("handles") {
-        return Some("handles");
+    if ids.contains("ids") && ok("ids") {
+        return Some("ids");
     }
     let named: Vec<&String> = ids.iter().filter(|key| ok(key)).collect();
     match named.as_slice() {
-        [only] if only.as_str() == "handle" => Some("handle"),
+        [only] if only.as_str() == "id" => Some("id"),
         _ => None,
     }
 }
@@ -697,7 +697,7 @@ fn every_command_declares_the_editor_state_its_code_reads_and_its_target() {
         // handles with saved references/exceptions and never resolves entities.
         // targets() reads selection syntax here, not an Entity address.]
         let target = if matches!(command.id.as_str(), "constraint.delete" | "constraint.bars" | "constraint.dynamicDimensions") {
-            assert_eq!(target, Some("handles"), "the native opaque list is still scanned");
+            assert_eq!(target, Some("ids"), "the native opaque list is still scanned");
             let source = std::fs::read_to_string(engine_src().join("cmd/constraints.rs")).unwrap();
             assert!(source.contains("c.refs.iter().any(|r| hs.contains(&r.handle))"));
             assert!(source.contains("exceptions.retain(|x| x != h)"));
@@ -745,7 +745,7 @@ fn the_published_commands_pass_the_sdks_checks() {
     kition_kit::testing::check_commands(&commands, &[]).unwrap_or_else(|problems| panic!("{}", problems.join("\n")));
     let by_id = |id: &str| commands.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("no {id}"));
     for id in ["object.delete", "object.move", "object.setProperties"] {
-        assert_eq!(by_id(id).targets, Some("handles"), "{id}");
+        assert_eq!(by_id(id).targets, Some("ids"), "{id}");
         assert!(by_id(id).reads.contains(&kition_kit::EditorState::Selection), "{id}");
     }
     for id in ["line.add", "circle.add", "rectangle.add", "text.add", "dimension.addLinear"] {

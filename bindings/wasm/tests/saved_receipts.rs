@@ -72,18 +72,18 @@ fn representative_writes_equal_the_saved_fixture_model() {
     ];
     for (fixture, bytes) in files {
         let mut doc = CadDocument::open("Plan.dxf", bytes).unwrap();
-        let line = doc.execute("line.add", json!({"points":[[0.123456789123,0],[10.987654321987,20.1]]})).unwrap()["handles"][0].clone();
-        let circle = doc.execute("circle.add", json!({"center":[13.123456789123,44.5],"radius":std::f64::consts::PI})).unwrap()["handle"].clone();
-        let text = doc.execute("text.add", json!({"at":[10,30],"text":"original","height":2.123456789123})).unwrap()["handle"].clone();
-        let table = doc.execute("table.add", json!({"at":[200,0],"rows":3,"cols":2})).unwrap()["handle"].clone();
+        let line = doc.execute("line.add", json!({"points":[[0.123456789123,0],[10.987654321987,20.1]]})).unwrap()["ids"][0].clone();
+        let circle = doc.execute("circle.add", json!({"center":[13.123456789123,44.5],"radius":std::f64::consts::PI})).unwrap()["id"].clone();
+        let text = doc.execute("text.add", json!({"at":[10,30],"text":"original","height":2.123456789123})).unwrap()["id"].clone();
+        let table = doc.execute("table.add", json!({"at":[200,0],"rows":3,"cols":2})).unwrap()["id"].clone();
         for (command, params) in [
-            ("object.setProperties", json!({"handles":[line],"lineweight":0.123456789,"transparency":23,"color":"red"})),
-            ("object.move", json!({"handles":[line],"delta":[0.123456789123,0.234567891234]})),
-            ("object.rotate", json!({"handles":[line],"base":[0,0],"angle":13.123456789123})),
-            ("object.setProperties", json!({"handles":[circle],"radius":std::f64::consts::E})),
-            ("text.edit", json!({"handle":text,"text":"saved text"})),
-            ("table.set", json!({"handle":table,"row":1,"col":0,"text":"cell"})),
-            ("table.insertRow", json!({"handle":table,"row":1})),
+            ("object.setProperties", json!({"ids":[line],"lineweight":0.123456789,"transparency":23,"color":"red"})),
+            ("object.move", json!({"ids":[line],"delta":[0.123456789123,0.234567891234]})),
+            ("object.rotate", json!({"ids":[line],"base":[0,0],"angle":13.123456789123})),
+            ("object.setProperties", json!({"ids":[circle],"radius":std::f64::consts::E})),
+            ("text.edit", json!({"id":text,"text":"saved text"})),
+            ("table.set", json!({"id":table,"row":1,"col":0,"text":"cell"})),
+            ("table.insertRow", json!({"id":table,"row":1})),
             ("layer.add", json!({"name":"ReceiptLayer","color":"blue"})),
         ] {
             doc.execute(command, params).unwrap_or_else(|e| panic!("{fixture} {command}: {e}"));

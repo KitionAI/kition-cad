@@ -19,11 +19,11 @@ fn drawing() -> Session {
     s.execute("attribute.define", &json!({ "tag": "TAG", "at": [0, 2] })).unwrap();
     s.execute("edit.selectAll", &json!({})).unwrap();
     s.execute("block.addDialog", &json!({ "name": "Valve", "base": [0, 0], "keep": "delete" })).unwrap();
-    let h = s.execute("block.insert", &json!({ "name": "Valve", "at": [0, 0], "attribs": { "TAG": "V-1" } })).unwrap()["handle"]
+    let h = s.execute("block.insert", &json!({ "name": "Valve", "at": [0, 0], "attribs": { "TAG": "V-1" } })).unwrap()["id"]
         .as_str()
         .unwrap()
         .to_string();
-    s.execute("block.addDialog", &json!({ "name": "Assy", "base": [0, 0], "handles": [h], "keep": "convert" })).unwrap();
+    s.execute("block.addDialog", &json!({ "name": "Assy", "base": [0, 0], "ids": [h], "keep": "convert" })).unwrap();
     s.execute("block.insert", &json!({ "name": "Valve", "at": [5, 0], "attribs": { "TAG": "V-2" } })).unwrap();
     s.execute("layout.set", &json!({ "name": "Layout1" })).unwrap();
     s.execute("block.insert", &json!({ "name": "Valve", "at": [1, 1] })).unwrap();

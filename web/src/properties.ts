@@ -90,7 +90,7 @@ export function useRowWriter() {
     await run(w.command, { ...w.params, [w.key]: next })
   }, [run])
   const parse = useCallback(async (text: string, unit: string | undefined): Promise<number | null> => {
-    const answer = await query<Described>(DESCRIBE, { handles: [], parse: [{ text, unit: unit === 'length' || unit === 'area' ? 'length' : unit === 'angle' ? 'angle' : 'number' }] })
+    const answer = await query<Described>(DESCRIBE, { ids: [], parse: [{ text, unit: unit === 'length' || unit === 'area' ? 'length' : unit === 'angle' ? 'angle' : 'number' }] })
     const value = answer?.parsed?.[0]
     return typeof value === 'number' && Number.isFinite(value) ? value : null
   }, [query])

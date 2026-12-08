@@ -53,8 +53,8 @@ const agent = async (...calls) => {
   return (run.completed ?? []).map((item) => item?.result ?? item?.value ?? item)
 }
 const query = async (type) => (await agent(['object.query', { type }]))[0]?.entities ?? []
-const describe = async (handles) => (await agent(['object.describeProperties', handles ? { handles } : {}]))[0]
-const entity = async (type, handle) => (await query(type)).find((item) => item.handle === handle)
+const describe = async (ids) => (await agent(['object.describeProperties', ids ? { ids } : {}]))[0]
+const entity = async (type, handle) => (await query(type)).find((item) => item.id === handle)
 // Drawing units to page pixels, from the view the editor shows.
 const toScreen = async (x, y) => {
   const { view } = await details()
@@ -107,7 +107,7 @@ try {
   // 1. The panel describes a line by group, rounded, and writes its end X in one undo step.
   await section('properties', async () => {
     const [made] = await agent(['line.add', { points: [[320, 200], [400.123456789, 240]] }])
-    const line = made.handles?.[0] ?? made.handle
+    const line = made.ids?.[0] ?? made.id
     await click(360, 220)
     await until(async () => (await details()).selection === 1)
     step('the panel describes the line by group', await until(async () => (await kit.getByTestId('cad-property-group-General').count()) === 1 && (await kit.getByTestId('cad-property-group-Geometry').count()) === 1))
@@ -148,9 +148,9 @@ try {
     step('two circles selected', (await details()).selection === 2, String((await details()).selection))
     step('the radius they disagree on is marked', await until(async () => (await field('radius').getAttribute('placeholder')) === '*Varies*' && (await field('radius').inputValue()) === ''))
     await field('color').selectOption('Red')
-    step('a colour goes to both', await until(async () => (await entity('circle', a.handle))?.color === 'Red' && (await entity('circle', b.handle))?.color === 'Red'), JSON.stringify(await entity('circle', a.handle)))
+    step('a colour goes to both', await until(async () => (await entity('circle', a.id))?.color === 'Red' && (await entity('circle', b.id))?.color === 'Red'), JSON.stringify(await entity('circle', a.id)))
     await kit.getByTestId('cad-undo').click()
-    step('in one undo step', await until(async () => (await entity('circle', a.handle))?.color !== 'Red' && (await entity('circle', b.handle))?.color !== 'Red'))
+    step('in one undo step', await until(async () => (await entity('circle', a.id))?.color !== 'Red' && (await entity('circle', b.id))?.color !== 'Red'))
     await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
     await page.keyboard.press('Escape')
@@ -159,7 +159,7 @@ try {
     await field('color').selectOption('Blue')
     step('the current colour is set', await until(async () => (await describe())?.rows.find((row) => row.key === 'color')?.value === 'Blue'))
     const [made] = await agent(['circle.add', { center: [370, 260], radius: 5 }])
-    step('new objects take it', (await entity('circle', made.handle))?.color === 'Blue', JSON.stringify(await entity('circle', made.handle)))
+    step('new objects take it', (await entity('circle', made.id))?.color === 'Blue', JSON.stringify(await entity('circle', made.id)))
     await screenshot('current-properties')
   })
 
@@ -175,7 +175,7 @@ try {
     step('Layer Properties opens it again', await until(async () => (await kit.getByTestId('cad-layers').count()) === 1))
     await agent(['layer.add', { name: 'Notes' }], ['layer.add', { name: 'Spare' }])
     const [made] = await agent(['line.add', { points: [[320, 280], [440, 280]], layer: 'Notes' }])
-    const handle = made.handles?.[0] ?? made.handle
+    const handle = made.ids?.[0] ?? made.id
     await until(async () => (await kit.getByTestId('cad-layer-Notes-color').count()) === 1)
     await page.waitForTimeout(300)
     const before = await kit.getByTestId('cad-layer-0').boundingBox()
@@ -201,7 +201,7 @@ try {
     await rename.fill('Labels')
     await rename.press('Enter')
     step('a double-click on the name renames the layer', await until(async () => (await details()).layers.some((layer) => layer.name === 'Labels')))
-    step('and its objects follow', (await query('line')).find((line) => line.handle === handle)?.layer === 'Labels')
+    step('and its objects follow', (await query('line')).find((line) => line.id === handle)?.layer === 'Labels')
     await kit.getByTestId('cad-layer-Labels-delete').click()
     step('a layer with objects says why it stays', await until(async () => /has objects/.test(await kit.getByTestId('cad-layer-Labels-message').innerText())))
     step('and stays', (await details()).layers.some((layer) => layer.name === 'Labels'))
@@ -225,16 +225,16 @@ try {
     await screenshot('text-in-place')
     await page.keyboard.type('Dining room')
     await page.keyboard.press('Enter')
-    step('Enter writes it', await until(async () => (await entity('text', made.handle))?.geometry.value === 'Dining room'), JSON.stringify((await entity('text', made.handle))?.geometry))
+    step('Enter writes it', await until(async () => (await entity('text', made.id))?.geometry.value === 'Dining room'), JSON.stringify((await entity('text', made.id))?.geometry))
     step('and closes the box', (await box.count()) === 0)
     await kit.getByTestId('cad-undo').click()
-    step('in one undo step', await until(async () => (await entity('text', made.handle))?.geometry.value === 'Kitchen'))
+    step('in one undo step', await until(async () => (await entity('text', made.id))?.geometry.value === 'Kitchen'))
     // Escape leaves it; emptied it keeps its text.
     await doubleClick(340, 203)
     await until(async () => (await box.count()) === 1)
     await page.keyboard.type('Nothing')
     await page.keyboard.press('Escape')
-    step('Escape leaves the text as it was', await until(async () => (await box.count()) === 0) && (await entity('text', made.handle))?.geometry.value === 'Kitchen')
+    step('Escape leaves the text as it was', await until(async () => (await box.count()) === 0) && (await entity('text', made.id))?.geometry.value === 'Kitchen')
     // A composed (input method) entry: Enter while composing is the input method's.
     await page.keyboard.press('Escape')
     await doubleClick(340, 203)
@@ -243,10 +243,10 @@ try {
     await page.keyboard.insertText('厨房')
     await box.evaluate((element) => element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true })))
     await page.waitForTimeout(300)
-    step('Enter while composing writes nothing', (await box.count()) === 1 && (await entity('text', made.handle))?.geometry.value === 'Kitchen')
+    step('Enter while composing writes nothing', (await box.count()) === 1 && (await entity('text', made.id))?.geometry.value === 'Kitchen')
     await box.evaluate((element) => element.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '厨房' })))
     await box.press('Enter')
-    step('a composed Chinese text is written once composed', await until(async () => (await entity('text', made.handle))?.geometry.value === '厨房'), JSON.stringify((await entity('text', made.handle))?.geometry))
+    step('a composed Chinese text is written once composed', await until(async () => (await entity('text', made.id))?.geometry.value === '厨房'), JSON.stringify((await entity('text', made.id))?.geometry))
     // The drawing menu's Edit Text opens the same box.
     await click(340, 203)
     await until(async () => (await details()).selection === 1)
@@ -285,12 +285,12 @@ try {
 
     // A dimension's text: emptied, the measurement comes back.
     const [dimension] = await agent(['dimension.addLinear', { p1: [320, 60], p2: [400, 60], at: [360, 40], text: 'Wall' }])
-    const mid = (await describe([dimension.handle]))?.inPlace?.box?.at
+    const mid = (await describe([dimension.id]))?.inPlace?.box?.at
     if (mid) await doubleClick(mid[0], mid[1])
     step('a double-click on a dimension opens its text', await until(async () => (await box.count()) === 1 && (await box.inputValue()) === 'Wall'), mid ? JSON.stringify(mid) : 'no text box')
     await box.fill('')
     await box.press('Enter')
-    step('emptied, it shows its measurement again', await until(async () => (await describe([dimension.handle]))?.rows.find((row) => row.key === 'textOverride')?.value === ''))
+    step('emptied, it shows its measurement again', await until(async () => (await describe([dimension.id]))?.rows.find((row) => row.key === 'textOverride')?.value === ''))
   })
 
   // 5. Hatch: the dialog, then points with a preview; a double-click opens it again.
@@ -320,12 +320,12 @@ try {
     step('the hatch has the pattern and scale', hatch?.geometry.pattern === 'ANSI37' && hatch?.geometry.scale === 3, JSON.stringify(hatch?.geometry ?? null).slice(0, 200))
     // The hatch alone: a patterned hatch is picked by its boundary, which the rectangle shares.
     const rectangle = (await query('polyline')).at(-1)
-    if (rectangle) await agent(['object.delete', { handles: [rectangle.handle] }])
+    if (rectangle) await agent(['object.delete', { ids: [rectangle.id] }])
     await doubleClick(320, 220)
     step('a double-click on the hatch opens its dialog', await until(async () => (await kit.getByTestId('cad-hatch-dialog').count()) === 1 && (await kit.getByTestId('cad-hatch-scale').inputValue()) === '3'))
     await kit.getByTestId('cad-hatch-scale').fill('5')
     await kit.getByTestId('cad-hatch-dialog-ok').click()
-    step('OK changes the hatch', await until(async () => (await query('hatch')).find((item) => item.handle === hatch?.handle)?.geometry.scale === 5))
+    step('OK changes the hatch', await until(async () => (await query('hatch')).find((item) => item.id === hatch?.id)?.geometry.scale === 5))
   })
 
   // 6. Regression issue-in-place-focus: when the box closes the keyboard is the drawing's again, so
@@ -344,10 +344,10 @@ try {
     await until(async () => (await box.count()) === 1)
     await page.keyboard.type('Hallway')
     await page.keyboard.press('Enter')
-    await until(async () => (await entity('text', made.handle))?.geometry.value === 'Hallway')
+    await until(async () => (await entity('text', made.id))?.geometry.value === 'Hallway')
     await page.waitForTimeout(300)
     await page.keyboard.press('Delete')
-    step('Delete after Enter erases the selected text', await until(async () => (await entity('text', made.handle)) == null))
+    step('Delete after Enter erases the selected text', await until(async () => (await entity('text', made.id)) == null))
   })
 
   step('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))

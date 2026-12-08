@@ -12,17 +12,17 @@ struct Declaration {
     names: &'static [(&'static str, &'static str)],
 }
 
-const HANDLES: &[&str] = &["handle", "handles", "h1", "h2", "h3", "baseHandle", "handles2"];
+const HANDLES: &[&str] = &["id", "ids", "id1", "id2", "id3", "baseId", "joinIds"];
 
 fn extra_handles(id: &str) -> &'static [&'static str] {
     match id {
-        "object.matchProperties" => &["source", "targets"],
+        "object.matchProperties" => &["source"],
         "object.array" | "object.arrayPath" => &["path"],
         "object.changeSpace" => &["viewport"],
         "object.trim" | "object.extend" => &["edges"],
         // Removal compares an opaque handle with membership; it never resolves the entity.
         "group.edit" => &["add"],
-        "dimension.add" | "dimension.addLinear" | "spline.add" => &["object"],
+        "dimension.add" | "dimension.addLinear" => &["source"],
         "dimension.addAngular" => &["lines", "arc"],
         "dimension.space" => &["base"],
         "object.measure" => &["bounds", "intersections", "distance[]"],
@@ -70,16 +70,16 @@ pub fn declare(commands: &mut [KitCommand]) {
         commands.iter_mut().filter(|c| c.id == "constraint.delete" || crate::acts::constraint_bars(&c.id) || crate::acts::dynamic_dimensions(&c.id))
     {
         if let Some(schema) = command.schema.as_mut().and_then(Value::as_object_mut)
-            && schema.contains_key("handles")
+            && schema.contains_key("ids")
         {
-            schema.insert("handles".into(), serde_json::json!({"type":"array","items":{"oneOf":[{"type":"string"},{"type":"integer"}]}}));
+            schema.insert("ids".into(), serde_json::json!({"type":"array","items":{"oneOf":[{"type":"string"},{"type":"integer"}]}}));
         }
     }
     // draw2::run_xline2 supports reference-line offset forms which the textual
     // union parser stops reading after the earlier bisector form.
     for command in commands.iter_mut().filter(|c| c.id == "constructionLine.add") {
         if let Some(schema) = command.schema.as_mut().and_then(Value::as_object_mut) {
-            schema.insert("handle".into(), serde_json::json!({"type":"string"}));
+            schema.insert("id".into(), serde_json::json!({"type":"string"}));
             schema.insert("distance".into(), serde_json::json!({"type":"number"}));
             schema.insert("side".into(), serde_json::json!({"type":"array","items":{"type":"number"}}));
         }
@@ -100,6 +100,7 @@ pub fn declare(commands: &mut [KitCommand]) {
                     .collect();
                 if c.id == "constraint.delete" {
                     types.push(("ids", &["Constraint"]));
+                    types.push(("entityIds", &["Entity"]));
                 }
                 let objects: Vec<_> = types.iter().filter_map(|(key, _)| (c.targets != Some(*key)).then_some(*key)).collect();
                 let mut named: Vec<_> = names(&c.id).iter().filter(|(key, _)| has(key)).copied().collect();

@@ -8,9 +8,9 @@ use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
 async fn setter_viewport_scale_preserves_frozen_layers() {
     check(
-        |f| ("viewport.set", json!({"handle":f.viewport,"scale":0.1})),
-        |f| vec![("viewport.set", json!({"handle":f.viewport,"scale":0.2}))],
-        |f| vec![("viewport.set", json!({"handle":f.viewport,"freeze":["Secondary"]}))],
+        |f| ("viewport.set", json!({"id":f.viewport,"scale":0.1})),
+        |f| vec![("viewport.set", json!({"id":f.viewport,"scale":0.2}))],
+        |f| vec![("viewport.set", json!({"id":f.viewport,"freeze":["Secondary"]}))],
     )
     .await;
 }
@@ -45,9 +45,9 @@ async fn setter_rename_layer_preserves_color() {
 #[tokio::test(flavor = "multi_thread")]
 async fn setter_draw_order_preserves_color() {
     check(
-        |f| ("arrange.bringToFront", json!({"handles":[f.circle]})),
-        |f| vec![("arrange.sendToBack", json!({"handles":[f.circle]}))],
-        |f| vec![("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))],
+        |f| ("arrange.bringToFront", json!({"ids":[f.circle]})),
+        |f| vec![("arrange.sendToBack", json!({"ids":[f.circle]}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
     )
     .await;
 }
@@ -55,9 +55,9 @@ async fn setter_draw_order_preserves_color() {
 #[tokio::test(flavor = "multi_thread")]
 async fn setter_hatch_pattern_preserves_color() {
     check(
-        |f| ("hatch.edit", json!({"handles":[f.hatch],"pattern":"ANSI31"})),
-        |f| vec![("hatch.edit", json!({"handles":[f.hatch],"pattern":"ANSI37"}))],
-        |f| vec![("object.setProperties", json!({"handles":[f.hatch],"color":"blue"}))],
+        |f| ("hatch.edit", json!({"ids":[f.hatch],"pattern":"ANSI31"})),
+        |f| vec![("hatch.edit", json!({"ids":[f.hatch],"pattern":"ANSI37"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.hatch],"color":"blue"}))],
     )
     .await;
 }

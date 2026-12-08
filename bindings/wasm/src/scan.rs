@@ -35,9 +35,9 @@ pub fn ungroup_under(s: &Session, p: &Value) -> Result<Under, String> {
     let mut premises: Vec<_> = ids.iter().map(|id| Premise::on(id.clone()).fields(["name", "data"]).positions(Vec::<String>::new())).collect();
     if p.get("name").is_none_or(Value::is_null) {
         let read = |v: &Value| v.as_str().and_then(Handle::parse_hex).or_else(|| v.as_u64().map(Handle));
-        let hs = if let Some(a) = p.get("handles").and_then(Value::as_array) {
+        let hs = if let Some(a) = p.get("ids").and_then(Value::as_array) {
             a.iter().filter_map(read).collect()
-        } else if let Some(h) = p.get("handle").and_then(read) {
+        } else if let Some(h) = p.get("id").and_then(read) {
             vec![h]
         } else {
             s.selection()

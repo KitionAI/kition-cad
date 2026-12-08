@@ -179,14 +179,14 @@ fn json_forms_take_fence_crossing_edge_mode_and_mode() {
 
     let mut s = session(&["5,3 5,4", "-5,0 15,0"]);
     let h = s.doc().unwrap().model.last().unwrap().handle.hex();
-    assert!(s.execute("object.trim", &json!({ "handle": h, "pick": [8, 0] })).is_err());
-    s.execute("object.trim", &json!({ "handle": h, "pick": [8, 0], "edgeMode": "extend" })).unwrap();
+    assert!(s.execute("object.trim", &json!({ "id": h, "pick": [8, 0] })).is_err());
+    s.execute("object.trim", &json!({ "id": h, "pick": [8, 0], "edgeMode": "extend" })).unwrap();
     assert_eq!(lines(&s), vec![((-5.0, 0.0), (5.0, 0.0)), ((5.0, 3.0), (5.0, 4.0))]);
 
     let mut s = session(&["20,20 25,20"]);
     let h = s.doc().unwrap().model.last().unwrap().handle.hex();
-    let r = s.execute("object.trim", &json!({ "handle": h, "pick": [22, 20], "mode": "quick" })).unwrap();
-    assert_eq!(r["handles"], json!([]));
+    let r = s.execute("object.trim", &json!({ "id": h, "pick": [22, 20], "mode": "quick" })).unwrap();
+    assert_eq!(r["ids"], json!([]));
     assert!(lines(&s).is_empty());
 
     let mut s = ladder();

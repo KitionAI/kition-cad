@@ -65,7 +65,7 @@ pub fn properties(d: &Drawing, e: &Entity) -> Vec<(String, Value)> {
         }
     };
     if let Some(o) = v.as_object() {
-        for k in ["type", "layer", "color", "linetype", "lineweight", "ltscale", "handle", "visible"] {
+        for k in ["type", "layer", "color", "linetype", "lineweight", "ltscale", "id", "visible"] {
             if let Some(x) = o.get(k) {
                 push(k, x);
             }
@@ -285,7 +285,7 @@ fn run_qselect(s: &mut Session, p: &Value) -> Result<Value> {
     s.set_selection(sel);
     let sel = s.selection();
     let n = sel.len();
-    Ok(json!({ "selected": n, "handles": sel.iter().map(|h| h.hex()).collect::<Vec<_>>(), "message": format!("{n} item(s) selected") }))
+    Ok(json!({ "selected": n, "ids": sel.iter().map(|h| h.hex()).collect::<Vec<_>>(), "message": format!("{n} item(s) selected") }))
 }
 
 fn run_info(s: &mut Session, p: &Value) -> Result<Value> {
@@ -303,7 +303,7 @@ fn run_info(s: &mut Session, p: &Value) -> Result<Value> {
         }
         if type_matches(e, ty) && props.len() < 200 {
             for (k, _) in properties(d, e) {
-                if k != "handle" && !props.contains(&k) {
+                if k != "id" && !props.contains(&k) {
                     props.push(k);
                 }
             }
@@ -332,7 +332,7 @@ mod tests {
         s.execute("circle.add", &json!({ "center": [0, 0], "radius": 2 })).unwrap();
         s.execute("circle.add", &json!({ "center": [5, 5], "radius": 7 })).unwrap();
         let h = s.doc().unwrap().model.iter().last().unwrap().handle.hex();
-        s.execute("object.setProperties", &json!({ "handles": [h], "layer": "Walls", "color": 1 })).unwrap();
+        s.execute("object.setProperties", &json!({ "ids": [h], "layer": "Walls", "color": 1 })).unwrap();
         s.set_selection(Vec::new());
         s
     }

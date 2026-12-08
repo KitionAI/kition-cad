@@ -830,8 +830,8 @@ impl KitDocument for CadDocument {
             }
             let known = existing.lock().map_err(|_| "entity inventory unavailable")?;
             for object in tx.objects_of_type("Entity") {
-                if !known.contains(&object) && !tx.get(&object, "handle").map_err(|e| e.to_string())?.is_null() {
-                    return Err("read-only: Entity.handle is allocated by the kit, including at creation".into());
+                if !known.contains(&object) && !tx.get(&object, "id").map_err(|e| e.to_string())?.is_null() {
+                    return Err("read-only: Entity.id is allocated by the kit, including at creation".into());
                 }
             }
             Ok(())

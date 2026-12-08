@@ -12,7 +12,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("file.audit", "Audit", run_audit)
             .menu(&["File", "Drawing Utilities", "Audit"])
-            .params("{fix?: bool} → {errors, fixed, issues: [{kind, location, handle?, message, fix}], message}")
+            .params("{fix?: bool} → {errors, fixed, issues: [{kind, location, id?, message, fix}], message}")
             .interactive(|_| Ok(Box::new(Audit))),
         CommandSpec::new("file.recover", "Recover...", run_recover)
             .menu(&["File", "Drawing Utilities", "Recover..."])

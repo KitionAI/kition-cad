@@ -22,12 +22,12 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("block.addDialog", "Make...", run_block)
             .menu(&["Draw", "Block", "Make..."])
             .alias(&["b", "bmake"])
-            .params("{name, base: [x,y], handles?, keep?: \"convert\"|\"retain\"|\"delete\" (default \"convert\"), description?}")
+            .params("{name, base: [x,y], ids?, keep?: \"convert\"|\"retain\"|\"delete\" (default \"convert\"), description?}")
             .interactive(|_| Ok(Box::new(BlockM::default()))),
         // -BLOCK erases the selected objects once the block is defined.
         CommandSpec::new("block.add", "Create Block", run_dash_block)
             .alias(&["-b"])
-            .params("{name, base: [x,y], handles?, keep?: \"delete\"|\"retain\"|\"convert\" (default \"delete\"), description?}")
+            .params("{name, base: [x,y], ids?, keep?: \"delete\"|\"retain\"|\"convert\" (default \"delete\"), description?}")
             .interactive(|_| Ok(Box::new(BlockM { dash: true, ..BlockM::default() }))),
         CommandSpec::new("block.insert", "Block...", run_insert)
             .menu(&["Insert", "Block..."])
@@ -41,7 +41,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .interactive(|_| Ok(Box::new(AttdefM::default()))),
         attedit::attedit_spec(),
         attedit::dash_attedit_spec(),
-        CommandSpec::new("block.write", "Write Block", run_wblock).alias(&["w"]).params("{path, name?: string (a block to write), handles? (objects to write instead of a block), base?}"),
+        CommandSpec::new("block.write", "Write Block", run_wblock).alias(&["w"]).params("{path, name?: string (a block to write), ids? (objects to write instead of a block), base?}"),
         CommandSpec::new("block.setBase", "Base", run_base).menu(&["Draw", "Block", "Base"]).params("{at: [x,y]}"),
         CommandSpec::new("file.purge", "Purge", purge::run)
             .alias(&["pu", "-purge"])
@@ -213,9 +213,9 @@ fn run_insert(s: &mut Session, p: &Value) -> Result<Value> {
     let vals = p.get("attribs").and_then(Value::as_object).cloned().unwrap_or_default();
     let h = insert_with(s, &name, at, scale, rot, point_param(p, "basePoint"), &vals)?;
     if bool_or(p, "explode", false) {
-        return s.execute("object.explode", &json!({ "handles": [h.hex()] }));
+        return s.execute("object.explode", &json!({ "ids": [h.hex()] }));
     }
-    Ok(attedit::with_unknown_tags(s, h, &vals, json!({ "handle": h.hex() })))
+    Ok(attedit::with_unknown_tags(s, h, &vals, json!({ "id": h.hex() })))
 }
 
 fn attdef_kind(s: &Session, tag: &str, prompt: &str, default: &str, at: Vec2, height: f64, invisible: bool) -> EntityKind {
@@ -249,7 +249,7 @@ fn run_attdef(s: &mut Session, p: &Value) -> Result<Value> {
     let at = point_req("attribute.define", p, "at")?;
     let h = f64_or(p, "height", s.doc()?.header.f64("TEXTSIZE", 0.2));
     let k = attdef_kind(s, tag, str_param(p, "prompt").unwrap_or(tag), str_param(p, "default").unwrap_or(""), at, h, bool_or(p, "invisible", false));
-    Ok(json!({ "handle": s.add_entity(k)?.hex() }))
+    Ok(json!({ "id": s.add_entity(k)?.hex() }))
 }
 
 fn run_wblock(s: &mut Session, p: &Value) -> Result<Value> {

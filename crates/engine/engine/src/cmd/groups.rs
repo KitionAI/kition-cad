@@ -22,17 +22,17 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("arrange.group", "Group", run_group)
             .menu(&["Tools", "Group"])
             .alias(&["g"])
-            .params("{name? (default: an unnamed group *A1, *A2…), description?, handles? (default the selection), selectable?: bool (default true)} → {name, members}")
+            .params("{name? (default: an unnamed group *A1, *A2…), description?, ids? (default the selection), selectable?: bool (default true)} → {name, members}")
             .interactive(|_| Ok(Box::new(GroupM::default()))),
         CommandSpec::new("arrange.ungroup", "Ungroup", run_ungroup)
             .menu(&["Tools", "Ungroup"])
-            .params("{name?: \"G1\" | \"G1,G2\" | [names]} | {handles?} (default the selection: every group holding one of the objects) → {ungrouped: [names]}")
+            .params("{name?: \"G1\" | \"G1,G2\" | [names]} | {ids?} (default the selection: every group holding one of the objects) → {ungrouped: [names]}")
             .interactive(|_| Ok(Box::new(UngroupM::default()))),
         CommandSpec::new("group.edit", "Group Edit", run_groupedit)
-            .params("{name, add?: [handles], remove?: [handles], rename?: new name} → {name, members}. Removing every member deletes the group.")
+            .params("{name, add?: [ids], remove?: [ids], rename?: new name} → {name, members}. Removing every member deletes the group.")
             .interactive(|_| Ok(Box::new(GroupEditM::default()))),
         CommandSpec::new("group.list", "List Groups", run_list)
-            .params("{} → {groups: [{name, description, selectable, unnamed, members: [handles]}]}")
+            .params("{} → {groups: [{name, description, selectable, unnamed, members: [ids]}]}")
             .noundo(),
     ]
 }
@@ -225,10 +225,10 @@ fn handles_at(cmd: &str, p: &Value, key: &str) -> Result<Vec<Handle>> {
                 v.as_str()
                     .and_then(Handle::parse_hex)
                     .or_else(|| v.as_u64().map(Handle))
-                    .ok_or_else(|| bad(cmd, format!("`{key}`: {v} is not an object handle")))
+                    .ok_or_else(|| bad(cmd, format!("`{key}`: {v} is not an object id")))
             })
             .collect(),
-        Some(v) => Err(bad(cmd, format!("`{key}` must be an array of object handles, got {v}"))),
+        Some(v) => Err(bad(cmd, format!("`{key}` must be an array of object ids, got {v}"))),
     }
 }
 
@@ -279,7 +279,7 @@ fn run_groupedit(s: &mut Session, p: &Value) -> Result<Value> {
     let add = handles_at("group.edit", p, "add")?;
     let remove = handles_at("group.edit", p, "remove")?;
     if let Some(h) = add.iter().find(|h| s.doc().is_ok_and(|d| d.entity(**h).is_none())) {
-        return Err(bad("group.edit", format!("`add`: no object with handle {}", h.hex())));
+        return Err(bad("group.edit", format!("`add`: no object with id {}", h.hex())));
     }
     let new_name = str_param(p, "rename");
     // Check the new name before changing anything.

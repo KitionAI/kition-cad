@@ -208,7 +208,7 @@
       },
       "fields": {
         "description": { "kind": "string", "optional": true, "readOnly": true, "sample": false },
-        "handle": { "kind": "string", "optional": true, "readOnly": true },
+        "id": { "kind": "string", "optional": true, "readOnly": true, "description": "The entity's id: its handle in the drawing, in hexadecimal (`2A`)." },
         "text": {
           "kind": "text",
           "marks": {
@@ -334,7 +334,7 @@
                 "height": { "kind": "number" },
                 "viewCenter": { "type": "Point2", "description": "The model space point it shows at its centre." },
                 "viewHeight": { "kind": "number", "description": "The model space height it shows." },
-                "id": { "kind": "integer", "minimum": 0, "description": "The viewport number." },
+                "number": { "kind": "integer", "minimum": 0, "description": "The viewport number." },
                 "locked": { "kind": "boolean" },
                 "frozenLayers": { "items": { "kind": "string" }, "description": "Layers frozen in this viewport, by name." },
                 "layerColors": {
@@ -389,7 +389,7 @@
           }
         }
       },
-      "toolId": { "field": "handle" }
+      "toolId": { "field": "id" }
     },
     "TableCell": { "batchOps": { "*": { "direct": true } },
       "text": "text",
@@ -406,7 +406,7 @@
         "refs": {
           "kind": "json",
           "description": "The entity parts the constraint holds together.",
-          "items": { "members": { "handle": { "type": "EntityRef" }, "sub": { "type": "Sub" } } }
+          "items": { "members": { "id": { "type": "EntityRef" }, "sub": { "type": "Sub" } } }
         },
         "name": { "kind": "string", "optional": true },
         "expr": { "kind": "string", "optional": true }
@@ -414,7 +414,7 @@
       "toolId": { "field": "id", "prefix": "constraint:" }
     },
     "CommentThread": { "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json", "type": "kdm.CommentAnchor" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
-    "Comment": { "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string" } } }
+    "Comment": { "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string", "optional": true, "description": "When it was written, ISO 8601 UTC; left out when the time is not known." } } }
   },
   "definitions": {
     "Point2": {
@@ -649,7 +649,7 @@
           "items": {
             "members": {
               "point": { "values": ["defpt", "p13", "p14", "p15", "p16"] },
-              "handle": { "type": "EntityRef" },
+              "id": { "type": "EntityRef" },
               "snap": { "type": "AssocSnap" }
             }
           }
@@ -799,7 +799,7 @@
       "members": {
         "id": { "kind": "integer" },
         "kind": { "type": "ConstraintType" },
-        "refs": { "items": { "members": { "handle": { "kind": "integer", "minimum": 0, "description": "The entity's handle." }, "sub": { "type": "Sub" } } } },
+        "refs": { "items": { "members": { "id": { "kind": "integer", "minimum": 0, "description": "The entity's handle, as a number." }, "sub": { "type": "Sub" } } } },
         "name": { "kind": "string" },
         "expr": { "kind": "string" }
       }

@@ -39,14 +39,14 @@ async fn style_rename_with_constraints_preserves_display_settings() {
         |_| ("namedObject.rename", json!({"table":"layer","from":"Editable","to":"Mine"})),
         |_| vec![("layer.set", json!({"name":"Editable","newName":"Theirs"}))],
         |_| vec![("constraint.settings", json!({"barTransparency":0.4}))],
-        |f| vec![("constraint.perpendicular", json!({"h1":f.line,"h2":f.joined}))],
+        |f| vec![("constraint.perpendicular", json!({"id1":f.line,"id2":f.joined}))],
     )
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn style_explosion_uses_font_geometry_fields() {
     check(
-        |f| ("object.explode", json!({"handles":[f.attached_dim]})),
+        |f| ("object.explode", json!({"ids":[f.attached_dim]})),
         |_| vec![("textStyle.open", json!({"name":"Standard","height":8,"current":false}))],
         |_| vec![("textStyle.open", json!({"name":"Standard","annotative":true,"current":false}))],
     )

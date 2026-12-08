@@ -22,7 +22,7 @@ fn inserts(s: &Session) -> Vec<(f64, f64, f64, f64, f64)> {
 fn script_insert_reads_x_and_y_scale_then_rotation_and_honours_its_options() {
     let mut s = Session::new();
     s.execute("line.add", &json!({ "points": [[0, 0], [10, 0]] })).unwrap();
-    s.execute("block.addDialog", &json!({ "name": "B1", "base": [0, 0], "keep": "delete", "handles": ["100"] })).unwrap();
+    s.execute("block.addDialog", &json!({ "name": "B1", "base": [0, 0], "keep": "delete", "ids": ["100"] })).unwrap();
     s.script(
         "-INSERT B1 20,20 1 1 0\n\
          -INSERT B1 40,20 2 3 45\n\

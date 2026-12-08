@@ -346,7 +346,7 @@ pub fn solve(d: &mut Drawing, opts: &SolveOptions) -> Result<SolveReport, SolveE
     solve_constraints(d, &cons.iter().map(|c| (*c).clone()).collect::<Vec<_>>(), opts)
 }
 
-/// The graph components containing any of `handles`, in document order.
+/// The graph components containing any of `ids`, in document order.
 pub fn connected<'a>(d: &'a Drawing, handles: &[Handle]) -> Vec<&'a Constraint> {
     let mut by_handle: HashMap<Handle, Vec<usize>> = HashMap::new();
     for (i, c) in d.constraints.iter().enumerate() {
@@ -622,6 +622,7 @@ pub struct Glyph {
     pub id: u32,
     pub kind: &'static str,
     pub dimensional: bool,
+    #[serde(rename = "ids")]
     pub handles: Vec<String>,
     pub anchors: Vec<Vec2>,
     pub name: String,

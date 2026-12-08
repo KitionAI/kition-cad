@@ -23,11 +23,11 @@ async fn group_creation_and_rename_hold_the_destination_gap() {
                 if rename {
                     ("group.edit", json!({"name":"Group","rename":"Taken"}))
                 } else {
-                    ("arrange.group", json!({"name":"Taken","handles":[f.line]}))
+                    ("arrange.group", json!({"name":"Taken","ids":[f.line]}))
                 }
             },
-            |f| vec![("arrange.group", json!({"name":"Taken","handles":[f.circle]}))],
-            |f| vec![("arrange.group", json!({"name":"Other","handles":[f.circle]}))],
+            |f| vec![("arrange.group", json!({"name":"Taken","ids":[f.circle]}))],
+            |f| vec![("arrange.group", json!({"name":"Other","ids":[f.circle]}))],
         )
         .await;
     }
@@ -72,9 +72,9 @@ async fn implicit_names_hold_the_first_free_candidate() {
     )
     .await;
     check(
-        |f| ("arrange.group", json!({"handles":[f.line]})),
-        |f| vec![("arrange.group", json!({"handles":[f.circle]}))],
-        |f| vec![("arrange.group", json!({"name":"Other","handles":[f.circle]}))],
+        |f| ("arrange.group", json!({"ids":[f.line]})),
+        |f| vec![("arrange.group", json!({"ids":[f.circle]}))],
+        |f| vec![("arrange.group", json!({"name":"Other","ids":[f.circle]}))],
     )
     .await;
 }
@@ -112,15 +112,15 @@ async fn radius_is_assigned_even_by_a_transform_with_unit_scale() {
                 (
                     command,
                     match command {
-                        "object.move" => json!({"handles":[f.circle],"delta":[1,0]}),
-                        "grip.move" => json!({"handles":[f.circle],"base":[100,100],"to":[101,100],"mode":"move"}),
-                        "grip.rotate" => json!({"handles":[f.circle],"base":[0,0],"angle":30}),
-                        _ => json!({"handles":[f.circle],"base":[0,0],"to":[0,10]}),
+                        "object.move" => json!({"ids":[f.circle],"delta":[1,0]}),
+                        "grip.move" => json!({"ids":[f.circle],"base":[100,100],"to":[101,100],"mode":"move"}),
+                        "grip.rotate" => json!({"ids":[f.circle],"base":[0,0],"angle":30}),
+                        _ => json!({"ids":[f.circle],"base":[0,0],"to":[0,10]}),
                     },
                 )
             },
-            |f| vec![("object.setProperties", json!({"handles":[f.circle],"radius":8}))],
-            |f| vec![("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))],
+            |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":8}))],
+            |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
         )
         .await;
     }
@@ -146,9 +146,9 @@ async fn unavailable_layer_histories_do_not_consume_layer_values() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_single_circle_cannot_infer_a_constraint() {
     check(
-        |f| ("constraint.auto", json!({"handles":[f.circle]})),
-        |f| vec![("object.delete", json!({"handles":[f.circle]}))],
-        |f| vec![("object.setProperties", json!({"handles":[f.circle],"radius":8}))],
+        |f| ("constraint.auto", json!({"ids":[f.circle]})),
+        |f| vec![("object.delete", json!({"ids":[f.circle]}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":8}))],
     )
     .await;
 }
@@ -157,9 +157,9 @@ async fn a_single_circle_cannot_infer_a_constraint() {
 async fn display_exception_handles_are_opaque_membership_ids() {
     for command in ["constraint.bars", "constraint.dynamicDimensions"] {
         check(
-            |f| (command, json!({"mode":"show","handles":[f.circle]})),
-            |f| vec![(command, json!({"mode":"hide","handles":[f.circle]}))],
-            |f| vec![("object.delete", json!({"handles":[f.circle]}))],
+            |f| (command, json!({"mode":"show","ids":[f.circle]})),
+            |f| vec![(command, json!({"mode":"hide","ids":[f.circle]}))],
+            |f| vec![("object.delete", json!({"ids":[f.circle]}))],
         )
         .await;
     }
@@ -170,7 +170,7 @@ async fn a_command_line_without_parameters_holds_its_native_snapshot() {
     check(
         |_| ("command.runLine", json!({"text":"layon"})),
         |_| vec![("layer.set", json!({"name":"Editable","color":"blue"}))],
-        |f| vec![("object.move", json!({"handles":[f.circle],"delta":[1,0]}))],
+        |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],
     )
     .await;
 }
@@ -182,7 +182,7 @@ async fn find_then_first_recipient_edit_holds_match_order() {
             let f = Fixture::new();
             f.colleague(&[("text.add", json!({"at":[200,30],"text":"Before second"}))]);
             let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
-            let params = json!({"handles":[if relevant { &f.text } else { &f.circle }]});
+            let params = json!({"ids":[if relevant { &f.text } else { &f.circle }]});
             if outside {
                 f.colleague(&[("arrange.bringToFront", params)]);
             } else {
@@ -213,7 +213,7 @@ async fn find_then_first_recipient_edit_holds_match_order() {
                 answer.unwrap();
                 use kition_kit::KitDocument;
                 let mut actual = kition_cad_kit::CadDocument::open(FILE, &f.disk()).unwrap();
-                let p = actual.execute("object.properties", json!({"handles":[f.text]})).unwrap();
+                let p = actual.execute("object.properties", json!({"ids":[f.text]})).unwrap();
                 assert_eq!(p["objects"][0]["geometry"]["value"], "Mine", "{p}");
             }
             f.kits.shutdown().await;
@@ -283,9 +283,9 @@ async fn guarded_planning_stops_after_terminal_close() {
 async fn a_new_display_exception_holds_its_live_recipient() {
     for command in ["constraint.bars", "constraint.dynamicDimensions"] {
         check(
-            |f| (command, json!({"mode":"hide","handles":[f.circle]})),
-            |f| vec![("object.delete", json!({"handles":[f.circle]}))],
-            |f| vec![("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))],
+            |f| (command, json!({"mode":"hide","ids":[f.circle]})),
+            |f| vec![("object.delete", json!({"ids":[f.circle]}))],
+            |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
         )
         .await;
     }

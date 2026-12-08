@@ -126,7 +126,7 @@ impl SelectRun {
     fn run(&self, s: &mut Session, hs: &[Handle]) -> Result<Step> {
         let spec = super::find_command(self.id).ok_or_else(|| EngineError::UnknownCommand(self.id.into()))?;
         // Call the command body directly: the running command records the single undo step.
-        let r = (spec.run)(s, &json!({ "handles": hs.iter().map(|h| h.hex()).collect::<Vec<_>>() }))?;
+        let r = (spec.run)(s, &json!({ "ids": hs.iter().map(|h| h.hex()).collect::<Vec<_>>() }))?;
         if let Some(m) = r.get("message").and_then(Value::as_str) {
             s.echo(m.to_string());
         }
@@ -336,7 +336,7 @@ mod tests {
 
         // JSON calls are not affected by what was remembered.
         let r = s.execute("polygon.add", &json!({"center": [60, 0], "radius": 1, "sides": 4})).unwrap();
-        let h = Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap();
+        let h = Handle::parse_hex(r["id"].as_str().unwrap()).unwrap();
         match &s.doc().unwrap().entity(h).unwrap().kind {
             EntityKind::LwPolyline(p) => assert!((p.vertices[0].p.dist(Vec2::new(60.0, 0.0)) - 1.0).abs() < 1e-9, "inscribed"),
             other => panic!("{other:?}"),

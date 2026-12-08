@@ -19,7 +19,7 @@ fn id_parameters_are_marked_and_typed() {
             // All of these are entity handles in their implementations; no coordinates.
             let opaque =
                 (c.id == "constraint.delete" || kition_cad_kit::acts::constraint_bars(&c.id) || kition_cad_kit::acts::dynamic_dimensions(&c.id))
-                    && matches!(key, "handle" | "handles")
+                    && matches!(key, "id" | "ids")
                     || c.id == "group.edit" && key == "remove";
             if opaque {
                 assert_ne!(c.targets, Some(key), "{} {key} is membership data", c.id);
@@ -27,10 +27,10 @@ fn id_parameters_are_marked_and_typed() {
                 assert!(!c.object_types.iter().any(|(field, _)| *field == key), "{} {key} must not resolve an entity", c.id);
             }
             let entity = !opaque
-                && (matches!(key, "handle" | "handles" | "h1" | "h2" | "h3" | "baseHandle" | "handles2")
+                && (matches!(key, "id" | "ids" | "id1" | "id2" | "id3" | "baseId" | "joinIds")
                     || matches!(
                         (c.id.as_str(), key),
-                        ("object.matchProperties", "source" | "targets")
+                        ("object.matchProperties", "source")
                             | ("object.arrayPath", "path")
                             | ("object.changeSpace", "viewport")
                             | ("object.trim" | "object.extend", "edges")
@@ -115,7 +115,7 @@ fn a_table_cell_is_its_own_object_whose_tool_id_survives_a_reopen() {
     use kition_kit::session::model::Exchange;
     use serde_json::json;
     let mut doc = CadDocument::create("Plan.dxf", 420, 297).unwrap();
-    let table = doc.execute("table.add", json!({"at":[0,0],"rows":2,"cols":2,"cells":[["a","b"],["c","d"]]})).unwrap()["handle"].clone();
+    let table = doc.execute("table.add", json!({"at":[0,0],"rows":2,"cols":2,"cells":[["a","b"],["c","d"]]})).unwrap()["id"].clone();
     // The table numbers its cells 1, 2, … row by row: the first cell of the second row is 3.
     let id = format!("cell:{}-3", table.as_str().unwrap());
     for saved in [false, true] {
@@ -151,8 +151,8 @@ fn every_named_table_has_a_tool_id_that_survives_a_reopen() {
     use kition_kit::session::model::Exchange;
     use serde_json::json;
     let mut doc = CadDocument::create("Plan.dxf", 420, 297).unwrap();
-    let line = doc.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-    doc.execute("constraint.horizontal", json!({"h1":line})).unwrap();
+    let line = doc.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+    doc.execute("constraint.horizontal", json!({"id1":line})).unwrap();
     let ids = ["linetype:Continuous", "textstyle:Standard", "dimstyle:Standard", "mleaderstyle:Standard", "tablestyle:Standard", "constraint:1"];
     for saved in [false, true] {
         if saved {

@@ -324,19 +324,20 @@ pub(crate) fn point_req(cmd: &str, p: &Value, key: &str) -> Result<Vec2> {
 pub(crate) fn points_param(p: &Value, key: &str) -> Option<Vec<Vec2>> {
     p.get(key)?.as_array()?.iter().map(point_value).collect()
 }
-/// Handles from `handles` (hex strings or numbers), `handle`, or else the current selection. A
-/// `handle`/`handles` that can't be read is an error, never a silent fall back to the selection.
+/// Handles from `ids` (hex strings or numbers), `id`, or else the current selection. A
+/// `id`/`ids` that can't be read is an error, never a silent fall back to the selection.
 pub(crate) fn targets(s: &Session, p: &Value) -> Result<Vec<Handle>> {
     let handle = |v: &Value| v.as_str().and_then(Handle::parse_hex).or_else(|| v.as_u64().map(Handle));
-    let not_handle = |key: &str, v: &Value| EngineError::Other(format!("`{key}`: {v} is not an object handle (a hex string such as \"1A2\")"));
-    match p.get("handles") {
+    let not_handle =
+        |key: &str, v: &Value| EngineError::Other(format!("`{key}`: {v} is not an object id (a handle in hexadecimal, such as \"1A2\")"));
+    match p.get("ids") {
         None | Some(Value::Null) => {}
-        Some(Value::Array(a)) => return a.iter().map(|v| handle(v).ok_or_else(|| not_handle("handles", v))).collect(),
-        Some(v) => return Err(EngineError::Other(format!("`handles` must be an array of object handles, got {v}"))),
+        Some(Value::Array(a)) => return a.iter().map(|v| handle(v).ok_or_else(|| not_handle("ids", v))).collect(),
+        Some(v) => return Err(EngineError::Other(format!("`ids` must be an array of object ids, got {v}"))),
     }
-    match p.get("handle") {
+    match p.get("id") {
         None | Some(Value::Null) => Ok(s.selection()),
-        Some(v) => Ok(vec![handle(v).ok_or_else(|| not_handle("handle", v))?]),
+        Some(v) => Ok(vec![handle(v).ok_or_else(|| not_handle("id", v))?]),
     }
 }
 pub(crate) fn ok() -> Result<Value> {

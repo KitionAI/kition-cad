@@ -22,7 +22,7 @@ fn baseline_spacing(setup: &[(&str, Value)]) -> f64 {
     }
     let first = s.execute("dimension.addLinear", &json!({"p1": [0, 0], "p2": [10, 0], "at": [5, 5]})).unwrap();
     let next = s.execute("dimension.addBaseline", &json!({"points": [[20, 0]]})).unwrap();
-    dim_line_y(&s, &next["handles"][0]) - dim_line_y(&s, &first["handle"])
+    dim_line_y(&s, &next["ids"][0]) - dim_line_y(&s, &first["id"])
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn baseline_spacing_follows_overrides_and_dimscale() {
     s.execute("dimensionStyle.open", &json!({"name": "Standard", "DIMSCALE": 0})).unwrap();
     let a = s.execute("dimension.addLinear", &json!({"p1": [0, 0], "p2": [30, 0], "at": [15, 5]})).unwrap();
     let b = s.execute("dimension.addLinear", &json!({"p1": [0, 0], "p2": [50, 0], "at": [25, 6]})).unwrap();
-    s.execute("dimension.space", &json!({"base": a["handle"], "handles": [b["handle"]]})).unwrap();
-    let gap = dim_line_y(&s, &b["handle"]) - dim_line_y(&s, &a["handle"]);
+    s.execute("dimension.space", &json!({"base": a["id"], "ids": [b["id"]]})).unwrap();
+    let gap = dim_line_y(&s, &b["id"]) - dim_line_y(&s, &a["id"]);
     assert!(near(gap, 0.76), "{gap}");
 }

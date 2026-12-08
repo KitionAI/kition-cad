@@ -341,7 +341,7 @@ try {
     await idle()
     // A group of the two lines (made by an agent: the setup).
     const pair = mine(await lines()).length
-    const handles = (await query('line')).filter((line) => line.geometry.a.x >= 390).map((line) => line.handle)
+    const handles = (await query('line')).filter((line) => line.geometry.a.x >= 390).map((line) => line.id)
     await agent(['arrange.group', { name: 'Pair', handles }])
     await agent(['edit.deselectAll', {}])
     await click(412, 220)

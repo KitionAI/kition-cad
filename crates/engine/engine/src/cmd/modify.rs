@@ -18,32 +18,32 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("object.delete", "Erase", run_erase)
             .menu(&["Modify", "Erase"])
             .alias(&["e", "delete"])
-            .params("{handles?: [str] (handles)} (default: selection)")
+            .params("{ids?: [str]} (default: selection)")
             .interactive(|_| Ok(Box::new(SelectThen::new(Op::Erase)))),
         CommandSpec::new("object.move", "Move", run_move)
             .menu(&["Modify", "Move"])
             .alias(&["m"])
-            .params("{handles?, from?: [x,y], to?: [x,y] | delta: [dx,dy]}")
+            .params("{ids?, from?: [x,y], to?: [x,y] | delta: [dx,dy]}")
             .interactive(|_| Ok(Box::new(DisplaceM::new(Op::Move)))),
         CommandSpec::new("object.copy", "Copy", run_copy)
             .menu(&["Modify", "Copy"])
             .alias(&["co", "cp"])
-            .params("{handles?, delta: [dx,dy] | from,to, count?: n}")
+            .params("{ids?, delta: [dx,dy] | from,to, count?: n}")
             .interactive(|_| Ok(Box::new(DisplaceM::new(Op::Copy)))),
         CommandSpec::new("object.rotate", "Rotate", run_rotate)
             .menu(&["Modify", "Rotate"])
             .alias(&["ro"])
-            .params("{handles?, base: [x,y], angle (degrees), copy?: bool}")
+            .params("{ids?, base: [x,y], angle (degrees), copy?: bool}")
             .interactive(|_| Ok(Box::new(SelectThen::new(Op::Rotate)))),
         CommandSpec::new("object.scale", "Scale", run_scale)
             .menu(&["Modify", "Scale"])
             .alias(&["sc"])
-            .params("{handles?, base: [x,y], factor, copy?: bool}")
+            .params("{ids?, base: [x,y], factor, copy?: bool}")
             .interactive(|_| Ok(Box::new(SelectThen::new(Op::Scale)))),
         CommandSpec::new("object.mirror", "Mirror", run_mirror)
             .menu(&["Modify", "Mirror"])
             .alias(&["mi"])
-            .params("{handles?, p1, p2, erase?: bool}")
+            .params("{ids?, p1, p2, erase?: bool}")
             .interactive(|_| Ok(Box::new(SelectThen::new(Op::Mirror)))),
         CommandSpec::new("object.stretch", "Stretch", run_stretch)
             .menu(&["Modify", "Stretch"])
@@ -53,55 +53,55 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("object.offset", "Offset", run_offset)
             .menu(&["Modify", "Offset"])
             .alias(&["o"])
-            .params("{handle, distance, side: [x,y], erase?: bool, layer?: \"source\"|\"current\"}")
+            .params("{id, distance, side: [x,y], erase?: bool, layer?: \"source\"|\"current\"}")
             .interactive(|s| Ok(Box::new(OffsetM::new(s)))),
         CommandSpec::new("object.trim", "Trim", trimextend::run_trim)
             .menu(&["Modify", "Trim"])
             .alias(&["tr"])
             .params(
-                "{handle, pick: [x,y] | fence: [[x,y],...] | crossing: [[x,y],[x,y]], edges?: [str] (handles), edgeMode?: \"extend\"|\"none\", mode?: \"quick\"|\"standard\"}",
+                "{id, pick: [x,y] | fence: [[x,y],...] | crossing: [[x,y],[x,y]], edges?: [str] (ids), edgeMode?: \"extend\"|\"none\", mode?: \"quick\"|\"standard\"}",
             )
             .interactive(|_| Ok(Box::new(TrimM::new(false)))),
         CommandSpec::new("object.extend", "Extend", trimextend::run_extend)
             .menu(&["Modify", "Extend"])
             .alias(&["ex"])
-            .params("{handle, pick: [x,y] | fence: [[x,y],...] | crossing: [[x,y],[x,y]], edges?: [str] (handles), edgeMode?: \"extend\"|\"none\"}")
+            .params("{id, pick: [x,y] | fence: [[x,y],...] | crossing: [[x,y],[x,y]], edges?: [str] (ids), edgeMode?: \"extend\"|\"none\"}")
             .interactive(|_| Ok(Box::new(TrimM::new(true)))),
         CommandSpec::new("object.fillet", "Fillet", run_fillet)
             .menu(&["Modify", "Fillet"])
             .alias(&["f"])
-            .params("{h1, p1, h2, p2, radius?, trim?: bool} | {handle, polyline: true, radius?} (the first fillets lines, arcs and circles; the second every corner of a polyline)")
+            .params("{id1, p1, id2, p2, radius?, trim?: bool} | {id, polyline: true, radius?} (the first fillets lines, arcs and circles; the second every corner of a polyline)")
             .interactive(|s| Ok(Box::new(FilletM::new(s, false)))),
         CommandSpec::new("object.chamfer", "Chamfer", run_chamfer)
             .menu(&["Modify", "Chamfer"])
             .alias(&["cha"])
-            .params("{h1, p1, h2, p2, d1?, d2?, length?, angle? (degrees), trim?: bool} | {handle, polyline: true, d1?, d2?, length?, angle?} (distances d1 and d2, or length with angle)")
+            .params("{id1, p1, id2, p2, d1?, d2?, length?, angle? (degrees), trim?: bool} | {id, polyline: true, d1?, d2?, length?, angle?} (distances d1 and d2, or length with angle)")
             .interactive(|s| Ok(Box::new(FilletM::new(s, true)))),
         CommandSpec::new("object.explode", "Explode", run_explode)
             .menu(&["Modify", "Explode"])
             .alias(&["x"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectThen::new(Op::Explode)))),
         CommandSpec::new("arrange.bringToFront", "Bring to Front", run_front)
             .menu(&["Tools", "Draw Order", "Bring to Front"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::new("arrange.bringToFront", "DRAWORDER")))),
         CommandSpec::new("arrange.sendToBack", "Send to Back", run_back)
             .menu(&["Tools", "Draw Order", "Send to Back"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectRun::new("arrange.sendToBack", "DRAWORDER")))),
         CommandSpec::new("object.break", "Break", run_break)
             .menu(&["Modify", "Break"])
             .alias(&["br"])
-            .params("{handle, p1, p2}")
+            .params("{id, p1, p2}")
             .interactive(|_| Ok(Box::new(BreakM::default()))),
-        CommandSpec::new("object.breakAtPoint", "Break At Point", run_breakat).menu(&["Modify", "Break At Point"]).params("{handle, at}"),
+        CommandSpec::new("object.breakAtPoint", "Break At Point", run_breakat).menu(&["Modify", "Break At Point"]).params("{id, at}"),
         CommandSpec::new("object.join", "Join", run_join)
             .menu(&["Modify", "Join"])
             .alias(&["j"])
-            .params("{handles?}")
+            .params("{ids?}")
             .interactive(|_| Ok(Box::new(SelectThen::new(Op::Join)))),
-        CommandSpec::new("object.deleteDuplicates", "Delete Duplicate Objects", run_overkill).menu(&["Modify", "Delete Duplicate Objects"]).params("{handles?}"),
+        CommandSpec::new("object.deleteDuplicates", "Delete Duplicate Objects", run_overkill).menu(&["Modify", "Delete Duplicate Objects"]).params("{ids?}"),
     ]
 }
 
@@ -176,7 +176,7 @@ fn run_copy(s: &mut Session, p: &Value) -> Result<Value> {
     for k in 1..=n {
         out.extend(transform_entities(s, &hs, &Mat3::translate(d * k as f64), true)?.into_iter().map(|h| h.hex()));
     }
-    Ok(json!({ "handles": out }))
+    Ok(json!({ "ids": out }))
 }
 
 fn run_rotate(s: &mut Session, p: &Value) -> Result<Value> {
@@ -184,7 +184,7 @@ fn run_rotate(s: &mut Session, p: &Value) -> Result<Value> {
     let base = point_req("object.rotate", p, "base")?;
     let a = f64_req("object.rotate", p, "angle")?.to_radians();
     let r = transform_entities(s, &hs, &Mat3::rotate_about(base, a), bool_or(p, "copy", false))?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 fn run_scale(s: &mut Session, p: &Value) -> Result<Value> {
@@ -195,7 +195,7 @@ fn run_scale(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("object.scale", "factor must be positive"));
     }
     let r = transform_entities(s, &hs, &Mat3::scale_about(base, f), bool_or(p, "copy", false))?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 fn run_mirror(s: &mut Session, p: &Value) -> Result<Value> {
@@ -207,7 +207,7 @@ fn run_mirror(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let erase_src = bool_or(p, "erase", false);
     let r = transform_entities(s, &hs, &Mat3::mirror(a, b), !erase_src)?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 /// Move the vertices of `e` that lie inside any of the windows `wins` by `d` (STRETCH).
@@ -639,7 +639,7 @@ fn join_point(a: &Segment, b: &Segment) -> Option<Vec2> {
 }
 
 fn run_offset(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.offset", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.offset", "`id` is required"))?;
     let dist = f64_req("object.offset", p, "distance")?;
     let side = point_req("object.offset", p, "side")?;
     let e = s.doc()?.entity(h).map(|e| (**e).clone()).ok_or_else(|| bad("object.offset", "no such object"))?;
@@ -650,7 +650,7 @@ fn run_offset(s: &mut Session, p: &Value) -> Result<Value> {
         Some(_) => return Err(bad("object.offset", "`layer` is \"source\" or \"current\"")),
     };
     let nh = add_offset(s, &e, k, current_layer, bool_or(p, "erase", false))?;
-    Ok(json!({ "handle": nh.hex() }))
+    Ok(json!({ "id": nh.hex() }))
 }
 
 /// Add the offset copy `k` of `src` (on the current layer instead of the source's when
@@ -1108,13 +1108,13 @@ fn h_param(p: &Value, k: &str) -> Option<Handle> {
 
 fn run_fillet(s: &mut Session, p: &Value) -> Result<Value> {
     if bool_or(p, "polyline", false) {
-        let h = h_param(p, "handle").or_else(|| h_param(p, "h1")).ok_or_else(|| bad("object.fillet", "`handle` (polyline) is required"))?;
+        let h = h_param(p, "id").or_else(|| h_param(p, "id1")).ok_or_else(|| bad("object.fillet", "`id` (polyline) is required"))?;
         let r = f64_or(p, "radius", s.doc()?.header.f64("FILLETRAD", 0.0));
         let n = super::modify2::fillet_polyline(s, h, r)?;
         return Ok(json!({ "filleted": n }));
     }
-    let h1 = h_param(p, "h1").ok_or_else(|| bad("object.fillet", "`h1` is required"))?;
-    let h2 = h_param(p, "h2").ok_or_else(|| bad("object.fillet", "`h2` is required"))?;
+    let h1 = h_param(p, "id1").ok_or_else(|| bad("object.fillet", "`id1` is required"))?;
+    let h2 = h_param(p, "id2").ok_or_else(|| bad("object.fillet", "`id2` is required"))?;
     let r = f64_or(p, "radius", s.doc()?.header.f64("FILLETRAD", 0.0));
     let p1 = point_param(p, "p1").unwrap_or_default();
     let p2 = point_param(p, "p2").unwrap_or_default();
@@ -1134,11 +1134,11 @@ fn run_chamfer(s: &mut Session, p: &Value) -> Result<Value> {
         _ => return Err(bad("object.chamfer", "`length` (>= 0) and `angle` (degrees, 0 to 180) go together")),
     };
     if bool_or(p, "polyline", false) {
-        let h = h_param(p, "handle").or_else(|| h_param(p, "h1")).ok_or_else(|| bad("object.chamfer", "`handle` (polyline) is required"))?;
+        let h = h_param(p, "id").or_else(|| h_param(p, "id1")).ok_or_else(|| bad("object.chamfer", "`id` (polyline) is required"))?;
         return Ok(json!({ "chamfered": chamfer_polyline(s, h, cut)? }));
     }
-    let h1 = h_param(p, "h1").ok_or_else(|| bad("object.chamfer", "`h1` is required"))?;
-    let h2 = h_param(p, "h2").ok_or_else(|| bad("object.chamfer", "`h2` is required"))?;
+    let h1 = h_param(p, "id1").ok_or_else(|| bad("object.chamfer", "`id1` is required"))?;
+    let h2 = h_param(p, "id2").ok_or_else(|| bad("object.chamfer", "`id2` is required"))?;
     let p1 = point_param(p, "p1").unwrap_or_default();
     let p2 = point_param(p, "p2").unwrap_or_default();
     let a = fillet_corner(s, h1, p1, h2, p2, 0.0, Some(cut), bool_or(p, "trim", true))?;
@@ -1295,7 +1295,7 @@ fn explode(s: &mut Session, hs: &[Handle]) -> Result<Vec<Handle>> {
 fn run_explode(s: &mut Session, p: &Value) -> Result<Value> {
     let hs = targets(s, p)?;
     let r = explode(s, &hs)?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 fn run_front(s: &mut Session, p: &Value) -> Result<Value> {
@@ -1410,18 +1410,18 @@ pub(crate) fn break_entity(s: &mut Session, h: Handle, p1: Vec2, p2: Vec2) -> Re
 }
 
 fn run_break(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.break", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.break", "`id` is required"))?;
     let p1 = point_req("object.break", p, "p1")?;
     let p2 = point_param(p, "p2").unwrap_or(p1);
     let r = break_entity(s, h, p1, p2)?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 fn run_breakat(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.breakAtPoint", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("object.breakAtPoint", "`id` is required"))?;
     let at = point_req("object.breakAtPoint", p, "at")?;
     let r = break_entity(s, h, at, at)?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 /// Join lines/arcs/polylines that share endpoints into one polyline (or merge collinear lines).
@@ -1503,11 +1503,11 @@ pub(crate) fn join(s: &mut Session, hs: &[Handle]) -> Result<Option<Handle>> {
 fn run_join(s: &mut Session, p: &Value) -> Result<Value> {
     let hs = targets(s, p)?;
     let r = join(s, &hs)?;
-    Ok(json!({ "handle": r.map(|h| h.hex()) }))
+    Ok(json!({ "id": r.map(|h| h.hex()) }))
 }
 
 fn run_overkill(s: &mut Session, p: &Value) -> Result<Value> {
-    let hs = if p.get("handles").is_some() { targets(s, p)? } else { s.doc()?.space(&s.space()).map(|st| st.handles()).unwrap_or_default() };
+    let hs = if p.get("ids").is_some() { targets(s, p)? } else { s.doc()?.space(&s.space()).map(|st| st.handles()).unwrap_or_default() };
     let d = s.doc()?;
     let mut seen: Vec<(String, String)> = Vec::new();
     let mut dup = Vec::new();

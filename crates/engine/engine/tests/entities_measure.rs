@@ -8,7 +8,7 @@ use kition_cad_engine::Session;
 use serde_json::{Value, json};
 
 fn handle(answer: &Value) -> String {
-    answer["handle"].as_str().or_else(|| answer["handles"][0].as_str()).unwrap_or_else(|| panic!("no handle in {answer}")).to_owned()
+    answer["id"].as_str().or_else(|| answer["ids"][0].as_str()).unwrap_or_else(|| panic!("no handle in {answer}")).to_owned()
 }
 
 fn close(a: f64, b: f64, tol: f64) -> bool {
@@ -44,8 +44,8 @@ fn bounds_of_each_entity() {
     let mut f = fixture();
     let answer = measure(&mut f.s, json!({ "bounds": [f.bottom, f.circle] }));
     let boxes = answer["bounds"].as_array().unwrap();
-    assert_eq!(boxes[0], json!({ "handle": f.bottom, "min": [0.0, 0.0], "max": [10.0, 0.0] }));
-    assert_eq!(boxes[1], json!({ "handle": f.circle, "min": [15.0, 0.0], "max": [25.0, 10.0] }));
+    assert_eq!(boxes[0], json!({ "id": f.bottom, "min": [0.0, 0.0], "max": [10.0, 0.0] }));
+    assert_eq!(boxes[1], json!({ "id": f.circle, "min": [15.0, 0.0], "max": [25.0, 10.0] }));
 }
 
 #[test]

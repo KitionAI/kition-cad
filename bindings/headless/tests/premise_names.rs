@@ -13,7 +13,7 @@ async fn named_creations_hold_the_case_folded_record_type() {
                 (
                     command,
                     match command {
-                        "block.addDialog" => json!({"name":"free","base":[0,0],"handles":[f.line],"keep":"retain"}),
+                        "block.addDialog" => json!({"name":"free","base":[0,0],"ids":[f.line],"keep":"retain"}),
                         "textStyle.open" => json!({"name":"free","height":2,"current":false}),
                         _ => json!({"name":"free","textHeight":2,"current":false}),
                     },
@@ -23,7 +23,7 @@ async fn named_creations_hold_the_case_folded_record_type() {
                 vec![(
                     command,
                     match command {
-                        "block.addDialog" => json!({"name":"FREE","base":[100,100],"handles":[f.circle],"keep":"retain"}),
+                        "block.addDialog" => json!({"name":"FREE","base":[100,100],"ids":[f.circle],"keep":"retain"}),
                         "textStyle.open" => json!({"name":"FREE","height":3,"current":false}),
                         _ => json!({"name":"FREE","textHeight":3,"current":false}),
                     },
@@ -38,7 +38,7 @@ async fn named_creations_hold_the_case_folded_record_type() {
                 edits.push((
                     command,
                     match command {
-                        "block.addDialog" => json!({"name":"Other","base":[100,100],"handles":[f.circle],"keep":"retain"}),
+                        "block.addDialog" => json!({"name":"Other","base":[100,100],"ids":[f.circle],"keep":"retain"}),
                         _ => json!({"name":"Other","current":false}),
                     },
                 ));
@@ -52,9 +52,9 @@ async fn named_creations_hold_the_case_folded_record_type() {
 #[tokio::test(flavor = "multi_thread")]
 async fn block_name_replay_preserves_significant_whitespace() {
     check(
-        |f| ("block.addDialog", json!({"name":" free ","base":[0,0],"handles":[f.line],"keep":"retain"})),
-        |f| vec![("block.addDialog", json!({"name":" free ","base":[100,100],"handles":[f.circle],"keep":"retain"}))],
-        |f| vec![("block.addDialog", json!({"name":"free","base":[100,100],"handles":[f.circle],"keep":"retain"}))],
+        |f| ("block.addDialog", json!({"name":" free ","base":[0,0],"ids":[f.line],"keep":"retain"})),
+        |f| vec![("block.addDialog", json!({"name":" free ","base":[100,100],"ids":[f.circle],"keep":"retain"}))],
+        |f| vec![("block.addDialog", json!({"name":"free","base":[100,100],"ids":[f.circle],"keep":"retain"}))],
     )
     .await;
 }

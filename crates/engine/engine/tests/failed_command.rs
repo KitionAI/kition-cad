@@ -12,11 +12,11 @@ use serde_json::json;
 fn issue_partial_change_a_failing_command_leaves_the_drawing_as_it_was() {
     let mut s = Session::new();
     let line = s.execute("line.add", &json!({ "points": [[0, 0], [10, 0]] })).unwrap();
-    let handle = line["handle"].as_str().or_else(|| line["handles"][0].as_str()).unwrap().to_owned();
-    s.execute("select.set", &json!({ "handles": [handle] })).unwrap();
+    let handle = line["id"].as_str().or_else(|| line["ids"][0].as_str()).unwrap().to_owned();
+    s.execute("select.set", &json!({ "ids": [handle] })).unwrap();
     let (revision, layers, undo) = (s.state().unwrap().revision, s.doc().unwrap().layers.len(), s.state().unwrap().undo.len());
     let doc = s.doc().unwrap().clone();
-    let error = s.execute("object.setProperties", &json!({ "handles": [handle], "layer": "Fresh", "dimStyle": "Nope" })).unwrap_err();
+    let error = s.execute("object.setProperties", &json!({ "ids": [handle], "layer": "Fresh", "dimStyle": "Nope" })).unwrap_err();
     assert!(error.to_string().contains("Nope"), "{error}");
     assert!(s.doc().unwrap().layer("Fresh").is_none(), "the failed command left its new layer");
     assert_eq!(s.doc().unwrap().layers.len(), layers);

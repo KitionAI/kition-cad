@@ -82,7 +82,7 @@ fn paste_into_another_drawing_brings_layers_and_blocks() {
     let a = s.open_drawing(drawing_a(), "A", None);
     let b = s.open_drawing(drawing_b(), "B", None);
     s.active = a;
-    s.execute("edit.copy", &json!({ "handles": handles(&s) })).unwrap();
+    s.execute("edit.copy", &json!({ "ids": handles(&s) })).unwrap();
     assert_eq!(s.clipboard.len(), 2);
     // The base point is the lower-left corner of the copied objects (the wall starts at 10,20).
     assert_eq!(s.clipboard_base, Vec2::new(10.0, 20.0));
@@ -90,7 +90,7 @@ fn paste_into_another_drawing_brings_layers_and_blocks() {
     s.active = b;
     let before: Vec<Handle> = s.doc().unwrap().model.iter().map(|e| e.handle).collect();
     let r = s.execute("edit.paste", &json!({ "at": [110, 20] })).unwrap();
-    assert_eq!(r["handles"].as_array().map(Vec::len), Some(2));
+    assert_eq!(r["ids"].as_array().map(Vec::len), Some(2));
     let d = s.doc().unwrap();
     // HINGE comes from A; WALLS keeps B's definition.
     assert_eq!(d.layer("HINGE").map(|l| l.color), Some(Color::Index(5)));
@@ -123,7 +123,7 @@ fn pasteorig_pastes_only_into_another_drawing() {
     let a = s.open_drawing(drawing_a(), "A", None);
     let b = s.open_drawing(drawing_b(), "B", None);
     s.active = a;
-    s.execute("edit.copy", &json!({ "handles": handles(&s) })).unwrap();
+    s.execute("edit.copy", &json!({ "ids": handles(&s) })).unwrap();
 
     // In the drawing it came from, PASTEORIG is unavailable (greyed in menus).
     assert!(clipboard::from_active(&s));
@@ -157,7 +157,7 @@ fn pasteblock_makes_a_block_of_the_clipboard() {
     let a = s.open_drawing(drawing_a(), "A", None);
     let b = s.open_drawing(drawing_b(), "B", None);
     s.active = a;
-    s.execute("edit.copy", &json!({ "handles": handles(&s) })).unwrap();
+    s.execute("edit.copy", &json!({ "ids": handles(&s) })).unwrap();
     s.active = b;
     let r = s.execute("edit.pasteAsBlock", &json!({ "at": [0, 0] })).unwrap();
     let name = r["block"].as_str().unwrap().to_string();
@@ -191,7 +191,7 @@ fn clipboard_travels_as_text() {
     });
     let mut s = Session::empty();
     let a = s.open_drawing(drawing_a(), "A", None);
-    s.execute("edit.copyWithBasePoint", &json!({ "handles": handles(&s), "base": [10, 0] })).unwrap();
+    s.execute("edit.copyWithBasePoint", &json!({ "ids": handles(&s), "base": [10, 0] })).unwrap();
     let text = clipboard::system_text(&s).expect("DXF text");
     let written = WRITTEN.lock().unwrap().clone().unwrap();
     assert_eq!(written.model.len(), 2);

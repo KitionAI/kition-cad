@@ -26,7 +26,7 @@ fn kit() -> &'static KitDefinition {
 }
 
 fn handle(answer: &Value) -> String {
-    answer["handle"].as_str().or_else(|| answer["handles"][0].as_str()).unwrap_or_else(|| panic!("no handle in {answer}")).to_owned()
+    answer["id"].as_str().or_else(|| answer["ids"][0].as_str()).unwrap_or_else(|| panic!("no handle in {answer}")).to_owned()
 }
 
 /// Model space: rectangle `R` (a closed polyline, 0,0 to 100,50), lines `A` and `B`, an insert of
@@ -48,7 +48,7 @@ fn drawing() -> Drawing {
     let a = handle(&doc.execute("line.add", json!({ "points": [[0, 80], [100, 80]] })).unwrap());
     let b = handle(&doc.execute("line.add", json!({ "points": [[0, 90], [100, 90]] })).unwrap());
     let door_line = handle(&doc.execute("line.add", json!({ "points": [[300, 0], [300, 20]] })).unwrap());
-    doc.execute("block.addDialog", json!({ "name": "Door", "base": [300, 0], "handles": [door_line] })).unwrap();
+    doc.execute("block.addDialog", json!({ "name": "Door", "base": [300, 0], "ids": [door_line] })).unwrap();
     let insert = handle(&doc.execute("block.insert", json!({ "name": "Door", "at": [150, 0] })).unwrap());
     doc.execute("layer.add", json!({ "name": "Walls" })).unwrap();
     let p = handle(&doc.execute("line.add", json!({ "points": [[10, 10], [60, 10]], "layout": "Layout1" })).unwrap());
@@ -109,7 +109,7 @@ impl Fixture {
     /// The handles of a space's entities, as `entities {layout}` lists them.
     async fn space(&self, layout: &str) -> Vec<String> {
         let ran = self.ok("run", json!({ "save": false, "steps": [{ "command": "object.query", "params": { "layout": layout } }] })).await;
-        ran["completed"][0]["result"]["entities"].as_array().unwrap().iter().map(|e| e["handle"].as_str().unwrap().to_owned()).collect()
+        ran["completed"][0]["result"]["entities"].as_array().unwrap().iter().map(|e| e["id"].as_str().unwrap().to_owned()).collect()
     }
 
     async fn revision(&self) -> String {
@@ -166,12 +166,12 @@ async fn receipts_name_entities_by_handle_with_before_and_after() {
     assert_eq!(edit(&moved, "kind.a.y"), json!({"field":"kind.a.y","before":80,"after":85}));
     assert_eq!(edit(&moved, "kind.b.y"), json!({"field":"kind.b.y","before":80,"after":85}));
     // A property change: its `common`.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "object.setProperties", "params": { "handles": [d.b], "color": "red" } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "object.setProperties", "params": { "ids": [d.b], "color": "red" } }] })).await;
     let common = entry(&ran["changes"]["changed"], &d.b);
     assert_eq!(edit(&common, "common.color.kind"), json!({"field":"common.color.kind","before":"byLayer","after":"index"}));
     assert_eq!(edit(&common, "common.color.index"), json!({"field":"common.color.index","before":null,"after":1}));
     // A vertex edit: the polyline itself, its `kind` holding the vertices.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "grip.stretch", "params": { "handle": d.r, "index": 2, "to": [120, 60] } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "grip.stretch", "params": { "id": d.r, "index": 2, "to": [120, 60] } }] })).await;
     let vertex = entry(&ran["changes"]["changed"], &d.r);
     assert_eq!(edit(&vertex, "kind.vertices.1.p.x"), json!({"field":"kind.vertices.1.p.x","before":100,"after":120}));
     assert_eq!(edit(&vertex, "kind.vertices.1.p.y"), json!({"field":"kind.vertices.1.p.y","before":0,"after":60}));
@@ -248,7 +248,7 @@ async fn a_failing_later_step_changes_nothing() {
             "run",
             json!({ "target": { "layout": "Layout1" }, "steps": [
                 { "command": "object.move", "on": [f.d.p], "params": { "delta": [5, 5] } },
-                { "command": "object.setProperties", "params": { "handles": [f.d.p], "layer": "Fresh", "dimStyle": "Nope" } },
+                { "command": "object.setProperties", "params": { "ids": [f.d.p], "layer": "Fresh", "dimStyle": "Nope" } },
             ] }),
         )
         .await;
@@ -289,9 +289,9 @@ async fn handles_from_an_earlier_call_name_the_same_entities_after_a_new_server_
     let ran = again.ok("run", json!({ "steps": [{ "command": "object.move", "on": [made], "params": { "delta": [1, 1] } }] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), vec![made.clone()]);
     // The object model takes and answers the same ids.
-    let read = again.ok("query", json!({ "objects": [made], "fields": ["handle", "kind"] })).await;
+    let read = again.ok("query", json!({ "objects": [made], "fields": ["id", "kind"] })).await;
     assert_eq!(read["objects"][0]["fields"]["kind"]["center"], json!({"x":6,"y":6,"z":0}));
-    assert_eq!((read["objects"][0]["id"].clone(), read["objects"][0]["fields"]["handle"].clone()), (json!(made), json!(made)), "{read}");
+    assert_eq!((read["objects"][0]["id"].clone(), read["objects"][0]["fields"]["id"].clone()), (json!(made), json!(made)), "{read}");
     let read = again.ok("query", json!({ "objects": ["layer:Walls", "layout:Layout1"], "fields": ["name"] })).await;
     assert_eq!(ids(&read["objects"]), ["layer:Walls", "layout:Layout1"], "{read}");
     again.shutdown().await;
@@ -340,7 +340,7 @@ async fn another_agents_edit_or_erase_of_my_target_refuses_my_write() {
     // Geometry edited by the other agent: changed. A color edit alone permits the move
     // (outside.rs covers that unrelated-field case).
     let basis = f.revision().await;
-    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.move", "params": { "handles": [f.d.a], "delta": [0, 5] } }] })).await;
+    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [f.d.a], "delta": [0, 5] } }] })).await;
     let before = f.file();
     let refused = f.refused("run", json!({ "basis": basis, "steps": mine(&f.d.a) })).await;
     assert_conflict(&refused, &f.d.a, "changed");

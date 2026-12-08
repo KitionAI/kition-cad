@@ -60,8 +60,8 @@ fn darkest(pixels: &[u8]) -> u16 {
 fn lineweight_and_transparency_are_drawn_while_their_toggles_are_on() {
     let mut doc = CadDocument::create("Shown.dxf", 0, 0).unwrap();
     let line = doc.execute("line.add", json!({ "points": [[100, 100], [300, 100]] })).unwrap();
-    let handle = line["handle"].as_str().or_else(|| line["handles"][0].as_str()).unwrap().to_owned();
-    doc.execute("object.setProperties", json!({ "handles": [handle], "color": "7", "lineweight": 1.0, "transparency": 70 })).unwrap();
+    let handle = line["id"].as_str().or_else(|| line["ids"][0].as_str()).unwrap().to_owned();
+    doc.execute("object.setProperties", json!({ "ids": [handle], "color": "7", "lineweight": 1.0, "transparency": 70 })).unwrap();
     let (x, y) = doc.placement().to_doc(Vec2::new(200.0, 100.0));
     let area = |doc: &CadDocument| doc.draw(x - 10.0, y - 10.0, 1.0, 20, 20).unwrap();
     let (thin, opaque) = (inked(&area(&doc)), darkest(&area(&doc)));

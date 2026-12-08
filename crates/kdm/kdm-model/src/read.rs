@@ -93,7 +93,7 @@ impl<S: Source> Reader<'_, S> {
             if !self.src.exists(&object) || self.seen.contains(&object) {
                 continue;
             }
-            let Some(handle) = self.src.get(&object, "handle")?.as_str().and_then(Handle::parse_hex) else { continue };
+            let Some(handle) = self.src.get(&object, "id")?.as_str().and_then(Handle::parse_hex) else { continue };
             if !self.handles.insert(handle) {
                 continue;
             }

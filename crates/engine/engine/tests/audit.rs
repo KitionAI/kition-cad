@@ -195,11 +195,11 @@ fn a_clean_drawing_is_left_alone() {
     s.execute("dimension.addLinear", &json!({"p1": [0, 0], "p2": [4, 0], "at": [2, 2]})).unwrap();
     s.execute(
         "dimension.addRadius",
-        &json!({"handle": s.doc().unwrap().model.iter().find(|e| matches!(e.kind, EntityKind::Circle(_))).unwrap().handle.hex(), "at": [4, 4]}),
+        &json!({"id": s.doc().unwrap().model.iter().find(|e| matches!(e.kind, EntityKind::Circle(_))).unwrap().handle.hex(), "at": [4, 4]}),
     )
     .ok();
     s.script("mtext 0,0 5,-5\nNote\n\nhatch p solid 0,0 \n").ok();
-    s.execute("block.addDialog", &json!({"name": "Bolt", "base": [0, 0], "handles": s.doc().unwrap().model.handles()[..2]})).unwrap();
+    s.execute("block.addDialog", &json!({"name": "Bolt", "base": [0, 0], "ids": s.doc().unwrap().model.handles()[..2]})).unwrap();
     s.execute("block.insert", &json!({"name": "Bolt", "at": [20, 20]})).unwrap();
     let r = s.execute("file.audit", &json!({})).unwrap();
     assert_eq!(r["errors"], 0, "{r:#}");

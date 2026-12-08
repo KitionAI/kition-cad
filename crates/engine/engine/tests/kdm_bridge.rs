@@ -83,11 +83,11 @@ fn last_steps(s: &Session) -> u32 {
 }
 
 fn handles(r: &Value) -> Vec<String> {
-    r["handles"].as_array().map(|a| a.iter().filter_map(|h| h.as_str().map(str::to_owned)).collect()).unwrap_or_default()
+    r["ids"].as_array().map(|a| a.iter().filter_map(|h| h.as_str().map(str::to_owned)).collect()).unwrap_or_default()
 }
 
 fn handle(r: &Value) -> String {
-    r["handle"].as_str().map(str::to_owned).unwrap_or_else(|| handles(r).into_iter().next().unwrap_or_default())
+    r["id"].as_str().map(str::to_owned).unwrap_or_else(|| handles(r).into_iter().next().unwrap_or_default())
 }
 
 /// The model-space handles in draw order.
@@ -107,7 +107,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
         }),
         ("move an entity", |s| {
             let h = first_line(s);
-            s.execute("object.move", &json!({"handles": [h], "delta": [3, 2]})).unwrap();
+            s.execute("object.move", &json!({"ids": [h], "delta": [3, 2]})).unwrap();
         }),
         ("an interactive LINE", |s| {
             for t in ["line", "30,30", "40,30", "40,40", ""] {
@@ -116,39 +116,39 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
         }),
         ("erase", |s| {
             let h = first_line(s);
-            s.execute("object.delete", &json!({"handles": [h]})).unwrap();
+            s.execute("object.delete", &json!({"ids": [h]})).unwrap();
         }),
         ("rename a layer in use", |s| {
             // The line goes onto Walls by LAYMCH: making Walls current writes nothing to the
             // replica (the current layer and the LAYERP snapshot are each person's own).
             let h = handle(&s.execute("line.add", &json!({"points": [[0, 20], [5, 20]]})).unwrap());
-            s.execute("layer.match", &json!({"handles": [h], "layer": "Walls"})).unwrap();
+            s.execute("layer.match", &json!({"ids": [h], "layer": "Walls"})).unwrap();
             s.execute("namedObject.rename", &json!({"table": "layer", "from": "Walls", "to": "Partitions"})).unwrap();
         }),
         ("bring to front", |s| {
             let h = model(s)[0].clone();
-            s.execute("arrange.bringToFront", &json!({"handles": [h]})).unwrap();
+            s.execute("arrange.bringToFront", &json!({"ids": [h]})).unwrap();
         }),
         ("a constraint, solved in the same transaction", |s| {
             let h = model(s)[1].clone();
-            s.execute("constraint.addGeometric", &json!({"type": "horizontal", "h1": h})).unwrap();
+            s.execute("constraint.addGeometric", &json!({"type": "horizontal", "id1": h})).unwrap();
         }),
         ("an associative dimension follows its line", |s| {
             let h = first_line(s);
-            s.execute("dimension.addLinear", &json!({"object": h, "at": [5, -4]})).unwrap();
-            s.execute("object.move", &json!({"handles": [h], "delta": [0, 2]})).unwrap();
+            s.execute("dimension.addLinear", &json!({"source": h, "at": [5, -4]})).unwrap();
+            s.execute("object.move", &json!({"ids": [h], "delta": [0, 2]})).unwrap();
         }),
         ("a block from model space objects", |s| {
             let hs = model(s);
-            s.execute("block.addDialog", &json!({"name": "Pair", "base": [0, 0], "handles": [hs[0], hs[1]]})).unwrap();
+            s.execute("block.addDialog", &json!({"name": "Pair", "base": [0, 0], "ids": [hs[0], hs[1]]})).unwrap();
         }),
         ("a group", |s| {
             let hs = model(s);
-            s.execute("arrange.group", &json!({"name": "G", "handles": [hs[0], hs[2]]})).unwrap();
+            s.execute("arrange.group", &json!({"name": "G", "ids": [hs[0], hs[2]]})).unwrap();
         }),
         ("copy", |s| {
             let h = first_line(s);
-            s.execute("object.copy", &json!({"handles": [h], "delta": [0, 30]})).unwrap();
+            s.execute("object.copy", &json!({"ids": [h], "delta": [0, 30]})).unwrap();
         }),
     ];
     for (name, run) in cases {
@@ -191,7 +191,7 @@ fn undo_back_to_the_saved_drawing_is_clean() {
     let st = s.state_mut().unwrap();
     st.saved = st.doc.clone();
     let h = first_line(&s);
-    s.execute("object.move", &json!({"handles": [h], "delta": [1, 1]})).unwrap();
+    s.execute("object.move", &json!({"ids": [h], "delta": [1, 1]})).unwrap();
     assert!(s.state().unwrap().is_dirty());
     s.execute("edit.undoStep", &json!({})).unwrap();
     assert!(!s.state().unwrap().is_dirty(), "the replica's undo result is the saved drawing");
@@ -202,7 +202,7 @@ fn undo_after_a_remote_edit_keeps_it() {
     let mut a = new_session();
     let mut b = peer(&mut a);
     let h = first_line(&a);
-    a.execute("object.move", &json!({"handles": [h], "delta": [20, 0]})).unwrap();
+    a.execute("object.move", &json!({"ids": [h], "delta": [20, 0]})).unwrap();
     sync(&mut a, &mut b);
     b.execute("line.add", &json!({"points": [[50, 50], [60, 60]]})).unwrap();
     sync(&mut a, &mut b);
@@ -226,7 +226,7 @@ fn selection_only_changes_write_nothing() {
     let mut b = peer(&mut a);
     let version = a.version().unwrap();
     let hs = model(&a);
-    a.execute("select.set", &json!({"handles": hs})).unwrap();
+    a.execute("select.set", &json!({"ids": hs})).unwrap();
     a.execute("edit.selectAll", &json!({})).unwrap();
     a.execute("view.zoomRealtime", &json!({"mode": "extents"})).unwrap();
     a.idle_click(kition_cad_engine::geom::Vec2::new(500.0, 500.0), false).unwrap();
@@ -241,8 +241,8 @@ fn a_remote_deletion_of_a_selected_entity_fixes_the_selection() {
     let mut a = new_session();
     let mut b = peer(&mut a);
     let hs = model(&a);
-    a.execute("select.set", &json!({"handles": [hs[0], hs[2]]})).unwrap();
-    b.execute("object.delete", &json!({"handles": [hs[0]]})).unwrap();
+    a.execute("select.set", &json!({"ids": [hs[0], hs[2]]})).unwrap();
+    b.execute("object.delete", &json!({"ids": [hs[0]]})).unwrap();
     send(&mut b, &mut a);
     let selected: Vec<String> = a.selection().iter().map(|h| h.hex()).collect();
     assert_eq!(selected, vec![hs[2].clone()], "the deleted entity is no longer selected");
@@ -439,11 +439,11 @@ fn each_person_keeps_their_own_layer_snapshots() {
     let mut a = new_session();
     a.execute("layer.add", &json!({"name": "Doors"})).unwrap();
     let x = handle(&a.execute("line.add", &json!({"points": [[0, 60], [5, 60]]})).unwrap());
-    a.execute("layer.match", &json!({"handles": [x], "layer": "Walls"})).unwrap();
+    a.execute("layer.match", &json!({"ids": [x], "layer": "Walls"})).unwrap();
     let mut b = peer(&mut a);
     b.execute("layer.setCurrent", &json!({"name": "Doors"})).unwrap();
     sync(&mut a, &mut b);
-    a.execute("layer.isolate", &json!({"handles": [x]})).unwrap();
+    a.execute("layer.isolate", &json!({"ids": [x]})).unwrap();
     sync(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after a isolated Walls");
     let on = |s: &Session, name: &str| doc(s).layer(name).unwrap().on;
@@ -567,14 +567,14 @@ fn a_file_saved_with_its_replica_reopens_as_that_replica() {
 fn erasing_the_object_of_a_dimension_inside_a_block_drops_its_attachment() {
     let mut a = new_session();
     let line = first_line(&a);
-    let dim = handle(&a.execute("dimension.addLinear", &json!({"object": line, "at": [5, -4]})).unwrap());
-    a.execute("block.addDialog", &json!({"name": "D", "base": [0, 0], "handles": [dim]})).unwrap();
+    let dim = handle(&a.execute("dimension.addLinear", &json!({"source": line, "at": [5, -4]})).unwrap());
+    a.execute("block.addDialog", &json!({"name": "D", "base": [0, 0], "ids": [dim]})).unwrap();
     let in_block = |a: &Session| -> Vec<usize> {
         doc(a).blocks["D"].entities.iter().filter_map(|e| if let EntityKind::Dimension(d) = &e.kind { Some(d.assoc.len()) } else { None }).collect()
     };
     assert_eq!(in_block(&a), vec![2], "the block's dimension is still attached to the line");
     assert_holds(&a, "block made");
-    a.execute("object.delete", &json!({"handles": [line]})).unwrap();
+    a.execute("object.delete", &json!({"ids": [line]})).unwrap();
     assert_eq!(in_block(&a), vec![0], "the attachment to the erased line is dropped");
     assert_holds(&a, "line erased");
     let mut b = peer(&mut a);
@@ -584,8 +584,8 @@ fn erasing_the_object_of_a_dimension_inside_a_block_drops_its_attachment() {
 /// Adds an associative dimension and a constraint, so a file holds more than plain geometry.
 fn s_dim(s: &mut Session) {
     let h = first_line(s);
-    s.execute("dimension.addLinear", &json!({"object": h, "at": [5, -4]})).unwrap();
-    s.execute("constraint.addGeometric", &json!({"type": "horizontal", "h1": h})).unwrap();
+    s.execute("dimension.addLinear", &json!({"source": h, "at": [5, -4]})).unwrap();
+    s.execute("constraint.addGeometric", &json!({"type": "horizontal", "id1": h})).unwrap();
 }
 
 #[test]
@@ -635,38 +635,38 @@ fn random_command(s: &mut Session, rng: &mut Rng) -> String {
         }
         3 => ("circle.add", json!({"center": [rng.coord(), rng.coord()], "radius": 1 + rng.below(9)})),
         4 | 5 => match pick(rng) {
-            Some(h) => ("object.move", json!({"handles": [h], "delta": [rng.coord() - 50, rng.coord() - 50]})),
+            Some(h) => ("object.move", json!({"ids": [h], "delta": [rng.coord() - 50, rng.coord() - 50]})),
             None => ("line.add", json!({"points": [[0, 0], [1, 1]]})),
         },
         6 => match pick(rng) {
-            Some(h) => ("object.copy", json!({"handles": [h], "delta": [rng.coord(), 0]})),
+            Some(h) => ("object.copy", json!({"ids": [h], "delta": [rng.coord(), 0]})),
             None => ("circle.add", json!({"center": [0, 0], "radius": 1})),
         },
         7 => match pick(rng) {
-            Some(h) => ("object.delete", json!({"handles": [h]})),
+            Some(h) => ("object.delete", json!({"ids": [h]})),
             None => ("circle.add", json!({"center": [3, 3], "radius": 1})),
         },
         8 => match pick(rng) {
-            Some(h) => (if rng.below(2) == 0 { "arrange.bringToFront" } else { "arrange.sendToBack" }, json!({"handles": [h]})),
+            Some(h) => (if rng.below(2) == 0 { "arrange.bringToFront" } else { "arrange.sendToBack" }, json!({"ids": [h]})),
             None => ("line.add", json!({"points": [[2, 0], [3, 1]]})),
         },
         9 => ("layer.add", json!({"name": format!("L{}", rng.below(5)), "current": rng.below(2) == 0})),
         10 => ("layer.setCurrent", json!({"name": "0"})),
         11 => ("namedObject.rename", json!({"table": "layer", "from": format!("L{}", rng.below(5)), "to": format!("R{}", rng.below(50))})),
         12 => match lines.get(rng.below(lines.len() as u64) as usize) {
-            Some(h) => ("constraint.addGeometric", json!({"type": if rng.below(2) == 0 { "horizontal" } else { "fix" }, "h1": h})),
+            Some(h) => ("constraint.addGeometric", json!({"type": if rng.below(2) == 0 { "horizontal" } else { "fix" }, "id1": h})),
             None => ("line.add", json!({"points": [[4, 0], [9, 1]]})),
         },
         13 => match lines.get(rng.below(lines.len() as u64) as usize) {
-            Some(h) => ("dimension.addLinear", json!({"object": h, "at": [rng.coord(), rng.coord() - 60]})),
+            Some(h) => ("dimension.addLinear", json!({"source": h, "at": [rng.coord(), rng.coord() - 60]})),
             None => ("line.add", json!({"points": [[5, 0], [7, 1]]})),
         },
         14 => match (pick(rng), pick(rng)) {
-            (Some(x), Some(y)) if x != y => ("arrange.group", json!({"handles": [x, y]})),
+            (Some(x), Some(y)) if x != y => ("arrange.group", json!({"ids": [x, y]})),
             _ => ("line.add", json!({"points": [[6, 0], [8, 2]]})),
         },
         15 => match pick(rng) {
-            Some(h) => ("block.addDialog", json!({"name": format!("B{}", rng.below(1000)), "base": [0, 0], "handles": [h]})),
+            Some(h) => ("block.addDialog", json!({"name": format!("B{}", rng.below(1000)), "base": [0, 0], "ids": [h]})),
             None => ("line.add", json!({"points": [[7, 0], [9, 3]]})),
         },
         16 => ("edit.redoStep", json!({})),
@@ -820,13 +820,13 @@ fn an_undo_that_passes_over_a_step_takes_the_one_below_with_it() {
         let mut other = peer(&mut s);
         let lines: Vec<String> = doc(&s).model.iter().filter(|e| matches!(e.kind, EntityKind::Line(_))).map(|e| e.handle.hex()).collect();
         let (first, second) = (lines[0].clone(), lines[1].clone());
-        s.execute("object.move", &json!({"handles": [first], "delta": [20, 0]})).unwrap();
-        s.execute("object.move", &json!({"handles": [second], "delta": [0, 30]})).unwrap();
+        s.execute("object.move", &json!({"ids": [first], "delta": [20, 0]})).unwrap();
+        s.execute("object.move", &json!({"ids": [second], "delta": [0, 30]})).unwrap();
         if by_agent {
-            s.execute_as("object.delete", &json!({"handles": [second]}), &Origin::agent("test")).unwrap();
+            s.execute_as("object.delete", &json!({"ids": [second]}), &Origin::agent("test")).unwrap();
         } else {
             sync(&mut s, &mut other);
-            other.execute("object.delete", &json!({"handles": [second]})).unwrap();
+            other.execute("object.delete", &json!({"ids": [second]})).unwrap();
             sync(&mut s, &mut other);
         }
         assert!(doc(&s).entity(Handle::parse_hex(&second).unwrap()).is_none(), "{what}");
@@ -871,7 +871,7 @@ fn a_draft_merged_in_the_middle_of_a_command_ends_the_command_first() {
     let base = a.version().unwrap();
     let mut draft = peer(&mut a);
     let c = doc(&draft).model.iter().find(|e| matches!(e.kind, EntityKind::Circle(_))).map(|e| e.handle.hex()).unwrap();
-    draft.execute("object.move", &json!({"handles": [c], "delta": [5, 0]})).unwrap();
+    draft.execute("object.move", &json!({"ids": [c], "delta": [5, 0]})).unwrap();
     let changes = draft.export_changes(&base).unwrap();
     for t in ["line", "30,30", "40,30"] {
         a.cmdline(t).unwrap();
@@ -967,13 +967,13 @@ fn an_edit_after_an_unnamed_group_and_a_drafts_unnamed_group_keeps_both_records(
     let base = a.version().unwrap();
     let mut draft = peer(&mut a);
     let hs = model(&a);
-    draft.execute("arrange.group", &json!({ "handles": [hs[2], hs[3]] })).unwrap();
+    draft.execute("arrange.group", &json!({ "ids": [hs[2], hs[3]] })).unwrap();
     let changes = draft.export_changes(&base).unwrap();
-    a.execute("arrange.group", &json!({ "handles": [hs[0], hs[1]] })).unwrap();
+    a.execute("arrange.group", &json!({ "ids": [hs[0], hs[1]] })).unwrap();
     a.merge_changes(&changes, &Origin::agent("agent:drafter")).unwrap();
     assert_eq!(group_names(&a), ["*A1", "*A1"], "both groups survive the merge");
     assert_holds(&a, "after the merge");
-    a.execute("object.move", &json!({ "handles": [hs[0]], "delta": [1, 1] })).unwrap();
+    a.execute("object.move", &json!({ "ids": [hs[0]], "delta": [1, 1] })).unwrap();
     assert_holds(&a, "after an edit");
     assert_eq!(group_names(&a), ["*A1", "*A1"], "the edit neither adds nor drops a group");
     let c = peer(&mut a);
@@ -1062,9 +1062,9 @@ fn folded_undo_steps_take_their_replica_steps_with_them() {
     let line = first_line(&s);
     let before = s.state().unwrap().undo.len();
     let mark = s.undo_mark();
-    s.execute("object.move", &json!({ "handles": [line], "from": [0, 0], "to": [5, 0] })).unwrap();
+    s.execute("object.move", &json!({ "ids": [line], "from": [0, 0], "to": [5, 0] })).unwrap();
     s.execute("circle.add", &json!({ "center": [40, 10], "radius": 2 })).unwrap();
-    s.execute("object.move", &json!({ "handles": [line], "from": [0, 0], "to": [0, 5] })).unwrap();
+    s.execute("object.move", &json!({ "ids": [line], "from": [0, 0], "to": [0, 5] })).unwrap();
     assert_eq!(s.state().unwrap().undo.len(), before + 3);
     s.fold_undo_since(mark);
     assert_eq!(s.state().unwrap().undo.len(), before + 1, "one step");

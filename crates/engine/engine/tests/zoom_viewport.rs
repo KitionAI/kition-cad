@@ -24,8 +24,8 @@ fn session() -> (Session, String) {
     s.execute("layout.set", &json!({"name": "Layout1"})).unwrap();
     let r = s.execute("viewport.add", &json!({"p1": [20, 20], "p2": [120, 100]})).unwrap();
     let h = r["viewports"][0].as_str().unwrap().to_string();
-    s.execute("viewport.set", &json!({"handle": h, "scale": 1, "center": [0, 0]})).unwrap();
-    s.execute("viewport.modelSpace", &json!({"handle": h})).unwrap();
+    s.execute("viewport.set", &json!({"id": h, "scale": 1, "center": [0, 0]})).unwrap();
+    s.execute("viewport.modelSpace", &json!({"id": h})).unwrap();
     (s, h)
 }
 
@@ -70,7 +70,7 @@ fn zoom_inside_a_viewport_acts_on_the_viewport() {
 fn zoom_in_a_locked_viewport_or_on_the_model_tab_is_unchanged() {
     // A locked viewport keeps its view: ZOOM moves the sheet instead.
     let (mut s, h) = session();
-    s.execute("viewport.set", &json!({"handle": h, "locked": true})).unwrap();
+    s.execute("viewport.set", &json!({"id": h, "locked": true})).unwrap();
     let before = viewport(&s, &h);
     let paper = s.state().unwrap().paper_view();
     s.cmdline("zoom e").unwrap();

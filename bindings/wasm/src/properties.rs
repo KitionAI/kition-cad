@@ -25,7 +25,7 @@ pub(super) fn command() -> KitCommand {
     KitCommand {
         id: DESCRIBE.into(),
         title: "Describe Properties".into(),
-        params: Some(r#"{handles?: [string], vertex?: number, parse?: [{text: string, unit?: "length"|"angle"|"number"}]}"#.into()),
+        params: Some(r#"{ids?: [string], vertex?: number, parse?: [{text: string, unit?: "length"|"angle"|"number"}]}"#.into()),
         mutates: false,
         enabled: true,
         ..Default::default()
@@ -162,7 +162,7 @@ struct Rows<'a> {
 impl Rows<'_> {
     /// The write of `object.setProperties` with `key` for the objects described.
     fn set(&self, key: &str) -> Value {
-        json!({ "command": "object.setProperties", "params": { "handles": self.handles }, "key": key })
+        json!({ "command": "object.setProperties", "params": { "ids": self.handles }, "key": key })
     }
 
     fn push(
@@ -570,7 +570,7 @@ impl CadDocument {
         let d = self.session.doc().map_err(engine_error)?;
         let units = Units::of(d);
         let given: Option<Vec<kition_cad_doc::Handle>> = params
-            .get("handles")
+            .get("ids")
             .and_then(Value::as_array)
             .map(|list| list.iter().filter_map(Value::as_str).filter_map(kition_cad_doc::Handle::parse_hex).collect());
         let handles = given.unwrap_or_else(|| self.session.selection());

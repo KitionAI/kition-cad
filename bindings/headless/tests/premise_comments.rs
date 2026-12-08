@@ -26,8 +26,8 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let mut d = CadDocument::create(FILE, 420, 297).unwrap();
-        let wall = d.execute("line.add", json!({"points":[[0,0],[100,0]]})).unwrap()["handles"][0].as_str().unwrap().to_owned();
-        let door = d.execute("line.add", json!({"points":[[0,50],[10,50]]})).unwrap()["handles"][0].as_str().unwrap().to_owned();
+        let wall = d.execute("line.add", json!({"points":[[0,0],[100,0]]})).unwrap()["ids"][0].as_str().unwrap().to_owned();
+        let door = d.execute("line.add", json!({"points":[[0,50],[10,50]]})).unwrap()["ids"][0].as_str().unwrap().to_owned();
         let thread = d.execute("comment.add", json!({"anchor":{"ids":[wall]},"body":"Why here?","author":"ann"})).unwrap()["thread"]
             .as_str()
             .unwrap()
@@ -81,7 +81,7 @@ async fn after(
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reply_holds_its_thread_not_the_drawing() {
     let (f, answer) = after(
-        |f| vec![("object.move", json!({"handles":[f.door],"from":[0,0],"to":[5,5]}))],
+        |f| vec![("object.move", json!({"ids":[f.door],"from":[0,0],"to":[5,5]}))],
         |f| ("comment.reply", json!({"id":f.thread,"body":"Load-bearing."})),
     )
     .await;
@@ -103,14 +103,14 @@ async fn a_reply_holds_its_thread_not_the_drawing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_thread_holds_the_entities_it_is_on() {
     let (f, answer) =
-        after(|f| vec![("object.delete", json!({"handles":[f.wall]}))], |f| ("comment.add", json!({"anchor":{"ids":[f.wall]},"body":"Gone?"}))).await;
+        after(|f| vec![("object.delete", json!({"ids":[f.wall]}))], |f| ("comment.add", json!({"anchor":{"ids":[f.wall]},"body":"Gone?"}))).await;
     let error = answer.expect_err("the anchored entity is gone: the new thread is refused");
     assert!(error["error"]["code"] == "conflict" || error.to_string().contains("no entity"), "{error}");
     assert_eq!(f.threads().len(), 1);
     f.kits.shutdown().await;
 
     let (f, answer) = after(
-        |f| vec![("object.move", json!({"handles":[f.door],"from":[0,0],"to":[5,5]}))],
+        |f| vec![("object.move", json!({"ids":[f.door],"from":[0,0],"to":[5,5]}))],
         |f| ("comment.add", json!({"anchor":{"ids":[f.wall]},"body":"Thicker?"})),
     )
     .await;

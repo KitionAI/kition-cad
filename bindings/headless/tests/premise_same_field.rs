@@ -10,28 +10,28 @@ use serde_json::json;
 async fn written_field(command: &'static str) {
     check(
         |f| match command {
-            "text.edit" => (command, json!({"handle":f.text,"text":"Mine"})),
-            "attribute.edit" => (command, json!({"handle":f.insert,"values":{"CODE":"Mine"}})),
-            "plot.style" => (command, json!({"handles":[f.circle],"name":"ByLayer"})),
-            "layer.changeToCurrent" => (command, json!({"handles":[f.circle]})),
-            "object.matchProperties" => (command, json!({"source":f.line,"targets":[f.circle]})),
-            "table.set" => (command, json!({"handle":f.table,"row":1,"col":1,"text":"Mine"})),
+            "text.edit" => (command, json!({"id":f.text,"text":"Mine"})),
+            "attribute.edit" => (command, json!({"id":f.insert,"values":{"CODE":"Mine"}})),
+            "plot.style" => (command, json!({"ids":[f.circle],"name":"ByLayer"})),
+            "layer.changeToCurrent" => (command, json!({"ids":[f.circle]})),
+            "object.matchProperties" => (command, json!({"source":f.line,"ids":[f.circle]})),
+            "table.set" => (command, json!({"id":f.table,"row":1,"col":1,"text":"Mine"})),
             _ => panic!("command"),
         },
         |f| match command {
-            "text.edit" => vec![(command, json!({"handle":f.text,"text":"Colleague"}))],
-            "attribute.edit" => vec![(command, json!({"handle":f.insert,"values":{"CODE":"Colleague"}}))],
-            "plot.style" => vec![(command, json!({"handles":[f.circle],"name":"Normal"}))],
-            "layer.changeToCurrent" => vec![("object.setProperties", json!({"handles":[f.circle],"layer":"Secondary"}))],
-            "object.matchProperties" => vec![("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))],
-            "table.set" => vec![(command, json!({"handle":f.table,"row":1,"col":1,"text":"Colleague"}))],
+            "text.edit" => vec![(command, json!({"id":f.text,"text":"Colleague"}))],
+            "attribute.edit" => vec![(command, json!({"id":f.insert,"values":{"CODE":"Colleague"}}))],
+            "plot.style" => vec![(command, json!({"ids":[f.circle],"name":"Normal"}))],
+            "layer.changeToCurrent" => vec![("object.setProperties", json!({"ids":[f.circle],"layer":"Secondary"}))],
+            "object.matchProperties" => vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+            "table.set" => vec![(command, json!({"id":f.table,"row":1,"col":1,"text":"Colleague"}))],
             _ => panic!("command"),
         },
         |f| match command {
-            "text.edit" => vec![("object.setProperties", json!({"handles":[f.text],"height":6}))],
-            "attribute.edit" => vec![("object.move", json!({"handles":[f.insert],"delta":[1,0]}))],
-            "table.set" => vec![(command, json!({"handle":f.table,"row":2,"col":2,"text":"Kept"}))],
-            _ => vec![("object.setProperties", json!({"handles":[f.circle],"radius":7}))],
+            "text.edit" => vec![("object.setProperties", json!({"ids":[f.text],"height":6}))],
+            "attribute.edit" => vec![("object.move", json!({"ids":[f.insert],"delta":[1,0]}))],
+            "table.set" => vec![(command, json!({"id":f.table,"row":2,"col":2,"text":"Kept"}))],
+            _ => vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
         },
     )
     .await;
@@ -57,13 +57,13 @@ async fn current_setting(command: &'static str) {
         |f| match command {
             "attribute.display" => (command, json!({"mode":"on"})),
             "layer.setCurrent" => (command, json!({"name":"Editable"})),
-            _ => (command, json!({"handles":[f.line]})),
+            _ => (command, json!({"ids":[f.line]})),
         },
         |_| match command {
             "attribute.display" => vec![("attribute.display", json!({"mode":"off"}))],
             _ => vec![("layer.setCurrent", json!({"name":"Secondary"}))],
         },
-        |f| vec![("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
     )
     .await;
 }
@@ -87,13 +87,13 @@ async fn my_current_layer(command: &'static str) {
         let colleague = if colleague_current {
             vec![("layer.setCurrent", json!({"name":"Secondary"}))]
         } else {
-            vec![("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))]
+            vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))]
         };
         f.colleague(&colleague);
         let before = f.disk();
         let params = match command {
             "layer.setCurrent" => json!({"name":"Editable"}),
-            _ => json!({"handles":[f.line]}),
+            _ => json!({"ids":[f.line]}),
         };
         let mut oracle = CadDocument::open(FILE, &before).unwrap();
         oracle.execute(command, params.clone()).unwrap_or_else(|e| panic!("oracle {command}: {e}"));
@@ -140,7 +140,7 @@ async fn injected_header(command: &str, variable: &str, code: &str, value: &str,
             let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
             assert!(d.header.get(variable).is_some(), "{variable} is a real saved colleague change");
         } else {
-            f.colleague(&[("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))]);
+            f.colleague(&[("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))]);
         }
         let before = f.disk();
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;

@@ -187,7 +187,7 @@ pub fn infer(d: &Drawing, handles: &[Handle], o: &InferOptions) -> Vec<Constrain
     out
 }
 
-/// Infer and apply constraints over `handles`; returns the ids added. Redundant or conflicting
+/// Infer and apply constraints over `ids`; returns the ids added. Redundant or conflicting
 /// candidates are skipped.
 pub fn autoconstrain(d: &mut Drawing, handles: &[Handle], o: &InferOptions) -> Vec<u32> {
     let mut added = Vec::new();

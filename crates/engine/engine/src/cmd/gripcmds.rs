@@ -12,13 +12,13 @@ use crate::{EngineError, Result, Session};
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("grip.move", "Grip Stretch", run_grip_move).params(
-            "{handle?, handles?, index, to} | {handles?, index, base?: [x,y], baseHandle?, to, mode: \"move\", copy?} (the first stretches the grip; the second moves about it)",
+            "{id?, ids?, index, to} | {ids?, index, base?: [x,y], baseId?, to, mode: \"move\", copy?} (the first stretches the grip; the second moves about it)",
         ),
-        CommandSpec::new("grip.stretch", "Grip Stretch", run_grip_stretch).params("{handle?, handles?, index, to}"),
-        CommandSpec::new("grip.rotate", "Grip Rotate", run_grip_rotate).params("{handles?, base?: [x,y], baseHandle?, index?, angle? (degrees), to?: [x,y], copy?: bool} (the base point: base, or baseHandle with index; the angle: angle, or to)"),
-        CommandSpec::new("grip.scale", "Grip Scale", run_grip_scale).params("{handles?, base?: [x,y], baseHandle?, index?, factor?: number, to?: [x,y], copy?: bool} (the base point: base, or baseHandle with index; the scale: factor, or to)"),
+        CommandSpec::new("grip.stretch", "Grip Stretch", run_grip_stretch).params("{id?, ids?, index, to}"),
+        CommandSpec::new("grip.rotate", "Grip Rotate", run_grip_rotate).params("{ids?, base?: [x,y], baseId?, index?, angle? (degrees), to?: [x,y], copy?: bool} (the base point: base, or baseId with index; the angle: angle, or to)"),
+        CommandSpec::new("grip.scale", "Grip Scale", run_grip_scale).params("{ids?, base?: [x,y], baseId?, index?, factor?: number, to?: [x,y], copy?: bool} (the base point: base, or baseId with index; the scale: factor, or to)"),
         CommandSpec::new("grip.mirror", "Grip Mirror", run_grip_mirror)
-            .params("{handles?, base?: [x,y], baseHandle?, index?, to (second mirror point), copy?: bool} (the first mirror point: base, or baseHandle with index)"),
+            .params("{ids?, base?: [x,y], baseId?, index?, to (second mirror point), copy?: bool} (the first mirror point: base, or baseId with index)"),
     ]
 }
 
@@ -28,9 +28,9 @@ fn index_param(cmd: &str, p: &Value) -> Result<usize> {
 }
 
 fn stretch(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
-    let h = match p.get("handle") {
-        None | Some(Value::Null) => targets(s, p)?.first().copied().ok_or_else(|| bad(cmd, "`handle` is required"))?,
-        Some(v) => curves::handle_value(v).ok_or_else(|| bad(cmd, "`handle` is not an object handle"))?,
+    let h = match p.get("id") {
+        None | Some(Value::Null) => targets(s, p)?.first().copied().ok_or_else(|| bad(cmd, "`id` is required"))?,
+        Some(v) => curves::handle_value(v).ok_or_else(|| bad(cmd, "`id` is not an object id"))?,
     };
     let i = index_param(cmd, p)?;
     let to = point_req(cmd, p, "to")?;
@@ -43,17 +43,17 @@ fn stretch(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
     for (o, k) in &edits {
         d.modify_entity(*o, |e| e.kind = k.clone())?;
     }
-    Ok(json!({ "handle": h.hex(), "handles": edits.iter().map(|(o, _)| o.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "id": h.hex(), "ids": edits.iter().map(|(o, _)| o.hex()).collect::<Vec<_>>() }))
 }
 
-/// Base point: `base`, or grip `index` of `baseHandle` (default: the first target).
+/// Base point: `base`, or grip `index` of `baseId` (default: the first target).
 fn base_point(s: &Session, cmd: &str, p: &Value, hs: &[Handle]) -> Result<Vec2> {
     if let Some(b) = point_param(p, "base") {
         return Ok(b);
     }
-    let h = match p.get("baseHandle") {
-        None | Some(Value::Null) => hs.first().copied().ok_or_else(|| bad(cmd, "`base` or `baseHandle` + `index` is required"))?,
-        Some(v) => curves::handle_value(v).ok_or_else(|| bad(cmd, "`baseHandle` is not an object handle"))?,
+    let h = match p.get("baseId") {
+        None | Some(Value::Null) => hs.first().copied().ok_or_else(|| bad(cmd, "`base` or `baseId` + `index` is required"))?,
+        Some(v) => curves::handle_value(v).ok_or_else(|| bad(cmd, "`baseId` is not an object id"))?,
     };
     let i = index_param(cmd, p)?;
     let g = curves::entity(s, h)?.kind.grips();
@@ -62,7 +62,7 @@ fn base_point(s: &Session, cmd: &str, p: &Value, hs: &[Handle]) -> Result<Vec2> 
 
 fn apply(s: &mut Session, hs: &[Handle], m: &Mat3, copy: bool) -> Result<Value> {
     let r = super::modify::transform_entities(s, hs, m, copy)?;
-    Ok(json!({ "handles": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": r.iter().map(|h| h.hex()).collect::<Vec<_>>() }))
 }
 
 fn run_grip_stretch(s: &mut Session, p: &Value) -> Result<Value> {

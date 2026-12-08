@@ -89,7 +89,7 @@ fn valid_values_still_work() {
 fn repeated_line_points_make_no_zero_length_line() {
     let mut s = Session::new();
     let r = s.execute("line.add", &json!({"points": [[0, 0], [0, 0], [5, 0], [5, 0], [5, 5]], "closed": true})).unwrap();
-    assert_eq!(r["handles"].as_array().map(Vec::len), Some(3), "{r}");
+    assert_eq!(r["ids"].as_array().map(Vec::len), Some(3), "{r}");
     let d = s.doc().unwrap();
     assert!(d.model.iter().all(|e| matches!(&e.kind, EntityKind::Line(l) if l.a != l.b)));
 }

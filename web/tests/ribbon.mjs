@@ -179,8 +179,8 @@ try {
     await page.evaluate(async () => {
       const ai = window.devHost.connection().ai
       const made = await ai.run([{ command: 'circle.add', params: { center: [400, 250], radius: 4 } }], false)
-      const handle = made.completed?.[0]?.result?.handle ?? made.completed?.[0]?.result?.handles?.[0]
-      await ai.run([{ command: 'block.add', params: { name: 'Chair', base: [400, 250], handles: [handle] } }], false)
+      const handle = made.completed?.[0]?.result?.id ?? made.completed?.[0]?.result?.ids?.[0]
+      await ai.run([{ command: 'block.add', params: { name: 'Chair', base: [400, 250], ids: [handle] } }], false)
     })
     await kit.getByTestId('ribbon-tab-Insert').click()
     await page.waitForTimeout(300)

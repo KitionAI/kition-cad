@@ -20,7 +20,7 @@ The kit's prefix is `cad`. Its tools are:
 | Tool | Does |
 |---|---|
 | `cad_inspect` | The drawing as JSON: its spaces (`layouts`: Model first, then each layout, with `part` and entity count), its layers, blocks and named views with their ids, the current layer and the object count; with `preview: true` and a `target`, a picture of a space, a window, an entity or a named view |
-| `cad_query` | Reads objects of the drawing's object model by id (an entity's handle, `layer:Walls`, `layout:Layout1`), or by following fields from the root |
+| `cad_query` | Reads objects of the drawing's object model by id (an entity's id, `layer:Walls`, `layout:Layout1`), or by following fields from the root |
 | `cad_commands` | Finds commands by keywords, each with its parameter schema |
 | `cad_run` | Runs a list of command steps (below) |
 | `cad_batch` | Runs one batch of object-model operations |
@@ -38,15 +38,16 @@ is not exported.
 
 ## Ids
 
-- **Handles are the one id of an entity.** An entity (line, polyline, circle, text, dimension,
-  block reference …) is named by its **handle**, a hex string such as `"1A2"` or `"3A63500000000"`:
-  the `handle` [`object.query`](/kits/cad/commands/object.query/) lists, the `handle`/`handles` commands take,
-  the handle a drawing command answers ([`rectangle.add`](/kits/cad/commands/rectangle.add/) → `{handle}`), the id
+- **An entity has one id: its handle.** An entity (line, polyline, circle, text, dimension,
+  block reference …) is named by its `id`, the drawing's handle for it, a hex string such as `"1A2"`
+  or `"3A63500000000"`: the `id` [`object.query`](/kits/cad/commands/object.query/) lists and the
+  entity's stored `id` field, the `id`/`ids` commands take, the id a drawing command answers
+  ([`rectangle.add`](/kits/cad/commands/rectangle.add/) → `{id}`, [`line.add`](/kits/cad/commands/line.add/) → `{ids}`), the id
   `cad_query` and `cad_batch` answer and take, the id receipts, `others` and `conflicts` name, and a
-  diagnostic's `entity:<handle>`. An entity keeps its handle when it is moved or changed and when the
+  diagnostic's `entity:<id>`. An entity keeps its id when it is moved or changed and when the
   file is saved and opened again; one your command makes has, from the moment the command answers,
-  the handle the saved file gives it. Handles of new objects differ from one session to the next:
-  read them from the result, never copy them from an example. Handles are strings, not numbers.
+  the id the saved file gives it. Ids of new objects differ from one session to the next:
+  read them from the result, never copy them from an example. Ids are strings, not numbers.
 - **Named records have saved identities independent of their names.** Read the `id` returned
   by inspect/query; do not construct it from a name. Typed command parameters accept that id or
   the current readable name (`{"layer":"Walls"}`). A rename preserves the id, including after
@@ -58,11 +59,12 @@ is not exported.
   prevents proving identity. The kit reports those unproven identities to the public SDK;
   stale writes whose named recipients cannot be proved refuse `unknown` and preserve the outside file.
 - Model space is `{"layout": "Model"}`; it is not an object of its own in the object model.
-- Raw entity creation leaves `handle` out so the kit allocates it. Supplying a handle refuses
-  `invalid-value` with a read-only explanation; later handle assignments refuse `read-only`.
+- Raw entity creation leaves `id` out so the kit allocates it. Supplying one refuses
+  `invalid-value` with a read-only explanation; later `id` assignments refuse `read-only`.
 - A constraint has a saved id such as `constraint:1`. `constraint.delete`'s `ids` accepts these ids and
-  the numeric ids its engine command lists; coordinates and cell indices are never object ids.
-- A table cell's text is an object of its own, `cell:<table handle>-<cell id>` (`cad_query` loads
+  the numeric ids its engine command lists (`entityIds` deletes the constraints on those entities
+  instead); coordinates and cell indices are never object ids.
+- A table cell's text is an object of its own, `cell:<table id>-<cell id>` (`cad_query` loads
   its `text`); the table entity's `kind` holds the grid (row heights, column widths, each cell's
   `id` and `merged` span) and no text. Cell ids are the table's own and survive saving and
   reopening; change a cell with `table.set` (row and column), never by its object.
@@ -126,11 +128,11 @@ behaviour audit, not a proof for every parameter path.
 | `comment.reply`, `comment.resolve`, `comment.edit`, `comment.delete` | The thread: that it is there (a reply), its `resolved`, or its comment list; an edit the comment's author and text (only its author changes it); deleting one comment holds it whole, deleting the thread the thread whole. A comment is written as the caller. |
 | Undo/redo | Drawing content conservatively. Outside rereads import colleague changes into the live replica and preserve scoped undo. Saved editor state can be restored into the reread document when its layout and selection still resolve. |
 
-A target-bearing command usually also accepts `pick: [x,y]` instead of its handle parameter,
+A target-bearing command usually also accepts `pick: [x,y]` instead of its `id` parameter,
 with optional `aperture`. The point acts in the step's space (`at.part` or the run's `target`).
 Historical replay uses the live engine's hit test, including relevant geometry, visibility,
 order, block members and their layers. Changes that preserve the selected place can apply.
-Explicit handles avoid depending on the geometry under a point. Native picks on `object.trim`,
+Explicit ids avoid depending on the geometry under a point. Native picks on `object.trim`,
 `object.extend`, `object.lengthen` and `object.copyNested` retain their command-specific meaning.
 
 `~grid`, `~pick`, `~solve`, `~boundaryOutline`, override scalars and member-order projections
@@ -192,7 +194,7 @@ copy-reference remapping remain separate engine audit work.
 - Every object is on a **layer**; layers can be off, frozen or locked. Linetypes, text styles and
   dimension styles are named table entries (`style:Titles` in diagnostics).
 - Find existing objects with [`object.query`](/kits/cad/commands/object.query/) `{layout?, type?, layer?,
-  window?: [[x,y],[x,y]], limit?, offset?}` → `{count, entities: [{handle, layer, geometry…}]}`: any
+  window?: [[x,y],[x,y]], limit?, offset?}` → `{count, entities: [{id, layer, geometry…}]}`: any
   space by `layout` (the space shown when left out), a page at a time.
 
 ## Where a step acts: `target`, `at` and `on`
@@ -204,11 +206,11 @@ selection or the view: name what each step acts on.
   or `{"layout": "Model"}`) is the space every step acts in; a step's `at.part` overrides it for
   that step. A command that draws or picks without saying where acts in that space; without one,
   in the space the person shows.
-- `on` names the entities a step acts on, by handle. It goes into the command's own parameter for
-  them (`handles`, or `handle`: `cad_commands` marks it as the command's `targets`; then do not give
+- `on` names the entities a step acts on, by id. It goes into the command's own parameter for
+  them (`ids`, or `id`: `cad_commands` marks it as the command's `targets`; then do not give
   that parameter too), or, for a command that acts on the selection, they are selected for that step
-  only. A handle names its space, so `on` needs no `at`; entities of two spaces need two steps when
-  they go through the selection, while `handles` takes entities of any space.
+  only. An id names its space, so `on` needs no `at`; entities of two spaces need two steps when
+  they go through the selection, while `ids` takes entities of any space.
 - **Drawing commands take `layer` and `layout`** ([`line.add`](/kits/cad/commands/line.add/),
   [`circle.add`](/kits/cad/commands/circle.add/), [`rectangle.add`](/kits/cad/commands/rectangle.add/),
   [`text.add`](/kits/cad/commands/text.add/), [`dimension.addLinear`](/kits/cad/commands/dimension.addLinear/) and every other
@@ -227,9 +229,9 @@ selection or the view: name what each step acts on.
 - Inside a layout viewport (MSPACE) a zoom or pan would change the viewport's view, which the file
   saves: it is refused. Run `viewport.paperSpace` first, set the viewport with
   [`viewport.set`](/kits/cad/commands/viewport.set/), or look with a preview.
-- **Picking by a point.** `select.set {at: [x, y]}` (and commands that take a pick point next to a handle,
+- **Picking by a point.** `select.set {at: [x, y]}` (and commands that take a pick point next to an id,
   such as `object.fillet`'s or `object.trim`'s) picks the object within `aperture` drawing units of the point; for
-  you the default is 0.5% of the larger side of the space's extents, whatever the zoom. Pass handles
+  you the default is 0.5% of the larger side of the space's extents, whatever the zoom. Pass ids
   where a command takes them.
 
 ## Inspecting and previewing a layout or a window
@@ -258,10 +260,10 @@ selection or the view: name what each step acts on.
 [`object.measure`](/kits/cad/commands/object.measure/) measures without changing anything (give
 one question per step):
 
-- `{bounds: [handles]}` → each entity's box `{handle, min: [x, y], max: [x, y]}`;
-- `{distance: [a, b]}` (each a handle or `[x, y]`) → `{distance, from, to}`: the minimum distance and
+- `{bounds: [ids]}` → each entity's box `{id, min: [x, y], max: [x, y]}`;
+- `{distance: [a, b]}` (each an id or `[x, y]`) → `{distance, from, to}`: the minimum distance and
   the two nearest points (0 for entities that cross);
-- `{intersections: [a, b]}` (two handles) → `{points}` where they cross;
+- `{intersections: [a, b]}` (two ids) → `{points}` where they cross;
 - `{overlaps: {layout?}}` → `{pairs: [{a, b, kind}]}`: objects of a space that draw the same geometry
   (`duplicate` when their properties match too, what [`object.deleteDuplicates`](/kits/cad/commands/object.deleteDuplicates/)
   would delete; `same-geometry` otherwise). Nothing is deleted.
@@ -273,7 +275,7 @@ one question per step):
 
 - **Receipts.** A successful `cad_run` or `cad_batch` answers `changes`: `created` (with `at`: the
   space's list it went in, `layout:Layout1` or the root's `model`), `changed` (field paths with
-  `before` and `after` when available), `moved` and `deleted`, naming entities by handle. JSON edits name leaves
+  `before` and `after` when available), `moved` and `deleted`, naming entities by id. JSON edits name leaves
   such as `kind.a.x` or `common.color.value`. A move, a vertex edit
   (`grip.stretch`, `polyline.edit`) or any change of shape is an edit of the entity's `kind` (its geometry,
   vertices included); a layer, colour or linetype change is an edit of `common`. An edit of an
@@ -309,7 +311,7 @@ one question per step):
   object by object (`unknown`). Nothing was run. Read `others` and `conflicts`, look again if you
   need to, decide again, and send the call with the `revision` the refusal gives as `basis`. Do not
   undo others' changes; an unrelated change can apply when it is outside the write's premises. Name your targets in
-  `on` (or the command's `handles`) so the guard knows them.
+  `on` (or the command's `ids`) so the guard knows them.
 
 ## Workflow
 
@@ -319,7 +321,7 @@ one question per step):
    `"layer new"`). Use the exact id it returns and follow its parameter schema; never guess a
    command id. The `description` gives the command's options.
 3. `cad_run {path, steps, basis}` a few steps per call, naming spaces with `target`/`at`, entities
-   with `on` or `handles`, and layers with `layer`. A failing step stops the call and the kit undoes
+   with `on` or `ids`, and layers with `layer`. A failing step stops the call and the kit undoes
    the steps before it, so the file is as it was before the call and nothing is saved: read
    `error.index` for the failing step, fix it, and send the whole run again. A call that succeeds
    saves the file (`save` defaults to `true`; `save: false` tries steps first). Read `changes`.
@@ -337,9 +339,9 @@ cad_run {"path": "Plan.dxf", "steps": [
 ]}
 ```
 
-Answer: `completed: [{command: "layer.add"}, {command: "rectangle.add", result: {handle: "3A63500000000"}},
-{command: "dimension.addAligned", result: {handle: "3A63500000001"}}]`, `changes.created` naming both handles,
-`revision: "qxa7"`, `saved: true`; the current layer is still `0`. Move the table by its handle,
+Answer: `completed: [{command: "layer.add"}, {command: "rectangle.add", result: {id: "3A63500000000"}},
+{command: "dimension.addAligned", result: {id: "3A63500000001"}}]`, `changes.created` naming both ids,
+`revision: "qxa7"`, `saved: true`; the current layer is still `0`. Move the table by its id,
 measure its clearance to the wall line `"100"`, and pass the revision:
 
 ```json
@@ -398,20 +400,20 @@ cad_check {"path": "Doors.dxf"}
 
 ## Pitfalls
 
-- **Handles are hex strings**, not numbers, and the kit's: an entity's `handle` is read-only in the
+- **Entity ids are hex strings**, not numbers, and the kit's: an entity's `id` is read-only in the
   object model. Assigning one refuses `read-only`; supplying one at creation refuses `invalid-value`
-  with a read-only explanation. Both leave the drawing unchanged. Create an entity without `handle` (the kit gives it the next free one) and read
-  it back with `cad_query`, or draw it with a command, which answers its handle.
+  with a read-only explanation. Both leave the drawing unchanged. Create an entity without `id` (the kit gives it the next free handle) and read
+  it back with `cad_query`, or draw it with a command, which answers its id.
 - **`y` grows up**, unlike most graphics kits and unlike a preview's pixel rows.
 - **Name the context explicitly:** give the layout and targets each call needs. Earlier steps in
-  the same run can establish a selection for following commands. Read newly allocated handles from
+  the same run can establish a selection for following commands. Read newly allocated ids from
   `completed[].result` or `changes` before naming them in another call; model batches can bind
   creation references with `ref`. Outside rereads preserve the editor state when its recipients
   still resolve.
 - **The current layer** is your own, not your colleagues': still, draw with `layer` rather than
   changing it.
 - **Results that count:** `object.move` answers `{moved: n}`, `object.delete` `{erased: n}` and `object.setProperties`
-  how many it changed; `changes` names which. A handle that names nothing is skipped, so check `n`.
+  how many it changed; `changes` names which. An id that names nothing is skipped, so check `n`.
 - **Rectangles and moves:** [`rectangle.add`](/kits/cad/commands/rectangle.add/) makes a closed polyline;
   [`object.move`](/kits/cad/commands/object.move/) takes `delta: [dx, dy]` or `from` and `to`.
 - **`point.measure` is not `object.measure`:** [`point.measure`](/kits/cad/commands/point.measure/) places points

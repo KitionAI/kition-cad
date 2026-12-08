@@ -21,7 +21,7 @@ pub(super) fn attdisp_spec() -> CommandSpec {
 pub(super) fn attsync_spec() -> CommandSpec {
     CommandSpec::new("attribute.sync", "Synchronize Attributes", run_attsync)
         .menu(&["Modify", "Object", "Attribute", "Synchronize Attributes"])
-        .params("{name} | {handle} (a reference of the block) → {block, references}")
+        .params("{name} | {id} (a reference of the block) → {block, references}")
         .interactive(|_| Ok(Box::new(AttsyncM::default())))
 }
 
@@ -173,10 +173,10 @@ pub fn attsync_block(s: &Session, p: &Value) -> Result<String> {
     let name = match str_param(p, "name") {
         Some(n) => n.to_string(),
         None => {
-            let h = targets(s, p)?.first().copied().ok_or_else(|| bad("attribute.sync", "`name` (or `handle` of a block reference) is required"))?;
+            let h = targets(s, p)?.first().copied().ok_or_else(|| bad("attribute.sync", "`name` (or `id` of a block reference) is required"))?;
             match s.doc()?.entity(h).map(|e| &e.kind) {
                 Some(EntityKind::Insert(i)) => i.block.clone(),
-                _ => return Err(bad("attribute.sync", "`handle` is not a block reference")),
+                _ => return Err(bad("attribute.sync", "`id` is not a block reference")),
             }
         }
     };

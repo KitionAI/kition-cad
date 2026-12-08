@@ -23,7 +23,7 @@ expected:
     compare: values
     value:
       completed.0.result.count: 4
-      completed.0.result.entities: { any: { handle: "100", type: Line } }
+      completed.0.result.entities: { any: { id: "100", type: Line } }
   - actual: out:all
     compare: values
     collateral: true
@@ -33,6 +33,6 @@ expected:
       completed.0.result.entities.0.geometry.b.x: 100
 solution:
   - tool: cad_run
-    args: { path: plan.dxf, steps: [{ command: layer.add, params: { name: Walls } }, { command: object.setProperties, params: { handles: ["100", "101", "102", "103"], layer: Walls } }] }
+    args: { path: plan.dxf, steps: [{ command: layer.add, params: { name: Walls } }, { command: object.setProperties, params: { ids: ["100", "101", "102", "103"], layer: Walls } }] }
 since: "2026-11-17"
 timeout_s: 600

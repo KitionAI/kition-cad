@@ -5,7 +5,7 @@
 //! ```json
 //! { "create": { "name": "x.dxf", "width": 1200, "height": 800 },
 //!   "steps": [{ "command": "line.add", "params": { "points": [[0, 0], [100, 0]] }, "as": "edge" },
-//!             { "command": "object.setProperties", "params": { "handles": ["$edge.handles.0"], "color": "1" } }],
+//!             { "command": "object.setProperties", "params": { "ids": ["$edge.handles.0"], "color": "1" } }],
 //!   "save": "/abs/out/x.dxf",
 //!   "renders": [{ "file": "/abs/out/thumb.png", "max": 640, "area": null,
 //!                 "steps": [] }],

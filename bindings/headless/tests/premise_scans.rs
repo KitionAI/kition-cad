@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 fn result_kind(bytes: &[u8], command: &str) -> Value {
     let mut doc = CadDocument::open(FILE, bytes).unwrap();
     let result = doc.execute(command, json!({"points":[[100,100]]})).unwrap();
-    let id = result.get("handle").unwrap_or(&result["handles"][0]).as_str().unwrap();
+    let id = result.get("id").unwrap_or(&result["ids"][0]).as_str().unwrap();
     let h = kition_cad_doc::Handle::parse_hex(id).unwrap();
     let d = kition_cad_io::read(&doc.save(Some(FILE)).unwrap(), FILE).unwrap();
     serde_json::to_value(&d.entity(h).unwrap().kind).unwrap()
@@ -23,7 +23,7 @@ async fn boundary_tolerance(command: &'static str) {
         f.colleague(&[if relevant {
             ("line.add", json!({"points":[[10000,10000],[20000,20000]]}))
         } else {
-            ("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))
+            ("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))
         }]);
         let before = f.disk();
         if relevant {
@@ -72,7 +72,7 @@ async fn point_dimension_scans_follow_new_sources_and_allow_unrelated_properties
     check(
         |_| ("dimension.addLinear", json!({"p1":[700,700],"p2":[710,700],"at":[705,690]})),
         |_| vec![("line.add", json!({"points":[[700,700],[710,700]]}))],
-        |f| vec![("object.setProperties", json!({"handles":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
     )
     .await;
 }
@@ -81,8 +81,8 @@ async fn point_dimension_scans_follow_new_sources_and_allow_unrelated_properties
 async fn find_holds_matching_words_and_allows_nonmatching_words() {
     check(
         |_| ("edit.replace", json!({"text":"Before","replacement":"Mine","all":true})),
-        |f| vec![("text.edit", json!({"handle":f.text,"text":"Before colleague"}))],
-        |f| vec![("attribute.edit", json!({"handle":f.insert,"values":{"CODE":"Kept"}}))],
+        |f| vec![("text.edit", json!({"id":f.text,"text":"Before colleague"}))],
+        |f| vec![("attribute.edit", json!({"id":f.insert,"values":{"CODE":"Kept"}}))],
     )
     .await;
 }

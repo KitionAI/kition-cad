@@ -319,11 +319,11 @@ fn grip_options_and_the_grip_menu() {
     let [(a, b)] = lines(&doc)[..] else { panic!("one line") };
     assert!(near(a, 0.0, 0.0) && near(b, 140.0, 0.0), "lengthened along itself: {b:?}");
     // From the grip menu, with a typed change.
-    doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 2, "option": "Lengthen" })).unwrap();
+    doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 2, "option": "Lengthen" })).unwrap();
     doc.command_line("-40").unwrap();
     assert!(near(lines(&doc)[0].1, 100.0, 0.0), "{:?}", lines(&doc));
     // The grip menu's modes.
-    doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 1, "mode": "rotate" })).unwrap();
+    doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 1, "mode": "rotate" })).unwrap();
     assert!(doc.prompt().starts_with("ROTATE "));
     doc.key("Escape", ToolMods::default(), 1.0).unwrap();
 
@@ -339,10 +339,10 @@ fn grip_options_and_the_grip_menu() {
     );
     // Remove vertex changes the drawing at once: grip.edit (which changes none) refuses it, and the
     // menu starts the edit and answers it at the prompt.
-    assert!(doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 2, "option": "Remove vertex" })).is_err());
+    assert!(doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 2, "option": "Remove vertex" })).is_err());
     assert!(doc.hot_grip.is_none() && !doc.dirty());
     assert!(!doc.commands().into_iter().find(|c| c.id == grip_edit::EDIT).unwrap().mutates);
-    doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 2 })).unwrap();
+    doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 2 })).unwrap();
     doc.command_line("Remove vertex").unwrap();
     assert_eq!(polyline_vertices(&doc), vec![Vec2::new(0.0, 0.0), Vec2::new(100.0, 100.0)]);
     assert!(doc.hot_grip.is_none());
@@ -350,7 +350,7 @@ fn grip_options_and_the_grip_menu() {
     assert_eq!(polyline_vertices(&doc).len(), 3);
     // Add vertex on the first segment (its midpoint grip).
     doc.session.set_selection(vec![Handle::parse_hex(&handle).unwrap()]);
-    doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 1, "option": "Add vertex" })).unwrap();
+    doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 1, "option": "Add vertex" })).unwrap();
     assert_eq!(parts(&doc)["command"], "** ADD VERTEX **");
     click(&mut doc, Vec2::new(50.0, -20.0));
     assert_eq!(polyline_vertices(&doc), vec![Vec2::new(0.0, 0.0), Vec2::new(50.0, -20.0), Vec2::new(100.0, 0.0), Vec2::new(100.0, 100.0)]);
@@ -358,7 +358,7 @@ fn grip_options_and_the_grip_menu() {
     let mut doc = drawing(&[("polyline.add", json!({ "points": [[0, 0], [100, 0]] }))]);
     click(&mut doc, Vec2::new(50.0, 0.0));
     let handle = doc.session.selection()[0].hex();
-    doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 0 })).unwrap();
+    doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 0 })).unwrap();
     assert!(doc.command_line("Remove vertex").is_err());
     assert!(doc.hot_grip.is_some() && !doc.dirty());
 }
@@ -371,13 +371,13 @@ fn grip_edit_refuses_hostile_calls() {
     let handle = doc.session.selection()[0].hex();
     for params in [
         json!({}),
-        json!({ "handle": "zz", "index": 0 }),
-        json!({ "handle": handle, "index": 99 }),
-        json!({ "handle": handle, "index": u64::MAX }),
-        json!({ "handle": handle, "index": -1 }),
-        json!({ "handle": handle, "index": 0, "mode": "spin" }),
-        json!({ "handle": handle, "index": 0, "option": "Lengthen" }),
-        json!({ "handle": "FFFFFF", "index": 0 }),
+        json!({ "id": "zz", "index": 0 }),
+        json!({ "id": handle, "index": 99 }),
+        json!({ "id": handle, "index": u64::MAX }),
+        json!({ "id": handle, "index": -1 }),
+        json!({ "id": handle, "index": 0, "mode": "spin" }),
+        json!({ "id": handle, "index": 0, "option": "Lengthen" }),
+        json!({ "id": "FFFFFF", "index": 0 }),
     ] {
         assert!(doc.execute(grip_edit::EDIT, params.clone()).is_err(), "{params}");
         assert!(doc.hot_grip.is_none(), "{params}");
@@ -395,6 +395,6 @@ fn grip_edit_refuses_hostile_calls() {
     assert!(doc.command_line("u").is_err(), "nothing to undo");
     assert!(!doc.dirty());
     doc.session.set_selection(Vec::new());
-    let unselected = doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 0 }));
+    let unselected = doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 0 }));
     assert!(unselected.is_err());
 }

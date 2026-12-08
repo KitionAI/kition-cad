@@ -19,7 +19,7 @@ async fn defaults_layout_without_viewport_does_not_read_current_color() {
 async fn defaults_viewport_limits_only_when_model_is_empty() {
     check(
         |_| ("viewport.add", json!({"layout":"Layout1","p1":[0,0],"p2":[20,20]})),
-        |f| vec![("object.move", json!({"handles":[f.circle],"delta":[1000,0]}))],
+        |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1000,0]}))],
         |_| vec![("file.setLimits", json!({"min":[0,0],"max":[999,999]}))],
     )
     .await;
@@ -38,8 +38,8 @@ async fn defaults_explicit_table_height_does_not_read_style_height() {
 #[tokio::test(flavor = "multi_thread")]
 async fn defaults_retained_block_uses_source_properties() {
     check(
-        |f| ("block.addDialog", json!({"name":"Mine","handles":[f.line],"base":[0,0],"keep":"retain"})),
-        |f| vec![("object.setProperties", json!({"handles":[f.line],"color":"blue"}))],
+        |f| ("block.addDialog", json!({"name":"Mine","ids":[f.line],"base":[0,0],"keep":"retain"})),
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
         |_| vec![("property.color", json!({"color":"red"}))],
     )
     .await;
@@ -48,8 +48,8 @@ async fn defaults_retained_block_uses_source_properties() {
 #[tokio::test(flavor = "multi_thread")]
 async fn defaults_spline_conversion_uses_source_properties() {
     check(
-        |f| ("spline.add", json!({"object":f.rect})),
-        |f| vec![("object.move", json!({"handles":[f.rect],"delta":[1,0]}))],
+        |f| ("spline.add", json!({"convert":true,"ids":[f.rect]})),
+        |f| vec![("object.move", json!({"ids":[f.rect],"delta":[1,0]}))],
         |_| vec![("property.color", json!({"color":"red"}))],
     )
     .await;

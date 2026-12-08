@@ -68,11 +68,11 @@ pub fn specs() -> Vec<CommandSpec> {
             .interactive(|_| Ok(seq(ArcV::Circle3p))),
         CommandSpec::new("circle.addTanTanRadius", "Tan, Tan, Radius", run_circle_ttr)
             .menu(&["Draw", "Circle", "Tan, Tan, Radius"])
-            .params("{h1, p1, h2, p2, radius} (lines, circles, arcs, polyline segments; nearest solution to the picks)")
+            .params("{id1, p1, id2, p2, radius} (lines, circles, arcs, polyline segments; nearest solution to the picks)")
             .interactive(|_| Ok(Box::new(TanCircleM::new(true)))),
         CommandSpec::new("circle.addTanTanTan", "Tan, Tan, Tan", run_circle_ttt)
             .menu(&["Draw", "Circle", "Tan, Tan, Tan"])
-            .params("{h1, p1, h2, p2, h3, p3}")
+            .params("{id1, p1, id2, p2, id3, p3}")
             .interactive(|_| Ok(Box::new(TanCircleM::new(false)))),
         CommandSpec::new("ellipse.addAxisEnd", "Axis, End", run_ellipse_axis)
             .menu(&["Draw", "Ellipse", "Axis, End"])
@@ -85,28 +85,28 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("point.divide", "Divide", run_divide)
             .menu(&["Draw", "Point", "Divide"])
             .alias(&["div"])
-            .params("{handle, segments, block?, align?: bool}")
+            .params("{id, segments, block?, align?: bool}")
             .interactive(|_| Ok(Box::new(DivideM::new(false)))),
         CommandSpec::new("point.measure", "Measure", run_measure)
             .menu(&["Draw", "Point", "Measure"])
             .alias(&["me"])
-            .params("{handle, length, block?, align?: bool, from?: [x,y] (end to start at)}")
+            .params("{id, length, block?, align?: bool, from?: [x,y] (end to start at)}")
             .interactive(|_| Ok(Box::new(DivideM::new(true)))),
         CommandSpec::new("revisionCloud.add", "Rectangular", run_revcloud)
             .menu(&["Draw", "Revision Cloud", "Rectangular"])
-            .params("{p1?: [x,y], p2?: [x,y] (a rectangle), points?: [[x,y],...] (a polygon), freehand?: [[x,y],...], handle? (an object to turn into a cloud), arcLength?: number, style?: normal|calligraphy, reverse?: bool} (one of p1 with p2, points, freehand or handle)")
+            .params("{p1?: [x,y], p2?: [x,y] (a rectangle), points?: [[x,y],...] (a polygon), freehand?: [[x,y],...], id? (an object to turn into a cloud), arcLength?: number, style?: normal|calligraphy, reverse?: bool} (one of p1 with p2, points, freehand or id)")
             .interactive(|s| Ok(Box::new(RevcloudM::new(s, CloudKind::Rect)))),
         CommandSpec::new("revisionCloud.addPolygonal", "Polygonal", run_revcloud)
             .menu(&["Draw", "Revision Cloud", "Polygonal"])
-            .params("{points?: [[x,y],...], freehand?: [[x,y],...], handle? (an object to turn into a cloud), arcLength?: number, style?: normal|calligraphy, reverse?: bool} (one of points, freehand or handle)")
+            .params("{points?: [[x,y],...], freehand?: [[x,y],...], id? (an object to turn into a cloud), arcLength?: number, style?: normal|calligraphy, reverse?: bool} (one of points, freehand or id)")
             .interactive(|s| Ok(Box::new(RevcloudM::new(s, CloudKind::Poly)))),
         CommandSpec::new("revisionCloud.addFreehand", "Freehand", run_revcloud)
             .menu(&["Draw", "Revision Cloud", "Freehand"])
-            .params("{freehand?: [[x,y],...], points?: [[x,y],...], handle? (an object to turn into a cloud), arcLength?: number, style?: normal|calligraphy, reverse?: bool} (one of freehand, points or handle)")
+            .params("{freehand?: [[x,y],...], points?: [[x,y],...], id? (an object to turn into a cloud), arcLength?: number, style?: normal|calligraphy, reverse?: bool} (one of freehand, points or id)")
             .interactive(|s| Ok(Box::new(RevcloudM::new(s, CloudKind::Free)))),
         CommandSpec::new("wipeout.add", "Wipeout", run_wipeout)
             .menu(&["Draw", "Wipeout"])
-            .params("{points: [[x,y],...]} | {handle (closed polyline), erase?: bool} | {frames: on|off|display}")
+            .params("{points: [[x,y],...]} | {id (closed polyline), erase?: bool} | {frames: on|off|display}")
             .interactive(|_| Ok(Box::new(WipeoutM::default()))),
         CommandSpec::new("polyline.add3d", "3D Polyline", run_3dpoly)
             .menu(&["Draw", "3D Polyline"])
@@ -128,17 +128,17 @@ pub fn specs() -> Vec<CommandSpec> {
             .interactive(|_| Ok(Box::new(SplineCvM::default()))),
         CommandSpec::new("centerMark.add", "Center Mark", run_centermark)
             .menu(&["Draw", "Center Mark"])
-            .params("{handle | handles} (circles/arcs; lines on the CENTER linetype)")
+            .params("{id | ids} (circles/arcs; lines on the CENTER linetype)")
             .interactive(|_| Ok(Box::new(CenterM { first: None, mark: true }))),
         CommandSpec::new("centerLine.add", "Center Line", run_centerline)
             .menu(&["Draw", "Center Line"])
-            .params("{h1, h2} (two lines)")
+            .params("{id1, id2} (two lines)")
             .interactive(|_| Ok(Box::new(CenterM { first: None, mark: false }))),
     ]
 }
 
 fn added(h: Handle) -> Result<Value> {
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
 fn other(m: impl Into<String>) -> EngineError {
@@ -539,8 +539,8 @@ fn pick_pair(cmd: &str, p: &Value, hk: &str, pk: &str) -> Result<(Handle, Vec2)>
 }
 
 fn run_circle_ttr(s: &mut Session, p: &Value) -> Result<Value> {
-    let (h1, p1) = pick_pair("circle.addTanTanRadius", p, "h1", "p1")?;
-    let (h2, p2) = pick_pair("circle.addTanTanRadius", p, "h2", "p2")?;
+    let (h1, p1) = pick_pair("circle.addTanTanRadius", p, "id1", "p1")?;
+    let (h2, p2) = pick_pair("circle.addTanTanRadius", p, "id2", "p2")?;
     let r = f64_req("circle.addTanTanRadius", p, "radius")?;
     let c = curves::ttr(tan_obj(s, h1, p1)?, p1, tan_obj(s, h2, p2)?, p2, r).ok_or_else(|| other("Circle does not exist."))?;
     let h = s.add_entity(circle(c.center, c.radius))?;
@@ -549,9 +549,9 @@ fn run_circle_ttr(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn run_circle_ttt(s: &mut Session, p: &Value) -> Result<Value> {
-    let (h1, p1) = pick_pair("circle.addTanTanTan", p, "h1", "p1")?;
-    let (h2, p2) = pick_pair("circle.addTanTanTan", p, "h2", "p2")?;
-    let (h3, p3) = pick_pair("circle.addTanTanTan", p, "h3", "p3")?;
+    let (h1, p1) = pick_pair("circle.addTanTanTan", p, "id1", "p1")?;
+    let (h2, p2) = pick_pair("circle.addTanTanTan", p, "id2", "p2")?;
+    let (h3, p3) = pick_pair("circle.addTanTanTan", p, "id3", "p3")?;
     let objs = [(tan_obj(s, h1, p1)?, p1), (tan_obj(s, h2, p2)?, p2), (tan_obj(s, h3, p3)?, p3)];
     let c = curves::ttt(objs).ok_or_else(|| other("Circle does not exist."))?;
     let h = s.add_entity(circle(c.center, c.radius))?;
@@ -752,7 +752,7 @@ pub(crate) fn measure_points(c: &Chain, step: f64) -> Vec<(Vec2, Vec2)> {
 }
 
 fn run_divide(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("point.divide", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("point.divide", "`id` is required"))?;
     let n = p.get("segments").and_then(Value::as_u64).ok_or_else(|| bad("point.divide", "`segments` (2..32767) is required"))?;
     if !(2..=32767).contains(&n) {
         return Err(bad("point.divide", "segments must be 2..32767"));
@@ -762,11 +762,11 @@ fn run_divide(s: &mut Session, p: &Value) -> Result<Value> {
     let c = chain_of(s, h)?;
     let pts = divide_points(&c, n as usize);
     let hs = place_markers(s, &pts, block.as_deref(), bool_or(p, "align", true))?;
-    Ok(json!({ "handles": hs }))
+    Ok(json!({ "ids": hs }))
 }
 
 fn run_measure(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("point.measure", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("point.measure", "`id` is required"))?;
     let step = f64_req("point.measure", p, "length")?;
     let mut c = chain_of(s, h)?;
     if step.is_nan() || step <= 0.0 || c.len() / step > MAX_GEN as f64 {
@@ -783,7 +783,7 @@ fn run_measure(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let pts = measure_points(&c, step);
     let hs = place_markers(s, &pts, block.as_deref(), bool_or(p, "align", true))?;
-    Ok(json!({ "handles": hs }))
+    Ok(json!({ "ids": hs }))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -861,7 +861,7 @@ impl Interactive for DivideM {
                     Input::Point(q) => pick.dist(q),
                     _ => return Ok(Step::Continue),
                 };
-                let mut params = json!({ "handle": h.hex(), "align": self.align, "from": [pick.x, pick.y] });
+                let mut params = json!({ "id": h.hex(), "align": self.align, "from": [pick.x, pick.y] });
                 if let Some(b) = &self.block {
                     params["block"] = json!(b);
                 }
@@ -983,10 +983,10 @@ fn run_revcloud(s: &mut Session, p: &Value) -> Result<Value> {
         (pts, true, None)
     } else if let Some(pts) = points_param(p, "freehand") {
         (pts, false, None)
-    } else if let Some(h) = curves::handle_param(p, "handle") {
+    } else if let Some(h) = curves::handle_param(p, "id") {
         (object_outline(s, h)?, false, Some(h))
     } else {
-        return Err(bad("revisionCloud.add", "give {p1, p2}, {points}, {freehand} or {handle}"));
+        return Err(bad("revisionCloud.add", "give {p1, p2}, {points}, {freehand} or {id}"));
     };
     if pts.len() > MAX_GEN {
         return Err(bad("revisionCloud.add", "too many points"));
@@ -1189,10 +1189,10 @@ fn run_wipeout(s: &mut Session, p: &Value) -> Result<Value> {
         let v = set_frames(s, f)?;
         return Ok(json!({ "WIPEOUTFRAME": v }));
     }
-    if let Some(h) = curves::handle_param(p, "handle") {
+    if let Some(h) = curves::handle_param(p, "id") {
         return added(wipeout_from_polyline(s, h, bool_or(p, "erase", false))?);
     }
-    let pts = points_param(p, "points").ok_or_else(|| bad("wipeout.add", "`points` (3 or more) or `handle` is required"))?;
+    let pts = points_param(p, "points").ok_or_else(|| bad("wipeout.add", "`points` (3 or more) or `id` is required"))?;
     if pts.len() < 3 || pts.len() > MAX_GEN || shoelace(&pts).abs() < 1e-12 {
         return Err(bad("wipeout.add", "need 3+ points enclosing an area"));
     }
@@ -1344,7 +1344,7 @@ pub(crate) fn run_xline2(s: &mut Session, p: &Value) -> Result<Value> {
         let d = bisect_dir(v, a, b).ok_or_else(|| bad("constructionLine.add", "degenerate angle"))?;
         return added(add_xline(s, v, d)?);
     }
-    if let Some(h) = curves::handle_param(p, "handle") {
+    if let Some(h) = curves::handle_param(p, "id") {
         let (base, dir) = linear_of(s, h, None)?;
         let (nb, nd) = if let Some(t) = point_param(p, "through") {
             (t, dir)
@@ -1965,7 +1965,7 @@ fn run_mline(s: &mut Session, p: &Value) -> Result<Value> {
     for k in mline_kinds(&pts, bool_or(p, "closed", false), j, scale) {
         hs.push(s.add_entity(k)?.hex());
     }
-    Ok(json!({ "handles": hs }))
+    Ok(json!({ "ids": hs }))
 }
 
 struct MlineM {
@@ -2423,18 +2423,18 @@ fn center_line(s: &mut Session, h1: Handle, h2: Handle) -> Result<Handle> {
 fn run_centermark(s: &mut Session, p: &Value) -> Result<Value> {
     let hs = targets(s, p)?;
     if hs.is_empty() {
-        return Err(bad("centerMark.add", "`handle` or `handles` is required"));
+        return Err(bad("centerMark.add", "`id` or `ids` is required"));
     }
     let mut out = Vec::new();
     for h in hs {
         out.extend(center_mark(s, h)?);
     }
-    Ok(json!({ "handles": out }))
+    Ok(json!({ "ids": out }))
 }
 
 fn run_centerline(s: &mut Session, p: &Value) -> Result<Value> {
-    let h1 = curves::handle_param(p, "h1").ok_or_else(|| bad("centerLine.add", "`h1` is required"))?;
-    let h2 = curves::handle_param(p, "h2").ok_or_else(|| bad("centerLine.add", "`h2` is required"))?;
+    let h1 = curves::handle_param(p, "id1").ok_or_else(|| bad("centerLine.add", "`id1` is required"))?;
+    let h2 = curves::handle_param(p, "id2").ok_or_else(|| bad("centerLine.add", "`id2` is required"))?;
     added(center_line(s, h1, h2)?)
 }
 

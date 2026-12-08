@@ -5,7 +5,7 @@ use kition_cad_engine::Session;
 use serde_json::{Value, json};
 
 fn circle(s: &mut Session) -> String {
-    s.execute("circle.add", &json!({"center": [0, 0], "radius": 1})).unwrap()["handle"].as_str().unwrap().to_string()
+    s.execute("circle.add", &json!({"center": [0, 0], "radius": 1})).unwrap()["id"].as_str().unwrap().to_string()
 }
 
 fn snapshot(s: &mut Session) -> (Value, usize) {
@@ -31,11 +31,11 @@ fn json_transforms_that_overflow_are_refused() {
         let mut s = Session::new();
         let h = circle(&mut s);
         // Put it where the edit overflows: far out, then once more.
-        s.execute("object.move", &json!({"handles": [h], "delta": huge})).unwrap();
+        s.execute("object.move", &json!({"ids": [h], "delta": huge})).unwrap();
         let before = snapshot(&mut s);
         let mut p = p;
-        p["handles"] = json!([h]);
-        p["handle"] = json!(h);
+        p["ids"] = json!([h]);
+        p["id"] = json!(h);
         let r = s.execute(cmd, &p);
         let err = r.expect_err(&format!("{cmd} {p} must fail"));
         assert!(err.to_string().contains("too large"), "{cmd}: {err}");

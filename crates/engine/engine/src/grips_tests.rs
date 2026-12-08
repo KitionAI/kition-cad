@@ -6,7 +6,7 @@ use super::*;
 use crate::Session;
 
 fn h(r: &Value) -> Handle {
-    Handle::parse_hex(r["handle"].as_str().or_else(|| r["handles"][0].as_str()).unwrap()).unwrap()
+    Handle::parse_hex(r["id"].as_str().or_else(|| r["ids"][0].as_str()).unwrap()).unwrap()
 }
 
 fn kind(s: &Session, h: Handle) -> EntityKind {
@@ -31,7 +31,7 @@ fn line_and_circle_grips() {
     let mid = s.grips_of(l).unwrap()[1];
     s.grip_edit(l, 1, mid + v(0.0, 5.0), GripMode::Stretch).unwrap();
     assert!(matches!(kind(&s, l), EntityKind::Line(x) if near(x.a.xy(), 1.0, 6.0) && near(x.b.xy(), 10.0, 5.0)));
-    s.execute("grip.move", &json!({"handle": l.hex(), "index": 2, "to": [20, 5]})).unwrap();
+    s.execute("grip.move", &json!({"id": l.hex(), "index": 2, "to": [20, 5]})).unwrap();
     assert!(matches!(kind(&s, l), EntityKind::Line(x) if near(x.b.xy(), 20.0, 5.0)));
     // Each edit is one undo step.
     s.undo().unwrap();
@@ -127,7 +127,7 @@ fn spline_text_insert_and_dimension_grips() {
     assert!(matches!(kind(&s, t), EntityKind::Text(x) if near(x.insert.xy(), 3.0, 4.0) && near(x.align_pt.unwrap().xy(), 3.0, 4.0)));
 
     let dot = h(&s.execute("circle.add", &json!({"center": [0, 0], "radius": 0.1})).unwrap());
-    s.execute("block.addDialog", &json!({"name": "B", "base": [0, 0], "handles": [dot.hex()], "keep": "delete"})).unwrap();
+    s.execute("block.addDialog", &json!({"name": "B", "base": [0, 0], "ids": [dot.hex()], "keep": "delete"})).unwrap();
     let ins = h(&s.execute("block.insert", &json!({"name": "B", "at": [5, 5]})).unwrap());
     s.grip_edit(ins, 0, v(6.0, 7.0), GripMode::Stretch).unwrap();
     assert!(matches!(kind(&s, ins), EntityKind::Insert(x) if near(x.insert.xy(), 6.0, 7.0)));
@@ -176,19 +176,19 @@ fn grip_modes() {
     assert!(matches!(kind(&s, l), EntityKind::Line(x) if near(x.b.xy(), 1.0, -5.0)));
     assert_eq!(s.state().unwrap().undo.len(), 5);
     // JSON forms with explicit base, angle, factor and copy.
-    let r = s.execute("grip.rotate", &json!({"handles": [l.hex()], "base": [1, 1], "angle": 180, "copy": true})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 1);
+    let r = s.execute("grip.rotate", &json!({"ids": [l.hex()], "base": [1, 1], "angle": 180, "copy": true})).unwrap();
+    assert_eq!(r["ids"].as_array().unwrap().len(), 1);
     assert_eq!(s.doc().unwrap().model.len(), 2);
-    s.execute("grip.scale", &json!({"handles": [l.hex()], "base": [1, 1], "factor": 0.5})).unwrap();
+    s.execute("grip.scale", &json!({"ids": [l.hex()], "base": [1, 1], "factor": 0.5})).unwrap();
     assert!(matches!(kind(&s, l), EntityKind::Line(x) if near(x.b.xy(), 1.0, -2.0)));
-    s.execute("grip.move", &json!({"handles": [l.hex()], "base": [1, 1], "to": [2, 2]})).unwrap();
+    s.execute("grip.move", &json!({"ids": [l.hex()], "base": [1, 1], "to": [2, 2]})).unwrap();
     assert!(matches!(kind(&s, l), EntityKind::Line(x) if near(x.a.xy(), 2.0, 2.0)));
-    s.execute("grip.mirror", &json!({"handles": [l.hex()], "baseHandle": l.hex(), "index": 0, "to": [3, 2]})).unwrap();
-    s.execute("grip.stretch", &json!({"handle": l.hex(), "index": 2, "to": [9, 9]})).unwrap();
+    s.execute("grip.mirror", &json!({"ids": [l.hex()], "baseId": l.hex(), "index": 0, "to": [3, 2]})).unwrap();
+    s.execute("grip.stretch", &json!({"id": l.hex(), "index": 2, "to": [9, 9]})).unwrap();
     assert!(matches!(kind(&s, l), EntityKind::Line(x) if near(x.b.xy(), 9.0, 9.0)));
-    assert!(s.execute("grip.scale", &json!({"handles": [l.hex()], "base": [1, 1], "factor": 0})).is_err());
-    assert!(s.execute("grip.mirror", &json!({"handles": [l.hex()], "base": [1, 1], "to": [1, 1]})).is_err());
-    assert!(s.execute("grip.move", &json!({"handle": l.hex(), "to": [1, 1]})).is_err(), "stretch needs an index");
+    assert!(s.execute("grip.scale", &json!({"ids": [l.hex()], "base": [1, 1], "factor": 0})).is_err());
+    assert!(s.execute("grip.mirror", &json!({"ids": [l.hex()], "base": [1, 1], "to": [1, 1]})).is_err());
+    assert!(s.execute("grip.move", &json!({"id": l.hex(), "to": [1, 1]})).is_err(), "stretch needs an index");
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn grip_options_preview_what_they_commit() {
     let two = h(&s.execute("polyline.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap());
     assert_eq!(grip_actions(&kind(&s, two), 0), vec![GripAction::AddVertex]);
     assert!(s.grip_act(two, 0, GripAction::RemoveVertex, None, None).is_err());
-    assert!(s.execute("polyline.edit", &json!({"handle": two.hex(), "option": "vertex", "action": "remove", "index": 0})).is_err());
+    assert!(s.execute("polyline.edit", &json!({"id": two.hex(), "option": "vertex", "action": "remove", "index": 0})).is_err());
     // Hostile values and indices do not panic.
     for (index, to, value) in
         [(usize::MAX, Some(v(1.0, 1.0)), None), (0, Some(v(f64::NAN, 0.0)), None), (0, None, Some(f64::INFINITY)), (0, None, None)]

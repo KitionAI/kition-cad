@@ -15,9 +15,9 @@ const DIMSTYLE_PARAMS: &str = "{name: str, current?: bool (make it the current s
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        CommandSpec::new("object.properties", "Properties", run_get).menu(&["Modify", "Properties"]).alias(&["pr", "props", "ch"]).params("{handles?} → properties of the selection").noundo(),
-        CommandSpec::new("object.setProperties", "Set Properties", run_set).params("{handles?, layer?: string (a layer name), color?, linetype?, lineweight?, ltscale?: number, transparency?: \"ByLayer\" | \"ByBlock\" | 0..90, visible?: bool, dimStyle?: string (a dimension style name), start?: [x,y], end?: [x,y], length?: number (a line's), angle?: number (degrees; a line's, or a hatch pattern's), center?: [x,y] (a circle's, an arc's or an ellipse's), radius?: number, diameter?: number, circumference?: number, area?: number, startAngle?: number (degrees), endAngle?: number (degrees), text?: string, textOverride?: string (a dimension's), height?: number, rotation?: number (degrees), widthFactor?: number, width?: number (a polyline's or text frame's), position?: [x,y] (where a text, a paragraph, a point or a block reference is placed), vertex?: number (a polyline vertex, from 0, that vertexAt moves), vertexAt?: [x,y], closed?: bool, scale?: number (a block's or hatch pattern's), pattern?: string (a hatch pattern name)}"),
-        CommandSpec::new("object.matchProperties", "Match Properties", run_matchprop).menu(&["Modify", "Match Properties"]).alias(&["ma", "painter"]).params("{source, targets: [str] (handles)}"),
+        CommandSpec::new("object.properties", "Properties", run_get).menu(&["Modify", "Properties"]).alias(&["pr", "props", "ch"]).params("{ids?} → properties of the selection").noundo(),
+        CommandSpec::new("object.setProperties", "Set Properties", run_set).params("{ids?, layer?: string (a layer name), color?, linetype?, lineweight?, ltscale?: number, transparency?: \"ByLayer\" | \"ByBlock\" | 0..90, visible?: bool, dimStyle?: string (a dimension style name), start?: [x,y], end?: [x,y], length?: number (a line's), angle?: number (degrees; a line's, or a hatch pattern's), center?: [x,y] (a circle's, an arc's or an ellipse's), radius?: number, diameter?: number, circumference?: number, area?: number, startAngle?: number (degrees), endAngle?: number (degrees), text?: string, textOverride?: string (a dimension's), height?: number, rotation?: number (degrees), widthFactor?: number, width?: number (a polyline's or text frame's), position?: [x,y] (where a text, a paragraph, a point or a block reference is placed), vertex?: number (a polyline vertex, from 0, that vertexAt moves), vertexAt?: [x,y], closed?: bool, scale?: number (a block's or hatch pattern's), pattern?: string (a hatch pattern name)}"),
+        CommandSpec::new("object.matchProperties", "Match Properties", run_matchprop).menu(&["Modify", "Match Properties"]).alias(&["ma", "painter"]).params("{source, ids: [str]}"),
         CommandSpec::new("property.color", "Color...", run_color).menu(&["Format", "Color..."]).alias(&["col", "colour"]).params("{color: \"ByLayer\" | \"red\" | 1..255 | \"r,g,b\"}"),
         CommandSpec::new("property.linetype", "Linetype...", run_linetype).menu(&["Format", "Linetype..."]).alias(&["lt", "ltype"]).params("{current?: name, load?: name | \"*\"}"),
         CommandSpec::new("property.lineweight", "Lineweight...", run_lweight).menu(&["Format", "Lineweight..."]).alias(&["lw", "lineweight"]).params("{lineweight: mm | ByLayer}"),
@@ -42,7 +42,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("dimensionStyle.delete", "Delete Dimension Style", run_dimstyle_delete).params("{name} (not Standard, the current style or one in use)"),
         CommandSpec::new("dimensionStyle.setCurrent", "Set Current Dimension Style", run_dimstyle_current).params("{name}"),
         CommandSpec::new("dimensionStyle.override", "Dimension Style Override", dim_override)
-            .params("{handles?, …any dimension style field or DIM* variable as its own key with its value, clear?: bool} (per-dimension overrides)"),
+            .params("{ids?, …any dimension style field or DIM* variable as its own key with its value, clear?: bool} (per-dimension overrides)"),
         CommandSpec::new("tableStyle.open", "Table Style...", run_tablestyle)
             .menu(&["Format", "Table Style..."])
             .alias(&["ts"])
@@ -62,7 +62,7 @@ pub fn specs() -> Vec<CommandSpec> {
 
 pub(super) fn entity_props(d: &kition_cad_doc::Drawing, e: &kition_cad_doc::Entity) -> Value {
     let mut v = json!({
-        "handle": e.handle.hex(),
+        "id": e.handle.hex(),
         "type": e.kind.type_name(),
         "layer": e.common.layer,
         "color": e.common.color.name(),
@@ -414,7 +414,7 @@ fn run_matchprop(s: &mut Session, p: &Value) -> Result<Value> {
         .and_then(kition_cad_doc::Handle::parse_hex)
         .ok_or_else(|| bad("object.matchProperties", "`source` is required"))?;
     let tg: Vec<kition_cad_doc::Handle> = p
-        .get("targets")
+        .get("ids")
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(|v| v.as_str().and_then(kition_cad_doc::Handle::parse_hex)).collect())
         .unwrap_or_default();
@@ -864,7 +864,7 @@ pub(super) fn dim_override(s: &mut Session, p: &Value) -> Result<Value> {
     let clear = bool_or(p, "clear", false);
     let fields: serde_json::Map<String, Value> = p
         .as_object()
-        .map(|o| o.iter().filter(|(k, _)| !matches!(k.as_str(), "handles" | "handle" | "clear")).map(|(k, v)| (k.clone(), v.clone())).collect())
+        .map(|o| o.iter().filter(|(k, _)| !matches!(k.as_str(), "ids" | "id" | "clear")).map(|(k, v)| (k.clone(), v.clone())).collect())
         .unwrap_or_default();
     // Validate against a scratch style; store canonical field names and the values as the style
     // stores them (a colour as a colour, a switch as a boolean, a count as an integer), whatever

@@ -12,14 +12,14 @@ async fn lock_conflicts_for_discarded_join_sources() {
                 (
                     command,
                     if command == "object.join" {
-                        json!({"handles":[f.line,f.joined]})
+                        json!({"ids":[f.line,f.joined]})
                     } else {
-                        json!({"handle":f.line,"option":"join","handles2":[f.joined]})
+                        json!({"id":f.line,"option":"join","joinIds":[f.joined]})
                     },
                 )
             },
             |_| vec![("layer.set", json!({"name":"Secondary","locked":true}))],
-            |f| vec![("object.move", json!({"handles":[f.circle],"delta":[1,0]}))],
+            |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],
         )
         .await;
     }
@@ -33,14 +33,14 @@ async fn lock_conflicts_for_field_writes() {
                 (
                     command,
                     match command {
-                        "object.setProperties" => json!({"handles":[f.line],"color":"red"}),
-                        "dimension.override" => json!({"handles":[f.dim],"DIMASZ":8}),
-                        _ => json!({"handle":f.insert,"values":{"CODE":"After"}}),
+                        "object.setProperties" => json!({"ids":[f.line],"color":"red"}),
+                        "dimension.override" => json!({"ids":[f.dim],"DIMASZ":8}),
+                        _ => json!({"id":f.insert,"values":{"CODE":"After"}}),
                     },
                 )
             },
             |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
-            |f| vec![("object.move", json!({"handles":[f.circle],"delta":[1,0]}))],
+            |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],
         )
         .await;
     }
@@ -49,12 +49,11 @@ async fn lock_conflicts_for_field_writes() {
 #[tokio::test(flavor = "multi_thread")]
 async fn locks_of_solver_neighbours_are_guarded() {
     let f = Fixture::new();
-    f.colleague(&[("constraint.coincident", json!({"h1":f.line,"p1":"end","h2":f.joined,"p2":"start"}))]);
+    f.colleague(&[("constraint.coincident", json!({"id1":f.line,"p1":"end","id2":f.joined,"p2":"start"}))]);
     let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
     f.colleague(&[("layer.set", json!({"name":"Secondary","locked":true}))]);
     let before = f.disk();
-    let error =
-        f.call("run", json!({"basis":basis,"steps":[{"command":"object.move","params":{"handles":[f.line],"delta":[2,3]}}]})).await.unwrap_err();
+    let error = f.call("run", json!({"basis":basis,"steps":[{"command":"object.move","params":{"ids":[f.line],"delta":[2,3]}}]})).await.unwrap_err();
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     assert_eq!(f.disk(), before);
     f.kits.shutdown().await;
@@ -64,8 +63,8 @@ async fn locks_of_solver_neighbours_are_guarded() {
 async fn find_holds_both_matching_words_and_lock_eligibility() {
     check(
         |_| ("edit.replace", json!({"text":"Before","replacement":"After","all":true})),
-        |f| vec![("text.edit", json!({"handle":f.text,"text":"Before colleague"}))],
-        |f| vec![("object.move", json!({"handles":[f.circle],"delta":[1,0]}))],
+        |f| vec![("text.edit", json!({"id":f.text,"text":"Before colleague"}))],
+        |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],
     )
     .await;
 }

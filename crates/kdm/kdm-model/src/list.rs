@@ -170,7 +170,7 @@ mod tests {
                 let mut out = Vec::new();
                 for i in 0..n {
                     let fields = serde_json::Map::from_iter([
-                        ("handle".to_owned(), serde_json::json!(format!("{:X}", 0x100 + i))),
+                        ("id".to_owned(), serde_json::json!(format!("{:X}", 0x100 + i))),
                         ("common".to_owned(), serde_json::json!({})),
                         ("kind".to_owned(), serde_json::json!({})),
                     ]);

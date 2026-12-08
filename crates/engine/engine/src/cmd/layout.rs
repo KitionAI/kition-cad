@@ -52,10 +52,10 @@ pub fn specs() -> Vec<CommandSpec> {
             .params("{p1?, p2?, layout?}")
             .interactive(|_| Ok(Box::new(MviewM::new(4, false)))),
         CommandSpec::new("viewport.set", "Viewport Properties", run_viewport_set).params(
-            "{handle? (default: selected viewports), handles?, scale?: paper units per model unit | \"1:50\", viewHeight?, center?: [x,y], locked?, freeze?: [layer], thaw?: [layer], colors?: {layer: color | null}}",
+            "{id? (default: selected viewports), ids?, scale?: paper units per model unit | \"1:50\", viewHeight?, center?: [x,y], locked?, freeze?: [layer], thaw?: [layer], colors?: {layer: color | null}}",
         ),
         CommandSpec::new("viewport.freezeLayer", "Viewport Layer Freeze", run_viewport_set)
-            .params("{handle?, handles?, scale?: paper units per model unit | \"1:50\", viewHeight?, center?: [x,y], locked?: bool, freeze?: [layer], thaw?: [layer], colors?: {layer: color (\"red\" | 1..255 | \"r,g,b\") | null to clear}} (typed: option prompts)")
+            .params("{id?, ids?, scale?: paper units per model unit | \"1:50\", viewHeight?, center?: [x,y], locked?: bool, freeze?: [layer], thaw?: [layer], colors?: {layer: color (\"red\" | 1..255 | \"r,g,b\") | null to clear}} (typed: option prompts)")
             .interactive(|_| Ok(Box::new(vplayer::VplayerM::default()))),
         CommandSpec::new("plot.pageSetup", "Page Setup Manager...", run_pagesetup)
             .menu(&["File", "Page Setup Manager..."])
@@ -70,7 +70,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .noundo(),
         CommandSpec::new("viewport.modelSpace", "Model Space (in viewport)", run_mspace)
             .alias(&["ms"])
-            .params("{handle?: viewport, at?: [x,y] paper point inside a viewport} (default: the last active or first viewport)")
+            .params("{id?: viewport, at?: [x,y] paper point inside a viewport} (default: the last active or first viewport)")
             .noundo(),
         CommandSpec::new("viewport.paperSpace", "Paper Space", run_pspace).alias(&["ps"]).noundo(),
     ]
@@ -102,9 +102,9 @@ fn layout_viewports(s: &Session) -> Result<Vec<(Handle, Viewport)>> {
 fn run_mspace(s: &mut Session, p: &Value) -> Result<Value> {
     let vps = layout_viewports(s)?;
     let at = p.get("at").and_then(|v| Some(Vec2::new(v.get(0)?.as_f64()?, v.get(1)?.as_f64()?)));
-    let want = p.get("handle").and_then(|v| v.as_str().and_then(Handle::parse_hex).or_else(|| v.as_u64().map(Handle)));
+    let want = p.get("id").and_then(|v| v.as_str().and_then(Handle::parse_hex).or_else(|| v.as_u64().map(Handle)));
     let pick = if let Some(h) = want {
-        vps.iter().find(|(x, _)| *x == h).map(|(h, _)| *h).ok_or_else(|| bad("viewport.modelSpace", "`handle` is not a viewport in this layout"))?
+        vps.iter().find(|(x, _)| *x == h).map(|(h, _)| *h).ok_or_else(|| bad("viewport.modelSpace", "`id` is not a viewport in this layout"))?
     } else if let Some(a) = at {
         vps.iter()
             .rev()
@@ -591,8 +591,8 @@ pub fn viewport_layer_names(p: &Value) -> Vec<String> {
 
 fn viewport_json(h: Handle, v: &Viewport) -> Value {
     json!({
-        "handle": h.hex(),
-        "id": v.id,
+        "id": h.hex(),
+        "number": v.id,
         "center": [v.center.x, v.center.y],
         "width": v.width,
         "height": v.height,
@@ -617,14 +617,14 @@ fn run_viewport_set(s: &mut Session, p: &Value) -> Result<Value> {
     // Inside a viewport (MSPACE) the active viewport is the default.
     if hs.is_empty()
         && requested.is_empty()
-        && p.get("handle").is_none()
-        && p.get("handles").is_none()
+        && p.get("id").is_none()
+        && p.get("ids").is_none()
         && let Some((h, _)) = s.state()?.active_viewport()
     {
         hs.push(h);
     }
     if hs.is_empty() {
-        return Err(bad(cmd, "no viewport given (pass `handle` or select a viewport)"));
+        return Err(bad(cmd, "no viewport given (pass `id` or select a viewport)"));
     }
     let scale = match p.get("scale") {
         Some(v) => Some(parse_scale(v).ok_or_else(|| bad(cmd, "`scale` must be a positive number or \"a:b\""))?),
@@ -974,33 +974,28 @@ mod tests {
         s.execute("layout.set", &json!({"name": "Layout1"})).unwrap();
         let r = s.execute("viewport.add", &json!({"p1": [1, 1], "p2": [5, 4]})).unwrap();
         let h = r["viewports"][0].as_str().unwrap().to_string();
-        let out = s.execute("viewport.set", &json!({"handle": h, "scale": "1:20", "center": [50, 20]})).unwrap();
+        let out = s.execute("viewport.set", &json!({"id": h, "scale": "1:20", "center": [50, 20]})).unwrap();
         assert!((out[0]["viewHeight"].as_f64().unwrap() - 60.0).abs() < 1e-9);
         assert!((out[0]["scale"].as_f64().unwrap() - 0.05).abs() < 1e-12);
-        s.execute("viewport.set", &json!({"handle": h, "locked": true})).unwrap();
-        assert!(s.execute("viewport.set", &json!({"handle": h, "scale": 0.1})).is_err(), "locked");
-        s.execute("viewport.set", &json!({"handle": h, "scale": 0.1, "locked": false})).unwrap();
-        s.execute("viewport.freezeLayer", &json!({"handle": h, "freeze": ["0", "Walls"]})).unwrap();
-        s.execute("viewport.freezeLayer", &json!({"handle": h, "thaw": "walls"})).unwrap();
+        s.execute("viewport.set", &json!({"id": h, "locked": true})).unwrap();
+        assert!(s.execute("viewport.set", &json!({"id": h, "scale": 0.1})).is_err(), "locked");
+        s.execute("viewport.set", &json!({"id": h, "scale": 0.1, "locked": false})).unwrap();
+        s.execute("viewport.freezeLayer", &json!({"id": h, "freeze": ["0", "Walls"]})).unwrap();
+        s.execute("viewport.freezeLayer", &json!({"id": h, "thaw": "walls"})).unwrap();
         let v = viewports(&s, "Layout1");
         assert_eq!(v[0].1.frozen_layers, vec!["0".to_string()]);
-        s.execute("viewport.freezeLayer", &json!({"handle": h, "colors": {"Walls": "red"}})).unwrap();
-        assert!(s.execute("viewport.freezeLayer", &json!({"handle": h, "colors": {"Walls": "bylayer"}})).is_err());
-        assert!(s.execute("viewport.freezeLayer", &json!({"handle": h, "colors": {"Walls": [1]}})).is_err());
+        s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"Walls": "red"}})).unwrap();
+        assert!(s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"Walls": "bylayer"}})).is_err());
+        assert!(s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"Walls": [1]}})).is_err());
         let vv = viewports(&s, "Layout1");
         assert_eq!(vv[0].1.layer_colors, vec![("Walls".to_string(), kition_cad_color::Color::Index(1))]);
-        s.execute("viewport.freezeLayer", &json!({"handle": h, "colors": {"walls": null}})).unwrap();
+        s.execute("viewport.freezeLayer", &json!({"id": h, "colors": {"walls": null}})).unwrap();
         assert!(viewports(&s, "Layout1")[0].1.layer_colors.is_empty());
         assert!((v[0].1.view_height - 30.0).abs() < 1e-9);
         // Layer 0 frozen in the viewport: nothing of the model shows.
         let list = kition_cad_render::build(s.doc().unwrap(), &Space::Paper("Layout1".into()), &kition_cad_render::Options::default());
         assert!(list.prims.iter().all(|p| p.handle != kition_cad_render::VIEWPORT_CONTENT));
-        for bad_p in [
-            json!({"handle": h, "scale": "0:0"}),
-            json!({"handle": h, "scale": -1}),
-            json!({"handle": h, "viewHeight": 0}),
-            json!({"handle": "FFFFFF"}),
-        ] {
+        for bad_p in [json!({"id": h, "scale": "0:0"}), json!({"id": h, "scale": -1}), json!({"id": h, "viewHeight": 0}), json!({"id": "FFFFFF"})] {
             assert!(s.execute("viewport.set", &bad_p).is_err(), "{bad_p}");
         }
     }
@@ -1079,7 +1074,7 @@ mod tests {
             ("viewport.add", json!({"layout": "Layout1", "count": -1})),
             ("layout.rename", json!({"from": "Layout1"})),
             ("layout.duplicate", json!({"from": "nope"})),
-            ("viewport.set", json!({"handles": ["zz"]})),
+            ("viewport.set", json!({"ids": ["zz"]})),
         ] {
             assert!(s.execute(c, &p).is_err(), "{c} {p}");
         }

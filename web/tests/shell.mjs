@@ -133,7 +133,7 @@ try {
   //    once. The block reference is picked by what it draws, not by its box.
   await section('insert', async () => {
     const [circle] = await agent(['circle.add', { center: [450, 220], radius: 4 }])
-    await agent(['block.add', { name: 'Chair', base: [450, 220], handles: [circle.handle] }], ['block.add', { name: 'Bed', base: [0, 0], handles: [(await agent(['rectangle.add', { p1: [0, 0], p2: [18, 14] }]))[0].handle] }])
+    await agent(['block.add', { name: 'Chair', base: [450, 220], ids: [circle.id] }], ['block.add', { name: 'Bed', base: [0, 0], ids: [(await agent(['rectangle.add', { p1: [0, 0], p2: [18, 14] }]))[0].id] }])
     await calibrate()
     await kit.getByTestId('cad-insert-block').click()
     step('Home › Insert opens the insert dialog', await until(async () => (await kit.getByTestId('cad-insert-dialog').count()) === 1))
@@ -206,10 +206,10 @@ try {
     const [poly] = await agent(['polyline.add', { points: [[400, 200], [440, 200], [440, 230]] }])
     await agent(['ellipse.add', { center: [470, 215], major: [8, 0], ratio: 0.5 }])
     const [circle] = await agent(['circle.add', { center: [0, 0], radius: 3 }])
-    await agent(['block.add', { name: 'Stool', base: [0, 0], handles: [circle.handle] }], ['block.insert', { name: 'Stool', at: [500, 215] }])
+    await agent(['block.add', { name: 'Stool', base: [0, 0], ids: [circle.id] }], ['block.insert', { name: 'Stool', at: [500, 215] }])
     await calibrate()
     const field = (key) => kit.getByTestId(`cad-property-${key}`)
-    const vertices = async () => (await query('lwpolyline')).find((item) => item.handle === poly.handle)?.geometry.vertices.map((v) => [v.p.x, v.p.y]) ?? []
+    const vertices = async () => (await query('lwpolyline')).find((item) => item.id === poly.id)?.geometry.vertices.map((v) => [v.p.x, v.p.y]) ?? []
     // A click on empty paper gives the keyboard to the drawing (and opens a window): Escape drops
     // the window, Escape again the selection.
     const deselect = async () => {
@@ -229,12 +229,12 @@ try {
     step('its Y moves that vertex alone', await until(async () => JSON.stringify(await vertices()) === JSON.stringify([[400, 200], [440, 195], [440, 230]])), JSON.stringify(await vertices()))
     await screenshot('properties-vertex')
     // Every library linetype is listed; one not loaded loads when chosen.
-    const library = (await agent(['object.describeProperties', { handles: [] }]))[0]?.library ?? []
+    const library = (await agent(['object.describeProperties', { ids: [] }]))[0]?.library ?? []
     const offered = (await field('linetype').locator('option').allInnerTexts()).map((name) => name.trim())
     step('the linetype list has every library linetype', library.length > 5 && library.every((name) => offered.includes(name)), `${library.length} in the library, missing ${library.filter((name) => !offered.includes(name)).join(', ')}`)
     const choice = library.includes('DASHED') ? 'DASHED' : library[0]
     await field('linetype').selectOption(choice)
-    const linetype = async () => (await agent(['object.describeProperties', { handles: [poly.handle] }]))[0]?.rows?.find((row) => row.key === 'linetype')?.value
+    const linetype = async () => (await agent(['object.describeProperties', { ids: [poly.id] }]))[0]?.rows?.find((row) => row.key === 'linetype')?.value
     step('choosing one not loaded loads it and gives it to the polyline', await until(async () => (await linetype()) === choice), String(await linetype()))
     await deselect()
     // The ellipse's centre.
@@ -266,7 +266,7 @@ try {
     const drafting = async () => (await details()).drafting
     // A thick, 80% transparent line where nothing else is.
     const [line] = await agent(['line.add', { points: [[400, 230], [460, 230]] }])
-    await agent(['object.setProperties', { handles: [line.handle ?? line.handles?.[0]], color: 'Red', lineweight: 1, transparency: 80 }])
+    await agent(['object.setProperties', { ids: [line.id ?? line.ids?.[0]], color: 'Red', lineweight: 1, transparency: 80 }])
     await calibrate()
     const on = toScreen(430, 230)
     const red = async () => surface.evaluate((canvas, { x, y }) => {

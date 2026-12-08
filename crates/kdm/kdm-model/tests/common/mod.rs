@@ -253,7 +253,7 @@ pub fn assert_replica_clean(replica: &Replica) {
         for item in replica.list(&owner, field).unwrap_or_default() {
             assert!(replica.exists(&item), "{owner}.{field} lists deleted {item}");
             if listed.insert(item.clone()) {
-                let h = replica.get(&item, "handle").unwrap_or_default();
+                let h = replica.get(&item, "id").unwrap_or_default();
                 assert!(handles.insert(h.as_str().unwrap_or_default().to_owned()), "handle {h} is held twice");
             }
         }
@@ -264,7 +264,7 @@ pub fn assert_replica_clean(replica: &Replica) {
     for c in replica.list(&root, "constraints").unwrap_or_default() {
         assert!(replica.exists(&c), "the constraints list a deleted constraint");
         for r in replica.get(&c, "refs").unwrap_or_default().as_array().into_iter().flatten() {
-            let h = r.get("handle").and_then(Value::as_str).unwrap_or_default();
+            let h = r.get("id").and_then(Value::as_str).unwrap_or_default();
             assert!(h.starts_with('#') || replica.exists(&ObjectId::from_string(h)), "constraint {c} names a deleted entity");
         }
     }

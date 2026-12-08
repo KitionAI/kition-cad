@@ -63,9 +63,9 @@ impl KitDocument for Probe {
                 title: "Position probe".into(),
                 enabled: true,
                 mutates: true,
-                targets: Some("handle"),
-                object_types: &[("handle", &["Entity"])],
-                schema: Some(json!({"handle":{"type":"string"},"delta":{"type":"array","items":{"type":"number"}}})),
+                targets: Some("id"),
+                object_types: &[("id", &["Entity"])],
+                schema: Some(json!({"id":{"type":"string"},"delta":{"type":"array","items":{"type":"number"}}})),
                 ..Default::default()
             },
             KitCommand {
@@ -110,12 +110,12 @@ impl KitDocument for Probe {
         if command != "review.position" {
             return Ok(None);
         }
-        Ok(Some(Under { premises: vec![Premise::on(params["handle"].clone()).fields([] as [&str; 0]).positions(["kind.a"])], ..Default::default() }))
+        Ok(Some(Under { premises: vec![Premise::on(params["id"].clone()).fields([] as [&str; 0]).positions(["kind.a"])], ..Default::default() }))
     }
 }
 
 fn mapped(command: &str, params: Value) -> (&str, Value) {
-    if command == "review.position" { ("object.move", json!({"handles":[params["handle"]],"delta":params["delta"]})) } else { (command, params) }
+    if command == "review.position" { ("object.move", json!({"ids":[params["id"]],"delta":params["delta"]})) } else { (command, params) }
 }
 
 impl ReplicaPort for Probe {
@@ -153,7 +153,7 @@ fn nested_union_schema_roles_are_not_available() {
 
 async fn position_parent_premises_hold_changed_leaves() {
     let mut drawing = CadDocument::create(FILE, 420, 297).unwrap();
-    let handle = drawing.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
+    let handle = drawing.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join(FILE);
     std::fs::write(&path, drawing.save(Some(FILE)).unwrap()).unwrap();
@@ -162,7 +162,7 @@ async fn position_parent_premises_hold_changed_leaves() {
     let before = tools::call(&kits, "cad_inspect", &json!({"path":FILE})).await.unwrap().unwrap().output;
     let bytes = std::fs::read(&path).unwrap();
     let mut colleague = CadDocument::open(FILE, &bytes).unwrap();
-    colleague.execute("object.move", json!({"handles":[handle],"delta":[1,0]})).unwrap();
+    colleague.execute("object.move", json!({"ids":[handle],"delta":[1,0]})).unwrap();
     let after = colleague.save(Some(FILE)).unwrap();
     assert_ne!(bytes, after);
     std::fs::write(&path, &after).unwrap();
@@ -171,7 +171,7 @@ async fn position_parent_premises_hold_changed_leaves() {
         "cad_run",
         &json!({
             "path":FILE,"basis":before["revision"],
-            "steps":[{"command":"review.position","params":{"handle":handle,"delta":[1,0]}}]
+            "steps":[{"command":"review.position","params":{"id":handle,"delta":[1,0]}}]
         }),
     )
     .await

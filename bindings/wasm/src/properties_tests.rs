@@ -10,7 +10,7 @@ fn blank() -> CadDocument {
 
 fn added(doc: &mut CadDocument, command: &str, params: Value) -> String {
     let answer = doc.execute(command, params).unwrap();
-    answer.get("handle").or_else(|| answer["handles"].get(0)).and_then(Value::as_str).unwrap_or_else(|| panic!("{answer}")).to_owned()
+    answer.get("id").or_else(|| answer["ids"].get(0)).and_then(Value::as_str).unwrap_or_else(|| panic!("{answer}")).to_owned()
 }
 
 fn select(doc: &mut CadDocument, handles: &[&str]) {
@@ -206,7 +206,7 @@ fn describing_changes_nothing_and_keeps_a_hot_grip() {
     let mut doc = blank();
     let circle = added(&mut doc, "circle.add", json!({ "center": [0, 0], "radius": 5 }));
     select(&mut doc, &[&circle]);
-    doc.execute("grip.edit", json!({ "handle": circle, "index": 0 })).unwrap();
+    doc.execute("grip.edit", json!({ "id": circle, "index": 0 })).unwrap();
     assert!(doc.hot_grip.is_some());
     let dirty = doc.dirty();
     describe(&mut doc);
@@ -298,7 +298,7 @@ fn a_polyline_vertex_and_the_positions_are_written_from_the_panel() {
         assert_eq!(row(&moved, key)["value"], json!(70.0), "{command}");
     }
     let circle = added(&mut doc, "circle.add", json!({ "center": [0, 0], "radius": 2 }));
-    doc.execute("block.add", json!({ "name": "Seat", "base": [0, 0], "handles": [circle] })).unwrap();
+    doc.execute("block.add", json!({ "name": "Seat", "base": [0, 0], "ids": [circle] })).unwrap();
     let seat = added(&mut doc, "block.insert", json!({ "name": "Seat", "at": [80, 80] }));
     select(&mut doc, &[&seat]);
     let described = describe(&mut doc);

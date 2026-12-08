@@ -13,9 +13,9 @@ async fn repeated_block_inserts_hold_copied_attribute_definitions_only() {
                 (
                     command,
                     if command == "point.divide" {
-                        json!({"handle":f.circle,"segments":3,"block":"Repeated"})
+                        json!({"id":f.circle,"segments":3,"block":"Repeated"})
                     } else {
-                        json!({"handle":f.circle,"length":3,"block":"Repeated"})
+                        json!({"id":f.circle,"length":3,"block":"Repeated"})
                     },
                 )
             },
@@ -23,12 +23,12 @@ async fn repeated_block_inserts_hold_copied_attribute_definitions_only() {
                 let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
                 let attdef =
                     d.model.iter().find(|e| matches!(&e.kind, kition_cad_doc::EntityKind::AttDef(ad) if ad.tag == "NEW")).unwrap().handle.hex();
-                vec![("block.addDialog", json!({"name":"Repeated","base":[0,0],"handles":[attdef],"keep":"retain"}))]
+                vec![("block.addDialog", json!({"name":"Repeated","base":[0,0],"ids":[attdef],"keep":"retain"}))]
             },
-            |f| vec![("block.addDialog", json!({"name":"Repeated","base":[10,10],"handles":[f.rect],"keep":"retain"}))],
+            |f| vec![("block.addDialog", json!({"name":"Repeated","base":[10,10],"ids":[f.rect],"keep":"retain"}))],
             |f| {
                 vec![
-                    ("block.addDialog", json!({"name":"Repeated","base":[0,0],"handles":[f.joined],"keep":"retain"})),
+                    ("block.addDialog", json!({"name":"Repeated","base":[0,0],"ids":[f.joined],"keep":"retain"})),
                     ("attribute.define", json!({"tag":"NEW","default":"copied","at":[200,200],"height":3})),
                 ]
             },
@@ -72,8 +72,8 @@ async fn multileader_style_reads_follow_the_content_branch() {
 async fn attribute_sync_preserves_reference_appearance() {
     check(
         |_| ("attribute.sync", json!({"name":"Marker"})),
-        |f| vec![("attribute.edit", json!({"handle":f.insert,"values":{"CODE":"colleague"}}))],
-        |f| vec![("object.setProperties", json!({"handles":[f.insert],"color":"blue"}))],
+        |f| vec![("attribute.edit", json!({"id":f.insert,"values":{"CODE":"colleague"}}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.insert],"color":"blue"}))],
     )
     .await;
 }

@@ -18,7 +18,7 @@ impl TEditM {
     fn run(&self, s: &mut Session, mut p: Value) -> Result<Step> {
         let Some(h) = self.dim else { return Ok(Step::Cancel) };
         if let Some(o) = p.as_object_mut() {
-            o.insert("handles".into(), json!([h.hex()]));
+            o.insert("ids".into(), json!([h.hex()]));
         }
         run_dimtedit(s, &p)?;
         Ok(Step::Done)

@@ -21,12 +21,12 @@ fn json_geometric_and_dimensional_constraints() {
     let mut s = Session::new();
     let a = line(&mut s, [0.0, 0.0], [10.0, 0.5]);
     let b = line(&mut s, [10.2, 0.3], [10.5, 6.0]);
-    s.execute("constraint.horizontal", &json!({ "h1": a })).unwrap();
-    s.execute("constraint.coincident", &json!({ "h1": a, "h2": b })).unwrap(); // closest end points
-    s.execute("constraint.addGeometric", &json!({ "type": "perpendicular", "h1": a, "h2": b })).unwrap();
-    let r = s.execute("constraint.dimensionAligned", &json!({ "h1": a, "expr": "8" })).unwrap();
+    s.execute("constraint.horizontal", &json!({ "id1": a })).unwrap();
+    s.execute("constraint.coincident", &json!({ "id1": a, "id2": b })).unwrap(); // closest end points
+    s.execute("constraint.addGeometric", &json!({ "type": "perpendicular", "id1": a, "id2": b })).unwrap();
+    let r = s.execute("constraint.dimensionAligned", &json!({ "id1": a, "expr": "8" })).unwrap();
     assert_eq!(r["name"], "d1");
-    s.execute("constraint.addDimensional", &json!({ "type": "aligned", "h1": b, "expr": "d1/2" })).unwrap();
+    s.execute("constraint.addDimensional", &json!({ "type": "aligned", "id1": b, "expr": "d1/2" })).unwrap();
     let ((a0, a1), (b0, b1)) = (ends(&s, &a), ends(&s, &b));
     assert!((a0.y - a1.y).abs() < 1e-6);
     assert!(a1.near(b0, 1e-6));
@@ -47,7 +47,7 @@ fn json_geometric_and_dimensional_constraints() {
     assert!(s.execute("constraint.parameters", &json!({ "delete": "d1" })).is_err(), "dimensional");
     // Conflict is reported and changes nothing.
     let before = s.doc().unwrap().clone();
-    let e = s.execute("constraint.vertical", &json!({ "h1": a })).unwrap_err().to_string();
+    let e = s.execute("constraint.vertical", &json!({ "id1": a })).unwrap_err().to_string();
     assert!(e.contains("conflict") || e.contains("over-constrain"), "{e}");
     assert_eq!(*s.doc().unwrap(), before);
     let inspect = s.execute("constraint.inspect", &json!({})).unwrap();
@@ -61,18 +61,18 @@ fn edits_are_resolved_and_erase_purges() {
     let mut s = Session::new();
     let a = line(&mut s, [0.0, 0.0], [10.0, 0.0]);
     let b = line(&mut s, [10.0, 0.0], [10.0, 5.0]);
-    s.execute("constraint.coincident", &json!({ "h1": a, "p1": "end", "h2": b, "p2": "start" })).unwrap();
-    s.execute("constraint.fix", &json!({ "h1": a })).unwrap();
+    s.execute("constraint.coincident", &json!({ "id1": a, "p1": "end", "id2": b, "p2": "start" })).unwrap();
+    s.execute("constraint.fix", &json!({ "id1": a })).unwrap();
     // Move line b: the coincidence pulls its start back onto a's (fixed) end.
-    s.execute("object.move", &json!({ "handles": [b], "from": [0, 0], "to": [3, 2] })).unwrap();
+    s.execute("object.move", &json!({ "ids": [b], "from": [0, 0], "to": [3, 2] })).unwrap();
     let ((_, a1), (b0, _)) = (ends(&s, &a), ends(&s, &b));
     assert!(a1.near(Vec2::new(10.0, 0.0), 1e-9), "{a1:?}");
     assert!(b0.near(a1, 1e-6), "{b0:?}");
     // Erasing a constrained object removes its constraints.
-    s.execute("object.delete", &json!({ "handles": [b] })).unwrap();
+    s.execute("object.delete", &json!({ "ids": [b] })).unwrap();
     let kinds: Vec<ConstraintKind> = s.doc().unwrap().constraints.iter().map(|c| c.kind).collect();
     assert_eq!(kinds, vec![ConstraintKind::Fix]);
-    s.execute("constraint.delete", &json!({ "handles": [a] })).unwrap();
+    s.execute("constraint.delete", &json!({ "entityIds": [a] })).unwrap();
     assert!(s.doc().unwrap().constraints.is_empty());
 }
 
@@ -127,16 +127,16 @@ fn bars_settings_and_autoconstrain_json() {
     let mut s = Session::new();
     let a = line(&mut s, [0.0, 0.0], [10.0, 0.0]);
     s.execute("constraint.hideAllBars", &json!({})).unwrap();
-    let r = s.execute("constraint.bars", &json!({ "mode": "show", "handles": [a] })).unwrap();
+    let r = s.execute("constraint.bars", &json!({ "mode": "show", "ids": [a] })).unwrap();
     assert_eq!(r["visible"], false);
     assert_eq!(r["exceptions"][0], a);
     s.execute("constraint.showAllDynamicDimensions", &json!({})).unwrap();
-    assert!(s.execute("constraint.bars", &json!({ "mode": "bogus", "handles": [a] })).is_err());
+    assert!(s.execute("constraint.bars", &json!({ "mode": "bogus", "ids": [a] })).is_err());
     let r = s.execute("constraint.settings", &json!({ "angleTolerance": 2.5, "autoTypes": ["Horizontal", "nope"], "infer": true })).unwrap();
     assert_eq!(r["angleTolerance"], 2.5);
     assert_eq!(r["autoTypes"], json!(["horizontal"]));
     let b = line(&mut s, [0.0, 5.0], [0.01, 9.0]);
-    let r = s.execute("constraint.auto", &json!({ "handles": [a, b] })).unwrap();
+    let r = s.execute("constraint.auto", &json!({ "ids": [a, b] })).unwrap();
     // Only Horizontal is enabled: a is horizontal; b (near vertical) is left alone.
     assert_eq!(r["added"], 1);
     assert_eq!(s.doc().unwrap().constraints[0].kind, ConstraintKind::Horizontal);
@@ -150,14 +150,14 @@ fn auto_types_spellings_are_stored_canonically() {
         let b = line(&mut s, [0.0, 3.0], [10.0, 13.01]);
         let r = s.execute("constraint.settings", &json!({ "autoTypes": [spelling], "angleTolerance": 1 })).unwrap();
         assert_eq!(r["autoTypes"], json!(["parallel"]));
-        let r = s.execute("constraint.auto", &json!({ "handles": [a, b] })).unwrap();
+        let r = s.execute("constraint.auto", &json!({ "ids": [a, b] })).unwrap();
         assert_eq!(r["added"], 1, "{spelling}");
         assert_eq!(s.doc().unwrap().constraints[0].kind, ConstraintKind::Parallel);
         // The per-command `types` override accepts the same spellings.
         let mut s = Session::new();
         let a = line(&mut s, [0.0, 0.0], [10.0, 10.0]);
         let b = line(&mut s, [0.0, 3.0], [10.0, 13.01]);
-        let r = s.execute("constraint.auto", &json!({ "handles": [a, b], "types": [spelling], "angleTolerance": 1 })).unwrap();
+        let r = s.execute("constraint.auto", &json!({ "ids": [a, b], "types": [spelling], "angleTolerance": 1 })).unwrap();
         assert_eq!(r["added"], 1, "{spelling}");
         assert_eq!(s.doc().unwrap().constraints[0].kind, ConstraintKind::Parallel);
     }
@@ -172,23 +172,23 @@ fn hostile_constraint_params_never_panic() {
         s.doc().unwrap().model.iter().last().unwrap().handle.hex()
     };
     let hostile = [
-        json!({ "h1": a, "h2": a }),
-        json!({ "h1": a, "p1": "v999999", "h2": c, "p2": [1e308, -1e308] }),
-        json!({ "h1": a, "p1": "zzz" }),
-        json!({ "h1": c, "h2": c, "h3": c }),
-        json!({ "h1": "ffffffffffffffff", "h2": 1 }),
-        json!({ "h1": a, "expr": "((((" }),
-        json!({ "h1": a, "expr": "1/0" }),
-        json!({ "h1": a, "value": -5 }),
-        json!({ "h1": c, "expr": "1e309" }),
-        json!({ "h1": a, "name": "bad name", "expr": "3" }),
-        json!({ "type": "nope", "h1": a }),
+        json!({ "id1": a, "id2": a }),
+        json!({ "id1": a, "p1": "v999999", "id2": c, "p2": [1e308, -1e308] }),
+        json!({ "id1": a, "p1": "zzz" }),
+        json!({ "id1": c, "id2": c, "id3": c }),
+        json!({ "id1": "ffffffffffffffff", "id2": 1 }),
+        json!({ "id1": a, "expr": "((((" }),
+        json!({ "id1": a, "expr": "1/0" }),
+        json!({ "id1": a, "value": -5 }),
+        json!({ "id1": c, "expr": "1e309" }),
+        json!({ "id1": a, "name": "bad name", "expr": "3" }),
+        json!({ "type": "nope", "id1": a }),
         json!({ "name": "x", "expr": "x+1" }),
         json!({ "name": "", "expr": "1" }),
         json!({ "delete": "nothing" }),
         json!({ "ids": [1, -1, "a", 1e20] }),
         json!({ "mode": "show" }),
-        json!({ "tolerance": -1, "angleTolerance": 1e308, "handles": [a, c] }),
+        json!({ "tolerance": -1, "angleTolerance": 1e308, "ids": [a, c] }),
     ];
     let ids: Vec<&str> = command_specs().iter().map(|c| c.id).filter(|id| id.starts_with("constraint.")).collect();
     assert!(ids.len() >= 25, "{ids:?}");
@@ -213,14 +213,14 @@ fn delconstraint_rejects_referenced_dimension() {
     let mut s = Session::new();
     let a = line(&mut s, [0.0, 0.0], [10.0, 0.0]);
     let b = line(&mut s, [0.0, 5.0], [4.0, 5.0]);
-    s.execute("constraint.addDimensional", &json!({ "type": "horizontal", "h1": a, "expr": "8" })).unwrap();
-    s.execute("constraint.addDimensional", &json!({ "type": "horizontal", "h1": b, "expr": "d1/2" })).unwrap();
+    s.execute("constraint.addDimensional", &json!({ "type": "horizontal", "id1": a, "expr": "8" })).unwrap();
+    s.execute("constraint.addDimensional", &json!({ "type": "horizontal", "id1": b, "expr": "d1/2" })).unwrap();
     let before = s.doc().unwrap().clone();
     let first = s.doc().unwrap().constraints[0].id;
     let e = s.execute("constraint.delete", &json!({ "ids": [first] })).unwrap_err().to_string();
     assert!(e.contains("`d1` is used by `d2`"), "{e}");
     assert_eq!(*s.doc().unwrap(), before);
-    assert!(s.execute("constraint.delete", &json!({ "handles": [a] })).is_err());
+    assert!(s.execute("constraint.delete", &json!({ "entityIds": [a] })).is_err());
     assert_eq!(*s.doc().unwrap(), before);
     // Selecting both dimensions removes both; the dependent one may go with its source.
     let ids: Vec<u32> = s.doc().unwrap().constraints.iter().map(|c| c.id).collect();

@@ -217,7 +217,7 @@ fn grip_menu_radius_and_convert_to_line() {
     let info = grip_info(&hover(&mut doc, mid)).expect("the midpoint grip's menu");
     assert_eq!(info["index"], 1);
     assert_eq!(info["actions"], json!([{ "label": "Radius", "keyword": "Radius", "immediate": false }]));
-    doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 1, "option": "Radius" })).unwrap();
+    doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 1, "option": "Radius" })).unwrap();
     assert_eq!(parts(&doc)["command"], "** RADIUS **");
     assert_eq!(parts(&doc)["base"], json!([0.0, 0.0]), "measured from the centre");
     assert_eq!(parts(&doc)["kind"], "distance");
@@ -225,7 +225,7 @@ fn grip_menu_radius_and_convert_to_line() {
     assert!(matches!(kind(&doc, &handle), EntityKind::Arc(a) if (a.radius - 80.0).abs() < 1e-9));
     assert!(doc.hot_grip.is_none());
     // Picked: the distance from the centre.
-    doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 1, "option": "Radius" })).unwrap();
+    doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 1, "option": "Radius" })).unwrap();
     click(&mut doc, Vec2::new(0.0, 60.0));
     assert!(matches!(kind(&doc, &handle), EntityKind::Arc(a) if (a.radius - 60.0).abs() < 1e-9));
     doc.execute("edit.undo", json!({})).unwrap();
@@ -241,11 +241,11 @@ fn grip_menu_radius_and_convert_to_line() {
     let keywords: Vec<&str> = info["actions"].as_array().unwrap().iter().map(|a| a["keyword"].as_str().unwrap()).collect();
     assert_eq!(keywords, ["Add vertex", "convert to Line"]);
     assert!(
-        doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 1, "option": "convert to Line" })).is_err(),
+        doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 1, "option": "convert to Line" })).is_err(),
         "it changes the drawing at once"
     );
     assert!(!doc.dirty());
-    doc.execute(grip_edit::EDIT, json!({ "handle": handle, "index": 1 })).unwrap();
+    doc.execute(grip_edit::EDIT, json!({ "id": handle, "index": 1 })).unwrap();
     doc.command_line("l").unwrap();
     assert!(matches!(kind(&doc, &handle), EntityKind::LwPolyline(p) if p.vertices.iter().all(|v| v.bulge == 0.0)));
     assert!(doc.hot_grip.is_none());
@@ -381,7 +381,7 @@ fn groups_are_picked_as_one() {
     ]);
     let handles: Vec<Handle> = doc.session.doc().unwrap().model.iter().map(|e| e.handle).collect();
     let pair = vec![handles[0].hex(), handles[1].hex()];
-    doc.execute("arrange.group", json!({ "name": "Pair", "handles": pair })).unwrap();
+    doc.execute("arrange.group", json!({ "name": "Pair", "ids": pair })).unwrap();
     doc.session.set_selection(Vec::new());
     // The highlight: the member under the pointer and the rest of its group.
     let alone = hover(&mut doc, Vec2::new(5.0, 40.0)).overlays.iter().filter(|o| matches!(o, ToolOverlay::Path { .. })).count();
@@ -407,7 +407,7 @@ fn groups_are_picked_as_one() {
     assert_eq!(selected(&doc), vec![handles[0]]);
     // A group made unselectable: the member alone too.
     doc.execute("variable.set", json!({ "name": "PICKSTYLE", "value": 1 })).unwrap();
-    doc.execute("arrange.group", json!({ "name": "Loose", "handles": [handles[2].hex(), handles[1].hex()], "selectable": false })).unwrap();
+    doc.execute("arrange.group", json!({ "name": "Loose", "ids": [handles[2].hex(), handles[1].hex()], "selectable": false })).unwrap();
     doc.session.set_selection(Vec::new());
     click(&mut doc, Vec2::new(5.0, 40.0));
     assert_eq!(selected(&doc), vec![handles[2]]);

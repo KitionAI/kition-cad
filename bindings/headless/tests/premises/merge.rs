@@ -27,9 +27,9 @@ impl Fixture {
         core.colleague(&[("rectangle.add", json!({"p1":[500,0],"p2":[510,10]}))]);
         core.colleague(&[
             ("viewport.add", json!({"layout":"Layout1","p1":[0,0],"p2":[20,20]})),
-            ("hatch.add", json!({"handles":[core.circle],"pattern":"SOLID"})),
-            ("arrange.group", json!({"name":"Group","handles":[core.line]})),
-            ("dimension.addLinear", json!({"object":core.line,"at":[50,-10]})),
+            ("hatch.add", json!({"ids":[core.circle],"pattern":"SOLID"})),
+            ("arrange.group", json!({"name":"Group","ids":[core.line]})),
+            ("dimension.addLinear", json!({"source":core.line,"at":[50,-10]})),
         ]);
         core.rewrite(|d| {
             let mut member = d.block("Marker").unwrap().entities.iter().next().unwrap().as_ref().clone();

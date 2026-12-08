@@ -36,7 +36,7 @@ fn a_misspelled_parameter_names_the_one_it_resembles() {
 fn properties_set_declares_every_field_it_reads() {
     // The keys `object.setProperties` reads (crates/engine/engine/src/cmd/props.rs, run_set).
     let read = [
-        "handles",
+        "ids",
         "layer",
         "color",
         "linetype",
@@ -87,8 +87,8 @@ fn keys_written_one_or_another_are_parameters() {
     // `move {to | delta}` and `rectang {p2 | dimensions}`: agent/guide.md's examples use them.
     let mut drawing = doc();
     let rectangle = drawing.execute("rectangle.add", json!({ "p1": [10, 10], "p2": [40, 30] })).unwrap();
-    let handle = rectangle["handle"].clone();
-    drawing.execute("object.move", json!({ "handles": [handle], "delta": [5, 5] })).unwrap();
-    let error = drawing.execute("object.move", json!({ "handles": [rectangle["handle"].clone()], "deltta": [5, 5] })).unwrap_err();
+    let handle = rectangle["id"].clone();
+    drawing.execute("object.move", json!({ "ids": [handle], "delta": [5, 5] })).unwrap();
+    let error = drawing.execute("object.move", json!({ "ids": [rectangle["id"].clone()], "deltta": [5, 5] })).unwrap_err();
     assert!(error.contains("did you mean `delta`"), "{error}");
 }

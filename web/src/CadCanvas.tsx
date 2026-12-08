@@ -232,7 +232,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
    * `option`; an option that changes the drawing at once (Remove vertex) is answered at the prompt.
    */
   const editGrip = (grip: GripUnder, choice: { mode?: string; option?: string }, answer?: string) => {
-    void editor.run('grip.edit', { handle: grip.handle, index: grip.index, ...choice }).then(() => (answer ? typeLine(answer) : refresh()))
+    void editor.run('grip.edit', { id: grip.handle, index: grip.index, ...choice }).then(() => (answer ? typeLine(answer) : refresh()))
   }
 
   const synchronize = (view: KitCanvasView) => {
@@ -308,7 +308,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       const handles = now?.selectedObjects.map((object) => object.handle) ?? []
       // Hatches open their dialog (several at once); one text, paragraph or dimension opens in place.
       if (id === 'hatch.edit' || handles.length === 1) {
-        const described = await editor.query<Described>(DESCRIBE, { handles: handles.slice(0, 1) })
+        const described = await editor.query<Described>(DESCRIBE, { ids: handles.slice(0, 1) })
         const request = described?.inPlace
         if (request?.kind === 'hatch') { onHatch({ mode: 'edit', handles, pattern: request.pattern, scale: request.scale, angle: request.angle }); return }
         if (request && id !== 'hatch.edit') { openEdit(request); return }

@@ -14,10 +14,10 @@ fn setup() -> (Session, Handle) {
     s.execute("attribute.define", &json!({"tag": "U", "default": "u", "at": [0, 2]})).unwrap();
     s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap();
     let hs: Vec<String> = s.doc().unwrap().model.iter().map(|e| e.handle.hex()).collect();
-    s.execute("block.addDialog", &json!({"name": "B", "base": [0, 0], "handles": hs, "keep": "delete"})).unwrap();
+    s.execute("block.addDialog", &json!({"name": "B", "base": [0, 0], "ids": hs, "keep": "delete"})).unwrap();
     let r = s.execute("block.insert", &json!({"name": "B", "at": [100, 0]})).unwrap();
     s.doc_mut().unwrap().ensure_layer("A");
-    (s, Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap())
+    (s, Handle::parse_hex(r["id"].as_str().unwrap()).unwrap())
 }
 
 fn props(s: &Session, h: Handle, tag: &str) -> AttribProps {

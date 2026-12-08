@@ -19,13 +19,13 @@ pub fn specs() -> Vec<CommandSpec> {
             .alias(&["tb"])
             .params("{at: [x,y], rows (data rows), cols, rowHeight? (rows grow to fit their text), colWidth? (default 63.5 in metric drawings, 2.5 in imperial), textHeight? (default: the table style's), cells?: [[text]], title?: text, header?: [text]}")
             .interactive(|s| Ok(Box::new(TableM::new(s)))),
-        CommandSpec::new("table.set", "Set Table Cell", run_set).params("{handle, row, col, text}"),
-        CommandSpec::new("table.insertRow", "Insert Row", run_insert_row).params("{handle, row? (insert before; default: append), height?}"),
-        CommandSpec::new("table.deleteRow", "Delete Row", run_delete_row).params("{handle, row}"),
-        CommandSpec::new("table.insertColumn", "Insert Column", run_insert_col).params("{handle, col? (insert before; default: append), width?}"),
-        CommandSpec::new("table.deleteColumn", "Delete Column", run_delete_col).params("{handle, col}"),
-        CommandSpec::new("table.merge", "Merge Cells", run_merge).params("{handle, row, col, rows, cols}"),
-        CommandSpec::new("table.unmerge", "Unmerge Cells", run_unmerge).params("{handle, row, col}"),
+        CommandSpec::new("table.set", "Set Table Cell", run_set).params("{id, row, col, text}"),
+        CommandSpec::new("table.insertRow", "Insert Row", run_insert_row).params("{id, row? (insert before; default: append), height?}"),
+        CommandSpec::new("table.deleteRow", "Delete Row", run_delete_row).params("{id, row}"),
+        CommandSpec::new("table.insertColumn", "Insert Column", run_insert_col).params("{id, col? (insert before; default: append), width?}"),
+        CommandSpec::new("table.deleteColumn", "Delete Column", run_delete_col).params("{id, col}"),
+        CommandSpec::new("table.merge", "Merge Cells", run_merge).params("{id, row, col, rows, cols}"),
+        CommandSpec::new("table.unmerge", "Unmerge Cells", run_unmerge).params("{id, row, col}"),
     ]
 }
 
@@ -137,20 +137,20 @@ fn run_table(s: &mut Session, p: &Value) -> Result<Value> {
     let st = style_of(s);
     let t = make_table(&st, at, rows, cols, row_height, col_width, text_height, str_param(p, "title"), header, &cells);
     let h = s.add_entity(EntityKind::Table(t))?;
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
-/// Modify the table `handle` with `f`.
+/// Modify the table `id` with `f`.
 fn edit(s: &mut Session, p: &Value, id: &str, f: impl FnOnce(&mut Table) -> std::result::Result<(), String>) -> Result<Value> {
-    let h = match p.get("handle") {
+    let h = match p.get("id") {
         None | Some(Value::Null) => {
             s.selection().into_iter().find(|h| s.doc().ok().and_then(|d| d.entity(*h)).is_some_and(|e| matches!(e.kind, EntityKind::Table(_))))
         }
-        Some(v) => Some(
-            v.as_str().and_then(Handle::parse_hex).or_else(|| v.as_u64().map(Handle)).ok_or_else(|| bad(id, "`handle` is not an object handle"))?,
-        ),
+        Some(v) => {
+            Some(v.as_str().and_then(Handle::parse_hex).or_else(|| v.as_u64().map(Handle)).ok_or_else(|| bad(id, "`id` is not an object id"))?)
+        }
     }
-    .ok_or_else(|| bad(id, "`handle` of a table is required"))?;
+    .ok_or_else(|| bad(id, "`id` of a table is required"))?;
     let mut t = match s.doc()?.entity(h).map(|e| &e.kind) {
         Some(EntityKind::Table(t)) => t.clone(),
         _ => return Err(bad(id, "object is not a table")),
@@ -160,7 +160,7 @@ fn edit(s: &mut Session, p: &Value, id: &str, f: impl FnOnce(&mut Table) -> std:
     f(&mut t).map_err(|m| bad(id, m))?;
     t.identify_cells().map_err(|m| bad(id, m))?;
     s.doc_mut()?.modify_entity(h, |e| e.kind = EntityKind::Table(t))?;
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
 /// Make the cell grid rows × cols.

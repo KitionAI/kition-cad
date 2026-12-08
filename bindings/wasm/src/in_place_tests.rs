@@ -35,7 +35,7 @@ fn prompt(doc: &CadDocument) -> Value {
 #[test]
 fn a_double_click_on_text_asks_to_edit_it_where_it_is() {
     let mut doc = blank();
-    let text = doc.execute("text.add", json!({ "at": [10, 10], "height": 5, "text": "Kitchen" })).unwrap()["handle"].clone();
+    let text = doc.execute("text.add", json!({ "at": [10, 10], "height": 5, "text": "Kitchen" })).unwrap()["id"].clone();
     double_click(&mut doc, Vec2::new(12.0, 12.0));
     let request = edit(&doc);
     assert_eq!(request["kind"], "text", "{request}");
@@ -47,7 +47,7 @@ fn a_double_click_on_text_asks_to_edit_it_where_it_is() {
     assert!((at[0].as_f64().unwrap() - 10.0).abs() < 1.0 && (at[1].as_f64().unwrap() - 10.0).abs() < 2.0, "{at:?}");
     assert!(doc.hot_grip.is_none(), "the second click's grip goes cold");
     // The editor writes it back in one step.
-    doc.execute("text.edit", json!({ "handle": text, "text": "Dining" })).unwrap();
+    doc.execute("text.edit", json!({ "id": text, "text": "Dining" })).unwrap();
     assert!(doc.session.doc().unwrap().model.iter().any(|e| matches!(&e.kind, EntityKind::Text(t) if t.value == "Dining")));
     // Another double-click is another request.
     double_click(&mut doc, Vec2::new(12.0, 12.0));
@@ -89,10 +89,10 @@ fn paragraphs_dimensions_and_hatches_open_their_own_editors() {
     let at = request["box"]["at"].as_array().unwrap();
     assert!((at[0].as_f64().unwrap() - 40.0).abs() < 1.0 && (at[1].as_f64().unwrap() + 20.0).abs() < 5.0, "over the dimension line: {at:?}");
 
-    let rectangle = doc.execute("rectangle.add", json!({ "p1": [200, 0], "p2": [260, 40] })).unwrap()["handle"].clone();
+    let rectangle = doc.execute("rectangle.add", json!({ "p1": [200, 0], "p2": [260, 40] })).unwrap()["id"].clone();
     doc.execute("hatch.add", json!({ "points": [[230, 20]], "pattern": "ANSI31", "scale": 2, "angle": 15 })).unwrap();
     // The hatch alone: a patterned hatch is picked by its boundary, which the rectangle shared.
-    doc.execute("object.delete", json!({ "handles": [rectangle] })).unwrap();
+    doc.execute("object.delete", json!({ "ids": [rectangle] })).unwrap();
     doc.session.set_selection(Vec::new());
     let hatch = doc.session.doc().unwrap().model.iter().find(|e| matches!(e.kind, EntityKind::Hatch(_))).unwrap().handle;
     let at = (200..260)

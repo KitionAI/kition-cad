@@ -498,7 +498,7 @@ pub fn mode_matrix(mode: GripMode, base: Vec2, to: Vec2) -> Option<Mat3> {
 }
 
 impl Session {
-    /// Drag grip `grip_index` of `handle` to `new_point` in `mode` (one undo step).
+    /// Drag grip `grip_index` of `id` to `new_point` in `mode` (one undo step).
     /// The base point of the rotate/scale/mirror modes is the grip itself. The edit
     /// covers the selection: a stretch drags the grips of other selected objects that sit on the
     /// same point, and the other modes transform every selected object.
@@ -506,18 +506,16 @@ impl Session {
         let to = [new_point.x, new_point.y];
         let hs: Vec<String> = std::iter::once(handle).chain(self.selection().into_iter().filter(|h| *h != handle)).map(|h| h.hex()).collect();
         let r = match mode {
-            GripMode::Stretch => self.execute("grip.move", &json!({ "handle": handle.hex(), "handles": hs, "index": grip_index, "to": to })),
-            GripMode::Move => {
-                self.execute("grip.move", &json!({ "handles": hs, "baseHandle": handle.hex(), "index": grip_index, "to": to, "mode": "move" }))
-            }
-            GripMode::Rotate => self.execute("grip.rotate", &json!({ "handles": hs, "baseHandle": handle.hex(), "index": grip_index, "to": to })),
-            GripMode::Scale => self.execute("grip.scale", &json!({ "handles": hs, "baseHandle": handle.hex(), "index": grip_index, "to": to })),
-            GripMode::Mirror => self.execute("grip.mirror", &json!({ "handles": hs, "baseHandle": handle.hex(), "index": grip_index, "to": to })),
+            GripMode::Stretch => self.execute("grip.move", &json!({ "id": handle.hex(), "ids": hs, "index": grip_index, "to": to })),
+            GripMode::Move => self.execute("grip.move", &json!({ "ids": hs, "baseId": handle.hex(), "index": grip_index, "to": to, "mode": "move" })),
+            GripMode::Rotate => self.execute("grip.rotate", &json!({ "ids": hs, "baseId": handle.hex(), "index": grip_index, "to": to })),
+            GripMode::Scale => self.execute("grip.scale", &json!({ "ids": hs, "baseId": handle.hex(), "index": grip_index, "to": to })),
+            GripMode::Mirror => self.execute("grip.mirror", &json!({ "ids": hs, "baseId": handle.hex(), "index": grip_index, "to": to })),
         };
         r.map(|_| ())
     }
 
-    /// Option `action` of grip `grip_index` of `handle` with the point `to` or the length change
+    /// Option `action` of grip `grip_index` of `id` with the point `to` or the length change
     /// (Lengthen) or radius (Radius) `value` (one undo step), through the commands that do it:
     /// `object.lengthen` from the grip's end, `polyline.edit`'s vertex insert, remove or straighten,
     /// `object.setProperties`' radius.
@@ -531,8 +529,8 @@ impl Session {
             (GripAction::Lengthen, kind) => {
                 let pick = kind.grips().get(grip_index).map(|p| [p.x, p.y]);
                 match (value.filter(|v| v.is_finite()), at) {
-                    (Some(delta), _) => self.execute("object.lengthen", &json!({ "handle": h, "pick": pick, "delta": delta })),
-                    (None, Some(to)) => self.execute("object.lengthen", &json!({ "handle": h, "pick": pick, "to": to })),
+                    (Some(delta), _) => self.execute("object.lengthen", &json!({ "id": h, "pick": pick, "delta": delta })),
+                    (None, Some(to)) => self.execute("object.lengthen", &json!({ "id": h, "pick": pick, "to": to })),
                     (None, None) => return Err(EngineError::Other("Lengthen needs a point or a length change".into())),
                 }
             }
@@ -540,20 +538,20 @@ impl Session {
                 let index = action_vertex(p, grip_index).ok_or_else(|| EngineError::Other("no such grip".into()))?;
                 if action == GripAction::AddVertex {
                     let to = at.ok_or_else(|| EngineError::Other("Add vertex needs a point".into()))?;
-                    self.execute("polyline.edit", &json!({ "handle": h, "option": "vertex", "action": "insert", "index": index, "to": to }))
+                    self.execute("polyline.edit", &json!({ "id": h, "option": "vertex", "action": "insert", "index": index, "to": to }))
                 } else {
-                    self.execute("polyline.edit", &json!({ "handle": h, "option": "vertex", "action": "remove", "index": index }))
+                    self.execute("polyline.edit", &json!({ "id": h, "option": "vertex", "action": "remove", "index": index }))
                 }
             }
             (GripAction::ConvertToLine, EntityKind::LwPolyline(p)) => {
                 let index = action_vertex(p, grip_index).ok_or_else(|| EngineError::Other("no such grip".into()))?;
-                self.execute("polyline.edit", &json!({ "handle": h, "option": "vertex", "action": "straighten", "index": index }))
+                self.execute("polyline.edit", &json!({ "id": h, "option": "vertex", "action": "straighten", "index": index }))
             }
             (GripAction::Radius, kind) => {
                 let Some(EntityKind::Arc(arc)) = grip_action_result(kind, grip_index, action, to, value) else {
                     return Err(EngineError::Other("Requires a radius greater than zero, or a point".into()));
                 };
-                self.execute("object.setProperties", &json!({ "handles": [h], "radius": arc.radius }))
+                self.execute("object.setProperties", &json!({ "ids": [h], "radius": arc.radius }))
             }
             _ => return Err(EngineError::Other("no such grip option".into())),
         };

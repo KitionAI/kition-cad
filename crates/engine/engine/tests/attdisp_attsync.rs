@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 /// Make block `name` from what is in model space now (the objects are removed).
 fn make_block(s: &mut Session, name: &str) {
     let hs: Vec<String> = s.doc().unwrap().model.iter().map(|e| e.handle.hex()).collect();
-    s.execute("block.addDialog", &json!({"name": name, "base": [0, 0], "handles": hs, "keep": "delete"})).unwrap();
+    s.execute("block.addDialog", &json!({"name": name, "base": [0, 0], "ids": hs, "keep": "delete"})).unwrap();
 }
 
 fn attdef(s: &mut Session, tag: &str, default: &str, y: f64, height: f64, invisible: bool) {
@@ -20,7 +20,7 @@ fn line(s: &mut Session) {
 
 fn insert(s: &mut Session, x: f64, attribs: Value) -> Handle {
     let r = s.execute("block.insert", &json!({"name": "B", "at": [x, 0], "attribs": attribs})).unwrap();
-    Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap()
+    Handle::parse_hex(r["id"].as_str().unwrap()).unwrap()
 }
 
 fn attribs(s: &Session, h: Handle) -> Vec<Attrib> {
@@ -70,14 +70,14 @@ fn attsync_brings_references_in_line_with_the_definitions() {
     let r2 = insert(&mut s, 200.0, json!({}));
     // A reference nested in another block.
     let nested = insert(&mut s, 0.0, json!({"A": "inner"}));
-    s.execute("block.addDialog", &json!({"name": "N", "base": [0, 0], "handles": [nested.hex()], "keep": "delete"})).unwrap();
+    s.execute("block.addDialog", &json!({"name": "N", "base": [0, 0], "ids": [nested.hex()], "keep": "delete"})).unwrap();
 
     // Redefine B: A moves and grows and turns invisible, OLD goes, NEW comes.
     attdef(&mut s, "A", "a", 5.0, 0.5, true);
     attdef(&mut s, "NEW", "new", 7.0, 0.2, false);
     line(&mut s);
     let others: Vec<String> = s.doc().unwrap().model.iter().filter(|e| ![r1, r2].contains(&e.handle)).map(|e| e.handle.hex()).collect();
-    s.execute("block.addDialog", &json!({"name": "B", "base": [0, 0], "handles": others, "keep": "delete"})).unwrap();
+    s.execute("block.addDialog", &json!({"name": "B", "base": [0, 0], "ids": others, "keep": "delete"})).unwrap();
 
     // Name option, typed as at the command line.
     s.cmdline("attsync").unwrap();
@@ -102,7 +102,7 @@ fn attsync_brings_references_in_line_with_the_definitions() {
     assert_eq!(inner.iter().map(|a| (a.tag.as_str(), a.text.value.as_str())).collect::<Vec<_>>(), [("A", "inner"), ("NEW", "new")]);
 
     // Select option (the default), confirmed with Enter; one undo step per run.
-    s.execute("attribute.edit", &json!({"handle": r2.hex(), "values": {"A": "changed"}})).unwrap();
+    s.execute("attribute.edit", &json!({"id": r2.hex(), "values": {"A": "changed"}})).unwrap();
     for l in ["attsync", "", "205,0", ""] {
         s.cmdline(l).unwrap();
     }
@@ -110,5 +110,5 @@ fn attsync_brings_references_in_line_with_the_definitions() {
     assert_eq!(attribs(&s, r2)[0].text.value, "changed");
 
     // The JSON form, by a reference's handle.
-    assert_eq!(s.execute("attribute.sync", &json!({"handle": r1.hex()})).unwrap(), json!({"block": "B", "references": 3}));
+    assert_eq!(s.execute("attribute.sync", &json!({"id": r1.hex()})).unwrap(), json!({"block": "B", "references": 3}));
 }

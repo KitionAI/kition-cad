@@ -159,9 +159,9 @@ fn a_layer_parameter_is_a_layer_name() {
 fn properties_set_moves_objects_to_a_named_layer() {
     let mut doc = doc();
     doc.execute("line.add", serde_json::json!({ "points": [[0, 0], [10, 0]] })).unwrap();
-    let handle = doc.execute("object.query", serde_json::json!({})).unwrap()["entities"][0]["handle"].clone();
+    let handle = doc.execute("object.query", serde_json::json!({})).unwrap()["entities"][0]["id"].clone();
     doc.execute("layer.add", serde_json::json!({ "name": "Walls" })).unwrap();
-    doc.execute("object.setProperties", serde_json::json!({ "handles": [handle], "layer": "Walls" })).unwrap();
+    doc.execute("object.setProperties", serde_json::json!({ "ids": [handle], "layer": "Walls" })).unwrap();
     assert_eq!(doc.execute("object.query", serde_json::json!({ "layer": "Walls" })).unwrap()["count"], 1);
 }
 

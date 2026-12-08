@@ -15,7 +15,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("plot.style", "Plot Style...", run_plotstyle)
             .menu(&["Format", "Plot Style..."])
             .params(
-                "{name?: \"ByLayer\"|\"ByBlock\"|style name, handles?|handle? (default: the selection; nothing selected sets the current plot style for new objects, CPLOTSTYLE)} (no name: reports the current style and the named styles)",
+                "{name?: \"ByLayer\"|\"ByBlock\"|style name, ids?|id? (default: the selection; nothing selected sets the current plot style for new objects, CPLOTSTYLE)} (no name: reports the current style and the named styles)",
             ),
         CommandSpec::new("plot.styleManager", "Plot Style Manager...", run_stylesmanager)
             .menu(&["File", "Plot Styles..."])

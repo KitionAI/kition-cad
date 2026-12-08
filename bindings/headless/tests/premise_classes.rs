@@ -27,11 +27,11 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let mut d = CadDocument::create(FILE, 420, 297).unwrap();
-        let line = d.execute("line.add", json!({"points":[[0,0],[100,0]]})).unwrap()["handles"][0].clone();
-        let other = d.execute("line.add", json!({"points":[[0,50],[100,50]]})).unwrap()["handles"][0].clone();
-        let circle = d.execute("circle.add", json!({"center":[200,0],"radius":5})).unwrap()["handle"].clone();
-        let cross = d.execute("line.add", json!({"points":[[50,-10],[50,10]]})).unwrap()["handles"][0].clone();
-        let dim = d.execute("dimension.addLinear", json!({"object":line,"at":[50,-20]})).unwrap()["handle"].clone();
+        let line = d.execute("line.add", json!({"points":[[0,0],[100,0]]})).unwrap()["ids"][0].clone();
+        let other = d.execute("line.add", json!({"points":[[0,50],[100,50]]})).unwrap()["ids"][0].clone();
+        let circle = d.execute("circle.add", json!({"center":[200,0],"radius":5})).unwrap()["id"].clone();
+        let cross = d.execute("line.add", json!({"points":[[50,-10],[50,10]]})).unwrap()["ids"][0].clone();
+        let dim = d.execute("dimension.addLinear", json!({"source":line,"at":[50,-20]})).unwrap()["id"].clone();
         d.execute("layer.add", json!({"name":"Walls"})).unwrap();
         let workspace = tempfile::tempdir().unwrap();
         std::fs::write(workspace.path().join(FILE), d.save(Some(FILE)).unwrap()).unwrap();
@@ -103,7 +103,7 @@ async fn check_selected(
     for refuse in [true, false] {
         let f = Fixture::new();
         if selected {
-            f.call("run", json!({"steps":[{"command":"select.set","params":{"handles":[f.circle]}}]})).await.unwrap();
+            f.call("run", json!({"steps":[{"command":"select.set","params":{"ids":[f.circle]}}]})).await.unwrap();
         }
         let basis = f.basis().await;
         let steps = if refuse { necessary(&f) } else { unrelated(&f) };
@@ -114,7 +114,7 @@ async fn check_selected(
             f.call(
                 "run",
                 json!({"basis":basis,"steps":[
-                    {"command":"select.set","params":{"handles":[f.circle]}},
+                    {"command":"select.set","params":{"ids":[f.circle]}},
                     {"command":command,"params":params.clone()}
                 ]}),
             )
@@ -173,10 +173,10 @@ async fn an_offset_onto_the_current_layer_takes_mine_not_a_colleagues() {
         f.colleague(&[if colleague_current {
             ("layer.setCurrent", json!({"name":"Walls"}))
         } else {
-            ("object.move", json!({"handles":[f.other],"delta":[0,5]}))
+            ("object.move", json!({"ids":[f.other],"delta":[0,5]}))
         }]);
         let old = handles_of(&kition_cad_io::read(&f.disk(), FILE).unwrap().model);
-        f.write(basis, "object.offset", json!({"handle":f.line,"distance":5,"side":[50,10],"layer":"current"})).await.unwrap();
+        f.write(basis, "object.offset", json!({"id":f.line,"distance":5,"side":[50,10],"layer":"current"})).await.unwrap();
         let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
         let made: Vec<_> = saved.model.iter().filter(|e| !old.contains(&e.handle)).collect();
         assert_eq!(made.len(), 1, "the offset made one entity");
@@ -190,9 +190,9 @@ async fn an_offset_onto_the_current_layer_takes_mine_not_a_colleagues() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_block_rests_on_its_name_being_free() {
     check(
-        |f| ("block.addDialog", json!({"name":"B1","base":[0,0],"handles":[f.line],"keep":"retain"})),
-        |f| vec![("block.addDialog", json!({"name":"B1","base":[0,50],"handles":[f.other],"keep":"retain"}))],
-        |f| vec![("block.addDialog", json!({"name":"B2","base":[0,50],"handles":[f.other],"keep":"retain"}))],
+        |f| ("block.addDialog", json!({"name":"B1","base":[0,0],"ids":[f.line],"keep":"retain"})),
+        |f| vec![("block.addDialog", json!({"name":"B1","base":[0,50],"ids":[f.other],"keep":"retain"}))],
+        |f| vec![("block.addDialog", json!({"name":"B2","base":[0,50],"ids":[f.other],"keep":"retain"}))],
     )
     .await;
 }
@@ -203,8 +203,8 @@ async fn a_new_block_rests_on_its_name_being_free() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_centre_mark_rests_on_its_circle_not_on_a_colleagues_extension_or_linetype() {
     check(
-        |f| ("centerMark.add", json!({"handles":[f.circle]})),
-        |f| vec![("object.setProperties", json!({"handles":[f.circle],"radius":7}))],
+        |f| ("centerMark.add", json!({"ids":[f.circle]})),
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
         |_| vec![("variable.set", json!({"name":"CENTEREXE","value":7})), ("property.linetype", json!({"load":"DASHED","current":"DASHED"}))],
     )
     .await;
@@ -215,9 +215,9 @@ async fn a_centre_mark_rests_on_its_circle_not_on_a_colleagues_extension_or_line
 #[tokio::test(flavor = "multi_thread")]
 async fn a_trim_rests_on_all_of_the_line_it_replaces() {
     check(
-        |f| ("object.trim", json!({"handle":f.line,"pick":[90,0],"edges":[f.cross],"mode":"quick"})),
-        |f| vec![("arrange.group", json!({"name":"G","handles":[f.line]}))],
-        |f| vec![("object.setProperties", json!({"handles":[f.other],"color":"blue"}))],
+        |f| ("object.trim", json!({"id":f.line,"pick":[90,0],"edges":[f.cross],"mode":"quick"})),
+        |f| vec![("arrange.group", json!({"name":"G","ids":[f.line]}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.other],"color":"blue"}))],
     )
     .await;
 }
@@ -228,8 +228,8 @@ async fn an_array_path_also_holds_its_implicit_source_selection() {
     check_selected(
         true,
         |f| ("object.arrayPath", json!({"path":f.line,"count":3})),
-        |f| vec![("object.setProperties", json!({"handles":[f.circle],"radius":7}))],
-        |f| vec![("object.move", json!({"handles":[f.other],"delta":[0,5]}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
+        |f| vec![("object.move", json!({"ids":[f.other],"delta":[0,5]}))],
     )
     .await;
 }
@@ -240,7 +240,7 @@ async fn page_setup_holds_the_page_it_copies() {
     check(
         |_| ("plot.pageSetup", json!({"layout":"Layout1","paper":"A3"})),
         |_| vec![("plot.pageSetup", json!({"layout":"Layout1","margins":[9,8,7,6]}))],
-        |f| vec![("object.move", json!({"handles":[f.other],"delta":[0,5]}))],
+        |f| vec![("object.move", json!({"ids":[f.other],"delta":[0,5]}))],
     )
     .await;
 }
@@ -266,9 +266,9 @@ async fn hosted_plot_style_commands_are_disabled_without_writing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_geometry_edit_holds_the_dimensions_it_remeasures() {
     check(
-        |f| ("object.move", json!({"handles":[f.line],"delta":[1,0]})),
-        |f| vec![("text.edit", json!({"handle":f.dim,"text":"Custom"}))],
-        |f| vec![("object.move", json!({"handles":[f.other],"delta":[0,5]}))],
+        |f| ("object.move", json!({"ids":[f.line],"delta":[1,0]})),
+        |f| vec![("text.edit", json!({"id":f.dim,"text":"Custom"}))],
+        |f| vec![("object.move", json!({"ids":[f.other],"delta":[0,5]}))],
     )
     .await;
 }
@@ -279,15 +279,15 @@ async fn a_geometry_edit_holds_the_dimensions_it_remeasures() {
 async fn a_new_line_does_not_hold_unrelated_constraint_geometry() {
     for colleague_colour in [true, false] {
         let f = Fixture::new();
-        f.colleague(&[("constraint.perpendicular", json!({"h1":f.line,"h2":f.cross}))]);
+        f.colleague(&[("constraint.perpendicular", json!({"id1":f.line,"id2":f.cross}))]);
         let basis = f.basis().await;
         f.colleague(&if colleague_colour {
             vec![("property.color", json!({"color":"red"}))]
         } else {
-            vec![("object.move", json!({"handles":[f.cross],"delta":[10,0]}))]
+            vec![("object.move", json!({"ids":[f.cross],"delta":[10,0]}))]
         });
         let answer = f.write(basis, "line.add", json!({"points":[[0,150],[10,150]]})).await.unwrap();
-        let h = kition_cad_doc::Handle::parse_hex(answer["completed"][0]["result"]["handles"][0].as_str().unwrap()).unwrap();
+        let h = kition_cad_doc::Handle::parse_hex(answer["completed"][0]["result"]["ids"][0].as_str().unwrap()).unwrap();
         let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
         assert_eq!(saved.entity(h).unwrap().common.color.to_aci(), 256, "the new line takes my current colour, ByLayer");
         f.stop().await;
@@ -304,7 +304,7 @@ async fn setting_my_current_colour_applies_over_a_colleagues() {
         f.colleague(&[if colleague_colour {
             ("property.color", json!({"color":"blue"}))
         } else {
-            ("object.move", json!({"handles":[f.circle],"delta":[1,0]}))
+            ("object.move", json!({"ids":[f.circle],"delta":[1,0]}))
         }]);
         f.write(basis, "property.color", json!({"color":"red"})).await.unwrap();
         let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
@@ -398,7 +398,7 @@ async fn deletion_eligibility_ignores_unrelated_records_and_geometry() {
     let f = Fixture::new();
     f.colleague(&[("textStyle.open", json!({"name":"S","current":false}))]);
     let basis = f.basis().await;
-    f.colleague(&[("layer.add", json!({"name":"Colleague","color":3})), ("object.move", json!({"handles":[f.circle],"delta":[10,0]}))]);
+    f.colleague(&[("layer.add", json!({"name":"Colleague","color":3})), ("object.move", json!({"ids":[f.circle],"delta":[10,0]}))]);
     f.write(basis, "textStyle.delete", json!({"name":"S"})).await.unwrap();
     let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
     assert!(d.text_style("S").is_none());
@@ -467,7 +467,7 @@ async fn incremental_layer_lock_is_a_conflict() {
     .unwrap();
     assert_ne!(f.disk(), before, "the colleague must save an independent change");
     let saved = f.disk();
-    let error = f.write(basis, "object.setProperties", json!({"handles":[f.line],"color":"red"})).await.unwrap_err();
+    let error = f.write(basis, "object.setProperties", json!({"ids":[f.line],"color":"red"})).await.unwrap_err();
     assert_eq!(f.disk(), saved);
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     f.stop().await;

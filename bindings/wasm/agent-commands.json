@@ -145,7 +145,7 @@
  "arrange.bringToFront": {
   "description": "Moves the given objects, or the selection, to the front of the draw order.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -159,7 +159,7 @@
    "description": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -170,7 +170,7 @@
  "arrange.sendToBack": {
   "description": "Moves the given objects, or the selection, to the back of the draw order.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -181,7 +181,7 @@
  "arrange.ungroup": {
   "description": "Dissolves the named groups, or every group holding one of the given or selected objects, and answers the groups removed.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -231,7 +231,7 @@
  "attribute.edit": {
   "description": "Sets attribute values on one block reference by tag, and answers which changed and which tags were unknown.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -245,10 +245,10 @@
    "find": {
     "type": "string"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -311,7 +311,7 @@
  "attribute.sync": {
   "description": "Updates every reference of a block so its attributes match the block's current attribute definitions.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -322,7 +322,7 @@
    "description": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -336,7 +336,7 @@
    "description": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -389,7 +389,7 @@
     },
     "type": "array"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -418,10 +418,10 @@
  "centerLine.add": {
   "description": "Draws a centre line midway between two lines, on the CENTER linetype.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    }
   }
@@ -429,10 +429,10 @@
  "centerMark.add": {
   "description": "Draws centre marks with centre lines on the CENTER linetype for the given circles and arcs.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -489,10 +489,10 @@
  "circle.addTanTanRadius": {
   "description": "Draws a circle of a given radius tangent to two lines, circles, arcs or polyline segments, the solution nearest the pick points.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -512,13 +512,13 @@
  "circle.addTanTanTan": {
   "description": "Draws a circle tangent to three lines, circles, arcs or polyline segments, the solution nearest the three pick points.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -652,7 +652,7 @@
   "params": {
    "anchor": {
     "type": "object",
-    "description": "Where the thread is: {ids: [entity handle or object id, ...], point?: [x, y], label?} for entities of one space (point from the first entity's lower-left extents corner; without it the pin is at their upper-right corner), or {page: \"Model\" or a layout's name or id, point: [x, y], label?} for a point in a space, in drawing units.",
+    "description": "Where the thread is: {ids: [entity id or object id, ...], point?: [x, y], label?} for entities of one space (point from the first entity's lower-left extents corner; without it the pin is at their upper-right corner), or {page: \"Model\" or a layout's name or id, point: [x, y], label?} for a point in a space, in drawing units.",
     "additionalProperties": true,
     "properties": {
      "ids": {
@@ -757,7 +757,7 @@
    },
    "anchor": {
     "type": "object",
-    "description": "Where the thread is: {ids: [entity handle or object id, ...], point?: [x, y], label?} for entities of one space (point from the first entity's lower-left extents corner; without it the pin is at their upper-right corner), or {page: \"Model\" or a layout's name or id, point: [x, y], label?} for a point in a space, in drawing units.",
+    "description": "Where the thread is: {ids: [entity id or object id, ...], point?: [x, y], label?} for entities of one space (point from the first entity's lower-left extents corner; without it the pin is at their upper-right corner), or {page: \"Model\" or a layout's name or id, point: [x, y], label?} for a point in a space, in drawing units.",
     "additionalProperties": true,
     "properties": {
      "ids": {
@@ -824,10 +824,10 @@
    "expr": {
     "type": "string"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -864,13 +864,13 @@
  "constraint.addGeometric": {
   "description": "Adds a geometric constraint of a given type between points or objects and re-solves the drawing's constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -920,7 +920,7 @@
    "angleTolerance": {
     "type": "number"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -934,7 +934,7 @@
  "constraint.bars": {
   "description": "Shows or hides the constraint bars of the given objects, or of every object.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -945,13 +945,13 @@
  "constraint.coincident": {
   "description": "Constrains two points, or a point and an object, to coincide, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -998,13 +998,13 @@
  "constraint.collinear": {
   "description": "Constrains two lines or segments to lie on the same infinite line, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1051,13 +1051,13 @@
  "constraint.concentric": {
   "description": "Constrains two arcs, circles or ellipses to share a centre, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1110,10 +1110,10 @@
    "expr": {
     "type": "string"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -1153,10 +1153,10 @@
    "expr": {
     "type": "string"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -1196,10 +1196,10 @@
    "expr": {
     "type": "string"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -1239,10 +1239,10 @@
    "expr": {
     "type": "string"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -1282,10 +1282,10 @@
    "expr": {
     "type": "string"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -1325,10 +1325,10 @@
    "expr": {
     "type": "string"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -1368,10 +1368,10 @@
    "expr": {
     "type": "string"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -1408,7 +1408,7 @@
  "constraint.dynamicDimensions": {
   "description": "Shows or hides the dynamic dimensional constraints of the given objects, or of every object.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -1419,13 +1419,13 @@
  "constraint.equal": {
   "description": "Constrains two lines to equal length, or two arcs or circles to equal radius, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1472,13 +1472,13 @@
  "constraint.fix": {
   "description": "Fixes a point or an object in place so the constraint solver cannot move it.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1531,13 +1531,13 @@
  "constraint.horizontal": {
   "description": "Constrains a line, segment or pair of points to stay horizontal, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1641,13 +1641,13 @@
  "constraint.parallel": {
   "description": "Constrains two lines or polyline segments to stay parallel, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1697,13 +1697,13 @@
  "constraint.perpendicular": {
   "description": "Constrains two lines or polyline segments to stay perpendicular, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1779,13 +1779,13 @@
  "constraint.smooth": {
   "description": "Constrains a spline to join another curve with smooth (curvature) continuity, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1832,13 +1832,13 @@
  "constraint.symmetric": {
   "description": "Constrains two points or objects to stay symmetric about a symmetry line, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1885,13 +1885,13 @@
  "constraint.tangent": {
   "description": "Constrains a curve to stay tangent to another curve or line, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -1938,13 +1938,13 @@
  "constraint.vertical": {
   "description": "Constrains a line, segment or pair of points to stay vertical, and re-solves the constraints.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "h3": {
+   "id3": {
     "type": "string"
    },
    "p1": {
@@ -2095,7 +2095,7 @@
     },
     "type": "array"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -2121,7 +2121,7 @@
     },
     "type": "array"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
    "point": {
@@ -2175,7 +2175,7 @@
  "dimension.addQuick": {
   "description": "Draws a continuous series of linear dimensions across the end points of the given objects, horizontal or vertical, at a point.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2198,7 +2198,7 @@
     },
     "type": "array"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
    "point": {
@@ -2212,7 +2212,7 @@
  "dimension.disassociate": {
   "description": "Removes the associativity of the given dimensions so they no longer follow their objects.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2223,7 +2223,7 @@
  "dimension.editText": {
   "description": "Moves the text of the given dimensions to a point, or sets it home, to an angle, left, centre or right.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2237,7 +2237,7 @@
  "dimension.override": {
   "description": "Overrides dimension style fields or DIM variables on the given dimensions, or clears their overrides, and can set override text.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2251,7 +2251,7 @@
  "dimension.reassociate": {
   "description": "Reassociates the given dimensions so their definition points attach to the objects under them.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2265,7 +2265,7 @@
  "dimension.textAngle": {
   "description": "Rotates the text of the given dimensions to an angle in degrees.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2276,7 +2276,7 @@
  "dimension.textCenter": {
   "description": "Centres the text of the given dimensions on the dimension line.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2287,7 +2287,7 @@
  "dimension.textHome": {
   "description": "Moves the text of the given dimensions back to its default position and angle.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2298,7 +2298,7 @@
  "dimension.textLeft": {
   "description": "Moves the text of the given linear dimensions towards the left extension line.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2309,7 +2309,7 @@
  "dimension.textRight": {
   "description": "Moves the text of the given linear dimensions towards the right extension line.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2320,7 +2320,7 @@
  "dimension.updateStyle": {
   "description": "Applies the current dimension style to the given dimensions, or the selected ones, removing their overrides.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2380,7 +2380,7 @@
  "dimensionStyle.override": {
   "description": "Sets per-dimension overrides of style fields or DIM variables on the given dimensions, or clears them.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2774,7 +2774,7 @@
    "type": "object"
   },
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2794,7 +2794,7 @@
    "type": "object"
   },
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2805,7 +2805,7 @@
  "edit.cut": {
   "description": "Copies the given objects, or the selection, to the clipboard and erases them from the drawing.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -2848,7 +2848,7 @@
        "count": {
         "type": "integer"
        },
-       "handle": {
+       "id": {
         "type": "string"
        },
        "type": {
@@ -3178,7 +3178,7 @@
         "additionalProperties": true,
         "type": "object"
        },
-       "handle": {
+       "id": {
         "type": "string"
        },
        "layer": {
@@ -3471,10 +3471,10 @@
  "grip.mirror": {
   "description": "Mirrors the given objects about the line from a base point or grip to a second point, optionally copying them.",
   "params": {
-   "baseHandle": {
+   "baseId": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3491,13 +3491,13 @@
  "grip.move": {
   "description": "Stretches one grip of the given objects to a point, or with mode move moves the objects from a grip, optionally copying them.",
   "params": {
-   "baseHandle": {
+   "baseId": {
     "type": "string"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3517,10 +3517,10 @@
    "angle": {
     "type": "number"
    },
-   "baseHandle": {
+   "baseId": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3531,10 +3531,10 @@
  "grip.scale": {
   "description": "Scales the given objects about a base point or a grip, by a factor or towards a point, optionally copying them.",
   "params": {
-   "baseHandle": {
+   "baseId": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3545,10 +3545,10 @@
  "grip.stretch": {
   "description": "Stretches the grip at an index of the given objects to a target point, as dragging a grip does.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3571,7 +3571,7 @@
   }
  },
  "group.list": {
-  "description": "Answers every group in the drawing with its name, description, selectability, whether it is unnamed, and its member handles.",
+  "description": "Answers every group in the drawing with its name, description, selectability, whether it is unnamed, and its member ids.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -3619,7 +3619,7 @@
      }
     ]
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3639,7 +3639,7 @@
  "hatch.edit": {
   "description": "Changes the pattern, scale or angle of the given hatches, or the selected ones.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3697,7 +3697,7 @@
  "layer.changeToCurrent": {
   "description": "Moves the given objects, or the selection, onto the current layer.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3714,7 +3714,7 @@
  "layer.freeze": {
   "description": "Freezes the layers of the given objects, or the selection.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3725,7 +3725,7 @@
  "layer.isolate": {
   "description": "Isolates the layers of the given objects, or the selection, by turning every other layer off.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3736,7 +3736,7 @@
  "layer.lock": {
   "description": "Locks the layers of the given objects, or the selection, so their objects cannot be edited.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3747,7 +3747,7 @@
  "layer.makeObjectCurrent": {
   "description": "Makes the layer of the given object, or the selected one, the current layer.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3758,7 +3758,7 @@
  "layer.match": {
   "description": "Moves the given objects, or the selection, onto the named layer.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3777,7 +3777,7 @@
  "layer.off": {
   "description": "Turns off the layers of the given objects, or the selection.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -3849,7 +3849,7 @@
  "layer.unlock": {
   "description": "Unlocks the layers of the given objects, or the selection.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4030,10 +4030,10 @@
    "type": "object"
   },
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -4074,7 +4074,7 @@
    "type": "object"
   },
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -4125,10 +4125,10 @@
    "type": "object"
   },
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4160,7 +4160,7 @@
         },
         "type": "array"
        },
-       "handle": {
+       "id": {
         "type": "string"
        },
        "ixx": {
@@ -4181,7 +4181,7 @@
    "type": "object"
   },
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4233,7 +4233,7 @@
    "type": "object"
   },
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -4335,7 +4335,7 @@
     },
     "type": "array"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4364,7 +4364,7 @@
    "count": {
     "type": "integer"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4381,7 +4381,7 @@
     },
     "type": "array"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4398,7 +4398,7 @@
    "cols": {
     "type": "integer"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4412,10 +4412,10 @@
  "object.blend": {
   "description": "Draws a spline that joins the picked ends of two open curves with tangent or smooth continuity.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
    "p1": {
@@ -4435,7 +4435,7 @@
  "object.break": {
   "description": "Removes the part of an object between two points on it, splitting it in two or shortening it.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
    "p1": {
@@ -4461,7 +4461,7 @@
     },
     "type": "array"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -4475,13 +4475,13 @@
    "d2": {
     "type": "number"
    },
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
    "length": {
@@ -4504,7 +4504,7 @@
  "object.changeSpace": {
   "description": "Moves the given objects between model space and a layout's paper space through a viewport, keeping their apparent size.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4527,7 +4527,7 @@
     },
     "type": "array"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4544,7 +4544,7 @@
  "object.copyNested": {
   "description": "Copies objects nested inside a block reference, the one nearest a pick or all, out into the drawing by a delta or points.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
    "to": {
@@ -4583,7 +4583,7 @@
  "object.deleteDuplicates": {
   "description": "Deletes duplicate and overlapping objects among the given ones, or the selection.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4592,7 +4592,7 @@
   }
  },
  "object.describeProperties": {
-  "description": "Describes the selected objects (or `handles`) for the editor's Properties panel: rows in groups (General: colour, layer, linetype, linetype scale, lineweight, transparency; then each kind's geometry, text or pattern), each with its kind, its value as the drawing's units show it (a polyline shows one vertex: `vertex`, from 0, the first by default), whether the objects disagree on it, its choices, and the existing command and parameter that write a new value (object.setProperties for objects). With nothing selected the rows are the current properties new objects get, each written by its own command (property.color, layer.setCurrent, property.linetype, property.lineweight, variable.set). Also answers the layers with colour, linetype, lineweight and why one cannot be deleted, the loaded and library linetypes and the hatch patterns, and reads typed values (`parse`: arithmetic, feet and inches, a unit after a number, angles in the drawing's angle units). It changes nothing.",
+  "description": "Describes the selected objects (or `ids`) for the editor's Properties panel: rows in groups (General: colour, layer, linetype, linetype scale, lineweight, transparency; then each kind's geometry, text or pattern), each with its kind, its value as the drawing's units show it (a polyline shows one vertex: `vertex`, from 0, the first by default), whether the objects disagree on it, its choices, and the existing command and parameter that write a new value (object.setProperties for objects). With nothing selected the rows are the current properties new objects get, each written by its own command (property.color, layer.setCurrent, property.linetype, property.lineweight, variable.set). Also answers the layers with colour, linetype, lineweight and why one cannot be deleted, the loaded and library linetypes and the hatch patterns, and reads typed values (`parse`: arithmetic, feet and inches, a unit after a number, angles in the drawing's angle units). It changes nothing.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -4809,7 +4809,7 @@
       "kind": {
        "type": "string"
       },
-      "handle": {
+      "id": {
        "type": "string"
       },
       "text": {
@@ -4821,7 +4821,7 @@
    "type": "object"
   },
   "params": {
-   "handles": {
+   "ids": {
     "description": "the objects to describe; the selection when absent",
     "items": {
      "type": "string"
@@ -4854,7 +4854,7 @@
  "object.explode": {
   "description": "Breaks the given compound objects (blocks, polylines, dimensions, hatches), or the selection, into their component objects.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4865,7 +4865,7 @@
  "object.extend": {
   "description": "Extends an object to its boundary edges at the end that is picked, fenced or crossed.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
    "pick": {
@@ -4879,13 +4879,13 @@
  "object.fillet": {
   "description": "Joins two lines, arcs or circles with a tangent arc of a radius, optionally trimming them, or fillets every polyline corner.",
   "params": {
-   "h1": {
+   "id1": {
     "type": "string"
    },
-   "h2": {
+   "id2": {
     "type": "string"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
    "p1": {
@@ -4905,7 +4905,7 @@
  "object.flatten": {
   "description": "Flattens the given objects, or the selection, onto z = 0, turning 3D polylines into 2D polylines.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4916,7 +4916,7 @@
  "object.join": {
   "description": "Joins the given lines, arcs, polylines or splines that meet end to end into single objects.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4933,7 +4933,7 @@
    "deltaAngle": {
     "type": "number"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
    "percent": {
@@ -4959,7 +4959,7 @@
    "type": "object"
   },
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -4976,7 +4976,7 @@
   }
  },
  "object.measure": {
-  "description": "Measures without changing anything: each entity's bounding box (`bounds`: handles), the minimum distance between two entities or points with the nearest points (`distance`: [a, b], each a handle or [x, y]), the points where two entities cross (`intersections`: [a, b] handles), or the pairs of duplicate objects in a space (`overlaps`: {layout?}, Model unless named; OVERKILL's report, nothing deleted). Give exactly one.",
+  "description": "Measures without changing anything: each entity's bounding box (`bounds`: ids), the minimum distance between two entities or points with the nearest points (`distance`: [a, b], each an id or [x, y]), the points where two entities cross (`intersections`: [a, b] handles), or the pairs of duplicate objects in a space (`overlaps`: {layout?}, Model unless named; OVERKILL's report, nothing deleted). Give exactly one.",
   "output": {
    "type": "object",
    "properties": {
@@ -4985,7 +4985,7 @@
      "items": {
       "type": "object",
       "properties": {
-       "handle": {
+       "id": {
         "type": "string"
        },
        "min": {
@@ -5055,7 +5055,7 @@
     "items": {
      "type": "string"
     },
-    "description": "entities' handles"
+    "description": "entities' ids"
    },
    "distance": {
     "type": "array",
@@ -5063,7 +5063,7 @@
      "oneOf": [
       {
        "type": "string",
-       "description": "an entity's handle"
+       "description": "an entity's id"
       },
       {
        "type": "array",
@@ -5074,14 +5074,14 @@
       }
      ]
     },
-    "description": "two entities (handles) or points ([x, y])"
+    "description": "two entities (ids) or points ([x, y])"
    },
    "intersections": {
     "type": "array",
     "items": {
      "type": "string"
     },
-    "description": "two entities' handles"
+    "description": "two entities' ids"
    },
    "overlaps": {
     "type": "object",
@@ -5099,7 +5099,7 @@
  "object.mirror": {
   "description": "Mirrors the given objects, or the selection, about the line through two points, optionally erasing the originals.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5122,7 +5122,7 @@
  "object.move": {
   "description": "Moves the given objects, or the selection, by a delta or from a base point to a target point.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5142,13 +5142,13 @@
    "distance": {
     "type": "number"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
  },
  "object.properties": {
-  "description": "Answers the properties of the given objects, or the selection: type, handle, layer, colour, linetype, bounds and geometry.",
+  "description": "Answers the properties of the given objects, or the selection: type, id, layer, colour, linetype, bounds and geometry.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -5172,7 +5172,7 @@
         "additionalProperties": true,
         "type": "object"
        },
-       "handle": {
+       "id": {
         "type": "string"
        },
        "layer": {
@@ -5208,7 +5208,7 @@
    "type": "object"
   },
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5217,7 +5217,7 @@
   }
  },
  "object.query": {
-  "description": "Answers a page of objects of one space (Model, or a layout by `layout`, without going there; default the space shown) filtered by type, layer and a crossing or inside window, with their handles, properties and geometry and the total count.",
+  "description": "Answers a page of objects of one space (Model, or a layout by `layout`, without going there; default the space shown) filtered by type, layer and a crossing or inside window, with their ids, properties and geometry and the total count.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -5235,7 +5235,7 @@
         "additionalProperties": true,
         "type": "object"
        },
-       "handle": {
+       "id": {
         "type": "string"
        },
        "layer": {
@@ -5273,7 +5273,7 @@
  "object.reverse": {
   "description": "Reverses the vertex order of the given lines, polylines, 3D polylines and splines.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5284,7 +5284,7 @@
  "object.rotate": {
   "description": "Rotates the given objects, or the selection, about a base point by an angle in degrees, optionally keeping the originals.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5298,7 +5298,7 @@
    "factor": {
     "type": "number"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5315,7 +5315,7 @@
     },
     "type": "array"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5355,7 +5355,7 @@
  "object.trim": {
   "description": "Trims an object at its cutting edges where it is picked, fenced or crossed, in quick or standard mode.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
    "pick": {
@@ -5404,10 +5404,10 @@
  "plot.style": {
   "description": "Sets the named plot style of the given or selected objects, or the current one for new objects; with no name reports it.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5444,7 +5444,7 @@
    "block": {
     "type": "string"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
    "segments": {
@@ -5458,7 +5458,7 @@
    "block": {
     "type": "string"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
    "length": {
@@ -5509,16 +5509,16 @@
    "fuzz": {
     "type": "number"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
     "type": "array"
    },
-   "handles2": {
+   "joinIds": {
     "items": {
      "type": "string"
     },
@@ -5599,7 +5599,7 @@
  "region.add": {
   "description": "Converts the given closed objects, or the selection, into regions.",
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5610,7 +5610,7 @@
  "revisionCloud.add": {
   "description": "Draws a revision cloud of arcs from a rectangle, a polygon, a freehand path or an existing object, with optional arc length and style.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
    "p1": {
@@ -5633,7 +5633,7 @@
    "arcLength": {
     "type": "number"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5644,7 +5644,7 @@
    "arcLength": {
     "type": "number"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5654,7 +5654,7 @@
   "output": {
    "additionalProperties": true,
    "properties": {
-    "handles": {
+    "ids": {
      "items": {
       "type": "string"
      },
@@ -5736,11 +5736,11 @@
   }
  },
  "select.set": {
-  "description": "Sets or extends the selection by handles, a window or crossing box, or a pick point, or clears it; answers the selected handles.",
+  "description": "Sets or extends the selection by ids, a window or crossing box, or a pick point, or clears it; answers the selected ids.",
   "output": {
    "additionalProperties": true,
    "properties": {
-    "handles": {
+    "ids": {
      "items": {
       "type": "string"
      },
@@ -5758,8 +5758,8 @@
   "output": {
    "additionalProperties": true,
    "properties": {
-    "handles": {
-     "description": "the selected objects' handles",
+    "ids": {
+     "description": "the selected objects' ids",
      "items": {
       "type": "string"
      },
@@ -5785,7 +5785,7 @@
     },
     "type": "array"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -5814,7 +5814,7 @@
     },
     "type": "array"
    },
-   "handle": {
+   "id": {
     "type": "string"
    },
    "precision": {
@@ -5851,7 +5851,7 @@
    "col": {
     "type": "integer"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5859,7 +5859,7 @@
  "table.deleteRow": {
   "description": "Deletes one row of a table by its index.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5870,7 +5870,7 @@
    "col": {
     "type": "integer"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5878,7 +5878,7 @@
  "table.insertRow": {
   "description": "Inserts a row into a table before a row, or appends one, with an optional height.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5892,7 +5892,7 @@
    "cols": {
     "type": "integer"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5903,7 +5903,7 @@
    "col": {
     "type": "integer"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5914,7 +5914,7 @@
    "col": {
     "type": "integer"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -5954,7 +5954,7 @@
     "type": "string",
     "description": "The text visible before this input in a live editor."
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -6540,7 +6540,7 @@
    "type": "null"
   },
   "params": {
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -6681,10 +6681,10 @@
  "viewport.freezeLayer": {
   "description": "Freezes or thaws layers and overrides layer colours in one layout viewport only.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -6706,7 +6706,7 @@
   }
  },
  "viewport.modelSpace": {
-  "description": "Makes a layout viewport active so editing happens in model space through it, by handle or by a paper point inside it.",
+  "description": "Makes a layout viewport active so editing happens in model space through it, by id or by a paper point inside it.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -6723,7 +6723,7 @@
     },
     "type": "array"
    },
-   "handle": {
+   "id": {
     "type": "string"
    }
   }
@@ -6789,10 +6789,10 @@
  "viewport.set": {
   "description": "Sets layout viewport properties: scale, view height and centre, lock, layer freeze and thaw, and per-layer colour overrides.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    },
-   "handles": {
+   "ids": {
     "items": {
      "type": "string"
     },
@@ -6870,7 +6870,7 @@
  "wipeout.add": {
   "description": "Draws a wipeout that masks the objects behind it, from points or a closed polyline, or sets whether wipeout frames show.",
   "params": {
-   "handle": {
+   "id": {
     "type": "string"
    }
   }

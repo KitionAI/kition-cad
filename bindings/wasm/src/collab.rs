@@ -760,7 +760,7 @@ mod tests {
         let base = doc.version().unwrap();
         let mut draft = CadDocument::open_with_replica("Plan.dxf", &[], &doc.snapshot().unwrap(), &[]).unwrap();
         let agent = Origin::agent("agent:drafter");
-        draft.execute_as("object.setProperties", json!({ "handles": [line], "layer": "Walls" }), &agent).unwrap();
+        draft.execute_as("object.setProperties", json!({ "ids": [line], "layer": "Walls" }), &agent).unwrap();
         let changes = draft.export_changes(&base).unwrap();
 
         let (before_delete_hash, before_delete_view) = (doc.session.state_hash().unwrap(), view(&doc));

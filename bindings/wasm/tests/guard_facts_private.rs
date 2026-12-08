@@ -27,7 +27,7 @@ fn guard_implementation_facts_are_premise_only() {
 fn exchange_follows_a_new_drawing_and_subsequent_model_edits() {
     use serde_json::json;
     let mut doc = CadDocument::create("Plan.dxf", 420, 297).unwrap();
-    let h = doc.execute("circle.add", json!({"center":[10,10],"radius":5})).unwrap()["handle"].clone();
+    let h = doc.execute("circle.add", json!({"center":[10,10],"radius":5})).unwrap()["id"].clone();
     let mut exchange = Exchange::new();
     let before = exchange.describe(&mut doc).unwrap();
     let result = exchange

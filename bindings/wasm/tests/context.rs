@@ -12,7 +12,7 @@ use kition_kit::{CallContext, KitDocument};
 use serde_json::{Value, json};
 
 fn handle(answer: &Value) -> String {
-    answer["handle"].as_str().or_else(|| answer["handles"][0].as_str()).unwrap_or_else(|| panic!("no handle in {answer}")).to_owned()
+    answer["id"].as_str().or_else(|| answer["ids"][0].as_str()).unwrap_or_else(|| panic!("no handle in {answer}")).to_owned()
 }
 
 /// Model space: lines A (0,0)-(100,0) and B (0,50)-(100,50). Layout1: a line C. Layout2: empty.
@@ -33,7 +33,7 @@ fn drawing() -> Drawing {
     let c = handle(&doc.execute("line.add", json!({ "points": [[10, 10], [60, 10]] })).unwrap());
     doc.execute("layout.set", json!({ "name": "Model" })).unwrap();
     doc.execute("layer.add", json!({ "name": "Walls" })).unwrap();
-    doc.execute("select.set", json!({ "handles": [a] })).unwrap();
+    doc.execute("select.set", json!({ "ids": [a] })).unwrap();
     doc.execute("view.set", json!({ "center": [50, 0], "height": 20 })).unwrap();
     Drawing { doc, a, b, c }
 }
@@ -59,16 +59,11 @@ fn content(doc: &CadDocument) -> Value {
 /// Each entity of a space: handle → (layer, start x).
 fn space(doc: &mut CadDocument, layout: &str) -> Vec<(String, String)> {
     let listed = doc.execute("object.query", json!({ "layout": layout })).unwrap();
-    listed["entities"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|e| (e["handle"].as_str().unwrap().to_owned(), e["layer"].as_str().unwrap().to_owned()))
-        .collect()
+    listed["entities"].as_array().unwrap().iter().map(|e| (e["id"].as_str().unwrap().to_owned(), e["layer"].as_str().unwrap().to_owned())).collect()
 }
 
 fn start_x(doc: &mut CadDocument, h: &str) -> f64 {
-    let listed = doc.execute("object.list", json!({ "handles": [h] })).unwrap().to_string();
+    let listed = doc.execute("object.list", json!({ "ids": [h] })).unwrap().to_string();
     let found = doc.execute("object.measure", json!({ "bounds": [h] })).unwrap();
     found["bounds"][0]["min"][0].as_f64().unwrap_or_else(|| panic!("{listed}"))
 }
@@ -78,7 +73,7 @@ fn editor_state_changes_nothing_in_what_an_agent_reads() {
     let mut d = drawing();
     let before = content(&d.doc);
     d.doc.execute("layout.set", json!({ "name": "Layout1" })).unwrap();
-    d.doc.execute("select.set", json!({ "handles": [d.c] })).unwrap();
+    d.doc.execute("select.set", json!({ "ids": [d.c] })).unwrap();
     d.doc.execute("view.zoomRealtime", json!({ "mode": "extents" })).unwrap();
     d.doc.execute("drafting.ortho", json!({ "on": true })).unwrap();
     assert_eq!(content(&d.doc), before, "the space shown, the selection, the view and the drafting modes are editor state");
@@ -163,16 +158,16 @@ fn a_selection_command_driven_by_on_changes_exactly_those_entities() {
     let before = editor(&d.doc);
     let saved = d.doc.editor_state();
     // What a host does for `{command: "object.move", on: [C]}` with C in Layout1 (`on` into the
-    // selection, as for a command without `handles`): the context, the command, the restore.
+    // selection, as for a command without `ids`): the context, the command, the restore.
     d.doc.set_context(&context(&[&d.c], None)).unwrap();
     d.doc.execute_as("object.move", json!({ "delta": [5, 0] }), &agent()).unwrap();
     d.doc.restore_editor_state(&saved).unwrap();
     assert_eq!(start_x(&mut d.doc, &d.c), 15.0, "C moved");
     assert_eq!((start_x(&mut d.doc, &d.a), start_x(&mut d.doc, &d.b)), (0.0, 0.0), "A, the person's selection, and B stayed");
     assert_eq!(editor(&d.doc), before, "the space shown, the view and the selection are the person's");
-    // `on` into the command's `handles`, as hosts do for commands that declare them.
-    d.doc.execute_as("object.delete", json!({ "handles": [d.b] }), &agent()).unwrap();
-    d.doc.execute_as("object.setProperties", json!({ "handles": [d.a], "layer": "Walls" }), &agent()).unwrap();
+    // `on` into the command's `ids`, as hosts do for commands that declare them.
+    d.doc.execute_as("object.delete", json!({ "ids": [d.b] }), &agent()).unwrap();
+    d.doc.execute_as("object.setProperties", json!({ "ids": [d.a], "layer": "Walls" }), &agent()).unwrap();
     assert_eq!(space(&mut d.doc, "Model"), [(d.a.clone(), "Walls".to_owned())]);
     assert_eq!(editor(&d.doc)[3], before[3], "the selection is still A");
 }
@@ -218,7 +213,7 @@ fn an_agents_failing_command_leaves_the_editor_and_the_drawing() {
     let person = d.doc.editor_state();
     d.doc.set_context(&context(&[], Some(json!({ "layout": "Layout1" })))).unwrap();
     let saved = d.doc.editor_state();
-    let error = d.doc.execute_as("object.setProperties", json!({ "handles": [d.c], "layer": "Fresh", "dimStyle": "Nope" }), &agent()).unwrap_err();
+    let error = d.doc.execute_as("object.setProperties", json!({ "ids": [d.c], "layer": "Fresh", "dimStyle": "Nope" }), &agent()).unwrap_err();
     assert!(error.contains("Nope"), "{error}");
     assert_eq!(d.doc.editor_state(), saved, "the failed command left the editor as the step's context set it");
     d.doc.restore_editor_state(&person).unwrap();
@@ -246,14 +241,14 @@ fn picking_by_a_point_with_an_explicit_tolerance_is_independent_of_zoom() {
     for height in [1.0, 10_000.0] {
         d.doc.execute("view.set", json!({ "center": [50, 0], "height": height })).unwrap();
         let picked = d.doc.execute_as("select.set", json!({ "at": [50, 0.3], "aperture": 0.5 }), &agent()).unwrap();
-        assert_eq!(picked["handles"], json!([d.a]), "at zoom height {height}");
+        assert_eq!(picked["ids"], json!([d.a]), "at zoom height {height}");
         let missed = d.doc.execute_as("select.set", json!({ "at": [50, 0.3], "aperture": 0.1 }), &agent()).unwrap();
-        assert_eq!(missed["handles"], json!([]), "at zoom height {height}");
+        assert_eq!(missed["ids"], json!([]), "at zoom height {height}");
         // The agent's default: 0.5% of the larger side of the extents (100 x 50 here: 0.5 units).
         let default = d.doc.execute_as("select.set", json!({ "at": [50, 0.4] }), &agent()).unwrap();
-        assert_eq!(default["handles"], json!([d.a]), "the default tolerance at zoom height {height}");
+        assert_eq!(default["ids"], json!([d.a]), "the default tolerance at zoom height {height}");
         let beyond = d.doc.execute_as("select.set", json!({ "at": [50, 100.0 * AGENT_TOLERANCE + 0.2] }), &agent()).unwrap();
-        assert_eq!(beyond["handles"], json!([]), "beyond the default at zoom height {height}");
+        assert_eq!(beyond["ids"], json!([]), "beyond the default at zoom height {height}");
     }
 }
 
@@ -285,9 +280,9 @@ fn entities_lists_any_space_by_name_with_paging_without_going_there() {
     let mut d = drawing();
     let before = editor(&d.doc);
     let listed = d.doc.execute_as("object.query", json!({ "layout": "Layout1" }), &agent()).unwrap();
-    assert_eq!((listed["count"].clone(), listed["entities"][0]["handle"].clone()), (json!(1), json!(d.c)));
+    assert_eq!((listed["count"].clone(), listed["entities"][0]["id"].clone()), (json!(1), json!(d.c)));
     let page = d.doc.execute_as("object.query", json!({ "layout": "Model", "limit": 1, "offset": 1 }), &agent()).unwrap();
-    assert_eq!((page["count"].clone(), page["entities"].as_array().unwrap().len(), page["entities"][0]["handle"].clone()), (json!(2), 1, json!(d.b)));
+    assert_eq!((page["count"].clone(), page["entities"].as_array().unwrap().len(), page["entities"][0]["id"].clone()), (json!(2), 1, json!(d.b)));
     assert_eq!(editor(&d.doc), before);
     let error = d.doc.execute_as("object.query", json!({ "layout": "Nope" }), &agent()).unwrap_err();
     assert!(error.contains("no layout"), "{error}");

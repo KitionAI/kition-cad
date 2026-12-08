@@ -26,15 +26,15 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("object.array", "Array", run_array)
             .alias(&["ar"])
-            .params("{type?: \"rectangular\" (default) | \"polar\" | \"path\", handles?: [str], rows?, cols?, rowSpacing?, colSpacing?, center?: [x,y], count?, angle?, rotate?: bool, path?: str (a handle), spacing?, align?: bool}")
+            .params("{type?: \"rectangular\" (default) | \"polar\" | \"path\", ids?: [str], rows?, cols?, rowSpacing?, colSpacing?, center?: [x,y], count?, angle?, rotate?: bool, path?: str (an id), spacing?, align?: bool}")
             .interactive(|_| Ok(Box::new(ArrayM::default()))),
         CommandSpec::new("object.arrayRectangular", "Rectangular Array", run_arrayrect)
             .menu(&["Modify", "Array", "Rectangular Array"])
-            .params("{handles?, rows, cols, rowSpacing, colSpacing}")
+            .params("{ids?, rows, cols, rowSpacing, colSpacing}")
             .interactive(|_| Ok(Box::new(RectM::default()))),
         CommandSpec::new("object.arrayPolar", "Polar Array", run_arraypolar)
             .menu(&["Modify", "Array", "Polar Array"])
-            .params("{handles?, center, count, angle? (degrees, default 360), rotate?: bool}")
+            .params("{ids?, center, count, angle? (degrees, default 360), rotate?: bool}")
             .interactive(|_| Ok(Box::new(PolarM::default()))),
     ]
 }

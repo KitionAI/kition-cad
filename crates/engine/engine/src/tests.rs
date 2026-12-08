@@ -134,7 +134,7 @@ fn rectangle_polygon_and_pline() {
 fn json_execute_and_errors() {
     let mut s = Session::new();
     let r = s.execute("circle.add", &json!({"center": [1, 2], "radius": 3})).unwrap();
-    assert!(r["handle"].is_string());
+    assert!(r["id"].is_string());
     assert!(s.execute("circle.add", &json!({"center": [1, 2]})).is_err());
     assert!(s.execute("circle.add", &json!("not an object")).is_err());
     assert!(s.execute("nope", &json!({})).is_err());
@@ -180,7 +180,7 @@ fn trim_line_between_edges() {
     s.execute("line.add", &json!({"points": [[3, -2], [3, 2]]})).unwrap();
     s.execute("line.add", &json!({"points": [[7, -2], [7, 2]]})).unwrap();
     let h = s.doc().unwrap().model.iter().next().unwrap().handle;
-    s.execute("object.trim", &json!({"handle": h.hex(), "pick": [5, 0]})).unwrap();
+    s.execute("object.trim", &json!({"id": h.hex(), "pick": [5, 0]})).unwrap();
     let lines: Vec<_> = s
         .doc()
         .unwrap()
@@ -198,7 +198,7 @@ fn extend_line_to_boundary() {
     s.execute("line.add", &json!({"points": [[0, 0], [5, 0]]})).unwrap();
     s.execute("line.add", &json!({"points": [[8, -2], [8, 2]]})).unwrap();
     let h = s.doc().unwrap().model.iter().next().unwrap().handle;
-    s.execute("object.extend", &json!({"handle": h.hex(), "pick": [4.5, 0]})).unwrap();
+    s.execute("object.extend", &json!({"id": h.hex(), "pick": [4.5, 0]})).unwrap();
     let g = s.doc().unwrap().entity(h).unwrap().kind.grips();
     assert!(g[2].near(Vec2::new(8.0, 0.0), 1e-9));
 }
@@ -213,16 +213,16 @@ fn properties_set_circle_size_and_dim_style() {
         EntityKind::Circle(c) => c.radius,
         _ => f64::NAN,
     };
-    s.execute("object.setProperties", &json!({"handles": [c.hex()], "circumference": 4.0 * std::f64::consts::PI})).unwrap();
+    s.execute("object.setProperties", &json!({"ids": [c.hex()], "circumference": 4.0 * std::f64::consts::PI})).unwrap();
     assert!((radius(&s) - 2.0).abs() < 1e-12);
-    s.execute("object.setProperties", &json!({"handles": [c.hex()], "area": 9.0 * std::f64::consts::PI})).unwrap();
+    s.execute("object.setProperties", &json!({"ids": [c.hex()], "area": 9.0 * std::f64::consts::PI})).unwrap();
     assert!((radius(&s) - 3.0).abs() < 1e-12);
     // Zero, negative or non-numeric sizes are ignored.
     for v in [json!(0), json!(-5), json!("NaN"), json!(null)] {
-        s.execute("object.setProperties", &json!({"handles": [c.hex()], "circumference": v, "area": v})).unwrap();
+        s.execute("object.setProperties", &json!({"ids": [c.hex()], "circumference": v, "area": v})).unwrap();
         assert!((radius(&s) - 3.0).abs() < 1e-12, "{v}");
     }
-    s.execute("object.setProperties", &json!({"handles": [c.hex()], "area": 1e308})).unwrap();
+    s.execute("object.setProperties", &json!({"ids": [c.hex()], "area": 1e308})).unwrap();
     assert!(radius(&s).is_finite());
 
     s.execute("dimensionStyle.open", &json!({"name": "Big", "current": false})).unwrap();
@@ -232,9 +232,9 @@ fn properties_set_circle_size_and_dim_style() {
         EntityKind::Dimension(d) => d.style.clone(),
         _ => String::new(),
     };
-    s.execute("object.setProperties", &json!({"handles": [dm.hex()], "dimStyle": "big"})).unwrap();
+    s.execute("object.setProperties", &json!({"ids": [dm.hex()], "dimStyle": "big"})).unwrap();
     assert_eq!(style(&s), "Big");
-    assert!(s.execute("object.setProperties", &json!({"handles": [dm.hex()], "dimStyle": "Nope"})).is_err());
+    assert!(s.execute("object.setProperties", &json!({"ids": [dm.hex()], "dimStyle": "Nope"})).is_err());
     assert_eq!(style(&s), "Big");
 }
 
@@ -300,7 +300,7 @@ fn fillet_two_lines() {
     s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap();
     s.execute("line.add", &json!({"points": [[0, 0], [0, 10]]})).unwrap();
     let hs: Vec<_> = s.doc().unwrap().model.handles();
-    let r = s.execute("object.fillet", &json!({"h1": hs[0].hex(), "p1": [5, 0], "h2": hs[1].hex(), "p2": [0, 5], "radius": 2})).unwrap();
+    let r = s.execute("object.fillet", &json!({"id1": hs[0].hex(), "p1": [5, 0], "id2": hs[1].hex(), "p2": [0, 5], "radius": 2})).unwrap();
     assert!(r["arc"].is_string());
     let g = s.doc().unwrap().entity(hs[0]).unwrap().kind.grips();
     assert!(g[0].near(Vec2::new(10.0, 0.0), 1e-9) || g[2].near(Vec2::new(10.0, 0.0), 1e-9));
@@ -311,9 +311,9 @@ fn fillet_two_lines() {
 fn offset_circle_and_polyline() {
     let mut s = Session::new();
     let c = s.execute("circle.add", &json!({"center": [0, 0], "radius": 5})).unwrap();
-    s.execute("object.offset", &json!({"handle": c["handle"], "distance": 1, "side": [0, 0]})).unwrap();
+    s.execute("object.offset", &json!({"id": c["id"], "distance": 1, "side": [0, 0]})).unwrap();
     let r = s.execute("rectangle.add", &json!({"p1": [0, 0], "p2": [10, 10]})).unwrap();
-    s.execute("object.offset", &json!({"handle": r["handle"], "distance": 1, "side": [5, 5]})).unwrap();
+    s.execute("object.offset", &json!({"id": r["id"], "distance": 1, "side": [5, 5]})).unwrap();
     let d = s.doc().unwrap();
     let last = d.model.last().unwrap();
     match &last.kind {
@@ -330,15 +330,15 @@ fn offset_circle_and_polyline() {
 fn copy_rotate_scale_mirror() {
     let mut s = Session::new();
     let l = s.execute("line.add", &json!({"points": [[0, 0], [1, 0]]})).unwrap();
-    let h = l["handles"][0].clone();
-    s.execute("object.copy", &json!({"handles": [h], "delta": [0, 2], "count": 3})).unwrap();
+    let h = l["ids"][0].clone();
+    s.execute("object.copy", &json!({"ids": [h], "delta": [0, 2], "count": 3})).unwrap();
     assert_eq!(s.doc().unwrap().model.len(), 4);
-    s.execute("object.rotate", &json!({"handles": [h], "base": [0, 0], "angle": 90})).unwrap();
-    s.execute("object.scale", &json!({"handles": [h], "base": [0, 0], "factor": 3})).unwrap();
+    s.execute("object.rotate", &json!({"ids": [h], "base": [0, 0], "angle": 90})).unwrap();
+    s.execute("object.scale", &json!({"ids": [h], "base": [0, 0], "factor": 3})).unwrap();
     let hh = kition_cad_doc::Handle::parse_hex(h.as_str().unwrap()).unwrap();
     let g = s.doc().unwrap().entity(hh).unwrap().kind.grips();
     assert!(g[2].near(Vec2::new(0.0, 3.0), 1e-9));
-    s.execute("object.mirror", &json!({"handles": [h], "p1": [-1, 0], "p2": [-1, 1]})).unwrap();
+    s.execute("object.mirror", &json!({"ids": [h], "p1": [-1, 0], "p2": [-1, 1]})).unwrap();
     assert_eq!(s.doc().unwrap().model.len(), 5);
 }
 
@@ -386,10 +386,10 @@ fn layers_and_properties() {
     let mut s = Session::new();
     s.execute("layer.add", &json!({"name": "Walls", "color": "red", "current": true})).unwrap();
     let c = s.execute("circle.add", &json!({"center": [0, 0], "radius": 1})).unwrap();
-    let h = kition_cad_doc::Handle::parse_hex(c["handle"].as_str().unwrap()).unwrap();
+    let h = kition_cad_doc::Handle::parse_hex(c["id"].as_str().unwrap()).unwrap();
     assert_eq!(s.doc().unwrap().entity(h).unwrap().common.layer, "Walls");
     assert!(s.execute("layer.set", &json!({"name": "Walls", "frozen": true})).is_err());
-    s.execute("object.setProperties", &json!({"handles": [h.hex()], "color": 3, "radius": 4})).unwrap();
+    s.execute("object.setProperties", &json!({"ids": [h.hex()], "color": 3, "radius": 4})).unwrap();
     let e = s.doc().unwrap().entity(h).unwrap();
     assert_eq!(e.common.color, kition_cad_color::Color::Index(3));
     assert!(matches!(&e.kind, EntityKind::Circle(c) if c.radius == 4.0));
@@ -402,7 +402,7 @@ fn properties_set_transparency() {
     // `object.setProperties` applies `transparency`.
     let mut s = Session::new();
     let r = s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap();
-    let h = r["handles"][0].as_str().unwrap().to_string();
+    let h = r["ids"][0].as_str().unwrap().to_string();
     let hh = kition_cad_doc::Handle::parse_hex(&h).unwrap();
     let tr = |s: &Session| s.doc().unwrap().entity(hh).unwrap().common.transparency;
     for (v, want) in [
@@ -413,18 +413,18 @@ fn properties_set_transparency() {
         (json!("bylayer"), Transparency::ByLayer),
         (json!(90), Transparency::Percent(90)),
     ] {
-        s.execute("object.setProperties", &json!({"handles": [h], "transparency": v})).unwrap();
+        s.execute("object.setProperties", &json!({"ids": [h], "transparency": v})).unwrap();
         assert_eq!(tr(&s), want, "{v}");
     }
     // Out of range or not a transparency: an error, and the entity is unchanged.
     for v in [json!(91), json!(-1), json!("NaN"), json!("inf"), json!("half"), json!(null), json!([50])] {
-        assert!(s.execute("object.setProperties", &json!({"handles": [h], "transparency": v})).is_err(), "{v}");
+        assert!(s.execute("object.setProperties", &json!({"ids": [h], "transparency": v})).is_err(), "{v}");
         assert_eq!(tr(&s), Transparency::Percent(90), "{v}");
     }
     // `properties` and `file.inspect` report it in the form `object.setProperties` takes.
-    let p = s.execute("object.properties", &json!({"handles": [h]})).unwrap();
+    let p = s.execute("object.properties", &json!({"ids": [h]})).unwrap();
     assert_eq!(p["objects"][0]["transparency"], json!(90));
-    s.execute("object.setProperties", &json!({"handles": [h], "transparency": "ByBlock"})).unwrap();
+    s.execute("object.setProperties", &json!({"ids": [h], "transparency": "ByBlock"})).unwrap();
     let i = s.execute("file.inspect", &json!({"entities": true})).unwrap();
     assert_eq!(i["entities"][0]["transparency"], json!("ByBlock"));
 }
@@ -559,7 +559,7 @@ fn hostile_params_never_panic() {
             json!([]),
             json!("x"),
             json!({"points": [[1e308, -1e308], ["a"]]}),
-            json!({"handles": ["zz", 99999]}),
+            json!({"ids": ["zz", 99999]}),
             json!({"radius": -1, "center": [0, 0]}),
         ] {
             let _ = s.execute(c.id, &p);
@@ -639,7 +639,7 @@ fn dim_auto_vertical_and_radius() {
     let mut s = Session::new();
     s.execute("dimension.addLinear", &json!({"p1": [0, 0], "p2": [3, 8], "at": [6, 4]})).unwrap();
     let c = s.execute("circle.add", &json!({"center": [20, 0], "radius": 2})).unwrap();
-    s.execute("dimension.addRadius", &json!({"handle": c["handle"], "at": [23, 1]})).unwrap();
+    s.execute("dimension.addRadius", &json!({"id": c["id"], "at": [23, 1]})).unwrap();
     let d = s.doc().unwrap();
     let kinds: Vec<_> = d.model.iter().filter_map(|e| if let EntityKind::Dimension(d) = &e.kind { Some(d.kind) } else { None }).collect();
     assert!(matches!(kinds[0], kition_cad_doc::DimKind::Linear { rotation } if (rotation - std::f64::consts::FRAC_PI_2).abs() < 1e-12));
@@ -653,7 +653,7 @@ fn area_of_hatch_excludes_island() {
     s.execute("polyline.add", &json!({"vertices": [[4, 4], [6, 4], [6, 6], [4, 6]], "closed": true})).unwrap();
     s.execute("hatch.add", &json!({"points": [[1, 1]], "pattern": "SOLID"})).unwrap();
     let h = s.doc().unwrap().model.iter().find_map(|e| if let EntityKind::Hatch(_) = &e.kind { Some(e.handle) } else { None }).unwrap();
-    let r = s.execute("measure.area", &json!({"handle": h.hex()})).unwrap();
+    let r = s.execute("measure.area", &json!({"id": h.hex()})).unwrap();
     assert!((r["area"].as_f64().unwrap() - 96.0).abs() < 1e-6);
     assert!((r["perimeter"].as_f64().unwrap() - 48.0).abs() < 1e-6);
     // A loop nested inside the island is filled again: 100 - 36 + 4.
@@ -663,7 +663,7 @@ fn area_of_hatch_excludes_island() {
     s.execute("polyline.add", &json!({"vertices": [[4, 4], [6, 4], [6, 6], [4, 6]], "closed": true})).unwrap();
     s.execute("hatch.add", &json!({"points": [[1, 1]], "pattern": "SOLID"})).unwrap();
     let h = s.doc().unwrap().model.iter().find_map(|e| if let EntityKind::Hatch(_) = &e.kind { Some(e.handle) } else { None }).unwrap();
-    let r = s.execute("measure.area", &json!({"handle": h.hex()})).unwrap();
+    let r = s.execute("measure.area", &json!({"id": h.hex()})).unwrap();
     assert!((r["area"].as_f64().unwrap() - 68.0).abs() < 1e-6);
 }
 
@@ -692,8 +692,8 @@ fn hatch_from_overlapping_lines() {
     s.execute("line.add", &json!({"points": [[11, 5], [-1, 5]]})).unwrap();
     s.execute("line.add", &json!({"points": [[0, 6], [0, -1]]})).unwrap();
     let r = s.execute("boundary.add", &json!({"points": [[3, 3]]})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 1);
-    let area = s.execute("measure.area", &json!({"handle": r["handles"][0]})).unwrap();
+    assert_eq!(r["ids"].as_array().unwrap().len(), 1);
+    let area = s.execute("measure.area", &json!({"id": r["ids"][0]})).unwrap();
     assert!((area["area"].as_f64().unwrap() - 50.0).abs() < 1e-6);
 }
 
@@ -785,9 +785,9 @@ fn boundary_pick_point_keeps_island_of_separate_lines() {
     for lines in [true, false] {
         let mut s = square_hole_fixture(lines);
         let r = s.execute("boundary.add", &json!({"points": [[2, 2]]})).unwrap();
-        let hs = r["handles"].as_array().unwrap();
+        let hs = r["ids"].as_array().unwrap();
         assert_eq!(hs.len(), 2, "outer and island polylines (lines: {lines})");
-        let mut areas: Vec<f64> = hs.iter().map(|h| s.execute("measure.area", &json!({"handle": h})).unwrap()["area"].as_f64().unwrap()).collect();
+        let mut areas: Vec<f64> = hs.iter().map(|h| s.execute("measure.area", &json!({"id": h})).unwrap()["area"].as_f64().unwrap()).collect();
         areas.sort_by(f64::total_cmp);
         assert!((areas[0] - 25.0).abs() < 1e-6 && (areas[1] - 400.0).abs() < 1e-6, "{areas:?}");
     }
@@ -798,12 +798,12 @@ fn boundary_pick_point_keeps_island_of_separate_lines() {
         s.execute("line.add", &json!({"points": [sq[i], sq[(i + 1) % 4]]})).unwrap();
     }
     let r = s.execute("boundary.add", &json!({"points": [[2, 2]]})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 1);
+    assert_eq!(r["ids"].as_array().unwrap().len(), 1);
     // Picking inside the line square bounds the square itself, with no island.
     let mut s = square_hole_fixture(true);
     let r = s.execute("boundary.add", &json!({"points": [[7, 7]]})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 1);
-    let area = s.execute("measure.area", &json!({"handle": r["handles"][0]})).unwrap();
+    assert_eq!(r["ids"].as_array().unwrap().len(), 1);
+    let area = s.execute("measure.area", &json!({"id": r["ids"][0]})).unwrap();
     assert!((area["area"].as_f64().unwrap() - 25.0).abs() < 1e-6);
 }
 
@@ -827,7 +827,7 @@ fn block_insert_with_attributes() {
     assert!((ins[1].scale.x - 2.0).abs() < 1e-12);
     // Explode the scaled insert back into geometry.
     let h = s.doc().unwrap().model.last().unwrap().handle;
-    s.execute("object.explode", &json!({"handles": [h.hex()]})).unwrap();
+    s.execute("object.explode", &json!({"ids": [h.hex()]})).unwrap();
     assert!(s.doc().unwrap().model.iter().any(|e| matches!(&e.kind, EntityKind::Circle(c) if (c.radius - 2.0).abs() < 1e-9)));
     // PURGE keeps the used block.
     s.execute("file.purge", &json!({})).unwrap();
@@ -844,8 +844,8 @@ fn mleader_and_qdim() {
     );
     s.execute("line.add", &json!({"points": [[0, 0], [4, 0], [9, 0]]})).unwrap();
     let hs: Vec<String> = s.doc().unwrap().model.iter().filter(|e| matches!(e.kind, EntityKind::Line(_))).map(|e| e.handle.hex()).collect();
-    let r = s.execute("dimension.addQuick", &json!({"handles": hs, "at": [0, -2]})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 2);
+    let r = s.execute("dimension.addQuick", &json!({"ids": hs, "at": [0, -2]})).unwrap();
+    assert_eq!(r["ids"].as_array().unwrap().len(), 2);
 }
 
 /// Click at `at` the way the canvas does: object snap for the current prompt, then the input.

@@ -69,26 +69,26 @@ pub fn fixture() -> (CadDocument, Vec<(&'static str, String)>) {
                 .unwrap(),
         );
     });
-    let member = run(&mut d, "line.add", json!({"points":[[0,80],[10,80]],"layer":"0"}))["handles"][0].clone();
-    run(&mut d, "block.addDialog", json!({"name":"Door","base":[0,80],"handles":[member],"keep":"delete"}));
-    let rect = run(&mut d, "rectangle.add", json!({"p1":[0,0],"p2":[10,10],"layer":"Walls"}))["handle"].clone();
-    let l1 = run(&mut d, "line.add", json!({"points":[[20,0],[30,0]],"layer":"Walls"}))["handles"][0].clone();
-    let l2 = run(&mut d, "line.add", json!({"points":[[30,0],[30,10]],"layer":"Walls"}))["handles"][0].clone();
-    let circ = run(&mut d, "circle.add", json!({"center":[50,5],"radius":5}))["handle"].clone();
-    let arc = run(&mut d, "arc.add", json!({"center":[70,5],"radius":5,"start":0,"end":180}))["handle"].clone();
-    let text = run(&mut d, "text.add", json!({"at":[0,20],"text":"Hello","height":2.5,"layer":"Notes"}))["handle"].clone();
-    let mtext = run(&mut d, "multilineText.add", json!({"at":[20,20],"text":"World","height":2.5,"layer":"Notes"}))["handle"].clone();
-    let spline = run(&mut d, "spline.add", json!({"fit":[[0,40],[10,45],[20,40]]}))["handle"].clone();
-    let ins = run(&mut d, "block.insert", json!({"name":"Door","at":[100,0]}))["handle"].clone();
-    let tab = run(&mut d, "table.add", json!({"at":[150,0],"rows":2,"cols":2}))["handle"].clone();
-    let dim = run(&mut d, "dimension.addLinear", json!({"object":l1,"at":[25,-5]}))["handle"].clone();
-    let hatch = run(&mut d, "hatch.add", json!({"handles":[rect]}))["handle"].clone();
+    let member = run(&mut d, "line.add", json!({"points":[[0,80],[10,80]],"layer":"0"}))["ids"][0].clone();
+    run(&mut d, "block.addDialog", json!({"name":"Door","base":[0,80],"ids":[member],"keep":"delete"}));
+    let rect = run(&mut d, "rectangle.add", json!({"p1":[0,0],"p2":[10,10],"layer":"Walls"}))["id"].clone();
+    let l1 = run(&mut d, "line.add", json!({"points":[[20,0],[30,0]],"layer":"Walls"}))["ids"][0].clone();
+    let l2 = run(&mut d, "line.add", json!({"points":[[30,0],[30,10]],"layer":"Walls"}))["ids"][0].clone();
+    let circ = run(&mut d, "circle.add", json!({"center":[50,5],"radius":5}))["id"].clone();
+    let arc = run(&mut d, "arc.add", json!({"center":[70,5],"radius":5,"start":0,"end":180}))["id"].clone();
+    let text = run(&mut d, "text.add", json!({"at":[0,20],"text":"Hello","height":2.5,"layer":"Notes"}))["id"].clone();
+    let mtext = run(&mut d, "multilineText.add", json!({"at":[20,20],"text":"World","height":2.5,"layer":"Notes"}))["id"].clone();
+    let spline = run(&mut d, "spline.add", json!({"fit":[[0,40],[10,45],[20,40]]}))["id"].clone();
+    let ins = run(&mut d, "block.insert", json!({"name":"Door","at":[100,0]}))["id"].clone();
+    let tab = run(&mut d, "table.add", json!({"at":[150,0],"rows":2,"cols":2}))["id"].clone();
+    let dim = run(&mut d, "dimension.addLinear", json!({"source":l1,"at":[25,-5]}))["id"].clone();
+    let hatch = run(&mut d, "hatch.add", json!({"ids":[rect]}))["id"].clone();
     let vp = run(&mut d, "viewport.add", json!({"layout":"Layout1","p1":[10,10],"p2":[100,80]}))["viewports"][0].clone();
-    run(&mut d, "arrange.group", json!({"name":"G1","handles":[l1, l2]}));
+    run(&mut d, "arrange.group", json!({"name":"G1","ids":[l1, l2]}));
     run(&mut d, "layerState.save", json!({"name":"LS1"}));
     // A comment thread on $Rect, `$TH`, with its first comment `$TC`.
     let thread = run(&mut d, "comment.add", json!({"anchor":{"ids":[rect]},"body":"Why?"}));
-    run(&mut d, "select.set", json!({"handles":[circ]}));
+    run(&mut d, "select.set", json!({"ids":[circ]}));
     let saved = kition_cad_io::read(&d.save(Some(FILE)).unwrap(), FILE).unwrap();
     let door_line = saved.block("Door").unwrap().entities.iter().next().unwrap().handle.hex();
     let mut roles: Vec<(&'static str, String)> = vec![
@@ -149,8 +149,8 @@ pub fn constrained() -> (CadDocument, Vec<(&'static str, String)>) {
     let (mut d, roles) = fixture();
     let l1 = roles.iter().find(|(r, _)| *r == "$L1").unwrap().1.clone();
     let l2 = roles.iter().find(|(r, _)| *r == "$L2").unwrap().1.clone();
-    run(&mut d, "constraint.perpendicular", json!({"h1": l1, "h2": l2}));
-    run(&mut d, "select.set", json!({"handles":[roles.iter().find(|(r, _)| *r == "$Circ").unwrap().1]}));
+    run(&mut d, "constraint.perpendicular", json!({"id1": l1, "id2": l2}));
+    run(&mut d, "select.set", json!({"ids":[roles.iter().find(|(r, _)| *r == "$Circ").unwrap().1]}));
     (d, roles)
 }
 
@@ -397,7 +397,7 @@ type Fixture = (&'static str, fn() -> (CadDocument, Vec<(&'static str, String)>)
 fn selected_group_member() -> (CadDocument, Vec<(&'static str, String)>) {
     let (mut doc, roles) = fixture();
     let member = roles.iter().find(|(role, _)| *role == "$L1").unwrap().1.clone();
-    run(&mut doc, "select.set", json!({"handles":[member]}));
+    run(&mut doc, "select.set", json!({"ids":[member]}));
     (doc, roles)
 }
 
@@ -805,7 +805,7 @@ const ROWS: &[Row] = &[
     // Source: io/dxf_write.rs:1033-1037,1323-1337 generates dimension blocks; render/lib.rs:817-826 reads these four font metrics.
     r(
         "dimension.addLinear",
-        r##"{"object":"$L1","at":[25,-5]}"##,
+        r##"{"source":"$L1","at":[25,-5]}"##,
         "active,part",
         &[
             ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-"),
@@ -863,7 +863,7 @@ const ROWS: &[Row] = &[
     // Source: io/dxf_write.rs:1033-1037,1323-1337 generates dimension blocks; render/lib.rs:817-826 reads these four font metrics.
     r(
         "dimension.add",
-        r##"{"object":"$L1","at":[25,-5]}"##,
+        r##"{"source":"$L1","at":[25,-5]}"##,
         "active,part",
         &[
             ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-"),
@@ -923,7 +923,7 @@ const ROWS: &[Row] = &[
     // Source: io/dxf_write.rs:1033-1037,1323-1337 generates dimension blocks; render/lib.rs:817-826 reads these four font metrics.
     r(
         "dimension.addRadius",
-        r##"{"handle":"$Circ","at":[60,10]}"##,
+        r##"{"id":"$Circ","at":[60,10]}"##,
         "active,part",
         &[
             ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-"),
@@ -983,7 +983,7 @@ const ROWS: &[Row] = &[
     // Source: io/dxf_write.rs:1033-1037,1323-1337 generates dimension blocks; render/lib.rs:817-826 reads these four font metrics.
     r(
         "dimension.addDiameter",
-        r##"{"handle":"$Circ","at":[60,10]}"##,
+        r##"{"id":"$Circ","at":[60,10]}"##,
         "active,part",
         &[
             ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-"),
@@ -1101,7 +1101,7 @@ const ROWS: &[Row] = &[
     // Source: io/dxf_write.rs:1033-1037,1323-1337 generates dimension blocks; render/lib.rs:817-826 reads these four font metrics.
     r(
         "dimension.addArcLength",
-        r##"{"handle":"$Arc","at":[70,15]}"##,
+        r##"{"id":"$Arc","at":[70,15]}"##,
         "active,part",
         &[
             ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-"),
@@ -1212,7 +1212,7 @@ const ROWS: &[Row] = &[
     // Source: io/dxf_write.rs:1033-1037,1323-1337 generates dimension blocks; render/lib.rs:817-826 reads these four font metrics.
     r(
         "dimension.addQuick",
-        r##"{"handles":["$L1","$L2"],"at":[25,-10]}"##,
+        r##"{"ids":["$L1","$L2"],"at":[25,-10]}"##,
         "active,part",
         &[
             ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-"),
@@ -1233,7 +1233,7 @@ const ROWS: &[Row] = &[
     // Source: io/dxf_write.rs:1033-1037,1323-1337 generates dimension blocks; render/lib.rs:817-826 reads these four font metrics.
     r(
         "dimension.addQuick",
-        r##"{"handles":["$L1","$L2"],"at":[35,5],"vertical":true}"##,
+        r##"{"ids":["$L1","$L2"],"at":[35,5],"vertical":true}"##,
         "active,part",
         &[
             ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-"),
@@ -1353,7 +1353,7 @@ const ROWS: &[Row] = &[
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.updateStyle",
-        r##"{"handles":["$Dim"]}"##,
+        r##"{"ids":["$Dim"]}"##,
         "",
         &[("drawing", "header.DIMSTYLE", "-"), ("$Dim", "kind.kind", "-"), ("$Dim", "kind.style", "-")],
     ),
@@ -1363,16 +1363,16 @@ const ROWS: &[Row] = &[
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.override",
-        r##"{"handles":["$Dim"],"DIMASZ":2}"##,
+        r##"{"ids":["$Dim"],"DIMASZ":2}"##,
         "",
         &[("$Dim", "kind.kind,~dimOverride_arrowSize", "-"), ("$Dim", "~dimOverride_arrowSize", "-")],
     ),
     // dimoverride: clear: kind.overrides replaced by {} (nothing read)
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimension.override", r##"{"handles":["$Dim"],"clear":true}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.overrides", "-")]),
+    r("dimension.override", r##"{"ids":["$Dim"],"clear":true}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.overrides", "-")]),
     // annotate.rs:605-620 assigns text as well as clearing its cache.
     // dimoverride: text path: kind.text := text, kind.block cleared
-    r("dimension.override", r##"{"handles":["$Dim"],"text":"X"}"##, "", &[("$Dim", "kind.kind,kind.text", "-")]),
+    r("dimension.override", r##"{"ids":["$Dim"],"text":"X"}"##, "", &[("$Dim", "kind.kind,kind.text", "-")]),
     // dimoverride: selection fallback ([$Circ]): not a dimension, nothing changed
     r("dimension.override", r##"{"DIMASZ":2}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // annotate.rs::run_reassociate scans each target's owning space.
@@ -1381,7 +1381,7 @@ const ROWS: &[Row] = &[
     // Source: locks.rs:9-48 checks the reassociated target, not snap-source locks.
     r(
         "dimension.reassociate",
-        r##"{"handles":["$Dim"]}"##,
+        r##"{"ids":["$Dim"]}"##,
         "",
         &[
             ("$Dim", "kind.kind,kind.dimensionType,kind.p13,kind.p14", "-"),
@@ -1395,38 +1395,28 @@ const ROWS: &[Row] = &[
     r("dimension.reassociate", r##"{}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // dimdisassociate: dimension by handle: kind.assoc cleared
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimension.disassociate", r##"{"handles":["$Dim"]}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.assoc", "-")]),
+    r("dimension.disassociate", r##"{"ids":["$Dim"]}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.assoc", "-")]),
     // dimdisassociate: selection fallback ([$Circ]): not a dimension, nothing written
     r("dimension.disassociate", r##"{}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // dimtedit: move text: kind.textMid, kind.userTextPos, kind.block written
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r(
-        "dimension.editText",
-        r##"{"handles":["$Dim"],"at":[26,-8]}"##,
-        "",
-        &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textMid,kind.userTextPos", "-")],
-    ),
+    r("dimension.editText", r##"{"ids":["$Dim"],"at":[26,-8]}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textMid,kind.userTextPos", "-")]),
     // dimtedit: justify: textJust inserted into kind.overrides (map read-modify-write)
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.editText",
-        r##"{"handles":["$Dim"],"mode":"left"}"##,
+        r##"{"ids":["$Dim"],"mode":"left"}"##,
         "",
         &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
     ),
     // dimtedit: angle: kind.textRotation
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r(
-        "dimension.editText",
-        r##"{"handles":["$Dim"],"mode":"angle","angle":30}"##,
-        "",
-        &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textRotation", "-")],
-    ),
+    r("dimension.editText", r##"{"ids":["$Dim"],"mode":"angle","angle":30}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textRotation", "-")]),
     // dimension.textHome: home: run_dimtedit mode home; userTextPos/textRotation reset, textJust removed from kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.textHome",
-        r##"{"handles":["$Dim"]}"##,
+        r##"{"ids":["$Dim"]}"##,
         "",
         &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,kind.textRotation,~dimOverride_textJust", "-")],
     ),
@@ -1434,7 +1424,7 @@ const ROWS: &[Row] = &[
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.textLeft",
-        r##"{"handles":["$Dim"]}"##,
+        r##"{"ids":["$Dim"]}"##,
         "",
         &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
     ),
@@ -1442,7 +1432,7 @@ const ROWS: &[Row] = &[
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.textCenter",
-        r##"{"handles":["$Dim"]}"##,
+        r##"{"ids":["$Dim"]}"##,
         "",
         &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
     ),
@@ -1450,18 +1440,18 @@ const ROWS: &[Row] = &[
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.textRight",
-        r##"{"handles":["$Dim"]}"##,
+        r##"{"ids":["$Dim"]}"##,
         "",
         &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
     ),
     // dimension.textAngle: angle: kind.textRotation
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimension.textAngle", r##"{"handles":["$Dim"],"angle":30}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textRotation", "-")]),
+    r("dimension.textAngle", r##"{"ids":["$Dim"],"angle":30}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textRotation", "-")]),
     // annotate.rs:742-789 filters the base and non-linear targets;
     // eligibility alone controls success when no dimension is moved.
     // The fixture has one dimension so no other dimension is spaced; with others the base's defpt/p13/p14/style/overrides, DIMSCALE (spacing omitted) and every other's kind.defpt would be held
     // dimspace: base by handle; base filtered out of the others -> nothing moved; only base kind decides success
-    r("dimension.space", r##"{"base":"$Dim","handles":["$Dim"]}"##, "", &[("$Dim", "kind.kind,~linearDimension", "-")]),
+    r("dimension.space", r##"{"base":"$Dim","ids":["$Dim"]}"##, "", &[("$Dim", "kind.kind,~linearDimension", "-")]),
     // dimspace: others from the selection ([$Circ]): not a dimension, nothing moved
     r(
         "dimension.space",
@@ -1473,7 +1463,7 @@ const ROWS: &[Row] = &[
     // same-field decision: hold the values this write replaces.
     r(
         "attribute.edit",
-        r##"{"handle":"$Ins","values":{"TAG":"v"}}"##,
+        r##"{"id":"$Ins","values":{"TAG":"v"}}"##,
         "",
         &[("$Ins", "kind.kind,~attributes[tag=\"tag\"].constants", "-"), ("$Ins", "~attributes[tag=\"tag\"].values", "-")],
     ),
@@ -1488,12 +1478,7 @@ const ROWS: &[Row] = &[
         &[("drawing", "~queries", "-"), ("$Ins", "kind.kind,kind.block,~attributes", "-")],
     ),
     // -attedit: one insert by handle
-    r(
-        "attribute.editGlobal",
-        r##"{"handle":"$Ins","find":"a","replace":"b","block":"Door"}"##,
-        "",
-        &[("$Ins", "kind.kind,kind.block,~attributes", "-")],
-    ),
+    r("attribute.editGlobal", r##"{"id":"$Ins","find":"a","replace":"b","block":"Door"}"##, "", &[("$Ins", "kind.kind,kind.block,~attributes", "-")]),
     // attdisp: sets header.ATTMODE = 2, reads nothing
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r("attribute.display", r##"{"mode":"on"}"##, "", &[("drawing", "header.ATTMODE", "-")]),
@@ -1509,7 +1494,7 @@ const ROWS: &[Row] = &[
     // attsync: block taken from the insert named by handle
     r(
         "attribute.sync",
-        r##"{"handle":"$Ins"}"##,
+        r##"{"id":"$Ins"}"##,
         "",
         // [corrected: crates/engine/engine/src/cmd/blocks/attribs.rs:114-136 filters nonconstant AttDefs; ordinary block members are unused]
         &[("drawing", "~insertRefs", "-"), ("$Door", "name,~insertAttributes", "-"), ("$Ins", "kind.kind,kind.block", "-")],
@@ -1737,17 +1722,12 @@ const ROWS: &[Row] = &[
     // spline: convert polyline by handle (refuses locked), knots from SPLKNOTS
     r(
         "spline.add",
-        r##"{"object":"$Rect"}"##,
+        r##"{"convert":true,"ids":["$Rect"]}"##,
         "",
         &[("$Rect", "kind.kind,kind.vertices,kind.closed,~locked", "-"), ("drawing", "header.SPLKNOTS", "-")],
     ),
     // spline: convert polyline via object:true + handles, knots given
-    r(
-        "spline.add",
-        r##"{"object":true,"handles":["$Rect"],"knots":"uniform"}"##,
-        "",
-        &[("$Rect", "kind.kind,kind.vertices,kind.closed,~locked", "-")],
-    ),
+    r("spline.add", r##"{"convert":true,"ids":["$Rect"],"knots":"uniform"}"##, "", &[("$Rect", "kind.kind,kind.vertices,kind.closed,~locked", "-")]),
     // text: height given, style from TEXTSTYLE
     r(
         "text.add",
@@ -1795,7 +1775,7 @@ const ROWS: &[Row] = &[
     // xline: offset from a line by handle
     r(
         "constructionLine.add",
-        r##"{"handle":"$L1","distance":5,"side":[25,5]}"##,
+        r##"{"id":"$L1","distance":5,"side":[25,5]}"##,
         "active,part",
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
@@ -1806,7 +1786,7 @@ const ROWS: &[Row] = &[
     // xline: through point parallel to a line by handle
     r(
         "constructionLine.add",
-        r##"{"handle":"$L1","through":[0,50]}"##,
+        r##"{"id":"$L1","through":[0,50]}"##,
         "active,part",
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
@@ -1832,7 +1812,7 @@ const ROWS: &[Row] = &[
     // hatch: boundary by handle, pattern/scale/angle from HPNAME/HPSCALE/HPANG
     r(
         "hatch.add",
-        r##"{"handles":["$Rect"]}"##,
+        r##"{"ids":["$Rect"]}"##,
         "active,part",
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
@@ -1844,7 +1824,7 @@ const ROWS: &[Row] = &[
     // hatch: boundary by handle, all settings given
     r(
         "hatch.add",
-        r##"{"handles":["$Rect"],"pattern":"ANSI37","scale":2,"angle":45}"##,
+        r##"{"ids":["$Rect"],"pattern":"ANSI37","scale":2,"angle":45}"##,
         "active,part",
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
@@ -1898,7 +1878,7 @@ const ROWS: &[Row] = &[
     // gradient: boundary by handle, scale/angle from HPSCALE/HPANG (HPNAME overridden by SOLID)
     r(
         "hatch.addGradient",
-        r##"{"handles":["$Rect"],"color1":"1","color2":"3"}"##,
+        r##"{"ids":["$Rect"],"color1":"1","color2":"3"}"##,
         "active,part",
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
@@ -1910,7 +1890,7 @@ const ROWS: &[Row] = &[
     // gradient: boundary by handle, scale and angle given
     r(
         "hatch.addGradient",
-        r##"{"handles":["$Rect"],"scale":1,"angle":30}"##,
+        r##"{"ids":["$Rect"],"scale":1,"angle":30}"##,
         "active,part",
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
@@ -1948,18 +1928,18 @@ const ROWS: &[Row] = &[
     // hatchedit: hatch by handle via object.setProperties: writes pattern/solid/gradient/scale/angle, reads nothing old
     r(
         "hatch.edit",
-        r##"{"handles":["$Hatch"],"pattern":"ANSI37","scale":2,"angle":30}"##,
+        r##"{"ids":["$Hatch"],"pattern":"ANSI37","scale":2,"angle":30}"##,
         "",
         &[("$Hatch", "kind.kind,kind.pattern,kind.solid,kind.gradient,kind.scale,kind.angle,~locked", "-")],
     ),
     // hatchedit: selection fallback ($Circ): object.setProperties dispatches on kind, circle unchanged
     r("hatch.edit", r##"{"scale":2}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // region: closed object by handle -> closed lwpolyline (kind replaced)
-    r("region.add", r##"{"handles":["$Circ"]}"##, "", &[("$Circ", "kind.kind,kind.center,kind.radius", "-")]),
+    r("region.add", r##"{"ids":["$Circ"]}"##, "", &[("$Circ", "kind.kind,kind.center,kind.radius", "-")]),
     // region: closed polyline by handle
-    r("region.add", r##"{"handles":["$Rect"]}"##, "", &[("$Rect", "kind.kind,kind.vertices,kind.closed", "-")]),
+    r("region.add", r##"{"ids":["$Rect"]}"##, "", &[("$Rect", "kind.kind,kind.vertices,kind.closed", "-")]),
     // region: non-closed object skipped silently
-    r("region.add", r##"{"handles":["$L1"]}"##, "", &[("$L1", "kind.kind", "-")]),
+    r("region.add", r##"{"ids":["$L1"]}"##, "", &[("$L1", "kind.kind", "-")]),
     // region: selection fallback ($Circ)
     r("region.add", r##"{}"##, "selection", &[("$Circ", "kind.kind,kind.center,kind.radius", "-")]),
     // table: style from CTABLESTYLE, text height from style, col width from MEASUREMENT
@@ -1999,7 +1979,7 @@ const ROWS: &[Row] = &[
     // same-field decision: hold the values this write replaces.
     r(
         "table.set",
-        r##"{"handle":"$Tab","row":1,"col":0,"text":"x"}"##,
+        r##"{"id":"$Tab","row":1,"col":0,"text":"x"}"##,
         "",
         &[("$Tab", "kind.kind,kind.cells.1.0.id,kind.cells.0.0.merged,kind.cells.1.0.merged", "-"), ("$TabCell10", "text", "-")],
     ),
@@ -2008,7 +1988,7 @@ const ROWS: &[Row] = &[
     // write runs, so no other writer's field is lost; the row holds what decides the result.
     r(
         "table.insertRow",
-        r##"{"handle":"$Tab","row":1}"##,
+        r##"{"id":"$Tab","row":1}"##,
         "",
         &[(
             "$Tab",
@@ -2021,7 +2001,7 @@ const ROWS: &[Row] = &[
     // write runs, so no other writer's field is lost; the row holds what decides the result.
     r(
         "table.insertRow",
-        r##"{"handle":"$Tab"}"##,
+        r##"{"id":"$Tab"}"##,
         "",
         &[(
             "$Tab",
@@ -2034,7 +2014,7 @@ const ROWS: &[Row] = &[
     // write runs, so no other writer's field is lost; the row holds what decides the result.
     r(
         "table.deleteRow",
-        r##"{"handle":"$Tab","row":1}"##,
+        r##"{"id":"$Tab","row":1}"##,
         "",
         &[(
             "$Tab",
@@ -2047,7 +2027,7 @@ const ROWS: &[Row] = &[
     // write runs, so no other writer's field is lost; the row holds what decides the result.
     r(
         "table.insertColumn",
-        r##"{"handle":"$Tab","col":1,"width":5}"##,
+        r##"{"id":"$Tab","col":1,"width":5}"##,
         "",
         &[(
             "$Tab",
@@ -2060,7 +2040,7 @@ const ROWS: &[Row] = &[
     // write runs, so no other writer's field is lost; the row holds what decides the result.
     r(
         "table.insertColumn",
-        r##"{"handle":"$Tab"}"##,
+        r##"{"id":"$Tab"}"##,
         "",
         &[(
             "$Tab",
@@ -2073,7 +2053,7 @@ const ROWS: &[Row] = &[
     // write runs, so no other writer's field is lost; the row holds what decides the result.
     r(
         "table.deleteColumn",
-        r##"{"handle":"$Tab","col":1}"##,
+        r##"{"id":"$Tab","col":1}"##,
         "",
         &[(
             "$Tab",
@@ -2086,7 +2066,7 @@ const ROWS: &[Row] = &[
     // write runs, so no other writer's field is lost; the row holds what decides the result.
     r(
         "table.merge",
-        r##"{"handle":"$Tab","row":1,"col":0,"rows":1,"cols":2}"##,
+        r##"{"id":"$Tab","row":1,"col":0,"rows":1,"cols":2}"##,
         "",
         &[
             (
@@ -2101,7 +2081,7 @@ const ROWS: &[Row] = &[
     // table.unmerge: unmerge the merge covering a cell
     // Review R4 (lost update): the handler replaces the whole value on the drawing as it is when the
     // write runs, so no other writer's field is lost; the row holds what decides the result.
-    r("table.unmerge", r##"{"handle":"$Tab","row":0,"col":0}"##, "", &[("$Tab", "kind.kind,kind.cells.0.0.id,kind.cells.0.0.merged", "-")]),
+    r("table.unmerge", r##"{"id":"$Tab","row":0,"col":0}"##, "", &[("$Tab", "kind.kind,kind.cells.0.0.id,kind.cells.0.0.merged", "-")]),
     // ---- Reading C ----
     // arc.addStartCenterEnd: start, center, end -> new arc with current properties
     r(
@@ -2257,7 +2237,7 @@ const ROWS: &[Row] = &[
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r(
         "circle.addTanTanRadius",
-        r##"{"h1":"$L1","p1":[25,0],"h2":"$Circ","p2":[50,0],"radius":3}"##,
+        r##"{"id1":"$L1","p1":[25,0],"id2":"$Circ","p2":[50,0],"radius":3}"##,
         "active,part",
         &[
             ("$L1", "kind.a,kind.b,kind.kind", "-"),
@@ -2271,7 +2251,7 @@ const ROWS: &[Row] = &[
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r(
         "circle.addTanTanTan",
-        r##"{"h1":"$L1","p1":[25,0],"h2":"$L2","p2":[30,5],"h3":"$Circ","p3":[45,5]}"##,
+        r##"{"id1":"$L1","p1":[25,0],"id2":"$L2","p2":[30,5],"id3":"$Circ","p3":[45,5]}"##,
         "active,part",
         &[
             ("$L1", "kind.a,kind.b,kind.kind", "-"),
@@ -2305,7 +2285,7 @@ const ROWS: &[Row] = &[
     // divide: handle given -> point markers along $Circ
     r(
         "point.divide",
-        r##"{"handle":"$Circ","segments":4}"##,
+        r##"{"id":"$Circ","segments":4}"##,
         "active,part",
         &[
             ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
@@ -2328,7 +2308,7 @@ const ROWS: &[Row] = &[
     // divide: block markers -> inserts of Door (attdefs of its members copied as attribs)
     r(
         "point.divide",
-        r##"{"handle":"$L1","segments":3,"block":"Door"}"##,
+        r##"{"id":"$L1","segments":3,"block":"Door"}"##,
         "active,part",
         &[
             ("$L1", "kind.a,kind.b,kind.kind", "-"),
@@ -2340,7 +2320,7 @@ const ROWS: &[Row] = &[
     // measure: handle given -> point markers every 3 units along $L1
     r(
         "point.measure",
-        r##"{"handle":"$L1","length":3}"##,
+        r##"{"id":"$L1","length":3}"##,
         "active,part",
         &[
             ("$L1", "kind.a,kind.b,kind.kind", "-"),
@@ -2363,7 +2343,7 @@ const ROWS: &[Row] = &[
     // measure: block Door, measured from the end nearest `from`
     r(
         "point.measure",
-        r##"{"handle":"$L1","length":3,"block":"Door","from":[30,0]}"##,
+        r##"{"id":"$L1","length":3,"block":"Door","from":[30,0]}"##,
         "active,part",
         &[
             ("$L1", "kind.a,kind.b,kind.kind", "-"),
@@ -2398,7 +2378,7 @@ const ROWS: &[Row] = &[
     ),
     // revcloud: object -> cloud around $Rect takes $Rect's whole common, $Rect is deleted (no lock check)
     // UNSURE: add_entity still runs ensure_layer(CLAYER) before the common is overwritten; header vars not held because the cloud's common comes from $Rect (editor "active" left out for the same reason)
-    r("revisionCloud.add", r##"{"handle":"$Rect","arcLength":2}"##, "part", &[("$Rect", "*", "-")]),
+    r("revisionCloud.add", r##"{"id":"$Rect","arcLength":2}"##, "part", &[("$Rect", "*", "-")]),
     // revisionCloud.addPolygonal: polygon points
     r(
         "revisionCloud.addPolygonal",
@@ -2425,7 +2405,7 @@ const ROWS: &[Row] = &[
     // wipeout: from closed polyline $Rect (kept)
     r(
         "wipeout.add",
-        r##"{"handle":"$Rect"}"##,
+        r##"{"id":"$Rect"}"##,
         "active,part",
         &[
             ("$Rect", "kind.closed,kind.kind,kind.vertices", "-"),
@@ -2436,7 +2416,7 @@ const ROWS: &[Row] = &[
     // wipeout: from $Rect and erase it (no lock check)
     r(
         "wipeout.add",
-        r##"{"handle":"$Rect","erase":true}"##,
+        r##"{"id":"$Rect","erase":true}"##,
         "active,part",
         &[
             ("$Rect", "*", "-"),
@@ -2511,7 +2491,7 @@ const ROWS: &[Row] = &[
     // centermark: handle -> two CENTER lines through $Circ; CENTER linetype loaded from the library unless a record of that name exists
     r(
         "centerMark.add",
-        r##"{"handle":"$Circ"}"##,
+        r##"{"id":"$Circ"}"##,
         "active,part",
         &[
             ("$Circ", "kind.center,kind.radius,kind.kind", "-"),
@@ -2541,7 +2521,7 @@ const ROWS: &[Row] = &[
     // centerline: between two lines $L1 and $L2
     r(
         "centerLine.add",
-        r##"{"h1":"$L1","h2":"$L2"}"##,
+        r##"{"id1":"$L1","id2":"$L2"}"##,
         "active,part",
         &[
             ("$L1", "kind.a,kind.b,kind.kind", "-"),
@@ -2558,40 +2538,40 @@ const ROWS: &[Row] = &[
     // ---------------- group D ----------------
 
     // erase: by handle; locked objects skipped silently (~locked), entity removed whole
-    r("object.delete", r##"{"handles":["$L1"]}"##, "", &[("$L1", "*", "-")]),
+    r("object.delete", r##"{"ids":["$L1"]}"##, "", &[("$L1", "*", "-")]),
     // erase: selection fallback
     r("object.delete", r##"{}"##, "selection", &[("$Circ", "*", "-")]),
     // move: by handle, in-place transform, locked skipped silently
-    r("object.move", r##"{"handles":["$L1"],"delta":[5,0]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("object.move", r##"{"ids":["$L1"],"delta":[5,0]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // move: selection fallback with from/to
     // [corrected: crates/engine/doc/src/entity.rs:889-906 transforms and assigns circle radius even for unit scale; add kind.radius]
     r("object.move", r##"{"from":[0,0],"to":[5,5]}"##, "selection", &[("$Circ", "kind.center,~locked,kind.radius", "-")]),
     // copy: clones the whole entity into its own space (no lock check)
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived picks/groups are not copied.
-    r("object.copy", r##"{"handles":["$L1"],"delta":[0,20],"count":2}"##, "", &[("$L1", "common,kind,~space", "-")]),
+    r("object.copy", r##"{"ids":["$L1"],"delta":[0,20],"count":2}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // copy: selection fallback
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
     r("object.copy", r##"{"delta":[0,20]}"##, "selection", &[("$Circ", "common,kind,~space", "-")]),
     // rotate: in place, locked skipped silently
-    r("object.rotate", r##"{"handles":["$L1"],"base":[20,0],"angle":90}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("object.rotate", r##"{"ids":["$L1"],"base":[20,0],"angle":90}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // rotate: copy=true clones whole
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("object.rotate", r##"{"handles":["$L1"],"base":[20,0],"angle":90,"copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
+    r("object.rotate", r##"{"ids":["$L1"],"base":[20,0],"angle":90,"copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // rotate: selection fallback
     // Source: doc/entity.rs:903-905 rewrites radius even under rotation.
     r("object.rotate", r##"{"base":[0,0],"angle":45}"##, "selection", &[("$Circ", "kind.center,kind.radius,~locked", "-")]),
     // scale: in place
-    r("object.scale", r##"{"handles":["$Circ"],"base":[50,5],"factor":2}"##, "", &[("$Circ", "kind.center,kind.radius,~locked", "-")]),
+    r("object.scale", r##"{"ids":["$Circ"],"base":[50,5],"factor":2}"##, "", &[("$Circ", "kind.center,kind.radius,~locked", "-")]),
     // scale: copy=true
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("object.scale", r##"{"handles":["$L1"],"base":[20,0],"factor":2,"copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
+    r("object.scale", r##"{"ids":["$L1"],"base":[20,0],"factor":2,"copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // scale: selection fallback
     r("object.scale", r##"{"base":[50,5],"factor":2}"##, "selection", &[("$Circ", "kind.center,kind.radius,~locked", "-")]),
     // mirror: default keeps the source and adds a mirrored clone (no lock check)
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("object.mirror", r##"{"handles":["$L1"],"p1":[0,0],"p2":[0,10]}"##, "", &[("$L1", "common,kind,~space", "-")]),
+    r("object.mirror", r##"{"ids":["$L1"],"p1":[0,0],"p2":[0,10]}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // mirror: erase:true mirrors in place, locked skipped silently
-    r("object.mirror", r##"{"handles":["$L1"],"p1":[0,0],"p2":[0,10],"erase":true}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("object.mirror", r##"{"ids":["$L1"],"p1":[0,0],"p2":[0,10],"erase":true}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // mirror: selection fallback
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
     r("object.mirror", r##"{"p1":[0,0],"p2":[0,10]}"##, "selection", &[("$Circ", "common,kind,~space", "-")]),
@@ -2611,11 +2591,11 @@ const ROWS: &[Row] = &[
         &[("$Rect", "kind.vertices,~pick,~locked", "-"), ("$Hatch", "kind,~pick,~locked", "-")],
     ),
     // offset: copy keeps the source's common, pushed into the current space
-    r("object.offset", r##"{"handle":"$L1","distance":2,"side":[25,5]}"##, "part", &[("$L1", "common,kind.a,kind.b", "-")]),
+    r("object.offset", r##"{"id":"$L1","distance":2,"side":[25,5]}"##, "part", &[("$L1", "common,kind.a,kind.b", "-")]),
     // offset: layer current -> CLAYER replaces the source layer
     r(
         "object.offset",
-        r##"{"handle":"$L1","distance":2,"side":[25,5],"layer":"current"}"##,
+        r##"{"id":"$L1","distance":2,"side":[25,5],"layer":"current"}"##,
         "active,part",
         &[
             (
@@ -2628,13 +2608,13 @@ const ROWS: &[Row] = &[
         ],
     ),
     // offset: erase:true removes the source unless locked (skip silently)
-    r("object.offset", r##"{"handle":"$L1","distance":2,"side":[25,5],"erase":true}"##, "part", &[("$L1", "*", "-")]),
+    r("object.offset", r##"{"id":"$L1","distance":2,"side":[25,5],"erase":true}"##, "part", &[("$L1", "*", "-")]),
     // offset: selection fallback (first selected)
     r("object.offset", r##"{"distance":2,"side":[50,5]}"##, "part,selection", &[("$Circ", "common,kind.center,kind.radius", "-")]),
     // trim: handle, implicit edges = every visible cutter of the current space; quick mode erases a target no edge crosses; locked target -> error
     r(
         "object.trim",
-        r##"{"handle":"$L1","pick":[25,0],"mode":"quick"}"##,
+        r##"{"id":"$L1","pick":[25,0],"mode":"quick"}"##,
         "part",
         &[
             ("$L1", "*", "-"),
@@ -2650,7 +2630,7 @@ const ROWS: &[Row] = &[
     // trim: explicit edges (kept only if visible and in the current space)
     r(
         "object.trim",
-        r##"{"handle":"$L1","pick":[25,0],"edges":["$L2"],"mode":"quick"}"##,
+        r##"{"id":"$L1","pick":[25,0],"edges":["$L2"],"mode":"quick"}"##,
         "part",
         &[("$L1", "*", "-"), ("$L2", "kind.a,kind.b,~pick.visible,~pick.space", "-")],
     ),
@@ -2678,14 +2658,14 @@ const ROWS: &[Row] = &[
     // extend: explicit boundary edge; locked target -> error; kind rewritten in place
     r(
         "object.extend",
-        r##"{"handle":"$L1","pick":[21,0],"edges":["$Rect"]}"##,
+        r##"{"id":"$L1","pick":[21,0],"edges":["$Rect"]}"##,
         "part",
         &[("$L1", "kind.a,kind.b,~locked", "-"), ("$Rect", "kind.vertices,kind.closed,~pick.visible,~pick.space", "-")],
     ),
     // extend: implicit edges = every visible cutter of the current space
     r(
         "object.extend",
-        r##"{"handle":"$L1","pick":[21,0]}"##,
+        r##"{"id":"$L1","pick":[21,0]}"##,
         "part",
         &[
             ("$L1", "kind.a,kind.b,~locked", "-"),
@@ -2708,68 +2688,68 @@ const ROWS: &[Row] = &[
     // fillet: two lines, radius given; arc copies h1's common, pushed into the current space; locks -> error
     r(
         "object.fillet",
-        r##"{"h1":"$L1","p1":[22,0],"h2":"$L2","p2":[30,8],"radius":2}"##,
+        r##"{"id1":"$L1","p1":[22,0],"id2":"$L2","p2":[30,8],"radius":2}"##,
         "part",
         &[("$L1", "common,kind.a,kind.b,~locked", "-"), ("$L2", "kind.a,kind.b,~locked", "-")],
     ),
     // fillet: radius omitted -> FILLETRAD
     r(
         "object.fillet",
-        r##"{"h1":"$L1","p1":[22,0],"h2":"$L2","p2":[30,8]}"##,
+        r##"{"id1":"$L1","p1":[22,0],"id2":"$L2","p2":[30,8]}"##,
         "part",
         &[("$L1", "common,kind.a,kind.b,~locked", "-"), ("$L2", "kind.a,kind.b,~locked", "-"), ("drawing", "header.FILLETRAD", "-")],
     ),
     // fillet: line + circle (fillet_curves): arc goes to h1's own space
     r(
         "object.fillet",
-        r##"{"h1":"$L2","p1":[30,8],"h2":"$Circ","p2":[46,5],"radius":8}"##,
+        r##"{"id1":"$L2","p1":[30,8],"id2":"$Circ","p2":[46,5],"radius":8}"##,
         "",
         &[("$L2", "common,kind.a,kind.b,~locked,~pick.space", "-"), ("$Circ", "kind.center,kind.radius,~locked", "-")],
     ),
     // fillet: polyline option, radius given
-    r("object.fillet", r##"{"handle":"$Rect","polyline":true,"radius":1}"##, "", &[("$Rect", "kind,~locked", "-")]),
+    r("object.fillet", r##"{"id":"$Rect","polyline":true,"radius":1}"##, "", &[("$Rect", "kind,~locked", "-")]),
     // fillet: polyline option, FILLETRAD default
-    r("object.fillet", r##"{"handle":"$Rect","polyline":true}"##, "", &[("$Rect", "kind,~locked", "-"), ("drawing", "header.FILLETRAD", "-")]),
+    r("object.fillet", r##"{"id":"$Rect","polyline":true}"##, "", &[("$Rect", "kind,~locked", "-"), ("drawing", "header.FILLETRAD", "-")]),
     // chamfer: two lines, distances given
     r(
         "object.chamfer",
-        r##"{"h1":"$L1","p1":[22,0],"h2":"$L2","p2":[30,8],"d1":1,"d2":2}"##,
+        r##"{"id1":"$L1","p1":[22,0],"id2":"$L2","p2":[30,8],"d1":1,"d2":2}"##,
         "part",
         &[("$L1", "common,kind.a,kind.b,~locked", "-"), ("$L2", "kind.a,kind.b,~locked", "-")],
     ),
     // chamfer: distances omitted -> CHAMFERA for both (CHAMFERB not read)
     r(
         "object.chamfer",
-        r##"{"h1":"$L1","p1":[22,0],"h2":"$L2","p2":[30,8]}"##,
+        r##"{"id1":"$L1","p1":[22,0],"id2":"$L2","p2":[30,8]}"##,
         "part",
         &[("$L1", "common,kind.a,kind.b,~locked", "-"), ("$L2", "kind.a,kind.b,~locked", "-"), ("drawing", "header.CHAMFERA", "-")],
     ),
     // chamfer: length + angle
     r(
         "object.chamfer",
-        r##"{"h1":"$L1","p1":[22,0],"h2":"$L2","p2":[30,8],"length":1,"angle":30}"##,
+        r##"{"id1":"$L1","p1":[22,0],"id2":"$L2","p2":[30,8],"length":1,"angle":30}"##,
         "part",
         &[("$L1", "common,kind.a,kind.b,~locked", "-"), ("$L2", "kind.a,kind.b,~locked", "-")],
     ),
     // chamfer: polyline option with d1
-    r("object.chamfer", r##"{"handle":"$Rect","polyline":true,"d1":1}"##, "", &[("$Rect", "kind,~locked", "-")]),
+    r("object.chamfer", r##"{"id":"$Rect","polyline":true,"d1":1}"##, "", &[("$Rect", "kind,~locked", "-")]),
     // chamfer: polyline option, CHAMFERA default
-    r("object.chamfer", r##"{"handle":"$Rect","polyline":true}"##, "", &[("$Rect", "kind,~locked", "-"), ("drawing", "header.CHAMFERA", "-")]),
+    r("object.chamfer", r##"{"id":"$Rect","polyline":true}"##, "", &[("$Rect", "kind,~locked", "-"), ("drawing", "header.CHAMFERA", "-")]),
     // explode: insert -> block by name, its base and members (in block order), parts into the current space
     r(
         "object.explode",
-        r##"{"handles":["$Ins"]}"##,
+        r##"{"ids":["$Ins"]}"##,
         "part",
         &[("$Ins", "*", "-"), ("$Door", "name,data.base,~memberOrder", "-"), ("$DoorLine", "common,kind", "-")],
     ),
     // explode: polyline into lines
-    r("object.explode", r##"{"handles":["$Rect"]}"##, "part", &[("$Rect", "*", "-")]),
+    r("object.explode", r##"{"ids":["$Rect"]}"##, "part", &[("$Rect", "*", "-")]),
     // explode: dimension -> rendered geometry with its dim style (+ text style)
     // UNSURE: kition_cad_render::dimension_in reads more drawing state (DIMSCALE/header, text style font) than read here
     // Source: io/dxf_write.rs:1033-1037,1323-1337 generates dimension blocks; render/lib.rs:817-826 reads these four font metrics.
     r(
         "object.explode",
-        r##"{"handles":["$Dim"]}"##,
+        r##"{"ids":["$Dim"]}"##,
         "part",
         &[("$Dim", "*", "-"), ("$DimStandard", "name,data", "-"), ("$Standard", "name,data.font,data.height,data.widthFactor,data.oblique", "-")],
     ),
@@ -2778,46 +2758,46 @@ const ROWS: &[Row] = &[
     // modify.rs::run_front/run_back resolve space_of(handle);
     // explicit handles no longer read the current part.
     // Source: modify.rs:1301-1319 changes order in space; display/pick eligibility is unused.
-    r("arrange.bringToFront", r##"{"handles":["$Circ"]}"##, "", &[("$Circ", "~pick.order,~space", "*")]),
+    r("arrange.bringToFront", r##"{"ids":["$Circ"]}"##, "", &[("$Circ", "~pick.order,~space", "*")]),
     // arrange.bringToFront: selection fallback
     // Source: modify.rs:1301-1319 changes order in space; display/pick eligibility is unused.
     r("arrange.bringToFront", r##"{}"##, "selection", &[("$Circ", "~pick.order,~space", "*")]),
     // arrange.sendToBack: by handle
     // Source: modify.rs:1301-1319 changes order in space; display/pick eligibility is unused.
-    r("arrange.sendToBack", r##"{"handles":["$Circ"]}"##, "", &[("$Circ", "~pick.order,~space", "*")]),
+    r("arrange.sendToBack", r##"{"ids":["$Circ"]}"##, "", &[("$Circ", "~pick.order,~space", "*")]),
     // arrange.sendToBack: selection fallback
     // Source: modify.rs:1301-1319 changes order in space; display/pick eligibility is unused.
     r("arrange.sendToBack", r##"{}"##, "selection", &[("$Circ", "~pick.order,~space", "*")]),
     // break: no lock check; target replaced by pieces in the current space
-    r("object.break", r##"{"handle":"$L1","p1":[22,0],"p2":[24,0]}"##, "part", &[("$L1", "*", "-")]),
+    r("object.break", r##"{"id":"$L1","p1":[22,0],"p2":[24,0]}"##, "part", &[("$L1", "*", "-")]),
     // break: selection fallback (circle -> arc)
     r("object.break", r##"{"p1":[55,5],"p2":[50,10]}"##, "part,selection", &[("$Circ", "*", "-")]),
     // breakatpoint: by handle
-    r("object.breakAtPoint", r##"{"handle":"$L1","at":[25,0]}"##, "part", &[("$L1", "*", "-")]),
+    r("object.breakAtPoint", r##"{"id":"$L1","at":[25,0]}"##, "part", &[("$L1", "*", "-")]),
     // join: two connected lines -> polyline (first's common), no lock check
-    r("object.join", r##"{"handles":["$L1","$L2"]}"##, "part", &[("$L1", "*", "-"), ("$L2", "*", "-")]),
+    r("object.join", r##"{"ids":["$L1","$L2"]}"##, "part", &[("$L1", "*", "-"), ("$L2", "*", "-")]),
     // join: an unconnected arc is read (decides the chain) but kept
     r(
         "object.join",
-        r##"{"handles":["$L1","$L2","$Arc"]}"##,
+        r##"{"ids":["$L1","$L2","$Arc"]}"##,
         "part",
         &[("$L1", "*", "-"), ("$L2", "*", "-"), ("$Arc", "kind.center,kind.radius,kind.start,kind.end", "-")],
     ),
     // overkill: scan of the current space (no visibility filter); store order decides survivors
     r("object.deleteDuplicates", r##"{}"##, "part", &[("drawing", "~overkill", "-")]),
     // overkill: given handles, compared in parameter order
-    r("object.deleteDuplicates", r##"{"handles":["$L1","$L2"]}"##, "", &[("$L1", "common,kind", "-"), ("$L2", "common,kind", "-")]),
+    r("object.deleteDuplicates", r##"{"ids":["$L1","$L2"]}"##, "", &[("$L1", "common,kind", "-"), ("$L2", "common,kind", "-")]),
     // array: dispatch to arrayrect (default type)
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("object.array", r##"{"handles":["$L1"],"rows":2,"cols":2,"rowSpacing":10,"colSpacing":15}"##, "", &[("$L1", "common,kind,~space", "-")]),
+    r("object.array", r##"{"ids":["$L1"],"rows":2,"cols":2,"rowSpacing":10,"colSpacing":15}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // array: dispatch to arraypolar
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("object.array", r##"{"type":"polar","handles":["$Circ"],"center":[50,20],"count":4}"##, "", &[("$Circ", "common,kind,~space", "-")]),
+    r("object.array", r##"{"type":"polar","ids":["$Circ"],"center":[50,20],"count":4}"##, "", &[("$Circ", "common,kind,~space", "-")]),
     // array: dispatch to arraypath, path curve geometry read
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
     r(
         "object.array",
-        r##"{"type":"path","handles":["$Circ"],"path":"$L1","count":3}"##,
+        r##"{"type":"path","ids":["$Circ"],"path":"$L1","count":3}"##,
         "",
         &[("$Circ", "common,kind,~space", "-"), ("$L1", "kind.a,kind.b", "-")],
     ),
@@ -2826,23 +2806,18 @@ const ROWS: &[Row] = &[
     r("object.array", r##"{}"##, "selection", &[("$Circ", "common,kind,~space", "-")]),
     // arrayrect: by handle
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r(
-        "object.arrayRectangular",
-        r##"{"handles":["$L1"],"rows":2,"cols":3,"rowSpacing":10,"colSpacing":15}"##,
-        "",
-        &[("$L1", "common,kind,~space", "-")],
-    ),
+    r("object.arrayRectangular", r##"{"ids":["$L1"],"rows":2,"cols":3,"rowSpacing":10,"colSpacing":15}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // arrayrect: selection fallback
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived picks/groups are not copied.
     r("object.arrayRectangular", r##"{"rows":2,"cols":2,"rowSpacing":12,"colSpacing":12}"##, "selection", &[("$Circ", "common,kind,~space", "-")]),
     // arraypolar: rotate (default)
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("object.arrayPolar", r##"{"handles":["$Circ"],"center":[50,20],"count":4}"##, "", &[("$Circ", "common,kind,~space", "-")]),
+    r("object.arrayPolar", r##"{"ids":["$Circ"],"center":[50,20],"count":4}"##, "", &[("$Circ", "common,kind,~space", "-")]),
     // arraypolar: rotate:false moves the bounds centre of the first object around
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
     r(
         "object.arrayPolar",
-        r##"{"handles":["$Circ"],"center":[50,20],"count":4,"angle":180,"rotate":false}"##,
+        r##"{"ids":["$Circ"],"center":[50,20],"count":4,"angle":180,"rotate":false}"##,
         "",
         &[("$Circ", "common,kind,~space", "-")],
     ),
@@ -2850,64 +2825,64 @@ const ROWS: &[Row] = &[
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
     r("object.arrayPolar", r##"{"center":[50,20],"count":3}"##, "selection", &[("$Circ", "common,kind,~space", "-")]),
     // grip.stretch: handle only -> no secondaries; locked primary -> error
-    r("grip.stretch", r##"{"handle":"$L1","index":0,"to":[18,0]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("grip.stretch", r##"{"id":"$L1","index":0,"to":[18,0]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // grip.stretch: secondaries whose grip coincides with the dragged one follow (locked secondaries skipped silently)
     r(
         "grip.stretch",
-        r##"{"handle":"$L1","handles":["$L1","$L2"],"index":2,"to":[32,0]}"##,
+        r##"{"id":"$L1","ids":["$L1","$L2"],"index":2,"to":[32,0]}"##,
         "",
         &[("$L1", "kind.a,kind.b,~locked", "-"), ("$L2", "kind.a,kind.b,~locked", "-")],
     ),
     // grip.stretch: selection fallback (primary = first selected, secondaries = selection)
     r("grip.stretch", r##"{"index":0,"to":[52,5]}"##, "selection", &[("$Circ", "kind.center,kind.radius,~locked", "-")]),
     // grip.move: stretch form
-    r("grip.move", r##"{"handle":"$L1","index":0,"to":[18,0]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("grip.move", r##"{"id":"$L1","index":0,"to":[18,0]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // grip.move: move mode with explicit base
-    r("grip.move", r##"{"handles":["$L1"],"base":[20,0],"to":[25,0],"mode":"move"}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("grip.move", r##"{"ids":["$L1"],"base":[20,0],"to":[25,0],"mode":"move"}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // grip.move: move mode, base = grip of baseHandle
     r(
         "grip.move",
-        r##"{"handles":["$L1"],"baseHandle":"$L2","index":0,"to":[35,0],"mode":"move"}"##,
+        r##"{"ids":["$L1"],"baseId":"$L2","index":0,"to":[35,0],"mode":"move"}"##,
         "",
         &[("$L1", "kind.a,kind.b,~locked", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // grip.move: move mode copy
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("grip.move", r##"{"handles":["$L1"],"base":[20,0],"to":[25,5],"mode":"move","copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
+    r("grip.move", r##"{"ids":["$L1"],"base":[20,0],"to":[25,5],"mode":"move","copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // grip.move: move mode, selection fallback
     // [corrected: crates/engine/doc/src/entity.rs:889-906 transforms and assigns circle radius even for unit scale; add kind.radius]
     r("grip.move", r##"{"base":[50,5],"to":[55,5],"mode":"move"}"##, "selection", &[("$Circ", "kind.center,~locked,kind.radius", "-")]),
     // grip.rotate: explicit base + angle
-    r("grip.rotate", r##"{"handles":["$L1"],"base":[20,0],"angle":90}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("grip.rotate", r##"{"ids":["$L1"],"base":[20,0],"angle":90}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // grip.rotate: base = grip index of first target (no baseHandle), angle from `to`
-    r("grip.rotate", r##"{"handles":["$L1"],"index":0,"to":[20,10]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("grip.rotate", r##"{"ids":["$L1"],"index":0,"to":[20,10]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // grip.rotate: copy
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("grip.rotate", r##"{"handles":["$L1"],"base":[20,0],"angle":90,"copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
+    r("grip.rotate", r##"{"ids":["$L1"],"base":[20,0],"angle":90,"copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // grip.rotate: selection fallback
     // [corrected: crates/engine/doc/src/entity.rs:889-906 transforms and assigns circle radius even for unit scale; add kind.radius]
     r("grip.rotate", r##"{"base":[0,0],"angle":30}"##, "selection", &[("$Circ", "kind.center,~locked,kind.radius", "-")]),
     // grip.scale: explicit base + factor
-    r("grip.scale", r##"{"handles":["$Circ"],"base":[50,5],"factor":2}"##, "", &[("$Circ", "kind.center,kind.radius,~locked", "-")]),
+    r("grip.scale", r##"{"ids":["$Circ"],"base":[50,5],"factor":2}"##, "", &[("$Circ", "kind.center,kind.radius,~locked", "-")]),
     // grip.scale: base = grip of baseHandle, factor from `to`
     r(
         "grip.scale",
-        r##"{"handles":["$Circ"],"baseHandle":"$L1","index":0,"to":[22,0]}"##,
+        r##"{"ids":["$Circ"],"baseId":"$L1","index":0,"to":[22,0]}"##,
         "",
         &[("$Circ", "kind.center,kind.radius,~locked", "-"), ("$L1", "kind.a,kind.b", "-")],
     ),
     // grip.scale: copy
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("grip.scale", r##"{"handles":["$Circ"],"base":[50,5],"factor":2,"copy":true}"##, "", &[("$Circ", "common,kind,~space", "-")]),
+    r("grip.scale", r##"{"ids":["$Circ"],"base":[50,5],"factor":2,"copy":true}"##, "", &[("$Circ", "common,kind,~space", "-")]),
     // grip.scale: selection fallback
     r("grip.scale", r##"{"base":[50,5],"factor":2}"##, "selection", &[("$Circ", "kind.center,kind.radius,~locked", "-")]),
     // grip.mirror: default copy=false mirrors in place (locked skipped silently)
-    r("grip.mirror", r##"{"handles":["$L1"],"base":[0,0],"to":[0,10]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("grip.mirror", r##"{"ids":["$L1"],"base":[0,0],"to":[0,10]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // grip.mirror: copy
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("grip.mirror", r##"{"handles":["$L1"],"base":[0,0],"to":[0,10],"copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
+    r("grip.mirror", r##"{"ids":["$L1"],"base":[0,0],"to":[0,10],"copy":true}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // grip.mirror: first mirror point = grip of first target
-    r("grip.mirror", r##"{"handles":["$L1"],"index":0,"to":[20,10]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("grip.mirror", r##"{"ids":["$L1"],"index":0,"to":[20,10]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // grip.mirror: selection fallback
     // [corrected: crates/engine/doc/src/entity.rs:889-906 transforms and assigns circle radius even for unit scale; add kind.radius]
     r("grip.mirror", r##"{"base":[0,0],"to":[0,10]}"##, "selection", &[("$Circ", "kind.center,~locked,kind.radius", "-")]),
@@ -2921,13 +2896,13 @@ const ROWS: &[Row] = &[
     // recover: base64 data opened as a new drawing
     r("file.recover", r##"{"data":"MApTRUNUSU9OCjIKRU5USVRJRVMKMApFTkRTRUMKMApFT0YK","name":"r.dxf"}"##, "", &[]),
     // -block: handles given, default keep=delete — copies and erases the target; an existing name would be redefined silently
-    r("block.add", r##"{"name":"B1","base":[20,0],"handles":["$L1"]}"##, "", &[("$L1", "*", "-"), ("drawing", "~recordNames.block:b1", "-")]),
+    r("block.add", r##"{"name":"B1","base":[20,0],"ids":["$L1"]}"##, "", &[("$L1", "*", "-"), ("drawing", "~recordNames.block:b1", "-")]),
     // -block: selection fallback
     r("block.add", r##"{"name":"B1","base":[50,5]}"##, "selection", &[("$Circ", "*", "-"), ("drawing", "~recordNames.block:b1", "-")]),
     // -block: keep convert — also inserts the new block with the current properties in the current space
     r(
         "block.add",
-        r##"{"name":"B1","base":[20,0],"handles":["$L1"],"keep":"convert"}"##,
+        r##"{"name":"B1","base":[20,0],"ids":["$L1"],"keep":"convert"}"##,
         "active,part",
         &[
             ("$L1", "*", "-"),
@@ -2942,7 +2917,7 @@ const ROWS: &[Row] = &[
     // block: default keep=convert — block from the targets, targets erased, insert with current props in current space
     r(
         "block.addDialog",
-        r##"{"name":"B1","base":[20,0],"handles":["$L1","$L2"]}"##,
+        r##"{"name":"B1","base":[20,0],"ids":["$L1","$L2"]}"##,
         "active,part",
         &[
             ("$L1", "*", "-"),
@@ -2958,7 +2933,7 @@ const ROWS: &[Row] = &[
     // block: keep=retain — only the definition is made
     r(
         "block.addDialog",
-        r##"{"name":"B1","base":[20,0],"handles":["$L1"],"keep":"retain"}"##,
+        r##"{"name":"B1","base":[20,0],"ids":["$L1"],"keep":"retain"}"##,
         "",
         &[("$L1", "*", "-"), ("drawing", "~recordNames.block:b1", "-")],
     ),
@@ -2980,7 +2955,7 @@ const ROWS: &[Row] = &[
     // block: existing name (case-insensitive) — silently redefines Door
     r(
         "block.addDialog",
-        r##"{"name":"door","base":[20,0],"handles":["$L1"],"keep":"retain"}"##,
+        r##"{"name":"door","base":[20,0],"ids":["$L1"],"keep":"retain"}"##,
         "",
         &[("$L1", "*", "-"), ("$Door", "name", "-"), ("drawing", "~recordNames.block:door", "-")],
     ),
@@ -3085,7 +3060,7 @@ const ROWS: &[Row] = &[
     // wblock: objects by handle
     r(
         "block.write",
-        r##"{"path":"/tmp/w.dxf","handles":["$L1"]}"##,
+        r##"{"path":"/tmp/w.dxf","ids":["$L1"]}"##,
         "",
         &[("$L1", "*", "-"), ("drawing", "layers,linetypes,textStyles,dimStyles,blocks", "-")],
     ),
@@ -3098,7 +3073,7 @@ const ROWS: &[Row] = &[
         &[("$Circ", "*", "-"), ("drawing", "layers,linetypes,textStyles,dimStyles,blocks", "-")],
     ),
     // cutclip: by handle — copied whole to the session clipboard and erased (locked skipped)
-    r("edit.cut", r##"{"handles":["$L1"]}"##, "", &[("$L1", "*", "-")]),
+    r("edit.cut", r##"{"ids":["$L1"]}"##, "", &[("$L1", "*", "-")]),
     // cutclip: selection fallback
     r("edit.cut", r##"{}"##, "selection", &[("$Circ", "*", "-")]),
     // edit.delete: always the session selection, locked skipped
@@ -3123,7 +3098,7 @@ const ROWS: &[Row] = &[
     r("edit.redoStep", r##"{}"##, "", &[("drawing", "~history", "-")]),
     // group: named, handles — members must exist (missing ones silently dropped); a name clash errors
     // [corrected: crates/engine/engine/src/cmd/groups.rs:70-90,145-155 checks the typed destination name; add name-gap replay]
-    r("arrange.group", r##"{"name":"G2","handles":["$Circ","$Arc"]}"##, "", &[("$Circ", "-", "-"), ("$Arc", "-", "-"), ("~place", "name", "-")]),
+    r("arrange.group", r##"{"name":"G2","ids":["$Circ","$Arc"]}"##, "", &[("$Circ", "-", "-"), ("$Arc", "-", "-"), ("~place", "name", "-")]),
     // group: unnamed, selection fallback
     // [corrected: crates/engine/engine/src/cmd/groups.rs:60-62 chooses the first unused *A name; add ~nextGroupName]
     r("arrange.group", r##"{}"##, "selection", &[("$Circ", "-", "-"), ("drawing", "~nextGroupName", "-")]),
@@ -3137,29 +3112,24 @@ const ROWS: &[Row] = &[
     // ungroup: by name — the group record is removed
     r("arrange.ungroup", r##"{"name":"G1"}"##, "", &[("$G1", "name,data", "-")]),
     // ungroup: by handle — every group holding the object
-    r("arrange.ungroup", r##"{"handles":["$L1"]}"##, "", &[("$L1", "~groups", "-")]),
+    r("arrange.ungroup", r##"{"ids":["$L1"]}"##, "", &[("$L1", "~groups", "-")]),
     // ungroup: selection fallback ($Circ is in no group ⇒ error "not in a group")
     // Review: removed `ungroup {}` on the selection [$Circ], which is in no group (the call fails
-    // on this fixture); the selection form is the `handles` row's.
+    // on this fixture); the selection form is the `ids` row's.
     // align: transform targets in place (locked skipped)
-    r("object.align", r##"{"handles":["$L1"],"s1":[20,0],"d1":[0,100],"s2":[30,0],"d2":[0,110]}"##, "", &[("$L1", "kind,~locked", "-")]),
+    r("object.align", r##"{"ids":["$L1"],"s1":[20,0],"d1":[0,100],"s2":[30,0],"d2":[0,110]}"##, "", &[("$L1", "kind,~locked", "-")]),
     // align: selection fallback
     r("object.align", r##"{"s1":[50,5],"d1":[60,5]}"##, "selection", &[("$Circ", "kind,~locked", "-")]),
     // arraypath: copies of the objects along the path (copies in each object's own space)
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r(
-        "object.arrayPath",
-        r##"{"handles":["$Circ"],"path":"$Spline","count":4}"##,
-        "",
-        &[("$Circ", "common,kind,~space", "-"), ("$Spline", "kind", "-")],
-    ),
+    r("object.arrayPath", r##"{"ids":["$Circ"],"path":"$Spline","count":4}"##, "", &[("$Circ", "common,kind,~space", "-"), ("$Spline", "kind", "-")]),
     // arraypath: selection fallback, spacing
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
     r("object.arrayPath", r##"{"path":"$L1","spacing":2}"##, "selection", &[("$Circ", "common,kind,~space", "-"), ("$L1", "kind.a,kind.b", "-")]),
     // blend: spline between the picked ends, current props, current space
     r(
         "object.blend",
-        r##"{"h1":"$L1","p1":[30,0],"h2":"$Arc","p2":[75,5]}"##,
+        r##"{"id1":"$L1","p1":[30,0],"id2":"$Arc","p2":[75,5]}"##,
         "active,part",
         &[
             ("$L1", "kind.a,kind.b", "-"),
@@ -3171,7 +3141,7 @@ const ROWS: &[Row] = &[
     // blend: smooth continuity
     r(
         "object.blend",
-        r##"{"h1":"$L1","p1":[30,0],"h2":"$Spline","p2":[20,40],"continuity":"smooth"}"##,
+        r##"{"id1":"$L1","p1":[30,0],"id2":"$Spline","p2":[20,40],"continuity":"smooth"}"##,
         "active,part",
         &[
             ("$L1", "kind.a,kind.b", "-"),
@@ -3185,7 +3155,7 @@ const ROWS: &[Row] = &[
     // remeasure and serialize attached dimensions using their layer and rendered text metrics.
     r(
         "object.changeSpace",
-        r##"{"handles":["$L1"],"to":"Layout1"}"##,
+        r##"{"ids":["$L1"],"to":"Layout1"}"##,
         "part",
         &[
             ("$L1", "kind.kind,kind.a,kind.b,~space,~locked,~solve", "-"),
@@ -3211,67 +3181,62 @@ const ROWS: &[Row] = &[
         ],
     ),
     // flatten: z zeroed, thickness 0 (locked skipped)
-    r("object.flatten", r##"{"handles":["$L1"]}"##, "", &[("$L1", "kind.kind,kind.a.z,kind.b.z,common.thickness,~locked", "-")]),
+    r("object.flatten", r##"{"ids":["$L1"]}"##, "", &[("$L1", "kind.kind,kind.a.z,kind.b.z,common.thickness,~locked", "-")]),
     // flatten: selection fallback
     r("object.flatten", r##"{}"##, "selection", &[("$Circ", "kind.kind,kind.center.z,common.thickness,~locked", "-")]),
     // lengthen: measure only (answer), no write
-    r("object.lengthen", r##"{"handle":"$L1"}"##, "", &[]),
+    r("object.lengthen", r##"{"id":"$L1"}"##, "", &[]),
     // lengthen: delta on a line at the end nearest pick (locked ⇒ error)
-    r("object.lengthen", r##"{"handle":"$L1","delta":5,"pick":[30,0]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("object.lengthen", r##"{"id":"$L1","delta":5,"pick":[30,0]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // lengthen: arc by angle
-    r("object.lengthen", r##"{"handle":"$Arc","deltaAngle":10}"##, "", &[("$Arc", "kind.center,kind.radius,kind.start,kind.end,~locked", "-")]),
+    r("object.lengthen", r##"{"id":"$Arc","deltaAngle":10}"##, "", &[("$Arc", "kind.center,kind.radius,kind.start,kind.end,~locked", "-")]),
     // lengthen: selection fallback ($Circ is not lengthenable ⇒ error)
     r("object.lengthen", r##"{"delta":5}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // ncopy: all leaves of the reference, moved by delta, into the current space with the leaves' own props
     r(
         "object.copyNested",
-        r##"{"handle":"$Ins","delta":[0,20]}"##,
+        r##"{"id":"$Ins","delta":[0,20]}"##,
         "part",
         &[("$Ins", "kind.block,kind.insert,kind.scale,kind.rotation", "-"), ("$Door", "name,data.base,~memberOrder", "-")],
     ),
     // ncopy: nearest leaf to pick
     r(
         "object.copyNested",
-        r##"{"handle":"$Ins","pick":[105,80],"from":[0,0],"to":[0,10]}"##,
+        r##"{"id":"$Ins","pick":[105,80],"from":[0,0],"to":[0,10]}"##,
         "part",
         &[("$Ins", "kind.block,kind.insert,kind.scale,kind.rotation", "-"), ("$Door", "name,data.base,~memberOrder", "-")],
     ),
     // pedit: open a polyline (locked ⇒ error)
     // modify2.rs:272-273 assigns closed even for OPEN; coordinates are preserved.
-    r("polyline.edit", r##"{"handle":"$Rect","option":"open"}"##, "", &[("$Rect", "kind.kind,kind.closed,~locked", "-")]),
+    r("polyline.edit", r##"{"id":"$Rect","option":"open"}"##, "", &[("$Rect", "kind.kind,kind.closed,~locked", "-")]),
     // pedit: line converted to a polyline and closed
-    r("polyline.edit", r##"{"handle":"$L1","option":"close"}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("polyline.edit", r##"{"id":"$L1","option":"close"}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // pedit: vertex move by index
-    r(
-        "polyline.edit",
-        r##"{"handle":"$Rect","option":"vertex","index":1,"action":"move","to":[12,0]}"##,
-        "",
-        &[("$Rect", "kind.vertices,~locked", "-")],
-    ),
+    r("polyline.edit", r##"{"id":"$Rect","option":"vertex","index":1,"action":"move","to":[12,0]}"##, "", &[("$Rect", "kind.vertices,~locked", "-")]),
     // pedit: join — connected others are merged and erased (their lock is not checked)
-    r("polyline.edit", r##"{"handle":"$L1","option":"join","handles2":["$L2"]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-"), ("$L2", "*", "-")]),
+    r("polyline.edit", r##"{"id":"$L1","option":"join","joinIds":["$L2"]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-"), ("$L2", "*", "-")]),
     // pedit: selection fallback ($Circ ⇒ "not a polyline" error)
     r("polyline.edit", r##"{"option":"width","width":1}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // reverse: line endpoints swapped (locked skipped)
-    r("object.reverse", r##"{"handles":["$L1"]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
+    r("object.reverse", r##"{"ids":["$L1"]}"##, "", &[("$L1", "kind.a,kind.b,~locked", "-")]),
     // reverse: spline
-    r("object.reverse", r##"{"handles":["$Spline"]}"##, "", &[("$Spline", "kind,~locked", "-")]),
+    r("object.reverse", r##"{"ids":["$Spline"]}"##, "", &[("$Spline", "kind,~locked", "-")]),
     // reverse: selection fallback (circle not reversible ⇒ nothing written)
     r("object.reverse", r##"{}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // splinedit: reverse
-    r("spline.edit", r##"{"handle":"$Spline","option":"reverse"}"##, "", &[("$Spline", "kind,~locked", "-")]),
+    r("spline.edit", r##"{"id":"$Spline","option":"reverse"}"##, "", &[("$Spline", "kind,~locked", "-")]),
     // splinedit: move a fit point by index (refit)
-    r("spline.edit", r##"{"handle":"$Spline","option":"move","index":1,"to":[10,50]}"##, "", &[("$Spline", "kind,~locked", "-")]),
+    r("spline.edit", r##"{"id":"$Spline","option":"move","index":1,"to":[10,50]}"##, "", &[("$Spline", "kind,~locked", "-")]),
     // splinedit: convert to polyline
-    r("spline.edit", r##"{"handle":"$Spline","option":"polyline","precision":4}"##, "", &[("$Spline", "kind,~locked", "-")]),
+    r("spline.edit", r##"{"id":"$Spline","option":"polyline","precision":4}"##, "", &[("$Spline", "kind,~locked", "-")]),
     // splinedit: selection fallback ($Circ ⇒ "not a spline" error)
     r("spline.edit", r##"{"option":"reverse"}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // textedit: text value
     // same-field decision: hold the values this write replaces.
-    r("text.edit", r##"{"handle":"$Text","text":"Bye"}"##, "", &[("$Text", "kind.kind,~locked", "-"), ("$Text", "kind.value", "-")]),
+    r("text.edit", r##"{"id":"$Text","text":"Bye"}"##, "", &[("$Text", "kind.kind,~locked", "-"), ("$Text", "kind.value", "-")]),
     // textedit: dimension override (dimension block cleared)
     // same-field decision: hold the values this write replaces.
-    r("text.edit", r##"{"handle":"$Dim","text":"<> mm"}"##, "", &[("$Dim", "kind.kind,~locked", "-"), ("$Dim", "kind.text", "-")]),
+    r("text.edit", r##"{"id":"$Dim","text":"<> mm"}"##, "", &[("$Dim", "kind.kind,~locked", "-"), ("$Dim", "kind.text", "-")]),
     // textedit: selection fallback ($Circ ⇒ error)
     r("text.edit", r##"{"text":"x"}"##, "selection", &[("$Circ", "kind.kind,~locked", "-")]),
     // find: matches in the current space become the selection (no drawing write)
@@ -3349,19 +3314,19 @@ const ROWS: &[Row] = &[
     r("layer.delete", r##"{"name":"Notes"}"##, "", &[("$Notes", "*", "-"), ("drawing", "header.CLAYER,~layerMembers.notes", "-")]),
     // laymcur: handle → its common.layer becomes CLAYER (record not consulted)
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
-    r("layer.makeObjectCurrent", r##"{"handle":"$L1"}"##, "", &[("$L1", "common.layer", "-"), ("drawing", "header.CLAYER", "-")]),
+    r("layer.makeObjectCurrent", r##"{"id":"$L1"}"##, "", &[("$L1", "common.layer", "-"), ("drawing", "header.CLAYER", "-")]),
     // laymcur: selection fallback
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r("layer.makeObjectCurrent", r##"{}"##, "selection", &[("$Circ", "common.layer", "-"), ("drawing", "header.CLAYER", "-")]),
     // laymch: target layer by name (created silently if missing); writes common.layer of each target
     // same-field decision: hold the values this write replaces.
-    r("layer.match", r##"{"handle":"$Circ","layer":"Walls"}"##, "", &[("$Circ", "-", "-"), ("$Walls", "name", "-"), ("$Circ", "common.layer", "-")]),
+    r("layer.match", r##"{"id":"$Circ","layer":"Walls"}"##, "", &[("$Circ", "-", "-"), ("$Walls", "name", "-"), ("$Circ", "common.layer", "-")]),
     // laymch: selection fallback
     // same-field decision: hold the values this write replaces.
     r("layer.match", r##"{"layer":"Notes"}"##, "selection", &[("$Circ", "-", "-"), ("$Notes", "name", "-"), ("$Circ", "common.layer", "-")]),
     // laycur: writes CLAYER into each target's common.layer (locks ignored)
     // same-field decision: hold the values this write replaces.
-    r("layer.changeToCurrent", r##"{"handle":"$L1"}"##, "", &[("$L1", "-", "-"), ("drawing", "header.CLAYER", "-"), ("$L1", "common.layer", "-")]),
+    r("layer.changeToCurrent", r##"{"id":"$L1"}"##, "", &[("$L1", "-", "-"), ("drawing", "header.CLAYER", "-"), ("$L1", "common.layer", "-")]),
     // laycur: selection fallback
     // same-field decision: hold the values this write replaces.
     r("layer.changeToCurrent", r##"{}"##, "selection", &[("$Circ", "-", "-"), ("drawing", "header.CLAYER", "-"), ("$Circ", "common.layer", "-")]),
@@ -3369,7 +3334,7 @@ const ROWS: &[Row] = &[
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r(
         "layer.isolate",
-        r##"{"handle":"$L1"}"##,
+        r##"{"id":"$L1"}"##,
         "",
         &[
             ("$L1", "common.layer", "-"),
@@ -3397,7 +3362,7 @@ const ROWS: &[Row] = &[
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r(
         "layer.freeze",
-        r##"{"handle":"$L1"}"##,
+        r##"{"id":"$L1"}"##,
         "",
         &[
             ("$L1", "common.layer", "-"),
@@ -3423,7 +3388,7 @@ const ROWS: &[Row] = &[
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r(
         "layer.off",
-        r##"{"handle":"$Text"}"##,
+        r##"{"id":"$Text"}"##,
         "",
         &[("$Text", "common.layer", "-"), ("$Notes", "name", "-"), ("drawing", "layers", "-"), ("drawing", "header.KITION_CAD_LAYERP", "-")],
     ),
@@ -3439,7 +3404,7 @@ const ROWS: &[Row] = &[
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r(
         "layer.lock",
-        r##"{"handle":"$L1"}"##,
+        r##"{"id":"$L1"}"##,
         "",
         &[("$L1", "common.layer", "-"), ("$Walls", "name", "-"), ("drawing", "layers", "-"), ("drawing", "header.KITION_CAD_LAYERP", "-")],
     ),
@@ -3455,7 +3420,7 @@ const ROWS: &[Row] = &[
     // same-field decision; layer.rs:264-392 / props.rs:838-905 / draw2.rs:509-559,1160-1168 / blocks/attribs.rs:50: hold assigned settings.
     r(
         "layer.unlock",
-        r##"{"handle":"$L1"}"##,
+        r##"{"id":"$L1"}"##,
         "",
         &[("$L1", "common.layer", "-"), ("$Walls", "name", "-"), ("drawing", "layers", "-"), ("drawing", "header.KITION_CAD_LAYERP", "-")],
     ),
@@ -3760,12 +3725,7 @@ const ROWS: &[Row] = &[
     // viewport.set: viewport by handle; its kind is cloned and replaced whole
     // UNSURE: the fixture has no paper-space viewport; `$Vp` stands for one (e.g. made by mview on Layout1)
     // Source: layout.rs:617-710 reads id/height/lock and assigns viewHeight; other viewport fields survive.
-    r(
-        "viewport.set",
-        r##"{"handle":"$Vp","scale":"1:50"}"##,
-        "",
-        &[("$Vp", "kind.kind,kind.id,kind.height,kind.viewHeight,kind.locked,~locked", "-")],
-    ),
+    r("viewport.set", r##"{"id":"$Vp","scale":"1:50"}"##, "", &[("$Vp", "kind.kind,kind.id,kind.height,kind.viewHeight,kind.locked,~locked", "-")]),
     // viewport.set: no handle ⇒ selected viewports, else the active MSPACE viewport
     // UNSURE: on the fixture the selection [$Circ] is filtered out and there is no active viewport ⇒ error
     r("viewport.set", r##"{"locked":true}"##, "part,selection", &[("$Circ", "kind.kind", "-")]),
@@ -3774,14 +3734,14 @@ const ROWS: &[Row] = &[
     // Source: layout.rs:692-706 edits only the named layer list and resolves its named reference.
     r(
         "viewport.freezeLayer",
-        r##"{"handle":"$Vp","freeze":["Walls"]}"##,
+        r##"{"id":"$Vp","freeze":["Walls"]}"##,
         "",
         &[("$Vp", "kind.kind,kind.id,kind.frozenLayers,~locked", "-"), ("$Walls", "name", "-")],
     ),
     // Source: layout.rs:692-706 edits only the named layer list and resolves its named reference.
     r(
         "viewport.freezeLayer",
-        r##"{"handle":"$Vp","colors":{"Walls":"red"}}"##,
+        r##"{"id":"$Vp","colors":{"Walls":"red"}}"##,
         "",
         &[("$Vp", "kind.kind,kind.id,kind.layerColors,~locked", "-"), ("$Walls", "name", "-")],
     ),
@@ -3835,13 +3795,13 @@ const ROWS: &[Row] = &[
     r("file.saveAs", r##"{"path":"/tmp/g-saveas.dxf"}"##, "", &[("drawing", "*", "*")]),
     // plotstyle: by handle; skips a target on a locked layer silently, writes common.plotStyle
     // same-field decision: hold the values this write replaces.
-    r("plot.style", r##"{"name":"ByLayer","handles":["$Circ"]}"##, "", &[("$Circ", "~locked", "-"), ("$Circ", "common.plotStyle", "-")]),
+    r("plot.style", r##"{"name":"ByLayer","ids":["$Circ"]}"##, "", &[("$Circ", "~locked", "-"), ("$Circ", "common.plotStyle", "-")]),
     // plotstyle: no handles -> falls back to the session selection
     // same-field decision: hold the values this write replaces.
     r("plot.style", r##"{"name":"ByLayer"}"##, "selection", &[("$Circ", "~locked", "-"), ("$Circ", "common.plotStyle", "-")]),
     // plotstyle: empty handle list -> sets header CPLOTSTYLE only
     // same-field decision: hold the values this write replaces.
-    r("plot.style", r##"{"name":"ByLayer","handles":[]}"##, "", &[("drawing", "header.CPLOTSTYLE", "-")]),
+    r("plot.style", r##"{"name":"ByLayer","ids":[]}"##, "", &[("drawing", "header.CPLOTSTYLE", "-")]),
     // stylesmanager: set edits a copy of the table (drawing copy shadows the built-in) and stores it whole
     // [corrected: crates/engine/engine/src/cmd/layout/plotstyle.rs:113-114 resolves the builtin or stored table by name; encode the same source gap as typed name replay rather than an aggregate registry subpath (representation only)]
     r("plot.styleManager", r##"{"action":"set","name":"monochrome.ctb","style":{"name":"Color_1","screening":50}}"##, "", &[("~place", "name", "-")]),
@@ -3939,7 +3899,7 @@ const ROWS: &[Row] = &[
     r("dimensionStyle.delete", r##"{"name":"D2"}"##, "", &[("dimstyle:D2", "*", "-"), ("dimstyle:D2", "~canDelete", "-")]),
     // dimensionStyle.override: by handle; only a Dimension's overrides map is merged
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimensionStyle.override", r##"{"handles":["$Dim"],"DIMASZ":3}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "~dimOverride_arrowSize", "-")]),
+    r("dimensionStyle.override", r##"{"ids":["$Dim"],"DIMASZ":3}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "~dimOverride_arrowSize", "-")]),
     // dimensionStyle.override: selection fallback ($Circ is not a dimension: skipped, nothing written)
     r("dimensionStyle.override", r##"{"DIMASZ":3}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // dimensionStyle.rename: renames the record, DIMSTYLE if current, and dims/leaders in model+layouts using it
@@ -3965,7 +3925,7 @@ const ROWS: &[Row] = &[
     // same-field decision: hold the values this write replaces.
     r(
         "object.matchProperties",
-        r##"{"source":"$L1","targets":["$Circ"]}"##,
+        r##"{"source":"$L1","ids":["$Circ"]}"##,
         "",
         &[
             ("$L1", "common.layer,common.color,common.linetype,common.lineweight,common.ltscale,common.transparency", "-"),
@@ -3983,7 +3943,7 @@ const ROWS: &[Row] = &[
     ),
     // object.setProperties: colour only, by handle (writes common.color, reads nothing of the target)
     // same-field decision: hold the values this write replaces.
-    r("object.setProperties", r##"{"handles":["$L1"],"color":1}"##, "", &[("$L1", "-", "-"), ("$L1", "common.color", "-")]),
+    r("object.setProperties", r##"{"ids":["$L1"],"color":1}"##, "", &[("$L1", "-", "-"), ("$L1", "common.color", "-")]),
     // object.setProperties: colour only, selection fallback
     // same-field decision: hold the values this write replaces.
     r("object.setProperties", r##"{"color":1}"##, "selection", &[("$Circ", "-", "-"), ("$Circ", "common.color", "-")]),
@@ -3991,7 +3951,7 @@ const ROWS: &[Row] = &[
     // same-field decision: hold the values this write replaces.
     r(
         "object.setProperties",
-        r##"{"handles":["$Circ","$L1"],"radius":8,"start":[20,5]}"##,
+        r##"{"ids":["$Circ","$L1"],"radius":8,"start":[20,5]}"##,
         "",
         &[("$Circ", "kind.kind", "-"), ("$L1", "kind.kind", "-"), ("$Circ", "kind.radius", "-"), ("$L1", "kind.a", "-")],
     ),
@@ -3999,13 +3959,13 @@ const ROWS: &[Row] = &[
     // same-field decision: hold the values this write replaces.
     r(
         "object.setProperties",
-        r##"{"handles":["$Circ"],"layer":"Walls"}"##,
+        r##"{"ids":["$Circ"],"layer":"Walls"}"##,
         "",
         &[("$Circ", "-", "-"), ("$Walls", "name", "-"), ("$Circ", "common.layer", "-")],
     ),
     // object.setProperties: text write on a TEXT (kind.value)
     // same-field decision: hold the values this write replaces.
-    r("object.setProperties", r##"{"handles":["$Text"],"text":"Bye"}"##, "", &[("$Text", "kind.kind", "-"), ("$Text", "kind.value", "-")]),
+    r("object.setProperties", r##"{"ids":["$Text"],"text":"Bye"}"##, "", &[("$Text", "kind.kind", "-"), ("$Text", "kind.value", "-")]),
     // rename: layer -> layer.set {name,newName}: copies the whole layer record back, repoints members, CLAYER
     // [corrected: crates/engine/engine/src/cmd/layer.rs:185-233; crates/engine/engine/src/cmd/props.rs:565-578,744-757,927-980; crates/engine/engine/src/cmd/props/rename.rs:41-55,83-102 check typed destination occupancy; add name-gap replay]
     r(
@@ -4099,7 +4059,7 @@ const CONSTRAINED: &[Row] = &[
     // autoconstrain: handles given, tolerances/types from the stored parametric settings
     r_c(
         "constraint.auto",
-        r##"{"handles":["$L1","$L2"]}"##,
+        r##"{"ids":["$L1","$L2"]}"##,
         "",
         &[
             ("drawing", "constraints,parametric.settings.distanceTolerance,parametric.settings.angleTolerance,parametric.settings.autoTypes", "-"),
@@ -4111,7 +4071,7 @@ const CONSTRAINED: &[Row] = &[
     // autoconstrain: tolerance, angleTolerance and types given (settings not read)
     r_c(
         "constraint.auto",
-        r##"{"handles":["$L1","$L2"],"tolerance":0.1,"angleTolerance":2,"types":["horizontal"]}"##,
+        r##"{"ids":["$L1","$L2"],"tolerance":0.1,"angleTolerance":2,"types":["horizontal"]}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b,~solve", "-")],
     ),
@@ -4121,7 +4081,7 @@ const CONSTRAINED: &[Row] = &[
     // constraintbar: hide given handles (exception list edited against barsVisible); parametric change -> global re-solve
     r_c(
         "constraint.bars",
-        r##"{"mode":"hide","handles":["$L1"]}"##,
+        r##"{"mode":"hide","ids":["$L1"]}"##,
         "",
         &[
             ("drawing", "constraints,parametric.settings.barsVisible,parametric.settings.barExceptions", "-"),
@@ -4180,14 +4140,14 @@ const CONSTRAINED: &[Row] = &[
     // dcaligned: one line -> its length (expr measured from geometry, name d<n> auto)
     r_c(
         "constraint.dimensionAligned",
-        r##"{"h1":"$L1"}"##,
+        r##"{"id1":"$L1"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // dcaligned: two points on two objects, value given (the solve moves $Arc)
     r_c(
         "constraint.dimensionAligned",
-        r##"{"h1":"$L1","p1":"start","h2":"$Arc","p2":"center","value":40}"##,
+        r##"{"id1":"$L1","p1":"start","id2":"$Arc","p2":"center","value":40}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4200,7 +4160,7 @@ const CONSTRAINED: &[Row] = &[
     // dcangular: two lines (L1 and the rectangle's segment 1), angle measured
     r_c(
         "constraint.dimensionAngular",
-        r##"{"h1":"$L1","h2":"$Rect","p2":"seg1"}"##,
+        r##"{"id1":"$L1","id2":"$Rect","p2":"seg1"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4213,7 +4173,7 @@ const CONSTRAINED: &[Row] = &[
     // dcangular: one arc -> its included angle
     r_c(
         "constraint.dimensionAngular",
-        r##"{"h1":"$Arc"}"##,
+        r##"{"id1":"$Arc"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4226,7 +4186,7 @@ const CONSTRAINED: &[Row] = &[
     // dcdiameter: circle diameter measured
     r_c(
         "constraint.dimensionDiameter",
-        r##"{"h1":"$Circ"}"##,
+        r##"{"id1":"$Circ"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4239,7 +4199,7 @@ const CONSTRAINED: &[Row] = &[
     // dcdisplay: hide given handles (dim exception list vs dimsVisible) -> global re-solve
     r_c(
         "constraint.dynamicDimensions",
-        r##"{"mode":"hide","handles":["$L1"]}"##,
+        r##"{"mode":"hide","ids":["$L1"]}"##,
         "",
         &[
             ("drawing", "constraints,parametric.settings.dimsVisible,parametric.settings.dimExceptions", "-"),
@@ -4293,28 +4253,28 @@ const CONSTRAINED: &[Row] = &[
     // dchorizontal: one line -> horizontal distance between its ends
     r_c(
         "constraint.dimensionHorizontal",
-        r##"{"h1":"$L1"}"##,
+        r##"{"id1":"$L1"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // dclinear: one line -> horizontal or vertical picked from the measured geometry
     r_c(
         "constraint.dimensionLinear",
-        r##"{"h1":"$L1"}"##,
+        r##"{"id1":"$L1"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // dclinear: two points on two objects (axis from the larger of dx/dy at the current geometry)
     r_c(
         "constraint.dimensionLinear",
-        r##"{"h1":"$L1","p1":"start","h2":"$L2","p2":"end"}"##,
+        r##"{"id1":"$L1","p1":"start","id2":"$L2","p2":"end"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b,~solve", "-")],
     ),
     // dcradius: arc radius, value given (the solve changes the radius)
     r_c(
         "constraint.dimensionRadius",
-        r##"{"h1":"$Arc","value":6}"##,
+        r##"{"id1":"$Arc","value":6}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4327,28 +4287,28 @@ const CONSTRAINED: &[Row] = &[
     // dcvertical: one line -> vertical distance
     r_c(
         "constraint.dimensionVertical",
-        r##"{"h1":"$L2"}"##,
+        r##"{"id1":"$L2"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b", "-"), ("$L2", "kind.a,kind.b,~solve", "-")],
     ),
     // delconstraint: by id (constraint:1 removed; parameter-expression guard; global hook over the rest)
     r_c("constraint.delete", r##"{"ids":[1]}"##, "", &[("drawing", "constraints", "-"), ("constraint:1", "*", "-")]),
     // delconstraint: by handles -> every constraint whose refs name $L1 (scan of the list)
-    r_c("constraint.delete", r##"{"handles":["$L1"]}"##, "", &[("drawing", "constraints", "-"), ("constraint:1", "*", "-")]),
+    r_c("constraint.delete", r##"{"entityIds":["$L1"]}"##, "", &[("drawing", "constraints", "-"), ("constraint:1", "*", "-")]),
     // delconstraint: selection fallback [$Circ] -> no constraint references it, nothing removed
     // [corrected: constraints.rs:801-810 compares handles only with saved constraint refs; the unconstrained circle is an opaque membership value with no existence read.]
     r_c("constraint.delete", r##"{}"##, "selection", &[("drawing", "constraints", "-")]),
     // dimconstraint: type omitted -> aligned, one line
     r_c(
         "constraint.addDimensional",
-        r##"{"h1":"$L1"}"##,
+        r##"{"id1":"$L1"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // dimconstraint: radius of a circle, value given
     r_c(
         "constraint.addDimensional",
-        r##"{"type":"radius","h1":"$Circ","value":6}"##,
+        r##"{"type":"radius","id1":"$Circ","value":6}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4361,21 +4321,21 @@ const CONSTRAINED: &[Row] = &[
     // dimconstraint: explicit name + expr (a clash with an existing name is an error, not a silent change)
     r_c(
         "constraint.addDimensional",
-        r##"{"type":"linear","h1":"$L1","name":"w","expr":"12"}"##,
+        r##"{"type":"linear","id1":"$L1","name":"w","expr":"12"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // gccoincident: explicit points ($L1 end, $L2 start)
     r_c(
         "constraint.coincident",
-        r##"{"h1":"$L1","p1":"end","h2":"$L2","p2":"start"}"##,
+        r##"{"id1":"$L1","p1":"end","id2":"$L2","p2":"start"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b,~solve", "-")],
     ),
     // gccoincident: no hints -> closest pair of characteristic points (circle centre, arc end)
     r_c(
         "constraint.coincident",
-        r##"{"h1":"$Circ","h2":"$Arc"}"##,
+        r##"{"id1":"$Circ","id2":"$Arc"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4389,7 +4349,7 @@ const CONSTRAINED: &[Row] = &[
     // gccollinear: second object by pick point -> nearest rectangle segment
     r_c(
         "constraint.collinear",
-        r##"{"h1":"$L1","h2":"$Rect","p2":[5,0]}"##,
+        r##"{"id1":"$L1","id2":"$Rect","p2":[5,0]}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4402,7 +4362,7 @@ const CONSTRAINED: &[Row] = &[
     // gcconcentric: circle and arc (the arc moves)
     r_c(
         "constraint.concentric",
-        r##"{"h1":"$Circ","h2":"$Arc"}"##,
+        r##"{"id1":"$Circ","id2":"$Arc"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4416,7 +4376,7 @@ const CONSTRAINED: &[Row] = &[
     // gcequal: circle and arc radii
     r_c(
         "constraint.equal",
-        r##"{"h1":"$Circ","h2":"$Arc"}"##,
+        r##"{"id1":"$Circ","id2":"$Arc"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4430,7 +4390,7 @@ const CONSTRAINED: &[Row] = &[
     // gcfix: whole object (no hint -> Sub::Whole)
     r_c(
         "constraint.fix",
-        r##"{"h1":"$Circ"}"##,
+        r##"{"id1":"$Circ"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4443,28 +4403,28 @@ const CONSTRAINED: &[Row] = &[
     // gcfix: one point of a line already in constraint:1's component
     r_c(
         "constraint.fix",
-        r##"{"h1":"$L1","p1":"start"}"##,
+        r##"{"id1":"$L1","p1":"start"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // gchorizontal: one line
     r_c(
         "constraint.horizontal",
-        r##"{"h1":"$L1"}"##,
+        r##"{"id1":"$L1"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // gchorizontal: two points of the same object ({h1, p1, p2} reuses h1)
     r_c(
         "constraint.horizontal",
-        r##"{"h1":"$L1","p1":"start","p2":"end"}"##,
+        r##"{"id1":"$L1","p1":"start","p2":"end"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
     // gcparallel: line and a named polyline segment
     r_c(
         "constraint.parallel",
-        r##"{"h1":"$L1","h2":"$Rect","p2":"seg0"}"##,
+        r##"{"id1":"$L1","id2":"$Rect","p2":"seg0"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4477,7 +4437,7 @@ const CONSTRAINED: &[Row] = &[
     // gcperpendicular: polyline segment and $L2
     r_c(
         "constraint.perpendicular",
-        r##"{"h1":"$Rect","p1":"seg0","h2":"$L2"}"##,
+        r##"{"id1":"$Rect","p1":"seg0","id2":"$L2"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4490,7 +4450,7 @@ const CONSTRAINED: &[Row] = &[
     // gcsmooth: line and arc (line-circle form)
     r_c(
         "constraint.smooth",
-        r##"{"h1":"$L1","h2":"$Arc"}"##,
+        r##"{"id1":"$L1","id2":"$Arc"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4503,7 +4463,7 @@ const CONSTRAINED: &[Row] = &[
     // gcsymmetric: circle and arc about $L2
     r_c(
         "constraint.symmetric",
-        r##"{"h1":"$Circ","h2":"$Arc","h3":"$L2"}"##,
+        r##"{"id1":"$Circ","id2":"$Arc","id3":"$L2"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4517,7 +4477,7 @@ const CONSTRAINED: &[Row] = &[
     // gctangent: two circles/arcs (external/internal sign from current geometry)
     r_c(
         "constraint.tangent",
-        r##"{"h1":"$Circ","h2":"$Arc"}"##,
+        r##"{"id1":"$Circ","id2":"$Arc"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4531,14 +4491,14 @@ const CONSTRAINED: &[Row] = &[
     // gcvertical: one line
     r_c(
         "constraint.vertical",
-        r##"{"h1":"$L2"}"##,
+        r##"{"id1":"$L2"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b", "-"), ("$L2", "kind.a,kind.b,~solve", "-")],
     ),
     // geomconstraint: type by name, polyline segment
     r_c(
         "constraint.addGeometric",
-        r##"{"type":"horizontal","h1":"$Rect","p1":"seg0"}"##,
+        r##"{"type":"horizontal","id1":"$Rect","p1":"seg0"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4551,7 +4511,7 @@ const CONSTRAINED: &[Row] = &[
     // geomconstraint: fix a whole circle
     r_c(
         "constraint.addGeometric",
-        r##"{"type":"fix","h1":"$Circ"}"##,
+        r##"{"type":"fix","id1":"$Circ"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4613,19 +4573,19 @@ const CONSTRAINED: &[Row] = &[
     // UNSURE: $Dim (associative to $L1's endpoints) is re-measured by assoc::after_command; outside group H's reading
     r_c(
         "object.move",
-        r##"{"handles":["$L1"],"delta":[1,0]}"##,
+        r##"{"ids":["$L1"],"delta":[1,0]}"##,
         "",
         &[("$L1", "kind.a,kind.b,~locked,~solve", "-"), ("constraint:1", "*", "-"), ("$L2", "kind.a,kind.b", "-"), ("$Dim", "kind", "-")],
     ),
     // move: $Circ is in no constraint -> not touched, no solve; ~solve held because a constraint on $Circ
     // would make this move re-solve its component
     // [corrected: crates/engine/doc/src/entity.rs:889-906 transforms and assigns circle radius even for unit scale; add kind.radius]
-    r_c("object.move", r##"{"handles":["$Circ"],"delta":[1,0]}"##, "", &[("$Circ", "kind.center,~locked,~solve,kind.radius", "-")]),
+    r_c("object.move", r##"{"ids":["$Circ"],"delta":[1,0]}"##, "", &[("$Circ", "kind.center,~locked,~solve,kind.radius", "-")]),
     // object.setProperties: colour only, kind unchanged -> no solve; no lock check in object.setProperties
     // same-field decision: hold the values this write replaces.
-    r_c("object.setProperties", r##"{"handles":["$Circ"],"color":"red"}"##, "", &[("$Circ", "-", "-"), ("$Circ", "common.color", "-")]),
+    r_c("object.setProperties", r##"{"ids":["$Circ"],"color":"red"}"##, "", &[("$Circ", "-", "-"), ("$Circ", "common.color", "-")]),
     // erase: $L2 removed (lock honoured: skipped silently if Walls locked); the hook purges constraint:1
     // (its ref is gone) and writes the constraint list without it; no solve (no constraint left in the component)
     // UNSURE: groups::after_command also drops $L2 from G1 (outside group H's reading)
-    r_c("object.delete", r##"{"handles":["$L2"]}"##, "", &[("$L2", "*", "-"), ("constraint:1", "*", "-"), ("$G1", "data", "-")]),
+    r_c("object.delete", r##"{"ids":["$L2"]}"##, "", &[("$L2", "*", "-"), ("constraint:1", "*", "-"), ("$G1", "data", "-")]),
 ];

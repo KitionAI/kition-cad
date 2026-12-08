@@ -179,7 +179,7 @@ fn new_comment(params: &Value, caller: &Caller<'_>) -> Result<NewComment> {
         _ => None,
     };
     let created = opt_string(params, "created")?.unwrap_or(caller.now).to_owned();
-    Ok(NewComment { author, name, body, created })
+    Ok(NewComment { author, name, body, created: Some(created) })
 }
 
 /// The entity `text` names: an entity's object id, or its handle.
@@ -349,9 +349,14 @@ pub fn list(model: &CadModel, replica: &Replica, params: &Value) -> Result<Value
                 .comments
                 .iter()
                 .map(|comment| {
-                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body, "created": comment.created });
-                    if let (Some(name), Some(fields)) = (&comment.name, out.as_object_mut()) {
-                        fields.insert("name".into(), json!(name));
+                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
+                    if let Some(fields) = out.as_object_mut() {
+                        if let Some(name) = &comment.name {
+                            fields.insert("name".into(), json!(name));
+                        }
+                        if let Some(created) = &comment.created {
+                            fields.insert("created".into(), json!(created));
+                        }
                     }
                     out
                 })

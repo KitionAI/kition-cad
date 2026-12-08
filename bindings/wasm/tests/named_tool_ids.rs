@@ -34,8 +34,8 @@ fn rename_away_and_recreate_does_not_reuse_the_old_identity() {
 fn style_block_and_layout_ids_survive_rename() {
     let mut d = CadDocument::create("Plan.dxf", 420, 297).unwrap();
     d.execute("textStyle.open", json!({"name":"Notes"})).unwrap();
-    let h = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-    d.execute("block.addDialog", json!({"name":"Door","base":[0,0],"handles":[h],"keep":"delete"})).unwrap();
+    let h = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+    d.execute("block.addDialog", json!({"name":"Door","base":[0,0],"ids":[h],"keep":"delete"})).unwrap();
     for (table, from, to) in [("style", "Notes", "NewNotes"), ("block", "Door", "NewDoor")] {
         d.execute("namedObject.rename", json!({"table":table,"from":from,"to":to})).unwrap();
     }

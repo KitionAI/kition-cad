@@ -16,7 +16,7 @@ fn load(doc: &mut CadDocument, target: &str, fields: &[&str]) -> Value {
 }
 
 fn handle_of(result: &Value) -> String {
-    result["handle"].as_str().or_else(|| result["handles"][0].as_str()).unwrap_or_else(|| panic!("no handle in {result}")).to_owned()
+    result["id"].as_str().or_else(|| result["ids"][0].as_str()).unwrap_or_else(|| panic!("no handle in {result}")).to_owned()
 }
 
 /// A new drawing opened from its file, as an agent opens one.
@@ -33,16 +33,16 @@ fn an_entity_made_in_the_session_is_named_by_the_handle_it_keeps_in_the_file() {
     // The object model names both by the handles the commands answered.
     let model = load(&mut doc, "root", &["model"])["model"].clone();
     assert_eq!(model, json!([line, circle]), "the model space list names entities by handle");
-    assert_eq!(load(&mut doc, &line, &["handle"])["handle"], json!(line), "a handle is a target");
+    assert_eq!(load(&mut doc, &line, &["id"])["id"], json!(line), "a handle is a target");
     // The saved file keeps them, and the reopened drawing answers the same ids.
     let bytes = doc.save(Some("Plan.dxf")).unwrap();
     let mut again = CadDocument::open("Plan.dxf", &bytes).unwrap();
     assert_eq!(load(&mut again, "root", &["model"])["model"], json!([line, circle]));
     let listed = again.execute("object.query", json!({})).unwrap();
-    let handles: Vec<&str> = listed["entities"].as_array().unwrap().iter().filter_map(|e| e["handle"].as_str()).collect();
+    let handles: Vec<&str> = listed["entities"].as_array().unwrap().iter().filter_map(|e| e["id"].as_str()).collect();
     assert_eq!(handles, [line.as_str(), circle.as_str()]);
     // A move by that handle in the reopened drawing moves that line.
-    again.execute("object.move", json!({ "handles": [line], "delta": [5, 0] })).unwrap();
+    again.execute("object.move", json!({ "ids": [line], "delta": [5, 0] })).unwrap();
     let moved = load(&mut again, &line, &["kind"])["kind"].to_string();
     assert!(moved.contains("15.0") || moved.contains("15,"), "the line moved by 5: {moved}");
 }

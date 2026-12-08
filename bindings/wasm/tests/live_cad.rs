@@ -47,18 +47,18 @@ fn send(docs: &mut [CadDocument], writer: usize, seq: &mut u64) {
 }
 
 fn words(doc: &mut CadDocument, handle: &Value) -> Value {
-    doc.execute("object.properties", json!({"handles":[handle]})).unwrap()["objects"][0]["geometry"]["value"].clone()
+    doc.execute("object.properties", json!({"ids":[handle]})).unwrap()["objects"][0]["geometry"]["value"].clone()
 }
 
 #[test]
 fn live_cad_simultaneous_typing_and_personal_undo() {
     let mut first = CadDocument::create("plan.dxf", 0, 0).unwrap();
-    let handle = first.execute("text.add", json!({"at":[10,10],"height":5,"text":"A界"})).unwrap()["handle"].clone();
+    let handle = first.execute("text.add", json!({"at":[10,10],"height":5,"text":"A界"})).unwrap()["id"].clone();
     let second = checkpoint(&mut first, 0);
     write(&mut first, LiveRequest::Start(0));
     let mut docs = [first, second];
     for (doc, value) in docs.iter_mut().zip(["A甲界", "A乙界"]) {
-        doc.execute("text.edit", json!({"handle":handle,"text":value})).unwrap();
+        doc.execute("text.edit", json!({"id":handle,"text":value})).unwrap();
     }
     let mut seq = 0;
     send(&mut docs, 0, &mut seq);
@@ -77,13 +77,13 @@ fn live_cad_multi_object_undo_and_checkpoint_soak() {
     let mut first = CadDocument::create("plan.dxf", 0, 0).unwrap();
     let mut handles = Vec::new();
     for i in 0..4 {
-        handles.push(first.execute("circle.add", json!({"center":[10*i,0],"radius":2})).unwrap()["handle"].clone());
+        handles.push(first.execute("circle.add", json!({"center":[10*i,0],"radius":2})).unwrap()["id"].clone());
     }
     let second = checkpoint(&mut first, 0);
     write(&mut first, LiveRequest::Start(0));
     let mut docs = vec![first, second];
-    docs[0].execute("object.delete", json!({"handles":&handles[..2]})).unwrap();
-    docs[1].execute("object.delete", json!({"handles":[handles[3]]})).unwrap();
+    docs[0].execute("object.delete", json!({"ids":&handles[..2]})).unwrap();
+    docs[1].execute("object.delete", json!({"ids":[handles[3]]})).unwrap();
     let mut seq = 0;
     send(&mut docs, 1, &mut seq);
     send(&mut docs, 0, &mut seq);
@@ -104,7 +104,7 @@ fn live_cad_multi_object_undo_and_checkpoint_soak() {
                 doc.execute("line.add", json!({"points":[[p,4],[p+1,5]]})).unwrap();
             }
             if seed & 6 == 0 {
-                doc.execute("object.move", json!({"handles":[handles[2]],"delta":[p % 7,1]})).unwrap();
+                doc.execute("object.move", json!({"ids":[handles[2]],"delta":[p % 7,1]})).unwrap();
             }
         }
         for turn in 0..3 {
@@ -126,7 +126,7 @@ fn live_cad_inline_checkpoint_opens_without_edits() {
     use kition_kit::kdm::{ActorId, Origin, Replica};
     use kition_kit::session::KitModel;
     let mut source = CadDocument::create("old.dxf", 0, 0).unwrap();
-    let handle = source.execute("text.add", json!({"at":[1,1],"height":2,"text":"Old"})).unwrap()["handle"].clone();
+    let handle = source.execute("text.add", json!({"at":[1,1],"height":2,"text":"Old"})).unwrap()["id"].clone();
     let bytes = source.save(Some("old.dxf")).unwrap();
     let mut old = Replica::load(kdm_model::CadModel::schema(), &source.snapshot().unwrap(), ActorId::random()).unwrap();
     let id = old.objects_of_type("Entity")[0].clone();
@@ -144,8 +144,8 @@ fn live_cad_inline_checkpoint_opens_without_edits() {
     write(&mut first, LiveRequest::Start(0));
     assert!(pending(&mut first).is_empty());
     let mut second = checkpoint(&mut first, 0);
-    second.execute("text.edit", json!({"handle":handle,"text":"AOld"})).unwrap();
-    first.execute("text.edit", json!({"handle":handle,"text":"Old!"})).unwrap();
+    second.execute("text.edit", json!({"id":handle,"text":"AOld"})).unwrap();
+    first.execute("text.edit", json!({"id":handle,"text":"Old!"})).unwrap();
     assert_eq!(words(&mut first, &handle), "Old!");
     let mut docs = [first, second];
     let mut seq = 0;
@@ -158,34 +158,34 @@ fn live_cad_inline_checkpoint_opens_without_edits() {
 }
 
 fn geometry(doc: &mut CadDocument, handle: &Value) -> Value {
-    doc.execute("object.properties", json!({"handles":[handle]})).unwrap()["objects"][0]["geometry"].clone()
+    doc.execute("object.properties", json!({"ids":[handle]})).unwrap()["objects"][0]["geometry"].clone()
 }
 
 #[test]
 fn live_cad_delete_and_reorder_against_edit() {
     let mut first = CadDocument::create("plan.dxf", 0, 0).unwrap();
-    let a = first.execute("circle.add", json!({"center":[0,0],"radius":2})).unwrap()["handle"].clone();
-    let b = first.execute("circle.add", json!({"center":[20,0],"radius":2})).unwrap()["handle"].clone();
+    let a = first.execute("circle.add", json!({"center":[0,0],"radius":2})).unwrap()["id"].clone();
+    let b = first.execute("circle.add", json!({"center":[20,0],"radius":2})).unwrap()["id"].clone();
     first.execute("line.add", json!({"points":[[0,10],[30,10]]})).unwrap();
     let second = checkpoint(&mut first, 0);
     write(&mut first, LiveRequest::Start(0));
     let mut docs = [first, second];
     let mut seq = 0;
     // Delete ordered after an edit of the same entity: the delete holds.
-    docs[0].execute("object.move", json!({"handles":[a],"delta":[5,0]})).unwrap();
-    docs[1].execute("object.delete", json!({"handles":[a]})).unwrap();
+    docs[0].execute("object.move", json!({"ids":[a],"delta":[5,0]})).unwrap();
+    docs[1].execute("object.delete", json!({"ids":[a]})).unwrap();
     send(&mut docs, 0, &mut seq);
     send(&mut docs, 1, &mut seq);
     // An edit ordered after the delete of its entity changes nothing.
-    let c = docs[0].execute("circle.add", json!({"center":[40,0],"radius":2})).unwrap()["handle"].clone();
+    let c = docs[0].execute("circle.add", json!({"center":[40,0],"radius":2})).unwrap()["id"].clone();
     send(&mut docs, 0, &mut seq);
-    docs[0].execute("object.delete", json!({"handles":[c]})).unwrap();
-    docs[1].execute("object.move", json!({"handles":[c],"delta":[0,5]})).unwrap();
+    docs[0].execute("object.delete", json!({"ids":[c]})).unwrap();
+    docs[1].execute("object.move", json!({"ids":[c],"delta":[0,5]})).unwrap();
     send(&mut docs, 0, &mut seq);
     assert!(pending(&mut docs[1]).is_empty(), "a move of an entity deleted before it has nothing to send");
     // Reordering one entity while another person moves it keeps both.
-    docs[0].execute("arrange.bringToFront", json!({"handles":[b]})).unwrap();
-    docs[1].execute("object.move", json!({"handles":[b],"delta":[0,3]})).unwrap();
+    docs[0].execute("arrange.bringToFront", json!({"ids":[b]})).unwrap();
+    docs[1].execute("object.move", json!({"ids":[b],"delta":[0,3]})).unwrap();
     send(&mut docs, 1, &mut seq);
     send(&mut docs, 0, &mut seq);
     let drawing = docs[0].save(Some("plan.dxf")).unwrap();

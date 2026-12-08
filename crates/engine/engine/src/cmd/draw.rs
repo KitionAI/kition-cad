@@ -60,7 +60,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("constructionLine.add", "Construction Line", super::draw2::run_xline2)
             .menu(&["Draw", "Construction Line"])
             .alias(&["xl"])
-            .params("{base, through} | {base, angle (degrees)} | {base, hor|ver: true} | {vertex, start, end} (bisect) | {handle, distance, side} | {handle, through} (offset)")
+            .params("{base, through} | {base, angle (degrees)} | {base, hor|ver: true} | {vertex, start, end} (bisect) | {id, distance, side} | {id, through} (offset)")
             .interactive(|_| Ok(Box::new(super::draw2::XlineM2::default()))),
         CommandSpec::new("ray.add", "Ray", run_ray)
             .menu(&["Draw", "Ray"])
@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("spline.add", "Spline", run_spline)
             .menu(&["Draw", "Spline", "Fit Points"])
             .alias(&["spl"])
-            .params("{fit: [[x,y],...], closed?, knots?: chord|sqrt|uniform, startTangent?, endTangent? ([dx,dy]), tolerance?} | {control: [...], degree?} | {object: handle|true, handles?} (polyline to spline)")
+            .params("{fit: [[x,y],...], closed?, knots?: chord|sqrt|uniform, startTangent?, endTangent? ([dx,dy]), tolerance?} | {control: [...], degree?} | {convert: true, ids?} (polylines to splines; default the selection)")
             .interactive(|_| Ok(Box::new(SplineM::default()))),
         CommandSpec::new("donut.add", "Donut", run_donut)
             .menu(&["Draw", "Donut"])
@@ -90,7 +90,7 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 fn added(h: kition_cad_doc::Handle) -> Result<Value> {
-    Ok(json!({ "handle": h.hex() }))
+    Ok(json!({ "id": h.hex() }))
 }
 
 // ---------------- JSON forms ----------------
@@ -118,7 +118,7 @@ fn run_line(s: &mut Session, p: &Value) -> Result<Value> {
     {
         hs.push(s.add_entity(line(*a, *b))?.hex());
     }
-    Ok(json!({ "handles": hs }))
+    Ok(json!({ "ids": hs }))
 }
 
 fn vertex_value(v: &Value) -> Option<PolyVertex> {
@@ -261,7 +261,7 @@ fn run_point(s: &mut Session, p: &Value) -> Result<Value> {
     for q in pts {
         hs.push(s.add_entity(EntityKind::Point(Point { p: v3(q), angle: 0.0 }))?.hex());
     }
-    Ok(json!({ "handles": hs }))
+    Ok(json!({ "ids": hs }))
 }
 
 fn run_ray(s: &mut Session, p: &Value) -> Result<Value> {
@@ -275,7 +275,7 @@ fn run_ray(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn run_spline(s: &mut Session, p: &Value) -> Result<Value> {
-    if p.get("object").is_some() {
+    if p.get("convert").is_some() {
         return super::spline_opts::run_object(s, p);
     }
     let sp = if let Some(f) = points_param(p, "fit") {

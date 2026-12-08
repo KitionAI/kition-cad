@@ -19,7 +19,7 @@ pub(super) fn attedit_spec() -> CommandSpec {
     CommandSpec::new("attribute.edit", "Single...", run)
         .menu(&["Modify", "Object", "Attribute", "Single..."])
         .alias(&["ate", "eattedit"])
-        .params("{handle, values: {TAG: value} (tags in any case)} → {changed, unknownTags?}")
+        .params("{id, values: {TAG: value} (tags in any case)} → {changed, unknownTags?}")
         .interactive(|_| Ok(Box::new(AtteditM::default())))
 }
 
@@ -27,7 +27,7 @@ pub(super) fn dash_attedit_spec() -> CommandSpec {
     CommandSpec::new("attribute.editGlobal", "Global", run_global)
         .menu(&["Modify", "Object", "Attribute", "Global"])
         .alias(&["-ate", "atte"])
-        .params("{find, replace?, block?, tag?, value? (wildcard specifications, default *), handle? (one block reference), handles? (default: every block reference in the current space)} → {changed}")
+        .params("{find, replace?, block?, tag?, value? (wildcard specifications, default *), id? (one block reference), ids? (default: every block reference in the current space)} → {changed}")
         .interactive(|_| Ok(Box::new(DashAtteditM::default())))
 }
 
@@ -60,7 +60,7 @@ pub(super) fn with_unknown_tags(s: &Session, h: Handle, values: &Map<String, Val
 }
 
 fn run(s: &mut Session, p: &Value) -> Result<Value> {
-    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("attribute.edit", "`handle` is required"))?;
+    let h = targets(s, p)?.first().copied().ok_or_else(|| bad("attribute.edit", "`id` is required"))?;
     let vals = p.get("values").and_then(Value::as_object).cloned().unwrap_or_default();
     let mut n = 0;
     s.doc_mut()?.modify_entity(h, |e| {
@@ -193,7 +193,7 @@ fn run_global(s: &mut Session, p: &Value) -> Result<Value> {
     let with = str_param(p, "replace").unwrap_or("");
     let spec = |k| str_param(p, k).unwrap_or("*").to_string();
     let specs = Specs { block: spec("block"), tag: spec("tag"), value: spec("value") };
-    let hs = if p.get("handles").is_some() || p.get("handle").is_some() { targets(s, p)? } else { all_in_space(s)? };
+    let hs = if p.get("ids").is_some() || p.get("id").is_some() { targets(s, p)? } else { all_in_space(s)? };
     let items = matching(s, &hs, &specs, true)?;
     let (find, with) = (find.to_string(), with.to_string());
     Ok(json!({ "changed": replace_all(s, &items, &find, &with)? }))

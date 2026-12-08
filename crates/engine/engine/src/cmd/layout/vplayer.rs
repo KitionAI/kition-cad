@@ -164,16 +164,16 @@ impl VplayerM {
         let handles: Vec<String> = hs.iter().map(|h| h.hex()).collect();
         let mut calls = Vec::new();
         match change {
-            Change::Freeze => calls.push(json!({ "handles": handles, "freeze": layers })),
-            Change::Thaw => calls.push(json!({ "handles": handles, "thaw": layers })),
+            Change::Freeze => calls.push(json!({ "ids": handles, "freeze": layers })),
+            Change::Thaw => calls.push(json!({ "ids": handles, "thaw": layers })),
             Change::Reset => {
                 let Ok(d) = s.doc() else { return };
                 let (frz, thaw): (Vec<String>, Vec<String>) = layers.iter().cloned().partition(|n| d.layer(n).is_some_and(|l| l.vp_freeze_new));
-                calls.push(json!({ "handles": handles, "freeze": frz, "thaw": thaw }));
+                calls.push(json!({ "ids": handles, "freeze": frz, "thaw": thaw }));
             }
             Change::Color(c) => {
                 let colors: serde_json::Map<String, Value> = layers.iter().map(|l| (l.clone(), color_value(*c))).collect();
-                calls.push(json!({ "handles": handles, "colors": colors }));
+                calls.push(json!({ "ids": handles, "colors": colors }));
             }
         }
         for p in calls {

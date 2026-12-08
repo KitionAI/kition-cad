@@ -96,7 +96,7 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
         }
         "object.copy" | "object.arrayRectangular" | "object.arrayPolar" => fields(&["common", "kind", "~space"]),
         "constructionLine.add" => curve_fields(e),
-        "spline.add" if p.get("object").is_some() => {
+        "spline.add" if p.get("convert").is_some() => {
             let mut f = curve_fields(e);
             f.push("~locked".into());
             f

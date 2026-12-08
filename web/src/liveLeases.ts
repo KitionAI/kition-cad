@@ -122,12 +122,12 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Str
         if (gripping(active) || editingCommand(action)) scopes.push(...subjectScopes(scene,subjects))
       }
       const context = { state:agent?.state.state, set:agent?.set, origin: origin && [origin.kind,origin.principal,origin.label ?? null] }
-      if (command === 'grip.edit') scopes.push(...subjectScopes(scene,scene.objects.filter(o => o.handle === params.handle)))
+      if (command === 'grip.edit') scopes.push(...subjectScopes(scene,scene.objects.filter(o => o.handle === params.id)))
       try {
         const diff: Diff = await plan(command,JSON.stringify(params),JSON.stringify(context))
         scopes.push(...planScopes(scene,diff))
         if (command === 'arrange.bringToFront' || command === 'arrange.sendToBack') {
-          const handles = Array.isArray(params.handles) ? params.handles : []
+          const handles = Array.isArray(params.ids) ? params.ids : []
           for (const o of scene.objects.filter(o => handles.length ? handles.includes(o.handle) : scene.selection.includes(o.id))) scopes.push(page(o.parent))
         }
         await gesture.take(scene,scopes,dialog)

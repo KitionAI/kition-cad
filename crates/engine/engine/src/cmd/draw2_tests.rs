@@ -27,7 +27,7 @@ fn as_circle(k: &EntityKind) -> (Vec2, f64) {
 }
 
 fn h(r: &serde_json::Value) -> String {
-    r["handle"].as_str().unwrap().to_string()
+    r["id"].as_str().unwrap().to_string()
 }
 
 fn near(a: Vec2, x: f64, y: f64) -> bool {
@@ -149,7 +149,7 @@ fn circle_variants_json_and_command_line() {
 }
 
 fn line_h(s: &mut Session, pts: serde_json::Value) -> String {
-    s.execute("line.add", &json!({ "points": pts })).unwrap()["handles"][0].as_str().unwrap().to_string()
+    s.execute("line.add", &json!({ "points": pts })).unwrap()["ids"][0].as_str().unwrap().to_string()
 }
 
 fn corner(s: &mut Session) -> (String, String) {
@@ -160,16 +160,16 @@ fn corner(s: &mut Session) -> (String, String) {
 fn circle_ttr_json_and_command_line() {
     let mut s = Session::new();
     let (a, b) = corner(&mut s);
-    s.execute("circle.addTanTanRadius", &json!({"h1": a, "p1": [3, 0], "h2": b, "p2": [0, 3], "radius": 1})).unwrap();
+    s.execute("circle.addTanTanRadius", &json!({"id1": a, "p1": [3, 0], "id2": b, "p2": [0, 3], "radius": 1})).unwrap();
     let (c, r) = as_circle(&last(&s));
     assert!(near(c, 1.0, 1.0) && (r - 1.0).abs() < 1e-9);
     // Circle-circle and line-circle.
     let k = h(&s.execute("circle.add", &json!({"center": [20, 0], "radius": 2})).unwrap());
     let k2 = h(&s.execute("circle.add", &json!({"center": [26, 0], "radius": 2})).unwrap());
-    s.execute("circle.addTanTanRadius", &json!({"h1": k, "p1": [21, 1], "h2": k2, "p2": [25, 1], "radius": 2})).unwrap();
+    s.execute("circle.addTanTanRadius", &json!({"id1": k, "p1": [21, 1], "id2": k2, "p2": [25, 1], "radius": 2})).unwrap();
     let (c, r) = as_circle(&last(&s));
     assert!((c.x - 23.0).abs() < 1e-9 && c.y > 0.0 && (r - 2.0).abs() < 1e-9, "{c:?}");
-    assert!(s.execute("circle.addTanTanRadius", &json!({"h1": k, "p1": [21, 1], "h2": k2, "p2": [25, 1], "radius": 0.1})).is_err());
+    assert!(s.execute("circle.addTanTanRadius", &json!({"id1": k, "p1": [21, 1], "id2": k2, "p2": [25, 1], "radius": 0.1})).is_err());
     // Command line: picks, then the radius.
     s.cmdline("circle.ttr 5,0 0,5 2").unwrap();
     let (c, r) = as_circle(&last(&s));
@@ -185,8 +185,8 @@ fn circle_ttr_json_and_command_line() {
 fn circle_ttt_json_and_command_line() {
     let mut s = Session::new();
     let (a, b) = corner(&mut s);
-    let hyp = s.execute("line.add", &json!({"points": [[4, 0], [0, 3]]})).unwrap()["handles"][0].as_str().unwrap().to_string();
-    s.execute("circle.addTanTanTan", &json!({"h1": a, "p1": [2, 0], "h2": b, "p2": [0, 1], "h3": hyp, "p3": [2, 1.5]})).unwrap();
+    let hyp = s.execute("line.add", &json!({"points": [[4, 0], [0, 3]]})).unwrap()["ids"][0].as_str().unwrap().to_string();
+    s.execute("circle.addTanTanTan", &json!({"id1": a, "p1": [2, 0], "id2": b, "p2": [0, 1], "id3": hyp, "p3": [2, 1.5]})).unwrap();
     let (c, r) = as_circle(&last(&s));
     assert!(near(c, 1.0, 1.0) && (r - 1.0).abs() < 1e-6, "{c:?} {r}");
     s.cmdline("circle.ttt 2,0 0,1 2,1.5").unwrap();
@@ -207,7 +207,7 @@ fn circle_ttt_json_and_command_line() {
         .collect();
     s.execute(
         "circle.addTanTanTan",
-        &json!({"h1": cs[0], "p1": [picks[0].x, picks[0].y], "h2": cs[1], "p2": [picks[1].x, picks[1].y], "h3": cs[2], "p3": [picks[2].x, picks[2].y]}),
+        &json!({"id1": cs[0], "p1": [picks[0].x, picks[0].y], "id2": cs[1], "p2": [picks[1].x, picks[1].y], "id3": cs[2], "p3": [picks[2].x, picks[2].y]}),
     )
     .unwrap();
     let (c, rr) = as_circle(&last(&s));
@@ -255,31 +255,31 @@ fn ellipse_arc_typed_angles_are_true_angles() {
 #[test]
 fn divide_and_measure_json() {
     let mut s = Session::new();
-    let l = s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap()["handles"][0].as_str().unwrap().to_string();
-    let r = s.execute("point.divide", &json!({"handle": l, "segments": 5})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 4);
+    let l = s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap()["ids"][0].as_str().unwrap().to_string();
+    let r = s.execute("point.divide", &json!({"id": l, "segments": 5})).unwrap();
+    assert_eq!(r["ids"].as_array().unwrap().len(), 4);
     let pts: Vec<Vec2> =
         s.doc().unwrap().model.iter().filter_map(|e| if let EntityKind::Point(p) = &e.kind { Some(p.p.xy()) } else { None }).collect();
     assert!(near(pts[0], 2.0, 0.0) && near(pts[3], 8.0, 0.0));
-    let r = s.execute("point.measure", &json!({"handle": l, "length": 3})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 3);
+    let r = s.execute("point.measure", &json!({"id": l, "length": 3})).unwrap();
+    assert_eq!(r["ids"].as_array().unwrap().len(), 3);
     // From the other end.
-    s.execute("point.measure", &json!({"handle": l, "length": 4, "from": [10, 0]})).unwrap();
+    s.execute("point.measure", &json!({"id": l, "length": 4, "from": [10, 0]})).unwrap();
     assert!(matches!(last(&s), EntityKind::Point(p) if near(p.p.xy(), 2.0, 0.0)));
     // A circle divides into n points including the start.
     let c = h(&s.execute("circle.add", &json!({"center": [20, 0], "radius": 1})).unwrap());
-    assert_eq!(s.execute("point.divide", &json!({"handle": c, "segments": 6})).unwrap()["handles"].as_array().unwrap().len(), 6);
+    assert_eq!(s.execute("point.divide", &json!({"id": c, "segments": 6})).unwrap()["ids"].as_array().unwrap().len(), 6);
     // Blocks, aligned with the object.
-    let tick = s.execute("line.add", &json!({"points": [[0, -0.1], [0, 0.1]]})).unwrap()["handles"][0].as_str().unwrap().to_string();
-    s.execute("block.addDialog", &json!({"name": "TICK", "base": [0, 0], "handles": [tick], "keep": "delete"})).unwrap();
+    let tick = s.execute("line.add", &json!({"points": [[0, -0.1], [0, 0.1]]})).unwrap()["ids"][0].as_str().unwrap().to_string();
+    s.execute("block.addDialog", &json!({"name": "TICK", "base": [0, 0], "ids": [tick], "keep": "delete"})).unwrap();
     let arc = h(&s.execute("arc.add", &json!({"center": [0, 20], "radius": 2, "start": 0, "end": 180})).unwrap());
-    let r = s.execute("point.divide", &json!({"handle": arc, "segments": 2, "block": "TICK"})).unwrap();
-    let ins = s.doc().unwrap().entity(kition_cad_doc::Handle::parse_hex(r["handles"][0].as_str().unwrap()).unwrap()).unwrap().kind.clone();
+    let r = s.execute("point.divide", &json!({"id": arc, "segments": 2, "block": "TICK"})).unwrap();
+    let ins = s.doc().unwrap().entity(kition_cad_doc::Handle::parse_hex(r["ids"][0].as_str().unwrap()).unwrap()).unwrap().kind.clone();
     assert!(matches!(ins, EntityKind::Insert(i) if near(i.insert.xy(), 0.0, 22.0) && (i.rotation - std::f64::consts::PI).abs() < 1e-6));
-    assert!(s.execute("point.divide", &json!({"handle": l, "segments": 3, "block": "NOPE"})).is_err());
-    assert!(s.execute("point.divide", &json!({"handle": l, "segments": 1})).is_err());
-    assert!(s.execute("point.measure", &json!({"handle": l, "length": 0})).is_err());
-    assert!(s.execute("point.measure", &json!({"handle": l, "length": 1e-300})).is_err());
+    assert!(s.execute("point.divide", &json!({"id": l, "segments": 3, "block": "NOPE"})).is_err());
+    assert!(s.execute("point.divide", &json!({"id": l, "segments": 1})).is_err());
+    assert!(s.execute("point.measure", &json!({"id": l, "length": 0})).is_err());
+    assert!(s.execute("point.measure", &json!({"id": l, "length": 1e-300})).is_err());
 }
 
 #[test]
@@ -295,7 +295,7 @@ fn divide_and_measure_command_line() {
     assert!(matches!(last(&s), EntityKind::Point(p) if near(p.p.xy(), 2.5, 0.0)));
     // Block option.
     let tick = s.execute("circle.add", &json!({"center": [50, 50], "radius": 0.1})).unwrap();
-    s.execute("block.addDialog", &json!({"name": "DOT", "base": [50, 50], "handles": [h(&tick)], "keep": "delete"})).unwrap();
+    s.execute("block.addDialog", &json!({"name": "DOT", "base": [50, 50], "ids": [h(&tick)], "keep": "delete"})).unwrap();
     s.cmdline("divide 6,0 b DOT n 2").unwrap();
     assert!(s.running.is_none(), "{}", s.prompt_text());
     assert!(matches!(last(&s), EntityKind::Insert(i) if near(i.insert.xy(), 5.0, 0.0) && i.rotation == 0.0));
@@ -325,7 +325,7 @@ fn revcloud_json() {
     assert!(matches!(last(&s), EntityKind::LwPolyline(p) if p.vertices.len() == 10 && p.vertices[0].end_width > 0.0));
     let c = h(&s.execute("circle.add", &json!({"center": [10, 10], "radius": 1})).unwrap());
     let n = s.doc().unwrap().model.len();
-    s.execute("revisionCloud.add", &json!({"handle": c, "arcLength": 0.5})).unwrap();
+    s.execute("revisionCloud.add", &json!({"id": c, "arcLength": 0.5})).unwrap();
     assert_eq!(s.doc().unwrap().model.len(), n, "the circle is replaced");
     assert!(s.execute("revisionCloud.add", &json!({"points": [[0, 0], [1, 1], [2, 2]]})).is_err());
     assert!(s.execute("revisionCloud.add", &json!({"p1": [0, 0], "p2": [1e300, 1e300], "arcLength": 1e-300})).is_ok());
@@ -360,7 +360,7 @@ fn wipeout_json_and_command_line() {
     s.execute("wipeout.add", &json!({"points": [[0, 0], [2, 0], [2, 2]]})).unwrap();
     assert!(matches!(last(&s), EntityKind::Wipeout(w) if w.boundary.len() == 3));
     let r = h(&s.execute("rectangle.add", &json!({"p1": [5, 5], "p2": [6, 6]})).unwrap());
-    s.execute("wipeout.add", &json!({"handle": r, "erase": true})).unwrap();
+    s.execute("wipeout.add", &json!({"id": r, "erase": true})).unwrap();
     assert_eq!(kinds(&s), vec!["Wipeout", "Wipeout"]);
     s.execute("wipeout.add", &json!({"frames": "off"})).unwrap();
     assert_eq!(s.doc().unwrap().header.i64("WIPEOUTFRAME", 1), 0);
@@ -394,11 +394,11 @@ fn xline_options_json() {
     s.execute("constructionLine.add", &json!({"vertex": [0, 0], "start": [1, 0], "end": [0, 1]})).unwrap();
     let (_, d) = xline_dir(&last(&s));
     assert!(d.near(Vec2::new(1.0, 1.0).normalized(), 1e-9));
-    let l = s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap()["handles"][0].as_str().unwrap().to_string();
-    s.execute("constructionLine.add", &json!({"handle": l, "distance": 2, "side": [5, -1]})).unwrap();
+    let l = s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap()["ids"][0].as_str().unwrap().to_string();
+    s.execute("constructionLine.add", &json!({"id": l, "distance": 2, "side": [5, -1]})).unwrap();
     let (b, d) = xline_dir(&last(&s));
     assert!((b.y + 2.0).abs() < 1e-9 && d.near(Vec2::X, 1e-9));
-    s.execute("constructionLine.add", &json!({"handle": l, "through": [3, 7]})).unwrap();
+    s.execute("constructionLine.add", &json!({"id": l, "through": [3, 7]})).unwrap();
     assert!(near(xline_dir(&last(&s)).0, 3.0, 7.0));
     s.execute("constructionLine.add", &json!({"base": [1, 1], "ver": true})).unwrap();
     assert!(xline_dir(&last(&s)).1.near(Vec2::Y, 1e-9));
@@ -508,7 +508,7 @@ fn poly3d_json_and_command_line() {
 fn mline_json_and_command_line() {
     let mut s = Session::new();
     let r = s.execute("multiline.add", &json!({"points": [[0, 0], [10, 0], [10, 10]], "scale": 2, "justification": "zero"})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 2);
+    assert_eq!(r["ids"].as_array().unwrap().len(), 2);
     let ys: Vec<f64> =
         s.doc().unwrap().model.iter().filter_map(|e| if let EntityKind::LwPolyline(p) = &e.kind { Some(p.vertices[0].p.y) } else { None }).collect();
     assert!(ys.contains(&1.0) && ys.contains(&-1.0), "{ys:?}");
@@ -569,18 +569,18 @@ fn spline_cv_json_and_command_line() {
 fn centermark_and_centerline() {
     let mut s = Session::new();
     let c = h(&s.execute("circle.add", &json!({"center": [0, 0], "radius": 2})).unwrap());
-    let r = s.execute("centerMark.add", &json!({"handle": c})).unwrap();
-    assert_eq!(r["handles"].as_array().unwrap().len(), 2);
+    let r = s.execute("centerMark.add", &json!({"id": c})).unwrap();
+    assert_eq!(r["ids"].as_array().unwrap().len(), 2);
     let e = (**s.doc().unwrap().model.last().unwrap()).clone();
     assert_eq!(e.common.linetype, "CENTER");
     assert!(s.doc().unwrap().linetype("CENTER").is_some());
     assert!(matches!(e.kind, EntityKind::Line(l) if (l.b.y - 2.12).abs() < 1e-9));
-    let a = s.execute("line.add", &json!({"points": [[10, 0], [20, 0]]})).unwrap()["handles"][0].as_str().unwrap().to_string();
-    let b = s.execute("line.add", &json!({"points": [[20, 4], [10, 4]]})).unwrap()["handles"][0].as_str().unwrap().to_string();
-    s.execute("centerLine.add", &json!({"h1": a, "h2": b})).unwrap();
+    let a = s.execute("line.add", &json!({"points": [[10, 0], [20, 0]]})).unwrap()["ids"][0].as_str().unwrap().to_string();
+    let b = s.execute("line.add", &json!({"points": [[20, 4], [10, 4]]})).unwrap()["ids"][0].as_str().unwrap().to_string();
+    s.execute("centerLine.add", &json!({"id1": a, "id2": b})).unwrap();
     assert!(matches!(last(&s), EntityKind::Line(l) if (l.a.y - 2.0).abs() < 1e-9 && (l.a.x - 9.88).abs() < 1e-9));
-    assert!(s.execute("centerLine.add", &json!({"h1": a, "h2": c})).is_err());
-    assert!(s.execute("centerMark.add", &json!({"handle": a})).is_err());
+    assert!(s.execute("centerLine.add", &json!({"id1": a, "id2": c})).is_err());
+    assert!(s.execute("centerMark.add", &json!({"id": a})).is_err());
 
     let mut s = Session::new();
     s.execute("circle.add", &json!({"center": [0, 0], "radius": 2})).unwrap();
@@ -636,12 +636,12 @@ fn new_draw_commands_survive_garbage_input() {
         for p in [
             json!({"start": [0, 0], "center": [0, 0], "end": [0, 0], "angle": 1e308, "length": -1e308, "radius": 0, "direction": [0, 0]}),
             json!({"p1": [0, 0], "p2": [0, 0], "p3": [0, 0], "distance": -0.0, "diameter": 1e308, "radius": f64::MAX}),
-            json!({"handle": "100", "segments": 1e18, "length": 1e-320, "block": ""}),
+            json!({"id": "100", "segments": 1e18, "length": 1e-320, "block": ""}),
             json!({"points": [[0, 0], [1e308, 1e308], [-1e308, 1e308]], "arcLength": 1e-300, "scale": 1e308}),
             json!({"center": [0, 0], "baseRadius": 1e308, "turns": 499, "height": 1e308}),
             json!({"control": [[0, 0], [0, 0]], "degree": 1e9}),
             json!({"p1": [0, 0], "dimensions": [1e308, -1e308], "rotation": 1e308, "area": 1e308, "length": 1e-308}),
-            json!({"h1": "100", "p1": [0, 0], "h2": "100", "p2": [0, 0], "h3": "100", "p3": [0, 0], "radius": 1}),
+            json!({"id1": "100", "p1": [0, 0], "id2": "100", "p2": [0, 0], "id3": "100", "p3": [0, 0], "radius": 1}),
             json!({"vertex": [0, 0], "start": [0, 0], "end": [0, 0]}),
         ] {
             let _ = s.execute(id, &p);

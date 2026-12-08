@@ -104,10 +104,10 @@ fn h(v: &Value) -> Handle {
     Handle::parse_hex(v.as_str().unwrap()).unwrap()
 }
 fn shape(d: &mut CadDocument, y: i32, layer: &str) -> Value {
-    run(d, "rectangle.add", json!({"p1":[0,y],"p2":[10,y+10],"layer":layer}))["handle"].clone()
+    run(d, "rectangle.add", json!({"p1":[0,y],"p2":[10,y+10],"layer":layer}))["id"].clone()
 }
 fn line(d: &mut CadDocument, a: [i32; 2], b: [i32; 2], layer: &str) -> Value {
-    run(d, "line.add", json!({"points":[a,b],"layer":layer}))["handles"][0].clone()
+    run(d, "line.add", json!({"points":[a,b],"layer":layer}))["ids"][0].clone()
 }
 struct DrawingIds {
     a: Value,
@@ -125,14 +125,14 @@ fn drawing(change: &str) -> (CadDocument, DrawingIds) {
     let a = shape(&mut d, 0, "Walls");
     let b = shape(&mut d, if matches!(change, "leave" | "order") { 0 } else { 40 }, "Far");
     let original = line(&mut d, [0, 80], [10, 80], "0");
-    run(&mut d, "block.addDialog", json!({"name":"B","base":[0,80],"handles":[original],"keep":"delete"}));
+    run(&mut d, "block.addDialog", json!({"name":"B","base":[0,80],"ids":[original],"keep":"delete"}));
     let saved = kition_cad_io::read(&d.save(Some(FILE)).unwrap(), FILE).unwrap();
     let member = json!(saved.block("B").unwrap().entities.iter().next().unwrap().handle.hex());
-    let insert = run(&mut d, "block.insert", json!({"name":"B","at":[100,0]}))["handle"].clone();
+    let insert = run(&mut d, "block.insert", json!({"name":"B","at":[100,0]}))["id"].clone();
     run(&mut d, "textStyle.open", json!({"name":"S","height":2,"current":false}));
-    let table = run(&mut d, "table.add", json!({"at":[150,0],"rows":2,"cols":2}))["handle"].clone();
+    let table = run(&mut d, "table.add", json!({"at":[150,0],"rows":2,"cols":2}))["id"].clone();
     let source = line(&mut d, [30, 0], [40, 0], "0");
-    let dim = run(&mut d, "dimension.addLinear", json!({"object":source,"at":[30,5]}))["handle"].clone();
+    let dim = run(&mut d, "dimension.addLinear", json!({"source":source,"at":[30,5]}))["id"].clone();
     raw(&mut d, |d| {
         d.views.push(serde_json::from_value(json!({"name":"N","center":{"x":0,"y":0},"height":10,"width":10})).unwrap());
         d.ucss.push(
@@ -143,8 +143,8 @@ fn drawing(change: &str) -> (CadDocument, DrawingIds) {
 }
 fn address_steps(row: &str, ids: &DrawingIds) -> Value {
     let p = match row {
-        "handle-color" => json!({"handles":[ids.a],"color":"red"}),
-        "handle-move" => return json!([{"command":"object.move","params":{"handles":[ids.a],"delta":[2,0]}}]),
+        "handle-color" => json!({"ids":[ids.a],"color":"red"}),
+        "handle-move" => return json!([{"command":"object.move","params":{"ids":[ids.a],"delta":[2,0]}}]),
         "point" => json!({"pick":[5,0],"aperture":0.1,"color":"red"}),
         "window" | "crossing" | "fence" => {
             return json!([
@@ -156,9 +156,9 @@ fn address_steps(row: &str, ids: &DrawingIds) -> Value {
         "layer-name" => return json!([{"command":"layer.set","params":{"name":"Walls","color":"red"}}]),
         "style-name" => return json!([{"command":"textStyle.open","params":{"name":"S","height":4,"current":false}}]),
         "block-name" => return json!([{"command":"block.insert","params":{"name":"B","at":[120,0]}}]),
-        "table-index" => return json!([{"command":"table.set","params":{"handle":ids.table,"row":0,"col":0,"text":"Mine"}}]),
-        "snap" => return json!([{"command":"dimension.addLinear","params":{"object":ids.source,"at":[30,10]}}]),
-        "dimension" => json!({"handles":[ids.dim],"color":"red"}),
+        "table-index" => return json!([{"command":"table.set","params":{"id":ids.table,"row":0,"col":0,"text":"Mine"}}]),
+        "snap" => return json!([{"command":"dimension.addLinear","params":{"source":ids.source,"at":[30,10]}}]),
+        "dimension" => json!({"ids":[ids.dim],"color":"red"}),
         "view-name" | "ucs-name" => {
             return json!([{"command":"namedObject.rename","params":{"table":if row == "view-name" {"view"} else {"ucs"},"from":"N","to":"Mine"}}]);
         }
@@ -230,31 +230,31 @@ fn edit_address(d: &mut CadDocument, row: &str, change: &str, ids: &DrawingIds) 
             }
         }),
         "same" if row == "table-index" => {
-            run(d, "table.set", json!({"handle":ids.table,"row":0,"col":0,"text":"Theirs"}));
+            run(d, "table.set", json!({"id":ids.table,"row":0,"col":0,"text":"Theirs"}));
         }
         "other" if row == "table-index" => {
-            run(d, "table.set", json!({"handle":ids.table,"row":1,"col":1,"text":"Theirs"}));
+            run(d, "table.set", json!({"id":ids.table,"row":1,"col":1,"text":"Theirs"}));
         }
         "same" => {
-            run(d, "object.setProperties", json!({"handles":[target],"color":"blue"}));
+            run(d, "object.setProperties", json!({"ids":[target],"color":"blue"}));
         }
         "other" => {
-            run(d, "object.setProperties", json!({"handles":[target],"lineweight":30}));
+            run(d, "object.setProperties", json!({"ids":[target],"lineweight":30}));
         }
         "delete" => {
-            run(d, "object.delete", json!({"handles":[target]}));
+            run(d, "object.delete", json!({"ids":[target]}));
         }
         "move" => {
-            run(d, "object.move", json!({"handles":[ids.a],"delta":[0,20]}));
+            run(d, "object.move", json!({"ids":[ids.a],"delta":[0,20]}));
         }
         "rotate" => {
-            run(d, "object.rotate", json!({"handles":[ids.a],"base":[0,0],"angle":45}));
+            run(d, "object.rotate", json!({"ids":[ids.a],"base":[0,0],"angle":45}));
         }
         "scale" => {
-            run(d, "object.scale", json!({"handles":[ids.a],"base":[0,0],"factor":2}));
+            run(d, "object.scale", json!({"ids":[ids.a],"base":[0,0],"factor":2}));
         }
         "enter" | "leave" => {
-            run(d, "object.move", json!({"handles":[ids.b],"delta":[0,if change == "enter" {-40} else {40}]}));
+            run(d, "object.move", json!({"ids":[ids.b],"delta":[0,if change == "enter" {-40} else {40}]}));
         }
         "freeze" | "lock" | "off" => {
             let mut p = json!({"name":"Walls"});
@@ -276,7 +276,7 @@ fn edit_address(d: &mut CadDocument, row: &str, change: &str, ids: &DrawingIds) 
             });
         }),
         "explode" => {
-            run(d, "object.explode", json!({"handles":[if row == "table-index" {&ids.insert} else {&ids.a}]}));
+            run(d, "object.explode", json!({"ids":[if row == "table-index" {&ids.insert} else {&ids.a}]}));
         }
         "source" => raw(d, |d| {
             d.modify_entity(h(&ids.source), |e| {
@@ -296,7 +296,7 @@ fn edit_address(d: &mut CadDocument, row: &str, change: &str, ids: &DrawingIds) 
             run(d, "dimensionStyle.open", json!({"name":"ISO-25","textHeight":4}));
         }
         "order" => {
-            run(d, "arrange.bringToFront", json!({"handles":[ids.a]}));
+            run(d, "arrange.bringToFront", json!({"ids":[ids.a]}));
         }
         "unrelated" => {
             run(d, "layer.add", json!({"name":"Unrelated"}));
@@ -455,18 +455,18 @@ fn derived(row: &str) -> (CadDocument, Value, Value, Value) {
         _ => line(&mut d, [30, 0], [40, 0], "Source"),
     };
     let (command, params) = match row {
-        "object.trim" | "object.extend" => (row, json!({"handle":a,"pick":[9,0],"edges":[source]})),
-        "object.fillet" => (row, json!({"h1":a,"h2":source,"radius":1,"p1":[5,0],"p2":[10,5]})),
-        "object.chamfer" => (row, json!({"h1":a,"h2":source,"d1":1,"d2":1,"p1":[5,0],"p2":[10,5]})),
-        "object.offset" => (row, json!({"handle":source,"distance":2,"side":[35,5]})),
-        "hatch-handles" => ("hatch.add", json!({"handles":[source],"pattern":"SOLID"})),
+        "object.trim" | "object.extend" => (row, json!({"id":a,"pick":[9,0],"edges":[source]})),
+        "object.fillet" => (row, json!({"id1":a,"id2":source,"radius":1,"p1":[5,0],"p2":[10,5]})),
+        "object.chamfer" => (row, json!({"id1":a,"id2":source,"d1":1,"d2":1,"p1":[5,0],"p2":[10,5]})),
+        "object.offset" => (row, json!({"id":source,"distance":2,"side":[35,5]})),
+        "hatch-handles" => ("hatch.add", json!({"ids":[source],"pattern":"SOLID"})),
         "hatch-point" => ("hatch.add", json!({"points":[[5,25]],"pattern":"SOLID"})),
-        "dimension-object" => ("dimension.addLinear", json!({"object":source,"at":[35,5]})),
+        "dimension-object" => ("dimension.addLinear", json!({"source":source,"at":[35,5]})),
         "dimension-snap" => ("dimension.addLinear", json!({"p1":[30,0],"p2":[40,0],"at":[35,5]})),
-        "object.arrayPath" => (row, json!({"handles":[a],"path":source,"count":3})),
-        "array-dispatch" => ("object.array", json!({"type":"path","handles":[a],"path":source,"count":3})),
-        "object.join" => (row, json!({"handles":[a,source]})),
-        "pedit-join" => ("polyline.edit", json!({"handle":a,"option":"join","handles2":[source]})),
+        "object.arrayPath" => (row, json!({"ids":[a],"path":source,"count":3})),
+        "array-dispatch" => ("object.array", json!({"type":"path","ids":[a],"path":source,"count":3})),
+        "object.join" => (row, json!({"ids":[a,source]})),
+        "pedit-join" => ("polyline.edit", json!({"id":a,"option":"join","joinIds":[source]})),
         _ => panic!("unknown derived row"),
     };
     (d, json!([{"command":command,"params":params}]), source, far)
@@ -481,10 +481,10 @@ async fn derived_geometry_matrix() {
             let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
             f.colleague(|d| match change {
                 "move" | "unrelated" => {
-                    run(d, "object.move", json!({"handles":[if change == "move" {&source} else {&far}],"delta":[1,0]}));
+                    run(d, "object.move", json!({"ids":[if change == "move" {&source} else {&far}],"delta":[1,0]}));
                 }
                 "delete" => {
-                    run(d, "object.delete", json!({"handles":[source]}));
+                    run(d, "object.delete", json!({"ids":[source]}));
                 }
                 "geometry" => raw(d, |d| {
                     d.modify_entity(h(&source), |e| match &mut e.kind {
@@ -535,7 +535,7 @@ async fn stored_settings_family_matrix() {
                 if relevant {
                     run(d, command, theirs.clone());
                 } else {
-                    run(d, "object.move", json!({"handles":[ids.b],"delta":[1,0]}));
+                    run(d, "object.move", json!({"ids":[ids.b],"delta":[1,0]}));
                 }
             });
             counts
@@ -578,7 +578,7 @@ async fn current_style_family_matrix() {
                 if relevant {
                     run(d, other_command, theirs.clone());
                 } else {
-                    run(d, "object.move", json!({"handles":[ids.b],"delta":[1,0]}));
+                    run(d, "object.move", json!({"ids":[ids.b],"delta":[1,0]}));
                 }
             });
             counts
@@ -612,7 +612,7 @@ async fn library_and_base_family_matrix() {
                             d.linetypes.iter_mut().find(|t| t.name == "Continuous").unwrap().description = "Colleague".into();
                         });
                     } else {
-                        run(d, "object.move", json!({"handles":[ids.b],"delta":[1,0]}));
+                        run(d, "object.move", json!({"ids":[ids.b],"delta":[1,0]}));
                     }
                 } else {
                     match row {

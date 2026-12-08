@@ -110,7 +110,7 @@ fn dependencies(s: &Session, d: &Drawing, command: &str, p: &Value) -> Vec<Handl
 /// Whether `command` deletes or replaces object `h` of its objects `hs` whole: TRIM's target
 /// (pieces replace it), JOIN's and PEDIT join's joined objects, OFFSET's erased source.
 fn destroys(command: &str, p: &Value, h: Handle, hs: &[Handle]) -> bool {
-    let primary = p.get("handle").and_then(handle).or_else(|| hs.first().copied());
+    let primary = p.get("id").and_then(handle).or_else(|| hs.first().copied());
     match command {
         "object.join" => true,
         "polyline.edit" => {
@@ -160,7 +160,7 @@ pub fn declare(c: &mut KitCommand) {
     if c.id == "spline.add"
         && let Some(schema) = c.schema.as_mut().and_then(Value::as_object_mut)
     {
-        schema.insert("object".into(), json!({"oneOf":[{"type":"string"},{"type":"boolean","enum":[true]}]}));
+        schema.insert("convert".into(), json!({"type":"boolean","enum":[true]}));
     }
     if c.id.starts_with("arc.add")
         && c.id != "arc.add"
@@ -214,7 +214,7 @@ pub fn declare(c: &mut KitCommand) {
     }
     if c.targets.is_some() && generic_pick(&c.id) {
         if let Some(schema) = c.schema.as_mut().and_then(Value::as_object_mut) {
-            schema.insert("pick".into(), json!({"type":"array","items":{"type":"number"},"description":"Instead of handles: a drawing-space point [x,y], picked by the engine in the call's layout. With basis, holds what was at that point."}));
+            schema.insert("pick".into(), json!({"type":"array","items":{"type":"number"},"description":"Instead of ids: a drawing-space point [x,y], picked by the engine in the call's layout. With basis, holds what was at that point."}));
             schema
                 .insert("aperture".into(), json!({"type":"number","description":"Pick reach in drawing units; default 0.5% of the space extents."}));
         }
@@ -251,7 +251,7 @@ pub fn resolve(s: &Session, command: &str, mut p: Value) -> Result<Value, String
         return Ok(p);
     }
     let key = crate::acts::targets_any(command).ok_or("invalid-params: this command takes no pick")?;
-    if p.get("handle").is_some() || p.get("handles").is_some() {
+    if p.get("id").is_some() || p.get("ids").is_some() {
         return Err("invalid-params: pick and handles both name the target".into());
     }
     let d = s.doc().map_err(|e| e.to_string())?;
@@ -263,7 +263,7 @@ pub fn resolve(s: &Session, command: &str, mut p: Value) -> Result<Value, String
     if let Some(map) = p.as_object_mut() {
         map.remove("pick");
         map.remove("aperture");
-        map.insert(key.into(), if key == "handle" { json!(h.hex()) } else { json!([h.hex()]) });
+        map.insert(key.into(), if key == "id" { json!(h.hex()) } else { json!([h.hex()]) });
     }
     Ok(p)
 }
@@ -824,7 +824,9 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         }
         // Several native handlers accept both singular and plural handles.
         if targets.is_empty() {
-            for key in ["handle", "handles"] {
+            // DELCONSTRAINT's `ids` are constraint ids; its objects are `entityIds`.
+            let keys: &[&str] = if command == "constraint.delete" { &["entityIds"] } else { &["id", "ids"] };
+            for key in keys {
                 for v in crate::params::values(p, key) {
                     match v {
                         Value::Array(a) => targets.extend(a.iter().filter_map(handle)),
@@ -833,7 +835,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
                 }
             }
         }
-        let explicit = ["handle", "handles"].iter().any(|key| p.get(*key).is_some_and(|v| !v.is_null()));
+        let explicit = ["id", "ids", "entityIds"].iter().any(|key| p.get(*key).is_some_and(|v| !v.is_null()));
         let uses_selection = c.targets.is_some()
             || crate::acts::edits_a_table(command)
             || command == "constraint.delete"
@@ -843,9 +845,9 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
             && (crate::acts::shows_or_hides_all(command)
                 || p.get("mode").and_then(Value::as_str).is_some_and(|mode| matches!(mode, "showall" | "hideall")))
             || matches!(command, "block.write" | "attribute.sync") && p.get("name").is_some()
-            || command == "spline.add" && p.get("object") != Some(&Value::Bool(true))
+            || command == "spline.add" && p.get("convert") != Some(&Value::Bool(true))
             || command == "constraint.delete" && p.get("ids").is_some()
-            || command == "attribute.editGlobal" && p.get("handle").is_none() && p.get("handles").is_none();
+            || command == "attribute.editGlobal" && p.get("id").is_none() && p.get("ids").is_none();
         if targets.is_empty() && !explicit && uses_selection && !names_source && c.reads.contains(&kition_kit::EditorState::Selection) {
             targets = s.selection();
         }
@@ -889,7 +891,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
     // These explicit no-op targets cannot consume the current style or scan sources.
     // run_update still replaces the entity Arc, so its lock gate remains necessary.
     if matches!(command, "dimension.reassociate" | "dimension.disassociate" | "dimension.updateStyle")
-        && ["handle", "handles"].iter().any(|key| p.get(*key).is_some_and(|v| !v.is_null()))
+        && ["id", "ids"].iter().any(|key| p.get(*key).is_some_and(|v| !v.is_null()))
         && targets.iter().filter_map(|h| entity(d, *h)).all(|e| !matches!(e.kind, EntityKind::Dimension(_)))
     {
         premises.extend(hs.iter().map(|h| {
@@ -1081,7 +1083,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
     if command == "file.audit" && p.get("fix") == Some(&Value::Bool(true)) {
         premises.push(need("drawing", vec!["~audit".into()]));
     }
-    if command == "object.deleteDuplicates" && p.get("handles").is_none() {
+    if command == "object.deleteDuplicates" && p.get("ids").is_none() {
         premises.push(need("drawing", vec!["~overkill".into()]));
     }
     if command == "layout.duplicate"
@@ -1226,7 +1228,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         }
     }
     if command == "object.fillet"
-        && let Some(h) = p.get("h1").and_then(handle)
+        && let Some(h) = p.get("id1").and_then(handle)
     {
         premises.push(need(h.hex(), vec!["~pick.space".into()]));
     }
@@ -1263,11 +1265,11 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
     // These branches preserve source properties or create no entity (engine handlers
     // blocks::make_block, spline_opts::run_object, layout::run_new, draw2::run_wipeout).
     let current_properties = crate::acts::takes_place(command)
-        && !(command == "spline.add" && p.get("object").is_some()
+        && !(command == "spline.add" && p.get("convert").is_some()
             || matches!(command, "block.addDialog" | "block.add") && p.get("keep").and_then(Value::as_str).unwrap_or("convert") != "convert"
             || command == "layout.add" && p.get("viewport") == Some(&Value::Bool(false))
             || command == "wipeout.add" && p.get("frames").is_some()
-            || command == "revisionCloud.add" && p.get("handle").is_some());
+            || command == "revisionCloud.add" && p.get("id").is_some());
     if current_properties {
         // Session::current_common/add_entity copy these stored defaults, not editor state.
         let mut fields: Vec<_> =
@@ -1288,7 +1290,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         if matches!(command, "layout.add" | "viewport.add" | "viewport.new" | "viewport.one" | "viewport.two" | "viewport.three" | "viewport.four") {
             fields.retain(|f| f != "header.CECOLOR_RGB");
         }
-        if command == "spline.add" && p.get("knots").is_none() && (p.get("fit").is_some() || p.get("object").is_some()) {
+        if command == "spline.add" && p.get("knots").is_none() && (p.get("fit").is_some() || p.get("convert").is_some()) {
             fields.push("header.SPLKNOTS".into());
         }
         if matches!(command, "text.add" | "multilineText.add" | "attribute.define") {
@@ -1381,7 +1383,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         }
         premises.push(need("drawing", fields));
     }
-    if command == "spline.add" && p.get("object").is_some() && p.get("knots").is_none() {
+    if command == "spline.add" && p.get("convert").is_some() && p.get("knots").is_none() {
         premises.push(need("drawing", vec!["header.SPLKNOTS".into()]));
     }
     if matches!(command, "dimensionStyle.open" | "dimensionStyle.openManager")
@@ -1488,7 +1490,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
         premises.push(Premise::on(id).positions(Vec::<String>::new()));
     }
     // -ATTEDIT without handles edits the attributes of every matching reference it finds.
-    if command == "attribute.editGlobal" && p.get("handle").is_none() && p.get("handles").is_none() {
+    if command == "attribute.editGlobal" && p.get("id").is_none() && p.get("ids").is_none() {
         premises.push(need("drawing", vec!["~queries".into()]));
         for e in all(d).filter(|e| matches!(e.kind, EntityKind::Insert(_))) {
             premises.push(need(e.handle.hex(), vec!["kind.kind".into(), "~attributes".into(), "kind.block".into(), "~locked".into()]));
@@ -1627,7 +1629,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
                 | "polyline.edit"
         ) {
             let mut fields = vec!["kind".into(), "common".into()];
-            let primary = p.get("handle").and_then(handle).or_else(|| hs.first().copied());
+            let primary = p.get("id").and_then(handle).or_else(|| hs.first().copied());
             if matches!(command, "object.trim" | "object.extend") && primary != Some(*h) {
                 fields = vec!["kind".into(), "~visible".into(), "~space".into()];
             }

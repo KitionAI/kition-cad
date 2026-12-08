@@ -30,7 +30,7 @@ fn moving_one_entity_writes_its_kind_register_only() {
     let (mut replica, mut ids) = new_replica(&before);
     let h = line_a(&before);
     let object = ids.entity(h).cloned().unwrap_or_else(|| panic!("entity object"));
-    let untouched = |r: &Replica| -> Vec<Value> { ["handle", "common"].iter().map(|f| r.get(&object, f).unwrap_or(Value::Null)).collect() };
+    let untouched = |r: &Replica| -> Vec<Value> { ["id", "common"].iter().map(|f| r.get(&object, f).unwrap_or(Value::Null)).collect() };
     let fields = untouched(&replica);
     let old_kind = replica.get(&object, "kind").unwrap_or_default();
 
@@ -211,8 +211,8 @@ fn entities_written_with_the_file_get_minted_object_ids() {
         let b = second_ids.entity(e.handle).cloned().unwrap_or_else(|| panic!("entity {}", e.handle.hex()));
         assert_ne!(a.as_str(), format!("h{:X}", e.handle.0), "the object id is not derived from the handle");
         assert_ne!(a, b, "two replicas built from one file name its entities differently");
-        assert_eq!(first.get(&a, "handle").unwrap_or_default(), Value::String(e.handle.hex()), "the handle is stored");
-        assert_eq!(second.get(&b, "handle").unwrap_or_default(), Value::String(e.handle.hex()));
+        assert_eq!(first.get(&a, "id").unwrap_or_default(), Value::String(e.handle.hex()), "the handle is stored");
+        assert_eq!(second.get(&b, "id").unwrap_or_default(), Value::String(e.handle.hex()));
     }
 }
 

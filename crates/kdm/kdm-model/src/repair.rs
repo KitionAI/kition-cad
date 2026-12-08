@@ -249,7 +249,7 @@ fn cleanup(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>, deleted: bool) -> KdmR
     }
     let mut handles: Vec<(ObjectId, Option<Handle>)> = Vec::with_capacity(order.len());
     for object in order {
-        let h = tx.get(&object, "handle")?.as_str().and_then(Handle::parse_hex);
+        let h = tx.get(&object, "id")?.as_str().and_then(Handle::parse_hex);
         handles.push((object, h));
     }
     let mut next = handles.iter().filter_map(|(_, h)| h.map(|h| h.0)).max().unwrap_or(0x100).saturating_add(1).max(0x100);
@@ -260,7 +260,7 @@ fn cleanup(tx: &mut Tx<'_>, changed: &BTreeSet<ObjectId>, deleted: bool) -> KdmR
         {
             continue;
         }
-        tx.set(&object, "handle", Value::String(Handle(next).hex()))?;
+        tx.set(&object, "id", Value::String(Handle(next).hex()))?;
         used.insert(Handle(next));
         next = next.saturating_add(1);
         wrote = true;
@@ -320,7 +320,7 @@ fn table_grid(tx: &Tx<'_>, entity: &ObjectId) -> KdmResult<Option<(Handle, HashS
     if kind.get("kind").and_then(Value::as_str) != Some("table") {
         return Ok(None);
     }
-    let Some(handle) = tx.get(entity, "handle")?.as_str().and_then(Handle::parse_hex) else { return Ok(None) };
+    let Some(handle) = tx.get(entity, "id")?.as_str().and_then(Handle::parse_hex) else { return Ok(None) };
     let ids = kind
         .get("cells")
         .and_then(Value::as_object)

@@ -34,7 +34,7 @@ const MAX_OVERLAP_OBJECTS: usize = 200_000;
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("object.measure", "Measure Entities", run)
-            .params("{bounds?: [handles], distance?: [a, b] (a handle or [x, y] each), intersections?: [a, b] (handles), overlaps?: {layout?: string}} → bounds | {distance, from, to} | {points} | {pairs}")
+            .params("{bounds?: [ids], distance?: [a, b] (an id or [x, y] each), intersections?: [a, b] (ids), overlaps?: {layout?: string}} → bounds | {distance, from, to} | {points} | {pairs}")
             .noundo(),
     ]
 }
@@ -48,7 +48,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         ["distance"] => distance(d, &p["distance"]),
         ["intersections"] => intersections(d, &p["intersections"]),
         ["overlaps"] => overlaps(d, &p["overlaps"]),
-        _ => Err(bad(CMD, "give one of `bounds` ([handles]), `distance` ([a, b]), `intersections` ([a, b]) or `overlaps` ({layout?})")),
+        _ => Err(bad(CMD, "give one of `bounds` ([ids]), `distance` ([a, b]), `intersections` ([a, b]) or `overlaps` ({layout?})")),
     }
 }
 
@@ -58,7 +58,10 @@ fn point_json(p: Vec2) -> Value {
 
 /// The entity `v` names, in model space or a layout.
 fn entity<'d>(d: &'d Drawing, v: &Value) -> Result<&'d Entity> {
-    let h = v.as_str().and_then(Handle::parse_hex).ok_or_else(|| bad(CMD, format!("{v} is not an entity handle (a hex string such as \"1A2\")")))?;
+    let h = v
+        .as_str()
+        .and_then(Handle::parse_hex)
+        .ok_or_else(|| bad(CMD, format!("{v} is not an object id (a handle in hexadecimal, such as \"1A2\")")))?;
     if let Some(e) = d.entity(h) {
         return Ok(e);
     }
@@ -76,7 +79,7 @@ fn pair(v: &Value, what: &str) -> Result<(Value, Value)> {
 }
 
 fn bounds(d: &Drawing, v: &Value) -> Result<Value> {
-    let items = v.as_array().ok_or_else(|| bad(CMD, "`bounds` takes a list of handles"))?;
+    let items = v.as_array().ok_or_else(|| bad(CMD, "`bounds` takes a list of ids"))?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
         let e = entity(d, item)?;
@@ -84,7 +87,7 @@ fn bounds(d: &Drawing, v: &Value) -> Result<Value> {
         if b.is_empty() {
             return Err(bad(CMD, format!("{} draws nothing, so it has no bounds", e.handle.hex())));
         }
-        out.push(json!({ "handle": e.handle.hex(), "min": point_json(b.min), "max": point_json(b.max) }));
+        out.push(json!({ "id": e.handle.hex(), "min": point_json(b.min), "max": point_json(b.max) }));
     }
     Ok(json!({ "bounds": out }))
 }
@@ -209,7 +212,7 @@ fn distance(d: &Drawing, v: &Value) -> Result<Value> {
 fn intersections(d: &Drawing, v: &Value) -> Result<Value> {
     let (a, b) = pair(v, "intersections")?;
     if !(a.is_string() && b.is_string()) {
-        return Err(bad(CMD, "`intersections` takes two entities by handle"));
+        return Err(bad(CMD, "`intersections` takes two objects by id"));
     }
     let tol = size_of(d, &[&a, &b]) * 1e-9;
     let (sa, _) = shape(d, &a, tol.max(1e-12) * 1e3)?;

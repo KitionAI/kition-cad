@@ -9,7 +9,7 @@ async fn setting_assignments_keep_copied_style_dependencies() {
     check(
         |_| ("dimensionStyle.setCurrent", json!({"name":"Standard"})),
         |_| vec![("dimensionStyle.open", json!({"name":"Standard","textHeight":8,"current":false}))],
-        |f| vec![("object.setProperties", json!({"handles":[f.circle],"radius":7}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
     )
     .await;
 }
@@ -26,7 +26,7 @@ async fn dimension_sync_sets_my_dimension_variables_not_a_colleagues() {
             f.colleague(&[("variable.set", json!({"name":"DIMASZ","value":2.0}))]);
         }
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
-        f.colleague(&[("variable.set", json!({"name":"DIMASZ","value":3})), ("object.move", json!({"handles":[f.circle],"delta":[1,0]}))]);
+        f.colleague(&[("variable.set", json!({"name":"DIMASZ","value":3})), ("object.move", json!({"ids":[f.circle],"delta":[1,0]}))]);
         f.call("run", json!({"basis":basis,"steps":[{"command":"dimensionStyle.setCurrent","params":{"name":"ISO-25"}}]}))
             .await
             .unwrap_or_else(|e| panic!("a colleague's DIMASZ is theirs: {e}"));

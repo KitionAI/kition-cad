@@ -41,16 +41,16 @@ async fn selected_layer_tools_hold_the_snapshot_they_capture() {
     for relevant in [false, true] {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Walls"})).unwrap();
-        let h = d.execute("line.add", json!({"points":[[0,0],[10,0]],"layer":"Walls"})).unwrap()["handles"][0].clone();
-        let other = d.execute("line.add", json!({"points":[[0,20],[10,20]]})).unwrap()["handles"][0].clone();
+        let h = d.execute("line.add", json!({"points":[[0,0],[10,0]],"layer":"Walls"})).unwrap()["ids"][0].clone();
+        let other = d.execute("line.add", json!({"points":[[0,20],[10,20]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if relevant {
             ("layer.set", json!({"name":"Walls","color":"red"}))
         } else {
-            ("object.move", json!({"handles":[other],"delta":[1,0]}))
+            ("object.move", json!({"ids":[other],"delta":[1,0]}))
         }]);
-        f.write(basis, "layer.off", json!({"handles":[h]}), relevant).await;
+        f.write(basis, "layer.off", json!({"ids":[h]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -64,11 +64,11 @@ async fn laycur_assigns_my_current_layer_not_a_colleagues() {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Walls"})).unwrap();
         d.execute("layer.add", json!({"name":"Doors"})).unwrap();
-        let h = d.execute("line.add", json!({"points":[[0,0],[10,0]],"layer":"Walls"})).unwrap()["handles"][0].clone();
+        let h = d.execute("line.add", json!({"points":[[0,0],[10,0]],"layer":"Walls"})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if colleague_current { ("layer.setCurrent", json!({"name":"Doors"})) } else { ("layer.add", json!({"name":"Unrelated"})) }]);
-        f.write(basis, "layer.changeToCurrent", json!({"handles":[h]}), false).await;
+        f.write(basis, "layer.changeToCurrent", json!({"ids":[h]}), false).await;
         let saved = kition_cad_io::read(&std::fs::read(f.dir.path().join(FILE)).unwrap(), FILE).unwrap();
         let line = saved.entity(kition_cad_doc::Handle::parse_hex(h.as_str().unwrap()).unwrap()).unwrap();
         assert_eq!(line.common.layer, "0", "the line is on my current layer");
@@ -113,7 +113,7 @@ async fn my_dimension_variable_applies_over_a_colleagues() {
 async fn pedit_uses_my_spline_segment_default_not_a_colleagues() {
     for colleague_set in [false, true] {
         let mut d = drawing();
-        let h = d.execute("polyline.add", json!({"points":[[0,0],[10,10],[20,0],[30,10]]})).unwrap()["handle"].clone();
+        let h = d.execute("polyline.add", json!({"points":[[0,0],[10,10],[20,0],[30,10]]})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if colleague_set {
@@ -121,7 +121,7 @@ async fn pedit_uses_my_spline_segment_default_not_a_colleagues() {
         } else {
             ("layer.add", json!({"name":"Unrelated"}))
         }]);
-        f.write(basis, "polyline.edit", json!({"handles":[h],"option":"spline"}), false).await;
+        f.write(basis, "polyline.edit", json!({"ids":[h],"option":"spline"}), false).await;
         assert_eq!(f.saved().header.i64("SPLINESEGS", 8), 8, "the file carries my SPLINESEGS");
         f.kits.shutdown().await;
     }
@@ -131,11 +131,11 @@ async fn pedit_uses_my_spline_segment_default_not_a_colleagues() {
 async fn layout_dispatch_copy_holds_the_source() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let a = d.execute("text.add", json!({"at":[0,0],"text":"Door","layout":"Layout1"})).unwrap()["handle"].clone();
-        let b = d.execute("text.add", json!({"at":[0,20],"text":"Window"})).unwrap()["handle"].clone();
+        let a = d.execute("text.add", json!({"at":[0,0],"text":"Door","layout":"Layout1"})).unwrap()["id"].clone();
+        let b = d.execute("text.add", json!({"at":[0,20],"text":"Window"})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("text.edit", json!({"handle":if relevant {a}else{b},"text":"Colleague"}))]);
+        f.colleague(&[("text.edit", json!({"id":if relevant {a}else{b},"text":"Colleague"}))]);
         f.write(basis, "layout.manage", json!({"option":"copy","name":"Layout1","to":"Copy"}), relevant).await;
         f.kits.shutdown().await;
     }
@@ -211,8 +211,8 @@ async fn styles_and_blocks_keep_identity_through_identical_swaps() {
             let mut d = drawing();
             for name in ["A", "B"] {
                 if block {
-                    let h = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-                    d.execute("block.addDialog", json!({"name":name,"base":[0,0],"handles":[h],"keep":"delete"})).unwrap();
+                    let h = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+                    d.execute("block.addDialog", json!({"name":name,"base":[0,0],"ids":[h],"keep":"delete"})).unwrap();
                 } else {
                     d.execute("textStyle.open", json!({"name":name})).unwrap();
                 }
@@ -245,15 +245,11 @@ async fn styles_and_blocks_keep_identity_through_identical_swaps() {
 async fn moving_text_holds_geometry_but_not_its_words() {
     for geometry in [false, true] {
         let mut d = drawing();
-        let h = d.execute("text.add", json!({"at":[0,0],"text":"before","height":2})).unwrap()["handle"].clone();
+        let h = d.execute("text.add", json!({"at":[0,0],"text":"before","height":2})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[if geometry {
-            ("object.move", json!({"handles":[h],"delta":[1,0]}))
-        } else {
-            ("text.edit", json!({"handle":h,"text":"colleague"}))
-        }]);
-        f.write(basis, "object.move", json!({"handles":[h],"delta":[0,5]}), geometry).await;
+        f.colleague(&[if geometry { ("object.move", json!({"ids":[h],"delta":[1,0]})) } else { ("text.edit", json!({"id":h,"text":"colleague"})) }]);
+        f.write(basis, "object.move", json!({"ids":[h],"delta":[0,5]}), geometry).await;
         if !geometry {
             let mut reread = CadDocument::open(FILE, &std::fs::read(f.dir.path().join(FILE)).unwrap()).unwrap();
             assert!(reread.execute("object.query", json!({})).unwrap().to_string().contains("colleague"));
@@ -266,12 +262,12 @@ async fn moving_text_holds_geometry_but_not_its_words() {
 async fn mirror_default_copy_holds_the_words_it_copies() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let a = d.execute("text.add", json!({"at":[10,0],"text":"Door"})).unwrap()["handle"].clone();
-        let b = d.execute("text.add", json!({"at":[10,20],"text":"Window"})).unwrap()["handle"].clone();
+        let a = d.execute("text.add", json!({"at":[10,0],"text":"Door"})).unwrap()["id"].clone();
+        let b = d.execute("text.add", json!({"at":[10,20],"text":"Window"})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("text.edit", json!({"handle":if relevant {&a}else{&b},"text":"Colleague"}))]);
-        f.write(basis, "object.mirror", json!({"handles":[a],"p1":[0,0],"p2":[0,10]}), relevant).await;
+        f.colleague(&[("text.edit", json!({"id":if relevant {&a}else{&b},"text":"Colleague"}))]);
+        f.write(basis, "object.mirror", json!({"ids":[a],"p1":[0,0],"p2":[0,10]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -282,14 +278,14 @@ async fn a_constraint_conflicts_only_in_the_edited_component() {
         let mut d = drawing();
         let mut hs = Vec::new();
         for y in [0, 20] {
-            let h = d.execute("line.add", json!({"points":[[0,y],[10,y]]})).unwrap()["handles"][0].clone();
-            d.execute("constraint.horizontal", json!({"h1":h})).unwrap();
+            let h = d.execute("line.add", json!({"points":[[0,y],[10,y]]})).unwrap()["ids"][0].clone();
+            d.execute("constraint.horizontal", json!({"id1":h})).unwrap();
             hs.push(h);
         }
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("object.move", json!({"handles":[hs[usize::from(!connected)]],"delta":[1,0]}))]);
-        f.write(basis, "object.move", json!({"handles":[hs[0]],"delta":[0,5]}), connected).await;
+        f.colleague(&[("object.move", json!({"ids":[hs[usize::from(!connected)]],"delta":[1,0]}))]);
+        f.write(basis, "object.move", json!({"ids":[hs[0]],"delta":[0,5]}), connected).await;
         f.kits.shutdown().await;
     }
 }
@@ -300,12 +296,12 @@ async fn a_new_constraint_holds_only_its_connected_component() {
         let mut d = drawing();
         let mut hs = Vec::new();
         for y in [0, 20] {
-            hs.push(d.execute("line.add", json!({"points":[[0,y],[10,y]]})).unwrap()["handles"][0].clone());
+            hs.push(d.execute("line.add", json!({"points":[[0,y],[10,y]]})).unwrap()["ids"][0].clone());
         }
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("constraint.horizontal", json!({"h1":hs[usize::from(!relevant)]}))]);
-        f.write(basis, "object.move", json!({"handles":[hs[0]],"delta":[0,5]}), relevant).await;
+        f.colleague(&[("constraint.horizontal", json!({"id1":hs[usize::from(!relevant)]}))]);
+        f.write(basis, "object.move", json!({"ids":[hs[0]],"delta":[0,5]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -314,8 +310,8 @@ async fn a_new_constraint_holds_only_its_connected_component() {
 async fn hosted_constraint_membership_is_refreshed_without_entity_motion() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-        let b = d.execute("line.add", json!({"points":[[0,20],[10,20]]})).unwrap()["handles"][0].clone();
+        let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+        let b = d.execute("line.add", json!({"points":[[0,20],[10,20]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         let path = f.dir.path().join(FILE);
@@ -323,7 +319,7 @@ async fn hosted_constraint_membership_is_refreshed_without_entity_motion() {
         tools::call_as(
             &f.kits,
             "cad_run",
-            &json!({"path":FILE,"steps":[{"command":"constraint.horizontal","params":{"h1":if relevant {&a}else{&b}}}]}),
+            &json!({"path":FILE,"steps":[{"command":"constraint.horizontal","params":{"id1":if relevant {&a}else{&b}}}]}),
             CallOptions::default(),
             "colleague",
         )
@@ -331,7 +327,7 @@ async fn hosted_constraint_membership_is_refreshed_without_entity_motion() {
         .unwrap()
         .unwrap();
         assert_ne!(std::fs::read(path).unwrap(), before);
-        f.write(basis, "object.move", json!({"handles":[a],"delta":[0,5]}), relevant).await;
+        f.write(basis, "object.move", json!({"ids":[a],"delta":[0,5]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -340,12 +336,12 @@ async fn hosted_constraint_membership_is_refreshed_without_entity_motion() {
 async fn point_or_handle_measurements_hold_handles_without_treating_coordinates_as_ids() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-        let b = d.execute("line.add", json!({"points":[[0,20],[10,20]]})).unwrap()["handles"][0].clone();
+        let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+        let b = d.execute("line.add", json!({"points":[[0,20],[10,20]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("object.move", json!({"handles":[if relevant {&a}else{&b}],"delta":[1,0]}))]);
-        f.steps(basis,json!([{"command":"object.measure","params":{"distance":[a,[0,5]]}},{"command":"object.setProperties","params":{"handles":[b],"color":"red"}}]),relevant).await;
+        f.colleague(&[("object.move", json!({"ids":[if relevant {&a}else{&b}],"delta":[1,0]}))]);
+        f.steps(basis,json!([{"command":"object.measure","params":{"distance":[a,[0,5]]}},{"command":"object.setProperties","params":{"ids":[b],"color":"red"}}]),relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -354,11 +350,11 @@ async fn point_or_handle_measurements_hold_handles_without_treating_coordinates_
 async fn implicit_hatch_boundaries_are_premises() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let boundary = d.execute("rectangle.add", json!({"p1":[0,0],"p2":[10,10]})).unwrap()["handle"].clone();
-        let far = d.execute("line.add", json!({"points":[[50,50],[60,50]]})).unwrap()["handles"][0].clone();
+        let boundary = d.execute("rectangle.add", json!({"p1":[0,0],"p2":[10,10]})).unwrap()["id"].clone();
+        let far = d.execute("line.add", json!({"points":[[50,50],[60,50]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("object.move", json!({"handles":[if relevant {boundary}else{far}],"delta":[1,0]}))]);
+        f.colleague(&[("object.move", json!({"ids":[if relevant {boundary}else{far}],"delta":[1,0]}))]);
         f.write(basis, "hatch.add", json!({"points":[[5,5]],"pattern":"SOLID"}), relevant).await;
         f.kits.shutdown().await;
     }
@@ -368,11 +364,11 @@ async fn implicit_hatch_boundaries_are_premises() {
 async fn stretch_holds_its_crossing_window() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-        let b = d.execute("line.add", json!({"points":[[50,50],[60,50]]})).unwrap()["handles"][0].clone();
+        let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+        let b = d.execute("line.add", json!({"points":[[50,50],[60,50]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("object.move", json!({"handles":[if relevant {a}else{b}],"delta":[0,10]}))]);
+        f.colleague(&[("object.move", json!({"ids":[if relevant {a}else{b}],"delta":[0,10]}))]);
         f.write(basis, "object.stretch", json!({"window":[[-1,-1],[1,1]],"delta":[0,5]}), relevant).await;
         f.kits.shutdown().await;
     }
@@ -382,11 +378,11 @@ async fn stretch_holds_its_crossing_window() {
 async fn implicit_dimension_associations_are_premises() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-        let b = d.execute("line.add", json!({"points":[[50,50],[60,50]]})).unwrap()["handles"][0].clone();
+        let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+        let b = d.execute("line.add", json!({"points":[[50,50],[60,50]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("object.move", json!({"handles":[if relevant {a}else{b}],"delta":[1,0]}))]);
+        f.colleague(&[("object.move", json!({"ids":[if relevant {a}else{b}],"delta":[1,0]}))]);
         f.write(basis, "dimension.addLinear", json!({"p1":[0,0],"p2":[10,0],"at":[0,5]}), relevant).await;
         f.kits.shutdown().await;
     }
@@ -399,7 +395,7 @@ fn drawing() -> CadDocument {
 async fn chspace_holds_the_destination_projection() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let h = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
+        let h = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
         let mut vps = Vec::new();
         for name in ["Layout1", "Other"] {
             if name == "Other" {
@@ -410,8 +406,8 @@ async fn chspace_holds_the_destination_projection() {
         }
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("viewport.set", json!({"handle":vps[usize::from(!relevant)],"viewHeight":500}))]);
-        f.write(basis, "object.changeSpace", json!({"handles":[h],"to":"Layout1"}), relevant).await;
+        f.colleague(&[("viewport.set", json!({"id":vps[usize::from(!relevant)],"viewHeight":500}))]);
+        f.write(basis, "object.changeSpace", json!({"ids":[h],"to":"Layout1"}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -419,7 +415,7 @@ async fn chspace_holds_the_destination_projection() {
 async fn definition_copying(family: &str) {
     for relevant in [false, true] {
         let mut d = drawing();
-        let dm = d.execute("dimension.addLinear", json!({"p1":[0,0],"p2":[10,0],"at":[0,5]})).unwrap()["handle"].clone();
+        let dm = d.execute("dimension.addLinear", json!({"p1":[0,0],"p2":[10,0],"at":[0,5]})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         let change = if !relevant {
@@ -432,7 +428,7 @@ async fn definition_copying(family: &str) {
         f.colleague(&[change]);
         let params = match family {
             "dimensionStyle.open" | "dimensionStyle.openManager" => json!({"name":"Copy","current":false}),
-            _ => json!({"handles":[dm]}),
+            _ => json!({"ids":[dm]}),
         };
         f.write(basis, family, params, relevant).await;
         f.kits.shutdown().await;
@@ -477,15 +473,15 @@ async fn dimension_explosion_holds_the_style() {
 async fn stored_default(family: &str) {
     for colleague_set in [false, true] {
         let mut d = drawing();
-        let a = d.execute("line.add", json!({"points":[[0,0],[20,0]]})).unwrap()["handles"][0].clone();
-        let b = d.execute("line.add", json!({"points":[[0,0],[0,20]]})).unwrap()["handles"][0].clone();
-        let circle = d.execute("circle.add", json!({"center":[50,50],"radius":10})).unwrap()["handle"].clone();
+        let a = d.execute("line.add", json!({"points":[[0,0],[20,0]]})).unwrap()["ids"][0].clone();
+        let b = d.execute("line.add", json!({"points":[[0,0],[0,20]]})).unwrap()["ids"][0].clone();
+        let circle = d.execute("circle.add", json!({"center":[50,50],"radius":10})).unwrap()["id"].clone();
         let (var, value, params) = match family {
-            "object.fillet" => ("FILLETRAD", json!(3), json!({"h1":a,"h2":b,"p1":[10,0],"p2":[0,10]})),
-            "object.chamfer" => ("CHAMFERA", json!(3), json!({"h1":a,"h2":b,"p1":[10,0],"p2":[0,10]})),
+            "object.fillet" => ("FILLETRAD", json!(3), json!({"id1":a,"id2":b,"p1":[10,0],"p2":[0,10]})),
+            "object.chamfer" => ("CHAMFERA", json!(3), json!({"id1":a,"id2":b,"p1":[10,0],"p2":[0,10]})),
             "multiline.add" => ("CMLSCALE", json!(9), json!({"points":[[20,20],[40,20]]})),
             "revisionCloud.add" => ("REVCLOUDARCLEN", json!(3), json!({"p1":[20,20],"p2":[40,40]})),
-            _ => ("CENTEREXE", json!(9), json!({"handles":[circle]})),
+            _ => ("CENTEREXE", json!(9), json!({"ids":[circle]})),
         };
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
@@ -519,10 +515,10 @@ default_test!(center_mark_takes_my_extension_not_a_colleagues, "centerMark.add")
 async fn viewport_creation_holds_model_extents() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let h = d.execute("line.add", json!({"points":[[0,0],[20,20]]})).unwrap()["handles"][0].clone();
+        let h = d.execute("line.add", json!({"points":[[0,0],[20,20]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[if relevant { ("object.move", json!({"handles":[h],"delta":[10,0]})) } else { ("layer.add", json!({"name":"Other"})) }]);
+        f.colleague(&[if relevant { ("object.move", json!({"ids":[h],"delta":[10,0]})) } else { ("layer.add", json!({"name":"Other"})) }]);
         f.write(basis, "viewport.add", json!({"layout":"Layout1","p1":[0,0],"p2":[100,100]}), relevant).await;
         f.kits.shutdown().await;
     }
@@ -532,13 +528,13 @@ async fn viewport_creation_holds_model_extents() {
 async fn find_replacement_holds_the_words_it_scans() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let h = d.execute("text.add", json!({"at":[0,0],"text":"Door"})).unwrap()["handle"].clone();
+        let h = d.execute("text.add", json!({"at":[0,0],"text":"Door"})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if relevant {
-            ("text.edit", json!({"handle":h,"text":"Door colleague"}))
+            ("text.edit", json!({"id":h,"text":"Door colleague"}))
         } else {
-            ("object.move", json!({"handles":[h],"delta":[10,0]}))
+            ("object.move", json!({"ids":[h],"delta":[10,0]}))
         }]);
         f.write(basis, "edit.replace", json!({"text":"Door","replacement":"Window","all":true}), relevant).await;
         f.kits.shutdown().await;
@@ -589,8 +585,8 @@ async fn dimension_override_swap(block: bool) {
         let mut d = drawing();
         for name in ["A", "B"] {
             if block {
-                let h = d.execute("line.add", json!({"points":[[0,0],[1,0]]})).unwrap()["handles"][0].clone();
-                d.execute("block.addDialog", json!({"name":name,"base":[0,0],"handles":[h],"keep":"delete"})).unwrap();
+                let h = d.execute("line.add", json!({"points":[[0,0],[1,0]]})).unwrap()["ids"][0].clone();
+                d.execute("block.addDialog", json!({"name":name,"base":[0,0],"ids":[h],"keep":"delete"})).unwrap();
             } else {
                 d.execute("textStyle.open", json!({"name":name,"current":false})).unwrap();
             }
@@ -625,11 +621,11 @@ async fn dimension_default_arrow_override_holds_identity() {
 async fn table_append_is_unrelated_but_inserting_before_the_cell_refuses() {
     for row in [0, 3] {
         let mut d = drawing();
-        let table = d.execute("table.add", json!({"at":[0,0],"rows":3,"cols":2,"cells":[["a","b"],["c","d"],["e","f"]]})).unwrap()["handle"].clone();
+        let table = d.execute("table.add", json!({"at":[0,0],"rows":3,"cols":2,"cells":[["a","b"],["c","d"],["e","f"]]})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("table.insertRow", json!({"handle":table,"row":row}))]);
-        f.write(basis, "table.set", json!({"handle":table,"row":1,"col":0,"text":"mine"}), row == 0).await;
+        f.colleague(&[("table.insertRow", json!({"id":table,"row":row}))]);
+        f.write(basis, "table.set", json!({"id":table,"row":1,"col":0,"text":"mine"}), row == 0).await;
         f.kits.shutdown().await;
     }
 }
@@ -653,7 +649,7 @@ async fn viewport_color_keys_hold_layer_identity() {
         } else {
             f.colleague(&[("layer.set", json!({"name":"B","color":"blue"}))]);
         }
-        f.write(basis, "viewport.set", json!({"handle":vp,"colors":{"A":"red"}}), relevant).await;
+        f.write(basis, "viewport.set", json!({"id":vp,"colors":{"A":"red"}}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -662,18 +658,18 @@ async fn viewport_color_keys_hold_layer_identity() {
 async fn nonrotating_polar_array_holds_definition_extents() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let source = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-        d.execute("block.addDialog", json!({"name":"Door","base":[0,0],"handles":[source],"keep":"delete"})).unwrap();
-        let insert = d.execute("block.insert", json!({"name":"Door","at":[10,0]})).unwrap()["handle"].clone();
-        let replacement = d.execute("line.add", json!({"points":[[0,0],[20,0]]})).unwrap()["handles"][0].clone();
+        let source = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+        d.execute("block.addDialog", json!({"name":"Door","base":[0,0],"ids":[source],"keep":"delete"})).unwrap();
+        let insert = d.execute("block.insert", json!({"name":"Door","at":[10,0]})).unwrap()["id"].clone();
+        let replacement = d.execute("line.add", json!({"points":[[0,0],[20,0]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         if relevant {
-            f.colleague(&[("block.addDialog", json!({"name":"Door","base":[5,0],"handles":[replacement],"keep":"delete"}))]);
+            f.colleague(&[("block.addDialog", json!({"name":"Door","base":[5,0],"ids":[replacement],"keep":"delete"}))]);
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "object.arrayPolar", json!({"handles":[insert],"center":[0,0],"count":3,"rotate":false}), relevant).await;
+        f.write(basis, "object.arrayPolar", json!({"ids":[insert],"center":[0,0],"count":3,"rotate":false}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -682,16 +678,16 @@ async fn nonrotating_polar_array_holds_definition_extents() {
 async fn implicit_trim_edges_are_premises() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let target = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-        let edge = d.execute("line.add", json!({"points":[[5,-5],[5,5]]})).unwrap()["handles"][0].clone();
+        let target = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+        let edge = d.execute("line.add", json!({"points":[[5,-5],[5,5]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         if relevant {
-            f.colleague(&[("object.move", json!({"handles":[edge],"delta":[2,0]}))]);
+            f.colleague(&[("object.move", json!({"ids":[edge],"delta":[2,0]}))]);
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "object.trim", json!({"handle":target,"pick":[2,0]}), relevant).await;
+        f.write(basis, "object.trim", json!({"id":target,"pick":[2,0]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -700,12 +696,12 @@ async fn implicit_trim_edges_are_premises() {
 async fn a_constraint_write_holds_its_referenced_geometry() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let a = d.execute("line.add", json!({"points":[[0,0],[10,1]]})).unwrap()["handles"][0].clone();
-        let b = d.execute("line.add", json!({"points":[[0,20],[10,21]]})).unwrap()["handles"][0].clone();
+        let a = d.execute("line.add", json!({"points":[[0,0],[10,1]]})).unwrap()["ids"][0].clone();
+        let b = d.execute("line.add", json!({"points":[[0,20],[10,21]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("object.move", json!({"handles":[if relevant {&a}else{&b}],"delta":[2,0]}))]);
-        f.write(basis, "constraint.horizontal", json!({"h1":a}), relevant).await;
+        f.colleague(&[("object.move", json!({"ids":[if relevant {&a}else{&b}],"delta":[2,0]}))]);
+        f.write(basis, "constraint.horizontal", json!({"id1":a}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -737,13 +733,13 @@ async fn layer_bulk_write_holds_the_layer_values_it_captures() {
     for relevant in [false, true] {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Walls"})).unwrap();
-        let line = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
+        let line = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         if relevant {
             f.colleague(&[("layer.set", json!({"name":"Walls","color":"red"}))]);
         } else {
-            f.colleague(&[("object.move", json!({"handles":[line],"delta":[1,0]}))]);
+            f.colleague(&[("object.move", json!({"ids":[line],"delta":[1,0]}))]);
         }
         f.write(basis, "layer.allOn", json!({}), relevant).await;
         f.kits.shutdown().await;
@@ -851,8 +847,8 @@ async fn default_named_records_hold_identity_when_header_names_do_not_change() {
 async fn xref_insert_holds_the_definition_path() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let line = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["handles"][0].clone();
-        d.execute("block.addDialog", json!({"name":"Site","base":[0,0],"handles":[line],"keep":"delete"})).unwrap();
+        let line = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
+        d.execute("block.addDialog", json!({"name":"Site","base":[0,0],"ids":[line],"keep":"delete"})).unwrap();
         let f = Fixture::new(&mut d);
         f.colleague_drawing(|d| {
             std::sync::Arc::make_mut(d.blocks.get_mut("Site").unwrap()).xref_path = Some("site.dxf".into());
@@ -874,11 +870,11 @@ async fn xref_insert_holds_the_definition_path() {
 async fn layout_copy_holds_the_entities_it_copies() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let paper = d.execute("text.add", json!({"layout":"Layout1","at":[0,0],"text":"Door"})).unwrap()["handle"].clone();
-        let model = d.execute("text.add", json!({"at":[0,0],"text":"Window"})).unwrap()["handle"].clone();
+        let paper = d.execute("text.add", json!({"layout":"Layout1","at":[0,0],"text":"Door"})).unwrap()["id"].clone();
+        let model = d.execute("text.add", json!({"at":[0,0],"text":"Window"})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("text.edit", json!({"handle":if relevant {&paper}else{&model},"text":"Colleague"}))]);
+        f.colleague(&[("text.edit", json!({"id":if relevant {&paper}else{&model},"text":"Colleague"}))]);
         f.write(basis, "layout.duplicate", json!({"from":"Layout1","to":"Copy"}), relevant).await;
         f.kits.shutdown().await;
     }
@@ -888,13 +884,13 @@ async fn layout_copy_holds_the_entities_it_copies() {
 async fn attribute_sync_holds_every_reference_it_updates() {
     for relevant in [false, true] {
         let mut d = drawing();
-        let ad = d.execute("attribute.define", json!({"tag":"ID","at":[0,0],"default":"Door"})).unwrap()["handle"].clone();
-        d.execute("block.addDialog", json!({"name":"Door","base":[0,0],"handles":[ad],"keep":"delete"})).unwrap();
-        let ins = d.execute("block.insert", json!({"name":"Door","at":[10,0]})).unwrap()["handle"].clone();
-        let far = d.execute("line.add", json!({"points":[[0,20],[10,20]]})).unwrap()["handles"][0].clone();
+        let ad = d.execute("attribute.define", json!({"tag":"ID","at":[0,0],"default":"Door"})).unwrap()["id"].clone();
+        d.execute("block.addDialog", json!({"name":"Door","base":[0,0],"ids":[ad],"keep":"delete"})).unwrap();
+        let ins = d.execute("block.insert", json!({"name":"Door","at":[10,0]})).unwrap()["id"].clone();
+        let far = d.execute("line.add", json!({"points":[[0,20],[10,20]]})).unwrap()["ids"][0].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        f.colleague(&[("object.move", json!({"handles":[if relevant {&ins}else{&far}],"delta":[2,0]}))]);
+        f.colleague(&[("object.move", json!({"ids":[if relevant {&ins}else{&far}],"delta":[2,0]}))]);
         f.write(basis, "attribute.sync", json!({"name":"Door"}), relevant).await;
         f.kits.shutdown().await;
     }
@@ -908,7 +904,7 @@ async fn dimension_style_update_assigns_my_current_style_not_a_colleagues() {
     for colleague_current in [false, true] {
         let mut d = drawing();
         d.execute("dimensionStyle.open", json!({"name":"Other"})).unwrap();
-        let dim = d.execute("dimension.addLinear", json!({"p1":[0,0],"p2":[10,0],"at":[0,5]})).unwrap()["handle"].clone();
+        let dim = d.execute("dimension.addLinear", json!({"p1":[0,0],"p2":[10,0],"at":[0,5]})).unwrap()["id"].clone();
         d.execute("dimensionStyle.setCurrent", json!({"name":"ISO-25"})).unwrap();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
@@ -917,7 +913,7 @@ async fn dimension_style_update_assigns_my_current_style_not_a_colleagues() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Far"}))]);
         }
-        f.write(basis, "dimension.updateStyle", json!({"handles":[dim]}), false).await;
+        f.write(basis, "dimension.updateStyle", json!({"ids":[dim]}), false).await;
         let saved = kition_cad_io::read(&std::fs::read(f.dir.path().join(FILE)).unwrap(), FILE).unwrap();
         let style = match &saved.entity(kition_cad_doc::Handle::parse_hex(dim.as_str().unwrap()).unwrap()).unwrap().kind {
             kition_cad_doc::EntityKind::Dimension(d) => d.style.clone(),

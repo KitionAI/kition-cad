@@ -84,7 +84,7 @@ fn inserts(s: &Session) -> Vec<(String, f64, f64)> {
 fn star_name_inserts_the_blocks_objects_with_one_scale_factor() {
     let mut s = Session::new();
     s.execute("line.add", &json!({ "points": [[0, 0], [10, 0]] })).unwrap();
-    s.execute("block.addDialog", &json!({ "name": "B1", "base": [0, 0], "keep": "delete", "handles": ["100"] })).unwrap();
+    s.execute("block.addDialog", &json!({ "name": "B1", "base": [0, 0], "keep": "delete", "ids": ["100"] })).unwrap();
 
     // Insertion point, then one scale factor and the rotation; no block reference is left.
     s.script("-INSERT *B1 5,5 2 90\n").unwrap();
@@ -139,7 +139,7 @@ fn a_drawing_file_becomes_a_block_with_its_insbase_and_tables() {
 
     // JSON: `file` with an optional block name, never a dialog.
     let r = s.execute("block.insert", &json!({ "file": file("washer.dxf", "0,0"), "at": [5, 5] })).unwrap();
-    assert!(r["handle"].is_string(), "{r}");
+    assert!(r["id"].is_string(), "{r}");
     assert!(inserts(&s).iter().any(|i| i.0 == "washer"));
 
     // A file that can't be read is reported; nothing is inserted.

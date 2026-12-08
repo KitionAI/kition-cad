@@ -26,13 +26,13 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("object.list", "List", run_list)
             .menu(&["Tools", "Inquiry", "List"])
             .alias(&["li", "ls"])
-            .params("{handles?}")
+            .params("{ids?}")
             .noundo()
             .interactive(|_| Ok(Box::new(ListM::default()))),
         CommandSpec::new("measure.area", "Area", run_area)
             .menu(&["Tools", "Inquiry", "Area"])
             .alias(&["aa"])
-            .params("{points: [[x,y],...]} | {handle}")
+            .params("{points: [[x,y],...]} | {id}")
             .noundo()
             .interactive(|_| Ok(Box::new(AreaM::default()))),
         CommandSpec::new("file.time", "Time", run_time).menu(&["Tools", "Inquiry", "Time"]).noundo(),
@@ -184,7 +184,7 @@ fn run_area(s: &mut Session, p: &Value) -> Result<Value> {
     let (a, per) = if let Some(pts) = points_param(p, "points") {
         area_of(&pts)
     } else {
-        let h = targets(s, p)?.first().copied().ok_or_else(|| bad("measure.area", "`points` or `handle` is required"))?;
+        let h = targets(s, p)?.first().copied().ok_or_else(|| bad("measure.area", "`points` or `id` is required"))?;
         object_area(s, h)?
     };
     Ok(json!({ "area": a, "perimeter": per, "message": area_text(s, a, per) }))
@@ -304,7 +304,7 @@ fn run_properties(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn entity_summary(e: &kition_cad_doc::Entity) -> Value {
-    json!({ "handle": e.handle.hex(), "type": e.kind.type_name(), "layer": e.common.layer, "color": e.common.color.name(), "transparency": super::props::transparency_value(e.common.transparency), "geometry": e.kind })
+    json!({ "id": e.handle.hex(), "type": e.kind.type_name(), "layer": e.common.layer, "color": e.common.color.name(), "transparency": super::props::transparency_value(e.common.transparency), "geometry": e.kind })
 }
 
 fn run_inspect(s: &mut Session, p: &Value) -> Result<Value> {

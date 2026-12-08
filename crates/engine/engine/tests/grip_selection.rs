@@ -10,7 +10,7 @@ use serde_json::json;
 
 fn line(s: &mut Session, a: [f64; 2], b: [f64; 2]) -> Handle {
     let r = s.execute("line.add", &json!({ "points": [a, b] })).unwrap();
-    Handle::parse_hex(r["handles"][0].as_str().unwrap()).unwrap()
+    Handle::parse_hex(r["ids"][0].as_str().unwrap()).unwrap()
 }
 
 fn ends(s: &Session, h: Handle) -> (Vec2, Vec2) {

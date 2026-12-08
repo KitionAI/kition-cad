@@ -29,7 +29,7 @@ const MAX_HOT: usize = 1000;
 /// The editor command the grip menu starts an edit with.
 pub const EDIT: &str = "grip.edit";
 
-/// A grip: grip `index` of object `handle`, at `point`.
+/// A grip: grip `index` of object `id`, at `point`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct HotGrip {
     pub handle: Handle,
@@ -526,12 +526,9 @@ impl CadDocument {
                 let copies: Vec<Handle> = if copy {
                     let made = self
                         .session
-                        .execute(
-                            "grip.move",
-                            &json!({ "mode": "move", "handles": hex(&handles), "base": [0.0, 0.0], "to": [0.0, 0.0], "copy": true }),
-                        )
+                        .execute("grip.move", &json!({ "mode": "move", "ids": hex(&handles), "base": [0.0, 0.0], "to": [0.0, 0.0], "copy": true }))
                         .map_err(engine_error)?;
-                    let made: Vec<Handle> = made["handles"]
+                    let made: Vec<Handle> = made["ids"]
                         .as_array()
                         .map(|list| list.iter().filter_map(|h| h.as_str().and_then(Handle::parse_hex)).collect())
                         .unwrap_or_default();
@@ -553,7 +550,7 @@ impl CadDocument {
                     self.session
                         .execute(
                             "grip.move",
-                            &json!({ "handle": target.hex(), "handles": hex(&others), "index": grip.index, "to": [destination.x, destination.y] }),
+                            &json!({ "id": target.hex(), "ids": hex(&others), "index": grip.index, "to": [destination.x, destination.y] }),
                         )
                         .map_err(engine_error)?;
                 }
@@ -562,8 +559,8 @@ impl CadDocument {
             (mode, how) => {
                 let targets = hex(&self.grip_targets(edit));
                 let params = match (mode, how) {
-                    (GripMode::Move, Edit::To(to)) => json!({ "mode": "move", "handles": targets, "base": base, "to": [to.x, to.y], "copy": copy }),
-                    (GripMode::Mirror, Edit::To(to)) => json!({ "handles": targets, "base": base, "to": [to.x, to.y], "copy": copy }),
+                    (GripMode::Move, Edit::To(to)) => json!({ "mode": "move", "ids": targets, "base": base, "to": [to.x, to.y], "copy": copy }),
+                    (GripMode::Mirror, Edit::To(to)) => json!({ "ids": targets, "base": base, "to": [to.x, to.y], "copy": copy }),
                     (GripMode::Rotate, _) => {
                         let angle = match (how, edit.ask) {
                             (Edit::Angle(angle), _) => angle,
@@ -571,7 +568,7 @@ impl CadDocument {
                             (Edit::To(to), _) => edit.base.angle_to(to),
                             (Edit::Factor(_), _) => return Err(other("Requires an angle or point.")),
                         };
-                        json!({ "handles": targets, "base": base, "angle": angle.to_degrees(), "copy": copy })
+                        json!({ "ids": targets, "base": base, "angle": angle.to_degrees(), "copy": copy })
                     }
                     (GripMode::Scale, _) => {
                         let factor = match (how, edit.ask) {
@@ -580,7 +577,7 @@ impl CadDocument {
                             (Edit::To(to), _) => edit.base.dist(to),
                             (Edit::Angle(_), _) => return Err(other("Requires a scale factor or point.")),
                         };
-                        json!({ "handles": targets, "base": base, "factor": positive(Some(factor))?, "copy": copy })
+                        json!({ "ids": targets, "base": base, "factor": positive(Some(factor))?, "copy": copy })
                     }
                     _ => return Err(other("Specify a point, or press Escape to cancel")),
                 };
@@ -738,13 +735,13 @@ impl CadDocument {
         Some(ToolOverlay::Label { x, y, text, color: GRIP_INFO })
     }
 
-    /// [`EDIT`]: starts editing grip `index` of the selected object `handle`, as a click on it does,
+    /// [`EDIT`]: starts editing grip `index` of the selected object `id`, as a click on it does,
     /// in `mode`, and answers `option` (one of the prompt's options that changes nothing yet: Base
     /// point, Copy, Reference, Lengthen, Radius, Add vertex; not Remove vertex or Convert to Line,
     /// which are answered at the prompt). It changes no drawing, only what the editor holds; it answers the prompt the edit
     /// asks now (`{}` when the option ended it, eXit).
     pub(super) fn grip_edit_command(&mut self, params: &Value) -> Result<Value, String> {
-        let handle = params.get("handle").and_then(Value::as_str).and_then(Handle::parse_hex).ok_or("grip.edit needs `handle`, a selected object")?;
+        let handle = params.get("id").and_then(Value::as_str).and_then(Handle::parse_hex).ok_or("grip.edit needs `id`, a selected object")?;
         let index =
             params.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok()).ok_or("grip.edit needs `index`, the grip's number")?;
         if !self.session.selection().contains(&handle) {
@@ -801,7 +798,7 @@ pub(super) fn command() -> KitCommand {
     KitCommand {
         id: EDIT.into(),
         title: "Edit Grip".into(),
-        params: Some(r#"{handle: string, index: number, mode?: "stretch"|"move"|"rotate"|"scale"|"mirror", option?: string}"#.into()),
+        params: Some(r#"{id: string, index: number, mode?: "stretch"|"move"|"rotate"|"scale"|"mirror", option?: string}"#.into()),
         mutates: false,
         enabled: true,
         ..Default::default()

@@ -11,7 +11,7 @@ fn with_block() -> Session {
     s.execute("attribute.define", &json!({"tag": "U", "default": "u", "at": [0, 2]})).unwrap();
     s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap();
     let hs: Vec<String> = s.doc().unwrap().model.iter().map(|e| e.handle.hex()).collect();
-    s.execute("block.addDialog", &json!({"name": "B", "base": [0, 0], "handles": hs, "keep": "delete"})).unwrap();
+    s.execute("block.addDialog", &json!({"name": "B", "base": [0, 0], "ids": hs, "keep": "delete"})).unwrap();
     s
 }
 
@@ -20,7 +20,7 @@ fn insert(s: &mut Session, x: f64, attribs: Value) -> Value {
 }
 
 fn handle(r: &Value) -> Handle {
-    Handle::parse_hex(r["handle"].as_str().unwrap()).unwrap()
+    Handle::parse_hex(r["id"].as_str().unwrap()).unwrap()
 }
 
 fn value(s: &Session, h: Handle, tag: &str) -> String {
@@ -101,11 +101,11 @@ fn attribute_tags_match_in_any_case_and_unknown_tags_are_reported() {
     assert_eq!(value(&s, h, "T"), "two");
     assert_eq!(r["unknownTags"], json!(["nope"]));
 
-    let r = s.execute("attribute.edit", &json!({"handle": h.hex(), "values": {"t": "three", "u": 4, "W": "w"}})).unwrap();
+    let r = s.execute("attribute.edit", &json!({"id": h.hex(), "values": {"t": "three", "u": 4, "W": "w"}})).unwrap();
     assert_eq!(r["changed"], 2);
     assert_eq!(r["unknownTags"], json!(["W"]));
     assert_eq!((value(&s, h, "T"), value(&s, h, "U")), ("three".into(), "4".into()));
 
-    let r = s.execute("attribute.edit", &json!({"handle": h.hex(), "values": {"T": "four"}})).unwrap();
+    let r = s.execute("attribute.edit", &json!({"id": h.hex(), "values": {"T": "four"}})).unwrap();
     assert_eq!(r, json!({"changed": 1}));
 }

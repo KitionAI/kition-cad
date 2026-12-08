@@ -11,7 +11,7 @@
 //! and receipts list them. They become the selection, which lives in one space: the call's part
 //! when it has one, else the space the entities are in, which their handles name (no part is
 //! needed). Entities of two spaces in one step are refused, as is an entity inside a block
-//! definition (it is in no space). A command that takes `handles` acts in every space, and `on`
+//! definition (it is in no space). A command that takes `ids` acts in every space, and `on`
 //! fills that parameter instead (`acts::targets`).
 //!
 //! Everything is checked before anything changes, and nothing of it is an edit: the revision, the
@@ -252,7 +252,7 @@ impl CadDocument {
             match &named {
                 Some((first, other)) if other != space => {
                     return Err(format!(
-                        "`on` names entities of two spaces ({} in {}, {} in {}): the selection is in one space, so give them in one step per space, or pass them as the command's `handles` where it takes them",
+                        "`on` names entities of two spaces ({} in {}, {} in {}): the selection is in one space, so give them in one step per space, or pass them as the command's `ids` where it takes them",
                         first.hex(),
                         space_name(other),
                         handle.hex(),

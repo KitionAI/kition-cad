@@ -10,7 +10,7 @@ use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
 fn handle(answer: &Value) -> String {
-    answer["handle"].as_str().or_else(|| answer["handles"][0].as_str()).unwrap_or_else(|| panic!("no handle in {answer}")).to_owned()
+    answer["id"].as_str().or_else(|| answer["ids"][0].as_str()).unwrap_or_else(|| panic!("no handle in {answer}")).to_owned()
 }
 
 /// Model space: a 100 x 50 rectangle at the origin and a circle of radius 10 at (200, 25) on layer
@@ -33,7 +33,7 @@ fn drawing() -> (CadDocument, String) {
     let circle = handle(&doc.execute("circle.add", json!({ "center": [200, 25], "radius": 10, "layer": "Marks" })).unwrap());
     doc.execute("layout.set", json!({ "name": "Layout1" })).unwrap();
     let square = handle(&doc.execute("rectangle.add", json!({ "p1": [10, 10], "p2": [30, 30] })).unwrap());
-    doc.execute("select.set", json!({ "handles": [square] })).unwrap();
+    doc.execute("select.set", json!({ "ids": [square] })).unwrap();
     doc.execute("view.zoomRealtime", json!({ "mode": "in" })).ok();
     (doc, circle)
 }

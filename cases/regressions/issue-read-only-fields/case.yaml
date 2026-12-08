@@ -2,8 +2,8 @@ format: 1
 id: regressions/issue-read-only-fields
 feature: cad.agent.act
 intent: >-
-  An object-model batch that writes an entity's `handle` (the drawing's own name for the entity,
-  which no edit renames) fails with `read-only` at that operation, naming `Entity.handle`, and the
+  An object-model batch that writes an entity's `id` (its handle, the drawing's own name for the
+  entity, which no edit renames) fails with `read-only` at that operation, naming `Entity.id`, and the
   whole batch changes nothing (KHP A50, A18; KitObjectModel OM8); `model.describe` marks the field
   `readOnly`, and a batch still creates entities, which get their handle from the kit. Before, a
   batch that set a handle answered success and the drawing kept the old handle.

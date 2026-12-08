@@ -30,11 +30,11 @@ fn plotstyle_sets_objects_and_the_current_style() {
     assert_eq!(r["current"], "ByLayer");
     assert!(r["styles"].as_array().unwrap().iter().any(|v| v == "Normal"));
     // An object's style.
-    let r = s.execute("plot.style", &json!({"name": "Black", "handles": [h]})).unwrap();
+    let r = s.execute("plot.style", &json!({"name": "Black", "ids": [h]})).unwrap();
     assert_eq!(r["changed"], 1);
     assert_eq!(s.doc().unwrap().entity(handle).unwrap().common.plot_style, "Black");
     // Nothing selected: the current style for new objects.
-    s.execute("select.set", &json!({"handles": []})).ok();
+    s.execute("select.set", &json!({"ids": []})).ok();
     s.execute("plot.style", &json!({"name": "byblock"})).unwrap();
     s.execute("line.add", &json!({"points": [[0, 1], [10, 1]]})).unwrap();
     let h2 = s.doc().unwrap().model.last().unwrap().handle;

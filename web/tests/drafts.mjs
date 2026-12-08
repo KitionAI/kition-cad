@@ -71,13 +71,13 @@ const command = async (...entries) => {
 }
 /** The person draws a line from the command line; answers its handle. */
 const drawLine = async (from, to) => {
-  const before = new Set((await query('line')).map((line) => line.handle))
+  const before = new Set((await query('line')).map((line) => line.id))
   const count = await objects()
   await command('line', from, to, '')
   await until(async () => (await objects()) === count + 1, `the line from ${from} to ${to} is drawn`)
-  const made = (await query('line')).find((line) => !before.has(line.handle))
+  const made = (await query('line')).find((line) => !before.has(line.id))
   assert.ok(made, 'the new line is listed')
-  return made.handle
+  return made.id
 }
 const press = async (id) => {
   await until(() => kit.getByTestId(id).isEnabled(), `${id} is enabled`)
@@ -117,14 +117,14 @@ try {
   assert.deepEqual(merged.summary, compared.summary, 'the merge changed what the comparison listed')
   await until(() => counted(start + 2), 'the status bar counts the draft\'s circle and the person\'s line')
   assert.ok((await query('circle')).some(isDrafted), 'the drawing holds the draft\'s circle')
-  assert.ok((await query('line')).some((listed) => listed.handle === line), 'and the person\'s line')
+  assert.ok((await query('line')).some((listed) => listed.id === line), 'and the person\'s line')
   console.log(`PASS ${which}: a draft merged with the person's line drawn meanwhile, as its comparison said`)
 
   // b. One Undo takes back the draft's circle only; Redo brings it back.
   await press('cad-undo')
   await until(() => counted(start + 1), 'Undo takes the circle back')
   assert.ok(!(await query('circle')).some(isDrafted), 'the draft\'s circle is gone')
-  assert.ok((await query('line')).some((listed) => listed.handle === line), 'the person\'s line stays')
+  assert.ok((await query('line')).some((listed) => listed.id === line), 'the person\'s line stays')
   await press('cad-redo')
   await until(() => counted(start + 2), 'Redo brings the circle back')
   assert.ok((await query('circle')).some(isDrafted))
@@ -133,7 +133,7 @@ try {
   // c. The person makes layer Doors and makes 0 current again; the agent's draft puts the person's
   // line (on layer 0) on Doors; the person deletes Doors meanwhile. The merge leaves the line on a
   // layer that is gone; the drawing's repair moves it to layer 0, where it was.
-  const lineLayer = (await query('line')).find((listed) => listed.handle === line).layer
+  const lineLayer = (await query('line')).find((listed) => listed.id === line).layer
   assert.equal(lineLayer, '0', 'the person\'s line is on layer 0')
   await kit.getByTestId('cad-new-layer').click()
   await kit.locator('#param-name').fill('Doors')
@@ -141,8 +141,8 @@ try {
   await until(async () => (await details()).currentLayer === 'Doors', 'the new layer Doors is current')
   await kit.getByTestId('cad-layer').selectOption(lineLayer)
   await until(async () => (await details()).currentLayer === lineLayer, `${lineLayer} is current again`)
-  await run('object.setProperties', { handles: [line], layer: 'Doors' }, true)
-  assert.equal((await query('line', true)).find((listed) => listed.handle === line)?.layer, 'Doors', 'the draft puts the line on Doors')
+  await run('object.setProperties', { ids: [line], layer: 'Doors' }, true)
+  assert.equal((await query('line', true)).find((listed) => listed.id === line)?.layer, 'Doors', 'the draft puts the line on Doors')
   await kit.getByTestId('cad-layer-Doors-delete').click()
   await until(async () => !(await layerNames()).includes('Doors'), 'the person deletes Doors')
   const at = await version()
@@ -153,7 +153,7 @@ try {
   assert.equal(mergedNothing.merged, true, 'the draft merged')
   assert.ok(empty(mergedNothing.summary), `the merge changed nothing: ${JSON.stringify(mergedNothing.summary)}`)
   assert.deepEqual(await version(), at, 'the replica\'s version stays')
-  assert.equal((await query('line')).find((listed) => listed.handle === line)?.layer, lineLayer, 'the line stays on its layer')
+  assert.equal((await query('line')).find((listed) => listed.id === line)?.layer, lineLayer, 'the line stays on its layer')
   assert.ok(!(await layerNames()).includes('Doors'), 'Doors stays deleted')
   assert.equal(await objects(), start + 2)
   // No step was recorded: the person's next Undo takes back their own deletion of Doors.
@@ -166,8 +166,8 @@ try {
   // meanwhile (the Properties panel, every object selected): the merge is refused.
   const circle = (await query('circle')).find((listed) => !isDrafted(listed))
   assert.ok(circle && circle.layer !== '0' && circle.layer !== 'Walls', `the sample has a circle on its own layer: ${JSON.stringify(circle)}`)
-  await run('object.setProperties', { handles: [circle.handle], layer: 'Walls' }, true)
-  assert.equal((await query('circle', true)).find((listed) => listed.handle === circle.handle)?.layer, 'Walls', 'the draft puts the circle on Walls')
+  await run('object.setProperties', { ids: [circle.id], layer: 'Walls' }, true)
+  assert.equal((await query('circle', true)).find((listed) => listed.id === circle.id)?.layer, 'Walls', 'the draft puts the circle on Walls')
   await command('selectall')
   await until(async () => (await details()).selectedObjects.length === start + 2, 'every object is selected')
   await kit.getByTestId('cad-selection-layer').selectOption('0')
@@ -176,7 +176,7 @@ try {
   const refused = await merge().then((answer) => `merged: ${JSON.stringify(answer)}`, (error) => String(error?.message ?? error))
   assert.match(refused, /rule D\d/, `the merge is refused, naming the rule: ${refused}`)
   assert.deepEqual(await version(), before, 'the refused merge changes nothing')
-  assert.equal((await query('circle')).find((listed) => listed.handle === circle.handle)?.layer, '0', 'the circle stays on the person\'s layer')
+  assert.equal((await query('circle')).find((listed) => listed.id === circle.id)?.layer, '0', 'the circle stays on the person\'s layer')
   assert.equal(await objects(), start + 2)
   await page.evaluate(() => window.devHost.connection().draft.discard())
   console.log(`PASS ${which}: a draft colliding with the person's edit is refused and changes nothing`)
@@ -198,11 +198,11 @@ try {
   await until(() => counted(start + 3), 'the status bar counts the later line')
   await page.evaluate((id) => window.devHost.restoreCheckpoint(id), checkpoint.id)
   await until(() => counted(start + 2), 'the restore gives back the checkpoint\'s objects')
-  assert.ok(!(await query('line')).some((listed) => listed.handle === later), 'the later line is gone')
+  assert.ok(!(await query('line')).some((listed) => listed.id === later), 'the later line is gone')
   assert.ok((await query('circle')).some(isDrafted), 'the checkpoint holds the merged circle')
   await press('cad-undo')
   await until(() => counted(start + 3), 'one Undo brings the later line back')
-  assert.ok((await query('line')).some((listed) => listed.handle === later))
+  assert.ok((await query('line')).some((listed) => listed.id === later))
   console.log(`PASS ${which}: a restored checkpoint is one step of the person's Undo`)
   assert.deepEqual(errors, [], 'no page errors')
 } catch (error) {
