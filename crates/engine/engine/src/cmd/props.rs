@@ -27,7 +27,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("textStyle.open", "Text Style...", run_style)
             .menu(&["Format", "Text Style..."])
             .alias(&["st"])
-            .params("{name, font?, bigFont?, height?, widthFactor?, oblique? (degrees), backwards?, upsideDown?, vertical?, annotative?, current?} → styles"),
+            .params("{name, fontFamily?, bigFont?, height?, widthFactor?, oblique? (degrees), backwards?, upsideDown?, vertical?, annotative?, current?} → styles"),
         CommandSpec::new("textStyle.list", "List Text Styles", run_style_list).params("{} → text styles").noundo(),
         CommandSpec::new("textStyle.rename", "Rename Text Style", run_style_rename).params("{from, to}"),
         CommandSpec::new("textStyle.delete", "Delete Text Style", run_style_delete).params("{name} (not Standard, the current style or one in use)"),
@@ -518,7 +518,7 @@ fn run_limits(s: &mut Session, p: &Value) -> Result<Value> {
 fn style_json(st: &kition_cad_doc::TextStyle, current: &str) -> Value {
     json!({
         "name": st.name,
-        "font": st.font,
+        "fontFamily": st.font,
         "bigFont": st.big_font,
         "height": st.height,
         "widthFactor": st.width_factor,
@@ -552,7 +552,7 @@ fn run_style(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let num = |k: &str| p.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
     if let Some(st) = d.text_styles.get_mut(idx) {
-        if let Some(f) = str_param(p, "font").map(str::trim).filter(|f| !f.is_empty()) {
+        if let Some(f) = str_param(p, "fontFamily").map(str::trim).filter(|f| !f.is_empty()) {
             st.font = f.to_string();
         }
         if let Some(f) = str_param(p, "bigFont") {

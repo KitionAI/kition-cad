@@ -173,7 +173,7 @@ try {
     await kit.getByTestId('cad-insert-ok').click()
     const typed = async () => (await query('insert')).find((ref) => ref.geometry.block === 'Chair' && near(ref.geometry.insert.x, 520, 1e-9))
     step('a typed insertion point inserts the block at once', await until(async () => (await typed()) != null))
-    step('turned as asked', near((await typed())?.geometry.rotation ?? 0, Math.PI / 6, 1e-9), JSON.stringify((await typed())?.geometry))
+    step('turned as asked', near((await typed())?.geometry.rotation ?? 0, 30, 1e-9), JSON.stringify((await typed())?.geometry))
     step('the dialog closed and nothing runs', (await kit.getByTestId('cad-insert-dialog').count()) === 0 && (await details()).running == null)
     // Picked by what it draws: the corner of the first chair's box (radius 8 at 480,220) is empty.
     await calibrate()

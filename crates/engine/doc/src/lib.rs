@@ -26,6 +26,8 @@ pub use kition_cad_color as color;
 pub use kition_cad_geom as geom;
 pub use plotstyle::*;
 pub use store::EntityStore;
+/// The words an MText attachment point is written as, in the order of its codes 1 to 9.
+pub use stored::attach::WORDS as ATTACH_WORDS;
 pub use tables::*;
 
 /// The header variable holding the dimension scale one person draws new dimensions at, once

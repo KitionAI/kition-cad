@@ -141,7 +141,7 @@ fn text_and_mtext_survive_save_and_reopen() {
     ok(
         &mut s,
         "multilineText.add",
-        json!({ "at": [5, 20], "text": "Line one\nLine two", "justify": "BR", "lineSpacing": 1.25, "lineSpacingExact": true }),
+        json!({ "at": [5, 20], "text": "Line one\nLine two", "attach": "bottomRight", "lineSpacing": 1.25, "lineSpacingExact": true }),
     );
     let k = kinds(&s);
     assert!(k.contains(&"Text".to_string()) && k.contains(&"MText".to_string()), "{k:?}");

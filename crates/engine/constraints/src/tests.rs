@@ -402,7 +402,7 @@ fn glyphs_and_residuals() {
     ok(&mut d, con(ConstraintKind::Horizontal, &[w(a)]));
     let g = glyphs(&d);
     assert_eq!(g.len(), 1);
-    assert_eq!(g[0].kind, "Horizontal");
+    assert_eq!(g[0].kind, "horizontal");
     assert!(g[0].satisfied);
     assert!(g[0].anchors[0].near(Vec2::new(5.0, 0.0), 1e-12));
     d.modify_entity(a, |e| {

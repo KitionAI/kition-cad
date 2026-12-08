@@ -50,7 +50,7 @@ not a member of its geometry:
 { "kind": "line", "a": { "x": 0, "y": 0, "z": 0 }, "b": { "x": 100, "y": 50, "z": 0 } }
 { "kind": "lwPolyline", "closed": false, "constWidth": 0, "elevation": 0, "plinegen": false,
   "vertices": [{ "p": { "x": 0, "y": 0 }, "bulge": 0.5, "startWidth": 1, "endWidth": 2 }, { "p": { "x": 10, "y": 0 }, "bulge": 0, "startWidth": 2, "endWidth": 0 }] }
-{ "kind": "dimension", "dimensionType": { "kind": "linear", "rotation": 1.5707963267948966 },
+{ "kind": "dimension", "dimensionType": { "kind": "linear", "rotation": 90 },
   "defpt": { "x": 10, "y": 20, "z": 0 }, "textMid": { "x": 10, "y": 10, "z": 0 }, "p13": { "x": 0, "y": 0, "z": 0 },
   "p14": { "x": 0, "y": 20, "z": 0 }, "p15": { "x": 0, "y": 0, "z": 0 }, "p16": { "x": 0, "y": 0, "z": 0 },
   "style": "ISO-25", "measurement": 0, "textRotation": 0, "userTextPos": false,
@@ -118,7 +118,7 @@ text is `#rrggbb`. Otherwise a drawing keeps its domain's units, not points and 
 | Value | Unit |
 | --- | --- |
 | Coordinates, lengths, radii, widths, text heights, offsets, elevations, thicknesses | drawing units: the drawing's own unit (`INSUNITS`, `LUNITS` say which), never converted |
-| Angles (rotations, obliquing angles, arc and ellipse ends, a linear dimension's `rotation`, a hatch's and a gradient's `angle`, a linetype element's `rotation`, an `onCircle` snap's `angle`) | radians, counter-clockwise from the x axis, y up |
+| Angles (rotations, obliquing angles, arc and ellipse ends, a linear dimension's `rotation`, a hatch's and a gradient's `angle`, a linetype element's `rotation`, an `onCircle` snap's `angle`) | degrees, counter-clockwise from the x axis (x+ toward y+), y up |
 | A hatch pattern line's `angle` (`patternLines`), the constraint settings' `angleTolerance`, angles in constraint and parameter expressions | degrees, counter-clockwise, as pattern files and the parametric commands give them |
 | A lineweight's `width`, a plot style's `lineweight` | hundredths of a millimetre, the DXF code (group 370) |
 | A page setup's `widthMm`, `heightMm` and `marginsMm` | millimetres |
@@ -397,7 +397,7 @@ tool id `` + `id`.
 | `constraintState` | json | members `constraints`, `providers` | optional, read-only, What the constraint solver reads of this entity: the constraints connected to it and the parameters their expressions use; written so that a change to them reaches the entity. |
 | `description` | string |  | optional, read-only |
 | `id` | string |  | optional, read-only, The entity's id: its handle in the drawing, in hexadecimal (`2A`). |
-| `kind` | json | object tagged by `kind`: `line`, `point`, `circle`, `arc`, `ellipse`, `lwPolyline`, `polyline3d`, `spline`, `ray`, `xLine`, `text`, `mText` and 14 more | The entity's geometry, told apart by `kind`; lengths in drawing units, angles in radians counter-clockwise. |
+| `kind` | json | object tagged by `kind`: `line`, `point`, `circle`, `arc`, `ellipse`, `lwPolyline`, `polyline3d`, `spline`, `ray`, `xLine`, `text`, `mText` and 14 more | The entity's geometry, told apart by `kind`; lengths in drawing units, angles in degrees counter-clockwise (y up). |
 | `removedText` | map | entries `*` | "Deleted character offsets in an inline label", The characters deleted from a label an older drawing keeps in `kind`, keyed by their place in it (`"3"`). |
 | `text` | text | rich text (marks below) |  |
 
@@ -833,7 +833,7 @@ A dimension. Definition points follow DXF: `defpt` (group 10) on the dimension l
 | `text` | string |  |  | Left out: the text is the entity's `text` field (empty the measurement, `<>` in it the measurement's place). |
 | `style` | string |  | required | The dimension style, by name. |
 | `measurement` | number |  | required |  |
-| `textRotation` | number |  | required | In radians counter-clockwise. |
+| `textRotation` | number | degrees | required | Counter-clockwise. |
 | `userTextPos` | boolean |  | required | The text was moved: `textMid` places it. |
 | `block` | string |  |  | The anonymous block holding the drawn dimension, as a file gave it; regenerated when the dimension changes. |
 | `overrides` | [`DimStyleRecord`](#dimstylerecord) |  |  | The dimension's own style settings, over its style's. |
@@ -881,7 +881,7 @@ A table cell's place in the grid; its text is its `TableCell` object's.
 
 ### `Hatch`
 
-A hatch; lengths in drawing units, angles in radians counter-clockwise.
+A hatch; lengths in drawing units, angles in degrees counter-clockwise.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -889,7 +889,7 @@ A hatch; lengths in drawing units, angles in radians counter-clockwise.
 | `solid` | boolean |  | required |  |
 | `loops` | array of object: `vertices`, `outer` |  | required | The boundary loops, each a closed polyline. |
 | `scale` | number |  | required |  |
-| `angle` | number |  | required |  |
+| `angle` | number | degrees | required |  |
 | `associative` | boolean |  | required |  |
 | `style` | integer (≥ 0, ≤ 2) |  | required | 0 normal (odd parity), 1 outer, 2 ignore. |
 | `elevation` | number |  | required |  |
@@ -912,7 +912,7 @@ A hatch; lengths in drawing units, angles in radians counter-clockwise.
 | `name` | string |  | required | The gradient's name (`LINEAR`, `CYLINDER`). |
 | `color1` | [`Color`](#color) |  | required |  |
 | `color2` | [`Color`](#color) |  | required |  |
-| `angle` | number |  | required |  |
+| `angle` | number | degrees | required |  |
 | `centered` | boolean |  | required |  |
 
 `Hatch.patternLines[]` members:
@@ -939,14 +939,14 @@ Told apart by `kind`:
 
 ### `Insert`
 
-A block reference; lengths in drawing units, angles in radians counter-clockwise.
+A block reference; lengths in drawing units, angles in degrees counter-clockwise.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `block` | string |  | required | The block, by name. |
 | `insert` | [`Point3`](#point3) |  | required |  |
 | `scale` | [`Point3`](#point3) |  | required | The scale factors along x, y and z. |
-| `rotation` | number |  | required |  |
+| `rotation` | number | degrees | required |  |
 | `attribs` | array of [`Attrib`](#attrib) |  | required |  |
 | `cols` | integer (≥ 1) |  | required | Columns of a block array. |
 | `rows` | integer (≥ 1) |  | required | Rows of a block array. |
@@ -1036,7 +1036,7 @@ A linetype; lengths in drawing units.
 | `shape` | integer |  |  | A shape drawn in the element, by number. |
 | `style` | string |  |  | The text style of `text`, or the shape file's. |
 | `scale` | number |  | required |  |
-| `rotation` | number |  | required | In radians counter-clockwise. |
+| `rotation` | number | degrees | required | Counter-clockwise. |
 | `offset` | [`Point2`](#point2) |  | required |  |
 | `absolute` | boolean |  | required | The rotation is absolute, not relative to the line's direction. |
 
@@ -1068,15 +1068,15 @@ A multileader style; lengths in drawing units.
 
 ### `MText`
 
-Paragraph text; lengths in drawing units, angles in radians counter-clockwise.
+Paragraph text; lengths in drawing units, angles in degrees counter-clockwise.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `insert` | [`Point3`](#point3) |  | required |  |
 | `height` | number |  | required |  |
 | `width` | number |  | required | The reference rectangle's width; 0 does not wrap. |
-| `attach` | integer (≥ 1, ≤ 9) |  | required | The attachment point, 1 to 9: top left, top centre, top right, middle left, middle centre, middle right, bottom left, bottom centre, bottom right. |
-| `rotation` | number |  | required |  |
+| `attach` | one of `topLeft`, `top`, `topRight`, `left`, `center`, `right`, `bottomLeft`, `bottom`, `bottomRight` |  | required | The attachment point: where on the text's box `insert` is. |
+| `rotation` | number | degrees | required |  |
 | `style` | string |  | required | The text style, by name. |
 | `contents` | string |  |  | The text with its inline format codes (`\P`, `{\fArial\|b1;…}`). A paragraph text entity leaves it out: its label is the entity's `text` field. |
 | `lineSpacing` | number |  | required | The line spacing factor. |
@@ -1182,7 +1182,7 @@ A table style; lengths in drawing units.
 
 ### `Text`
 
-A single line of text; lengths in drawing units, angles in radians counter-clockwise.
+A single line of text; lengths in drawing units, angles in degrees counter-clockwise.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -1190,12 +1190,12 @@ A single line of text; lengths in drawing units, angles in radians counter-clock
 | `alignPt` | [`Point3`](#point3) |  |  | The alignment point (DXF group 11) of justified text. |
 | `height` | number |  | required |  |
 | `value` | string |  |  | The text. A text or attribute definition entity leaves it out: its label is the entity's `text` field. |
-| `rotation` | number |  | required |  |
+| `rotation` | number | degrees | required |  |
 | `widthFactor` | number |  | required |  |
-| `oblique` | number |  | required | The obliquing angle. |
+| `oblique` | number | degrees | required | The obliquing angle. |
 | `style` | string |  | required | The text style, by name. |
-| `halign` | one of `left`, `center`, `right`, `aligned`, `middle`, `fit` |  | required |  |
-| `valign` | one of `baseline`, `bottom`, `middle`, `top` |  | required |  |
+| `align` | one of `left`, `center`, `right`, `aligned`, `middle`, `fit` |  | required | The horizontal justification; `middle` centres the text on its middle both ways, `aligned` and `fit` fit it between its two points. |
+| `verticalAlign` | one of `baseline`, `bottom`, `center`, `top` |  | required |  |
 
 ### `TextStyleRecord`
 
@@ -1204,11 +1204,11 @@ A text style.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `name` | string |  | required |  |
-| `font` | string |  | required | The font file or family name. |
+| `fontFamily` | string |  | required | The font file or family name. |
 | `bigFont` | string |  | required |  |
 | `height` | number |  | required | The fixed text height, in drawing units; 0 is not fixed. |
 | `widthFactor` | number |  | required |  |
-| `oblique` | number |  | required | The obliquing angle, in radians. |
+| `oblique` | number | degrees | required | The obliquing angle. |
 | `backwards` | boolean |  | required |  |
 | `upsideDown` | boolean |  | required |  |
 | `vertical` | boolean |  | required |  |

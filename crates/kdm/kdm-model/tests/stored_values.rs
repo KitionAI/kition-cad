@@ -33,7 +33,7 @@ use kition_kit::kdm::testing::conformance;
 use kition_kit::kdm::{Origin, Replica};
 use kition_kit::session::{KitSession, MemoryBlobs};
 use std::collections::BTreeMap;
-use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
+
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -82,14 +82,14 @@ fn drawing() -> (Drawing, Handle) {
     );
     for v in [
         json!({"kind": "point", "p": [1.0, 2.0, 0.0]}),
-        json!({"kind": "arc", "center": O, "radius": 5.0, "start": 0.0, "end": FRAC_PI_2}),
-        json!({"kind": "ellipse", "center": O, "major": [10.0, 0.0, 0.0], "ratio": 0.5, "start": 0.0, "end": TAU}),
+        json!({"kind": "arc", "center": O, "radius": 5.0, "start": 0.0, "end": 90.0}),
+        json!({"kind": "ellipse", "center": O, "major": [10.0, 0.0, 0.0], "ratio": 0.5, "start": 0.0, "end": 360.0}),
         json!({"kind": "polyline3d", "points": [O, [1.0, 1.0, 1.0]], "closed": false}),
         json!({"kind": "spline", "degree": 3, "knots": [], "control": [], "fit": [[0.0, 0.0], [5.0, 5.0], [10.0, 0.0]],
             "fitOpts": {"knots": "sqrtChord", "startTangent": [1.0, 0.0]}}),
         json!({"kind": "ray", "base": O, "dir": [1.0, 0.0, 0.0]}),
         json!({"kind": "xLine", "base": O, "dir": [0.0, 1.0, 0.0]}),
-        json!({"kind": "text", "insert": O, "alignPt": [5.0, 0.0, 0.0], "height": 2.5, "value": "Plan", "halign": "center"}),
+        json!({"kind": "text", "insert": O, "alignPt": [5.0, 0.0, 0.0], "height": 2.5, "value": "Plan", "align": "center"}),
         json!({"kind": "mText", "insert": [0.0, 10.0, 0.0], "height": 2.5, "contents": "Two\\Plines"}),
         json!({"kind": "attDef", "tag": "NO", "text": {"insert": O, "height": 2.5, "value": "1"}, "prompt": "Number"}),
         json!({"kind": "leader", "vertices": [O, [5.0, 5.0, 0.0]]}),
@@ -128,7 +128,7 @@ fn drawing() -> (Drawing, Handle) {
         &mut d,
         &Space::Model,
         on("0"),
-        json!({"kind": "dimension", "dimensionType": {"kind": "linear", "rotation": FRAC_PI_2},
+        json!({"kind": "dimension", "dimensionType": {"kind": "linear", "rotation": 90.0},
             "defpt": [10.0, 20.0, 0.0], "textMid": [10.0, 10.0, 0.0], "p13": O, "p14": [0.0, 20.0, 0.0]}),
     );
     let mut dim = kind(json!({"kind": "dimension", "dimensionType": {"kind": "ordinate", "xType": true},
@@ -136,7 +136,7 @@ fn drawing() -> (Drawing, Handle) {
     if let EntityKind::Dimension(dm) = &mut dim {
         dm.assoc = vec![
             DimAssoc { point: "p13".into(), handle: line, snap: AssocSnap::Intersection { other: pline } },
-            DimAssoc { point: "p14".into(), handle: circle, snap: AssocSnap::OnCircle { angle: 0.5 } },
+            DimAssoc { point: "p14".into(), handle: circle, snap: AssocSnap::OnCircle { angle: 0.5f64.to_radians() } },
             DimAssoc { point: "defpt".into(), handle: pline, snap: AssocSnap::Vertex { index: 1 } },
         ];
     }
@@ -146,7 +146,7 @@ fn drawing() -> (Drawing, Handle) {
         &Space::Model,
         on("0"),
         json!({"kind": "hatch", "pattern": "SOLID", "solid": true, "loops": [{"vertices": [{"p": [0.0, 0.0]}, {"p": [10.0, 0.0]}, {"p": [10.0, 10.0]}], "outer": true}],
-            "gradient": {"name": "LINEAR", "color1": {"kind": "index", "index": 5}, "color2": {"kind": "rgb", "rgb": "#ffcc00"}, "angle": FRAC_PI_4}}),
+            "gradient": {"name": "LINEAR", "color1": {"kind": "index", "index": 5}, "color2": {"kind": "rgb", "rgb": "#ffcc00"}, "angle": 45.0}}),
     );
     // A layout: a viewport with a layer colour, a saved view.
     let paper = Space::Paper("Layout1".into());
@@ -209,7 +209,7 @@ fn lower_camel(word: &str) -> bool {
 }
 
 /// Members whose values are words (M28(b)), at any depth: `kind` and the enumerated members.
-const WORDS: &[&str] = &["kind", "halign", "valign", "knots", "axis", "end", "join", "fill"];
+const WORDS: &[&str] = &["kind", "align", "verticalAlign", "knots", "axis", "end", "join", "fill"];
 
 /// Every problem in `v` at `path`. Keys of map fields and of maps inside values are names the
 /// drawing gives (object ids, layer names, header variable names such as `LTSCALE`, table cell
@@ -343,7 +343,7 @@ fn values_are_written_as_the_file_holds_them() {
     assert_eq!(
         linear["kind"],
         json!({
-            "kind": "dimension", "dimensionType": {"kind": "linear", "rotation": FRAC_PI_2},
+            "kind": "dimension", "dimensionType": {"kind": "linear", "rotation": 90},
             "defpt": {"x": 10, "y": 20, "z": 0}, "textMid": {"x": 10, "y": 10, "z": 0},
             "p13": zero, "p14": {"x": 0, "y": 20, "z": 0}, "p15": zero, "p16": zero,
             "style": "Standard", "measurement": 0, "textRotation": 0, "userTextPos": false
@@ -368,7 +368,7 @@ fn values_are_written_as_the_file_holds_them() {
             ]}],
             "scale": 1, "angle": 0, "associative": false, "style": 0, "elevation": 0, "origin": {"x": 0, "y": 0},
             "gradient": {"name": "LINEAR", "color1": {"kind": "index", "index": 5}, "color2": {"kind": "rgb", "rgb": "#ffcc00"},
-                "angle": FRAC_PI_4, "centered": false}
+                "angle": 45, "centered": false}
         })
     );
 
@@ -429,7 +429,7 @@ fn every_feature() -> (Drawing, Handle) {
     );
     d.groups.push(Group { name: "*A1".into(), description: String::new(), selectable: false, members: vec![spline] });
     for v in [
-        json!({"kind": "attDef", "tag": "ROOM", "text": {"insert": O, "height": 2.5, "value": "101", "alignPt": [1.0, 0.0, 0.0], "halign": "right", "valign": "top"},
+        json!({"kind": "attDef", "tag": "ROOM", "text": {"insert": O, "height": 2.5, "value": "101", "alignPt": [1.0, 0.0, 0.0], "align": "right", "verticalAlign": "top"},
             "prompt": "Room", "invisible": true, "constant": true}),
         json!({"kind": "mLeader", "leaders": [], "landing": [0.0, 0.0, 0.0], "dogleg": 2.0, "style": "Callout", "spline": true,
             "block": {"block": "Door", "insert": [0.0, 0.0, 0.0], "rotation": 0.5}}),

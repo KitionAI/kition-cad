@@ -38,6 +38,59 @@ pub(crate) mod opacity {
     }
 }
 
+/// An angle the Rust model keeps in radians written in degrees (counter-clockwise, y up): the
+/// shortest decimal that reads back as the same radians, so a value read and written again is the
+/// same angle to the bit.
+pub(crate) mod degrees {
+    use super::*;
+
+    pub fn to_degrees(r: f64) -> f64 {
+        if !r.is_finite() {
+            return r;
+        }
+        let d = r.to_degrees();
+        for places in 0..=15 {
+            if let Ok(c) = format!("{d:.places$}").parse::<f64>()
+                && c.to_radians() == r
+            {
+                return c;
+            }
+        }
+        [d, d.next_up(), d.next_down()].into_iter().find(|c| c.to_radians() == r).unwrap_or(d)
+    }
+
+    pub fn serialize<S: Serializer>(r: &f64, s: S) -> Result<S::Ok, S::Error> {
+        to_degrees(*r).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+        Ok(f64::deserialize(d)?.to_radians())
+    }
+}
+
+/// An MText attachment point the Rust model keeps as its DXF code (1 to 9) written as a word of
+/// the nine positions: `topLeft`, `top`, `topRight`, `left`, `center`, `right`, `bottomLeft`,
+/// `bottom`, `bottomRight`.
+pub(crate) mod attach {
+    use super::*;
+
+    /// The words, in the order of the codes 1 to 9.
+    pub const WORDS: [&str; 9] = ["topLeft", "top", "topRight", "left", "center", "right", "bottomLeft", "bottom", "bottomRight"];
+
+    pub fn serialize<S: Serializer>(code: &u8, s: S) -> Result<S::Ok, S::Error> {
+        WORDS[usize::from(code.clamp(&1, &9) - 1)].serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+        let word = String::deserialize(d)?;
+        WORDS
+            .iter()
+            .position(|w| *w == word)
+            .map(|i| i as u8 + 1)
+            .ok_or_else(|| serde::de::Error::custom(format!("attach {word:?} is not one of {}", WORDS.join(", "))))
+    }
+}
+
 /// A flag the Rust model keeps as its opposite (`visible`) written as `hidden`.
 pub(crate) mod inverted {
     use super::*;

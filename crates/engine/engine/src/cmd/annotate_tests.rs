@@ -307,7 +307,7 @@ fn text_style_commands() {
     let r = s
         .execute(
             "textStyle.open",
-            &json!({ "name": "Notes", "font": "Arial", "height": 0.25, "widthFactor": 0.8, "oblique": 15, "backwards": true, "upsideDown": true }),
+            &json!({ "name": "Notes", "fontFamily": "Arial", "height": 0.25, "widthFactor": 0.8, "oblique": 15, "backwards": true, "upsideDown": true }),
         )
         .unwrap();
     assert_eq!(r["current"], "Notes");

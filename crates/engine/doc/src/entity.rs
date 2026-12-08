@@ -223,7 +223,7 @@ pub struct Line {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Point {
     pub p: Vec3,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::degrees")]
     pub angle: f64,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -235,8 +235,10 @@ pub struct Circle {
 pub struct Arc {
     pub center: Vec3,
     pub radius: f64,
-    /// Radians, CCW.
+    /// Radians, CCW; stored in degrees.
+    #[serde(with = "crate::stored::degrees")]
     pub start: f64,
+    #[serde(with = "crate::stored::degrees")]
     pub end: f64,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -244,7 +246,10 @@ pub struct Ellipse {
     pub center: Vec3,
     pub major: Vec3,
     pub ratio: f64,
+    /// The start and end parameters (eccentric angles), radians; stored in degrees.
+    #[serde(with = "crate::stored::degrees")]
     pub start: f64,
+    #[serde(with = "crate::stored::degrees")]
     pub end: f64,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -282,6 +287,8 @@ pub enum VAlign {
     #[default]
     Baseline,
     Bottom,
+    /// Stored as `center`.
+    #[serde(rename = "center")]
     Middle,
     Top,
 }
@@ -293,17 +300,19 @@ pub struct Text {
     pub align_pt: Option<Vec3>,
     pub height: f64,
     pub value: String,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::degrees")]
     pub rotation: f64,
     #[serde(default = "one")]
     pub width_factor: f64,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::degrees")]
     pub oblique: f64,
     #[serde(default = "standard")]
     pub style: String,
-    #[serde(default)]
+    /// Stored as `align`.
+    #[serde(default, rename = "align")]
     pub halign: HAlign,
-    #[serde(default)]
+    /// Stored as `verticalAlign`.
+    #[serde(default, rename = "verticalAlign")]
     pub valign: VAlign,
 }
 impl Text {
@@ -331,10 +340,10 @@ pub struct MText {
     /// Reference rectangle width (0 = no wrapping).
     #[serde(default)]
     pub width: f64,
-    /// 1..=9: TL TC TR ML MC MR BL BC BR.
-    #[serde(default = "attach_tl")]
+    /// 1..=9: TL TC TR ML MC MR BL BC BR; stored as a word (`topLeft` … `bottomRight`).
+    #[serde(default = "attach_tl", with = "crate::stored::attach")]
     pub attach: u8,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::degrees")]
     pub rotation: f64,
     #[serde(default = "standard")]
     pub style: String,
@@ -405,7 +414,7 @@ pub struct Insert {
     pub insert: Vec3,
     #[serde(default = "unit_scale")]
     pub scale: Vec3,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::degrees")]
     pub rotation: f64,
     #[serde(default)]
     pub attribs: Vec<Attrib>,
@@ -439,6 +448,7 @@ impl Insert {
 pub enum DimKind {
     /// Rotated linear dimension (horizontal = 0, vertical = 90°).
     Linear {
+        #[serde(with = "crate::stored::degrees")]
         rotation: f64,
     },
     Aligned,
@@ -477,7 +487,7 @@ pub struct Dimension {
     pub style: String,
     #[serde(default)]
     pub measurement: f64,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::degrees")]
     pub text_rotation: f64,
     /// User moved the text (text_mid is authoritative).
     #[serde(default)]
@@ -519,6 +529,7 @@ pub enum AssocSnap {
     Center,
     /// On a circle/arc at a fixed angle (radians) from its centre.
     OnCircle {
+        #[serde(with = "crate::stored::degrees")]
         angle: f64,
     },
     /// Intersection of this (line) object with another line.
@@ -592,7 +603,7 @@ pub struct Hatch {
     pub loops: Vec<HatchLoop>,
     #[serde(default = "one")]
     pub scale: f64,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::degrees")]
     pub angle: f64,
     #[serde(default)]
     pub associative: bool,
@@ -619,7 +630,7 @@ pub struct Gradient {
     pub name: String,
     pub color1: Color,
     pub color2: Color,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::degrees")]
     pub angle: f64,
     #[serde(default)]
     pub centered: bool,

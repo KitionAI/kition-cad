@@ -84,7 +84,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("multilineText.add", "Multiline Text", run_mtext)
             .menu(&["Draw", "Text", "Multiline Text..."])
             .alias(&["t", "mt"])
-            .params("{at, text, height?, width?, attach?: 1..9, justify?: TL..BR (instead of attach), rotation?, style?, lineSpacing?, lineSpacingExact?}")
+            .params("{at, text, height?, width?, attach?: topLeft|top|topRight|left|center|right|bottomLeft|bottom|bottomRight (default topLeft), rotation? (degrees), style?, lineSpacing?, lineSpacingExact?}")
             .interactive(|_| Ok(Box::new(MTextM::default()))),
     ]
 }
@@ -379,11 +379,14 @@ fn run_mtext(s: &mut Session, p: &Value) -> Result<Value> {
         Some(n) => s.doc()?.text_style(n).map(|t| t.name.clone()).ok_or_else(|| bad("multilineText.add", format!("no text style \"{n}\"")))?,
         None => s.doc()?.header.str("TEXTSTYLE", "Standard"),
     };
-    let attach = match str_param(p, "justify") {
-        Some(j) => {
-            super::mtext_opts::attach_code(j).ok_or_else(|| bad("multilineText.add", "`justify` must be TL, TC, TR, ML, MC, MR, BL, BC or BR"))?
-        }
-        None => p.get("attach").and_then(Value::as_u64).unwrap_or(1).clamp(1, 9) as u8,
+    let words = kition_cad_doc::ATTACH_WORDS;
+    let attach = match p.get("attach") {
+        None | Some(Value::Null) => 1,
+        Some(v) => words
+            .iter()
+            .position(|w| v.as_str() == Some(*w))
+            .map(|i| i as u8 + 1)
+            .ok_or_else(|| bad("multilineText.add", format!("`attach` is {v}: write one of {}", words.join(", "))))?,
     };
     let k = EntityKind::MText(MText {
         insert: v3(at),

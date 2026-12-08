@@ -224,7 +224,7 @@ Units. A drawing keeps its domain's units, not points and clockwise degrees (M29
 | Value | Unit |
 | --- | --- |
 | Coordinates, lengths, radii, widths, text heights, offsets, elevations, thicknesses | drawing units: the drawing's own unit (`INSUNITS`, `LUNITS` say which), never converted |
-| Angles (rotations, obliquing angles, arc and ellipse ends, a linear dimension's `rotation`, a hatch's `angle`, a gradient's `angle`, a linetype element's `rotation`, an `onCircle` snap's `angle`) | radians, counter-clockwise from the x axis, y up |
+| Angles (rotations, obliquing angles, arc and ellipse ends, a linear dimension's `rotation`, a hatch's `angle`, a gradient's `angle`, a linetype element's `rotation`, an `onCircle` snap's `angle`) | degrees, counter-clockwise from the x axis (x+ toward y+), y up; the engine works in radians and converts where it stores and reads |
 | A hatch pattern line's `angle` (`patternLines`), the constraint settings' `angleTolerance`, angles in constraint expressions | degrees, counter-clockwise, as pattern files and the parametric commands state them |
 | Lineweight (`width`, a plot style's `lineweight`) | hundredths of a millimetre, the DXF code (group 370) kept as the file writes it |
 | A page setup's paper size and margins (`widthMm`, `heightMm`, `marginsMm`) | millimetres |

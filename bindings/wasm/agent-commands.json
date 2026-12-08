@@ -3185,6 +3185,25 @@
         "type": "string"
        },
        "opacity": {
+        "additionalProperties": false,
+        "properties": {
+         "amount": {
+          "maximum": 1,
+          "minimum": 0.1,
+          "type": "number"
+         },
+         "kind": {
+          "enum": [
+           "byLayer",
+           "byBlock",
+           "amount"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind"
+        ],
         "type": "object"
        },
        "kind": {
@@ -4278,19 +4297,16 @@
     "type": "array"
    },
    "attach": {
-    "type": "integer"
-   },
-   "justify": {
     "enum": [
-     "TL",
-     "TC",
-     "TR",
-     "ML",
-     "MC",
-     "MR",
-     "BL",
-     "BC",
-     "BR"
+     "topLeft",
+     "top",
+     "topRight",
+     "left",
+     "center",
+     "right",
+     "bottomLeft",
+     "bottom",
+     "bottomRight"
     ],
     "type": "string"
    },
@@ -5184,6 +5200,25 @@
         "type": "number"
        },
        "opacity": {
+        "additionalProperties": false,
+        "properties": {
+         "amount": {
+          "maximum": 1,
+          "minimum": 0.1,
+          "type": "number"
+         },
+         "kind": {
+          "enum": [
+           "byLayer",
+           "byBlock",
+           "amount"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind"
+        ],
         "type": "object"
        },
        "kind": {
@@ -5235,6 +5270,25 @@
         "type": "string"
        },
        "opacity": {
+        "additionalProperties": false,
+        "properties": {
+         "amount": {
+          "maximum": 1,
+          "minimum": 0.1,
+          "type": "number"
+         },
+         "kind": {
+          "enum": [
+           "byLayer",
+           "byBlock",
+           "amount"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind"
+        ],
         "type": "object"
        },
        "kind": {
@@ -5331,6 +5385,25 @@
     "type": "number"
    },
    "opacity": {
+    "additionalProperties": false,
+    "properties": {
+     "amount": {
+      "maximum": 1,
+      "minimum": 0.1,
+      "type": "number"
+     },
+     "kind": {
+      "enum": [
+       "byLayer",
+       "byBlock",
+       "amount"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind"
+    ],
     "type": "object"
    }
   }
@@ -5972,7 +6045,7 @@
        "current": {
         "type": "boolean"
        },
-       "font": {
+       "fontFamily": {
         "type": "string"
        },
        "height": {

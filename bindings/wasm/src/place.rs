@@ -1804,7 +1804,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
                     } else if command == "textStyle.open" && *key == "name" {
                         let mut fields = vec!["name".into()];
                         fields.extend(
-                            ["font", "bigFont", "height", "widthFactor", "oblique", "backwards", "upsideDown", "vertical", "annotative"]
+                            ["fontFamily", "bigFont", "height", "widthFactor", "oblique", "backwards", "upsideDown", "vertical", "annotative"]
                                 .into_iter()
                                 .filter(|key| p.get(*key).is_some())
                                 .map(|key| format!("data.{key}")),

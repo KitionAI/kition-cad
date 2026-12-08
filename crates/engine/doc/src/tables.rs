@@ -71,8 +71,8 @@ pub struct DashElement {
     pub style: Option<String>,
     #[serde(default)]
     pub scale: f64,
-    /// Rotation of embedded text or a shape, in radians.
-    #[serde(default)]
+    /// Rotation of embedded text or a shape, in radians; stored in degrees.
+    #[serde(default, with = "crate::stored::degrees")]
     pub rotation: f64,
     #[serde(default)]
     pub offset: Vec2,
@@ -112,12 +112,15 @@ impl Linetype {
 #[serde(default, rename_all = "camelCase")]
 pub struct TextStyle {
     pub name: String,
-    /// Font file or family name (TTF family or a stroke-font name).
+    /// Font file or family name (TTF family or a stroke-font name); stored as `fontFamily`.
+    #[serde(rename = "fontFamily")]
     pub font: String,
     pub big_font: String,
     /// 0 = not fixed.
     pub height: f64,
     pub width_factor: f64,
+    /// Radians; stored in degrees.
+    #[serde(with = "crate::stored::degrees")]
     pub oblique: f64,
     pub backwards: bool,
     pub upside_down: bool,

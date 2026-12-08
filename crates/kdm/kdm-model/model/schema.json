@@ -246,20 +246,20 @@
         },
         "kind": {
           "kind": "json",
-          "description": "The entity's geometry, told apart by `kind`; lengths in drawing units, angles in radians counter-clockwise.",
+          "description": "The entity's geometry, told apart by `kind`; lengths in drawing units, angles in degrees counter-clockwise (y up).",
           "tag": "kind",
           "variants": {
             "line": { "members": { "a": { "type": "Point3" }, "b": { "type": "Point3" } } },
-            "point": { "members": { "p": { "type": "Point3" }, "angle": { "kind": "number", "description": "The angle of the point's symbol." } } },
+            "point": { "members": { "p": { "type": "Point3" }, "angle": { "unit": "deg", "description": "The angle of the point's symbol." } } },
             "circle": { "members": { "center": { "type": "Point3" }, "radius": { "kind": "number" } } },
-            "arc": { "members": { "center": { "type": "Point3" }, "radius": { "kind": "number" }, "start": { "kind": "number" }, "end": { "kind": "number" } } },
+            "arc": { "members": { "center": { "type": "Point3" }, "radius": { "kind": "number" }, "start": { "unit": "deg" }, "end": { "unit": "deg" } } },
             "ellipse": {
               "members": {
                 "center": { "type": "Point3" },
                 "major": { "type": "Point3", "description": "The major axis, from the centre." },
                 "ratio": { "unit": "ratio", "description": "The minor axis over the major." },
-                "start": { "kind": "number", "description": "The start parameter." },
-                "end": { "kind": "number", "description": "The end parameter." }
+                "start": { "unit": "deg", "description": "The start parameter, an eccentric angle." },
+                "end": { "unit": "deg", "description": "The end parameter, an eccentric angle." }
               }
             },
             "lwPolyline": {
@@ -483,28 +483,28 @@
       }
     },
     "Text": {
-      "description": "A single line of text; lengths in drawing units, angles in radians counter-clockwise.",
+      "description": "A single line of text; lengths in drawing units, angles in degrees counter-clockwise.",
       "members": {
         "insert": { "type": "Point3", "description": "The start point (DXF group 10)." },
         "alignPt": { "type": "Point3", "optional": true, "description": "The alignment point (DXF group 11) of justified text." },
         "height": { "kind": "number" },
         "value": { "kind": "string", "optional": true, "description": "The text. A text or attribute definition entity leaves it out: its label is the entity's `text` field." },
-        "rotation": { "kind": "number" },
+        "rotation": { "unit": "deg" },
         "widthFactor": { "kind": "number" },
-        "oblique": { "kind": "number", "description": "The obliquing angle." },
+        "oblique": { "unit": "deg", "description": "The obliquing angle." },
         "style": { "kind": "string", "description": "The text style, by name." },
-        "halign": { "values": ["left", "center", "right", "aligned", "middle", "fit"] },
-        "valign": { "values": ["baseline", "bottom", "middle", "top"] }
+        "align": { "values": ["left", "center", "right", "aligned", "middle", "fit"], "description": "The horizontal justification; `middle` centres the text on its middle both ways, `aligned` and `fit` fit it between its two points." },
+        "verticalAlign": { "values": ["baseline", "bottom", "center", "top"] }
       }
     },
     "MText": {
-      "description": "Paragraph text; lengths in drawing units, angles in radians counter-clockwise.",
+      "description": "Paragraph text; lengths in drawing units, angles in degrees counter-clockwise.",
       "members": {
         "insert": { "type": "Point3" },
         "height": { "kind": "number" },
         "width": { "kind": "number", "description": "The reference rectangle's width; 0 does not wrap." },
-        "attach": { "kind": "integer", "minimum": 1, "maximum": 9, "description": "The attachment point, 1 to 9: top left, top centre, top right, middle left, middle centre, middle right, bottom left, bottom centre, bottom right." },
-        "rotation": { "kind": "number" },
+        "attach": { "values": ["topLeft", "top", "topRight", "left", "center", "right", "bottomLeft", "bottom", "bottomRight"], "description": "The attachment point: where on the text's box `insert` is." },
+        "rotation": { "unit": "deg" },
         "style": { "kind": "string", "description": "The text style, by name." },
         "contents": { "kind": "string", "optional": true, "description": "The text with its inline format codes (`\\P`, `{\\fArial|b1;…}`). A paragraph text entity leaves it out: its label is the entity's `text` field." },
         "lineSpacing": { "kind": "number", "description": "The line spacing factor." },
@@ -532,12 +532,12 @@
       }
     },
     "Insert": {
-      "description": "A block reference; lengths in drawing units, angles in radians counter-clockwise.",
+      "description": "A block reference; lengths in drawing units, angles in degrees counter-clockwise.",
       "members": {
         "block": { "kind": "string", "description": "The block, by name." },
         "insert": { "type": "Point3" },
         "scale": { "type": "Point3", "description": "The scale factors along x, y and z." },
-        "rotation": { "kind": "number" },
+        "rotation": { "unit": "deg" },
         "attribs": { "items": { "type": "Attrib" } },
         "cols": { "kind": "integer", "minimum": 1, "description": "Columns of a block array." },
         "rows": { "kind": "integer", "minimum": 1, "description": "Rows of a block array." },
@@ -549,7 +549,7 @@
       "description": "A dimension's type (DXF group 70), told apart by `kind`.",
       "tag": "kind",
       "variants": {
-        "linear": { "members": { "rotation": { "kind": "number", "description": "The dimension line's angle, in radians counter-clockwise: 0 horizontal, a quarter turn vertical." } } },
+        "linear": { "members": { "rotation": { "unit": "deg", "description": "The dimension line's angle, counter-clockwise: 0 horizontal, 90 vertical." } } },
         "aligned": {},
         "angular": {},
         "angular3P": { "description": "An angular dimension by three points." },
@@ -567,7 +567,7 @@
         "end": { "description": "The end point of a line or an arc." },
         "mid": { "description": "The midpoint." },
         "center": { "description": "The centre of a circle or an arc." },
-        "onCircle": { "members": { "angle": { "kind": "number", "description": "The angle from the centre, in radians counter-clockwise." } } },
+        "onCircle": { "members": { "angle": { "unit": "deg", "description": "The angle from the centre, counter-clockwise." } } },
         "intersection": { "members": { "other": { "type": "EntityRef", "description": "The other line." } } },
         "vertex": { "members": { "index": { "kind": "integer", "minimum": 0, "description": "The polyline vertex." } } }
       }
@@ -639,7 +639,7 @@
         "text": { "kind": "string", "optional": true, "description": "Left out: the text is the entity's `text` field (empty the measurement, `<>` in it the measurement's place)." },
         "style": { "kind": "string", "description": "The dimension style, by name." },
         "measurement": { "kind": "number" },
-        "textRotation": { "kind": "number", "description": "In radians counter-clockwise." },
+        "textRotation": { "unit": "deg", "description": "Counter-clockwise." },
         "userTextPos": { "kind": "boolean", "description": "The text was moved: `textMid` places it." },
         "block": { "kind": "string", "optional": true, "description": "The anonymous block holding the drawn dimension, as a file gave it; regenerated when the dimension changes." },
         "overrides": { "type": "DimStyleRecord", "optional": true, "description": "The dimension's own style settings, over its style's." },
@@ -657,7 +657,7 @@
       }
     },
     "Hatch": {
-      "description": "A hatch; lengths in drawing units, angles in radians counter-clockwise.",
+      "description": "A hatch; lengths in drawing units, angles in degrees counter-clockwise.",
       "members": {
         "pattern": { "kind": "string", "description": "The pattern's name (`SOLID`, `ANSI31`)." },
         "solid": { "kind": "boolean" },
@@ -668,7 +668,7 @@
           "description": "The boundary loops, each a closed polyline."
         },
         "scale": { "kind": "number" },
-        "angle": { "kind": "number" },
+        "angle": { "unit": "deg" },
         "associative": { "kind": "boolean" },
         "style": { "kind": "integer", "minimum": 0, "maximum": 2, "description": "0 normal (odd parity), 1 outer, 2 ignore." },
         "elevation": { "kind": "number" },
@@ -679,7 +679,7 @@
             "name": { "kind": "string", "description": "The gradient's name (`LINEAR`, `CYLINDER`)." },
             "color1": { "type": "Color" },
             "color2": { "type": "Color" },
-            "angle": { "kind": "number" },
+            "angle": { "unit": "deg" },
             "centered": { "kind": "boolean" }
           }
         },
@@ -818,7 +818,7 @@
               "shape": { "kind": "integer", "optional": true, "description": "A shape drawn in the element, by number." },
               "style": { "kind": "string", "optional": true, "description": "The text style of `text`, or the shape file's." },
               "scale": { "kind": "number" },
-              "rotation": { "kind": "number", "description": "In radians counter-clockwise." },
+              "rotation": { "unit": "deg", "description": "Counter-clockwise." },
               "offset": { "type": "Point2" },
               "absolute": { "kind": "boolean", "description": "The rotation is absolute, not relative to the line's direction." }
             }
@@ -830,11 +830,11 @@
       "description": "A text style.",
       "members": {
         "name": { "kind": "string" },
-        "font": { "kind": "string", "description": "The font file or family name." },
+        "fontFamily": { "kind": "string", "description": "The font file or family name." },
         "bigFont": { "kind": "string" },
         "height": { "kind": "number", "description": "The fixed text height, in drawing units; 0 is not fixed." },
         "widthFactor": { "kind": "number" },
-        "oblique": { "kind": "number", "description": "The obliquing angle, in radians." },
+        "oblique": { "unit": "deg", "description": "The obliquing angle." },
         "backwards": { "kind": "boolean" },
         "upsideDown": { "kind": "boolean" },
         "vertical": { "kind": "boolean" },
