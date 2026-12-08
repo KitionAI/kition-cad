@@ -16,7 +16,7 @@ async fn propagation_move_holds_rendered_dimension_text() {
 #[tokio::test(flavor = "multi_thread")]
 async fn propagation_override_preserves_source_line_color() {
     check(
-        |f| ("dimension.override", json!({"ids":[f.attached_dim],"DIMASZ":3})),
+        |f| ("dimension.override", json!({"ids":[f.attached_dim],"arrowSize":3})),
         |f| vec![("dimension.disassociate", json!({"ids":[f.attached_dim]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
     )

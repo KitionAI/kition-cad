@@ -240,7 +240,16 @@ pub fn set(s: &mut Session, name: &str, v: &Value) -> Result<()> {
     Ok(())
 }
 
+/// Every system variable the session and the drawing have, as `{variables: [{name, value}]}` in
+/// name order: each entry is what `variable.get` answers for that name, and `variable.set` takes
+/// it back.
 pub fn list(s: &Session) -> Value {
+    let variables: Vec<Value> = values(s).into_iter().map(|(name, value)| serde_json::json!({ "name": name, "value": value })).collect();
+    serde_json::json!({ "variables": variables })
+}
+
+/// Every system variable by name, in name order.
+pub fn values(s: &Session) -> serde_json::Map<String, Value> {
     let mut m = serde_json::Map::new();
     for n in SESSION_VARS {
         if let Some(v) = get(s, n) {
@@ -248,13 +257,11 @@ pub fn list(s: &Session) -> Value {
         }
     }
     if let Ok(d) = s.doc() {
-        for (k, v) in &d.header.vars {
-            if k == "ANGBASE" || k == "DIMSCALE" {
-                m.insert(k.clone(), get(s, k).unwrap_or(Value::Null));
-            } else if !k.starts_with("KITION_CAD_") {
-                m.insert(k.clone(), serde_json::to_value(v).unwrap_or(Value::Null));
-            }
+        for (k, v) in d.header.vars.iter().filter(|(k, _)| !k.starts_with("KITION_CAD_") && !m.contains_key(k.as_str())) {
+            // The value `variable.get` answers for the name, so a listed entry reads the same.
+            let value = get(s, k).or_else(|| serde_json::to_value(v).ok()).unwrap_or(Value::Null);
+            m.insert(k.clone(), value);
         }
     }
-    Value::Object(m)
+    m
 }

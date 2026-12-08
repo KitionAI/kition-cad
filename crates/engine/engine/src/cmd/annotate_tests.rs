@@ -218,7 +218,10 @@ fn dimassoc_zero_makes_plain_dimensions() {
 fn dimstyle_commands() {
     let mut s = Session::new();
     let r = s
-        .execute("dimensionStyle.open", &json!({ "name": "Arch", "DIMTSZ": 0.1, "DIMBLK": "_ARCHTICK", "DIMLUNIT": 4, "DIMTAD": 1, "bogus": 3 }))
+        .execute(
+            "dimensionStyle.open",
+            &json!({ "name": "Arch", "tickSize": 0.1, "arrowBlock": "_ARCHTICK", "linearUnit": 4, "textAbove": 1, "bogus": 3 }),
+        )
         .unwrap();
     assert_eq!(r["ignored"], json!(["bogus"]));
     let st = s.doc().unwrap().dim_style("Arch").unwrap().clone();
@@ -227,7 +230,7 @@ fn dimstyle_commands() {
     assert_eq!(st.linear_unit, 4);
     assert_eq!(st.text_above, 1);
     let l = s.execute("dimensionStyle.list", &json!({ "name": "Arch" })).unwrap();
-    assert_eq!(l["variables"]["DIMTSZ"], json!(0.1));
+    assert_eq!(l["style"]["tickSize"], json!(0.1));
     assert_eq!(l["current"], "Arch");
     let d = h(&s.execute("dimension.addLinear", &json!({ "p1": [0, 0], "p2": [18.5, 0], "at": [5, 2] })).unwrap());
     assert_eq!(kition_cad_render::dimension_in(s.doc().unwrap(), &dim(&s, d)).value, "1'-6 1/2\"");
@@ -246,7 +249,7 @@ fn dimstyle_commands() {
 fn dimension_overrides() {
     let mut s = Session::new();
     let d = h(&s.execute("dimension.addLinear", &json!({ "p1": [0, 0], "p2": [10, 0], "at": [5, 2] })).unwrap());
-    s.execute("dimension.override", &json!({ "ids": [d.hex()], "DIMDEC": 1, "DIMPOST": "<> mm" })).unwrap();
+    s.execute("dimension.override", &json!({ "ids": [d.hex()], "decimals": 1, "post": "<> mm" })).unwrap();
     let dm = dim(&s, d);
     assert_eq!(dm.overrides.get("decimals"), Some(&json!(1)));
     assert_eq!(kition_cad_render::dimension_in(s.doc().unwrap(), &dm).value, "10.0 mm");
@@ -272,8 +275,8 @@ fn dimension_override_text_with_variables() {
     let mut s = Session::new();
     let d = h(&s.execute("dimension.addLinear", &json!({ "p1": [0, 0], "p2": [10, 0], "at": [5, 2] })).unwrap());
     s.execute("dimension.override", &json!({ "ids": [d.hex()], "text": "<> OLD" })).unwrap();
-    s.execute("dimension.override", &json!({ "ids": [d.hex()], "DIMTXT": 0.4 })).unwrap();
-    let r = s.execute("dimension.override", &json!({ "ids": [d.hex()], "text": "<> TYP", "DIMDEC": 1 })).unwrap();
+    s.execute("dimension.override", &json!({ "ids": [d.hex()], "textHeight": 0.4 })).unwrap();
+    let r = s.execute("dimension.override", &json!({ "ids": [d.hex()], "text": "<> TYP", "decimals": 1 })).unwrap();
     assert_eq!(r["changed"], json!(1));
     let dm = dim(&s, d);
     assert_eq!(dm.text, "<> TYP");
@@ -396,8 +399,8 @@ fn table_interactive() {
 fn hostile_annotation_params_never_panic() {
     let mut s = Session::new();
     for (id, p) in [
-        ("dimensionStyle.open", json!({ "name": "X", "DIMDEC": -5, "DIMTAD": 1e300, "DIMCLRD": "nonsense", "DIMBLK": 7 })),
-        ("dimension.override", json!({ "ids": ["zz"], "DIMDEC": 1 })),
+        ("dimensionStyle.open", json!({ "name": "X", "decimals": -5, "textAbove": 1e300, "dimLineColor": "nonsense", "arrowBlock": 7 })),
+        ("dimension.override", json!({ "ids": ["zz"], "decimals": 1 })),
         ("dimension.reassociate", json!({ "ids": [1, 2, 3] })),
         ("dimension.addAngular", json!({ "lines": ["1"], "at": [0, 0] })),
         ("dimension.addLinear", json!({ "source": "ffff", "at": [0, 0] })),
@@ -411,7 +414,7 @@ fn hostile_annotation_params_never_panic() {
         let _ = s.execute(id, &p);
     }
     let d = h(&s.execute("dimension.addLinear", &json!({ "p1": [0, 0], "p2": [1, 0], "at": [0, 1] })).unwrap());
-    let _ = s.execute("dimension.override", &json!({ "ids": [d.hex()], "DIMTXT": -1, "DIMSCALE": 0, "DIMLUNIT": 99 }));
+    let _ = s.execute("dimension.override", &json!({ "ids": [d.hex()], "textHeight": -1, "scale": 0, "linearUnit": 99 }));
     let _ = kition_cad_render::build(s.doc().unwrap(), &kition_cad_doc::Space::Model, &kition_cad_render::Options::default());
     assert!(matches!(dim(&s, d).kind, DimKind::Linear { .. }));
 }
@@ -459,7 +462,7 @@ fn setvar_dim_variables_apply_to_new_dimensions() {
     assert!(dim(&s, plain).overrides.is_empty());
 
     // Editing the current style updates the variables, so the issue's workaround keeps working.
-    s.execute("dimensionStyle.open", &json!({ "name": "Standard", "DIMSCALE": 24 })).unwrap();
+    s.execute("dimensionStyle.open", &json!({ "name": "Standard", "scale": 24 })).unwrap();
     assert_eq!(crate::sysvars::get(&s, "DIMSCALE"), Some(json!(24.0)));
     let restyled = linear(&mut s, -80.0);
     assert!(dim(&s, restyled).overrides.is_empty());

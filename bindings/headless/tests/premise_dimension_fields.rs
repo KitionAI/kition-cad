@@ -25,8 +25,8 @@ async fn dimension_text_override_holds_its_assigned_text() {
 #[tokio::test(flavor = "multi_thread")]
 async fn dimension_assigned_arrow_override_same_server() {
     check(
-        |f| ("dimension.override", json!({"ids":[f.attached_dim],"DIMASZ":3})),
-        |f| vec![("dimension.override", json!({"ids":[f.attached_dim],"DIMASZ":8}))],
+        |f| ("dimension.override", json!({"ids":[f.attached_dim],"arrowSize":3})),
+        |f| vec![("dimension.override", json!({"ids":[f.attached_dim],"arrowSize":8}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;

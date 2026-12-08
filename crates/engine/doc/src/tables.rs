@@ -353,6 +353,17 @@ impl DimStyle {
             .or_else(|| ["name", "annotative"].into_iter().find(|f| f.eq_ignore_ascii_case(name)))
     }
 
+    /// The field a command parameter names: the stored camelCase field name exactly (`tickSize`,
+    /// `arrowBlock`, `annotative`). The DIM* system variable names are not parameters.
+    pub fn field(name: &str) -> Option<&'static str> {
+        DIMVARS.iter().map(|(_, field)| *field).chain(["name", "annotative"]).find(|f| *f == name)
+    }
+
+    /// The stored field a DIM* system variable sets (`DIMTSZ` -> `tickSize`), if `name` is one.
+    pub fn variable_field(name: &str) -> Option<&'static str> {
+        DIMVARS.iter().find(|(var, _)| var.eq_ignore_ascii_case(name)).map(|(_, field)| *field)
+    }
+
     /// Set fields from a JSON object of field or DIM* variable names (numbers, booleans as
     /// 0/1, colours as ACI numbers or names). Returns the names that were not recognised or
     /// had unusable values.

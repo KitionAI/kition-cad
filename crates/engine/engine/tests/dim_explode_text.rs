@@ -36,10 +36,10 @@ fn exploded_dimension_text_matches_the_drawn_text() {
     let (h, _, m) = explode_vertical(&[("variable.set", json!({"name": "DIMSCALE", "value": 10}))]);
     assert!(near(h, 1.8) && near(m.height, h), "drawn {h}, exploded {}", m.height);
     // A style DIMSCALE of 0 draws at scale 1 in model space; the text must not shrink to ~0.
-    let (h, _, m) = explode_vertical(&[("dimensionStyle.open", json!({"name": "Standard", "DIMSCALE": 0}))]);
+    let (h, _, m) = explode_vertical(&[("dimensionStyle.open", json!({"name": "Standard", "scale": 0}))]);
     assert!(near(h, 0.18) && near(m.height, h), "drawn {h}, exploded {}", m.height);
     // Aligned text (DIMTIH off) on a vertical dimension is drawn at 90° and stays there.
-    let (_, a, m) = explode_vertical(&[("dimensionStyle.open", json!({"name": "Standard", "DIMTIH": 0}))]);
+    let (_, a, m) = explode_vertical(&[("dimensionStyle.open", json!({"name": "Standard", "textInsideHorizontal": 0}))]);
     assert!(near(a, std::f64::consts::FRAC_PI_2) && near(m.rotation, a), "drawn {a}, exploded {}", m.rotation);
     assert_eq!(m.contents, "30.0000");
 }

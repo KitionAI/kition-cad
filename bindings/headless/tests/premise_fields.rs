@@ -7,9 +7,9 @@ use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
 async fn dimension_override_replaces_only_the_named_override() {
     check(
-        |f| ("dimension.override", json!({"ids":[f.dim],"DIMASZ":4})),
-        |f| vec![("dimension.override", json!({"ids":[f.dim],"DIMASZ":8}))],
-        |f| vec![("dimension.override", json!({"ids":[f.dim],"DIMTXT":8}))],
+        |f| ("dimension.override", json!({"ids":[f.dim],"arrowSize":4})),
+        |f| vec![("dimension.override", json!({"ids":[f.dim],"arrowSize":8}))],
+        |f| vec![("dimension.override", json!({"ids":[f.dim],"textHeight":8}))],
     )
     .await;
 }
@@ -18,7 +18,7 @@ async fn dimension_justification_replaces_only_text_justification() {
     check(
         |f| ("dimension.textLeft", json!({"ids":[f.dim]})),
         |f| vec![("dimension.textRight", json!({"ids":[f.dim]}))],
-        |f| vec![("dimension.override", json!({"ids":[f.dim],"DIMASZ":8}))],
+        |f| vec![("dimension.override", json!({"ids":[f.dim],"arrowSize":8}))],
     )
     .await;
 }

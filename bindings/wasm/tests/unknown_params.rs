@@ -9,10 +9,10 @@ use serde_json::json;
 
 /// Commands whose top level takes keys a schema cannot list, with why.
 const OPEN: &[(&str, &str)] = &[
-    ("dimensionStyle.open", "takes any dimension style field or DIM* variable as a key, as DIMSTYLE does"),
-    ("dimensionStyle.openManager", "takes any dimension style field or DIM* variable as a key, as DIMSTYLE does"),
-    ("dimensionStyle.override", "takes any dimension style field or DIM* variable as a key (per-dimension overrides), as DIMOVERRIDE does"),
-    ("dimension.override", "takes any dimension style field or DIM* variable as a key (per-dimension overrides), as DIMOVERRIDE does"),
+    ("dimensionStyle.open", "takes any dimension style field as a key, as DIMSTYLE does"),
+    ("dimensionStyle.openManager", "takes any dimension style field as a key, as DIMSTYLE does"),
+    ("dimensionStyle.override", "takes any dimension style field as a key (per-dimension overrides), as DIMOVERRIDE does"),
+    ("dimension.override", "takes any dimension style field as a key (per-dimension overrides), as DIMOVERRIDE does"),
 ];
 
 fn doc() -> CadDocument {

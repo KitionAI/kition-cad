@@ -2235,7 +2235,7 @@
   }
  },
  "dimension.override": {
-  "description": "Overrides dimension style fields or DIM variables on the given dimensions, or clears their overrides, and can set override text.",
+  "description": "Overrides dimension style fields on the given dimensions, or clears their overrides, and can set override text.",
   "params": {
    "ids": {
     "items": {
@@ -2332,7 +2332,7 @@
   "description": "Deletes a dimension style that is not Standard, current or used by any dimension."
  },
  "dimensionStyle.list": {
-  "description": "Answers the dimension styles and the current one, and every variable of the named style when one is given.",
+  "description": "Answers the dimension styles and the current one, and the named style's fields when one is given.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -2350,35 +2350,35 @@
   }
  },
  "dimensionStyle.open": {
-  "description": "Creates or changes a dimension style from style fields or DIM variables, and by default makes it current; answers the styles.",
+  "description": "Creates or changes a dimension style from dimension style fields, and by default makes it current; answers the styles.",
   "params": {
-   "DIMBLK": {
+   "arrowBlock": {
     "type": "string"
    },
-   "DIMTAD": {
+   "textAbove": {
     "type": "integer"
    },
-   "DIMTSZ": {
+   "tickSize": {
     "type": "number"
    }
   }
  },
  "dimensionStyle.openManager": {
-  "description": "Creates or changes a dimension style from style fields or DIM variables, and by default makes it current, from the Dimension menu.",
+  "description": "Creates or changes a dimension style from dimension style fields, and by default makes it current, from the Dimension menu.",
   "params": {
-   "DIMBLK": {
+   "arrowBlock": {
     "type": "string"
    },
-   "DIMTAD": {
+   "textAbove": {
     "type": "integer"
    },
-   "DIMTSZ": {
+   "tickSize": {
     "type": "number"
    }
   }
  },
  "dimensionStyle.override": {
-  "description": "Sets per-dimension overrides of style fields or DIM variables on the given dimensions, or clears them.",
+  "description": "Sets per-dimension overrides of dimension style fields on the given dimensions, or clears them.",
   "params": {
    "ids": {
     "items": {
@@ -6257,294 +6257,24 @@
   }
  },
  "variable.list": {
-  "description": "Answers every system variable the drawing has, by name, with its value.",
+  "description": "Answers every system variable the drawing has, in name order, each as the name and value variable.get answers.",
   "output": {
    "additionalProperties": true,
    "properties": {
-    "ACADVER": {
-     "type": "string"
-    },
-    "ANGBASE": {
-     "type": "number"
-    },
-    "ANGDIR": {
-     "type": "number"
-    },
-    "APERTURE": {
-     "type": "number"
-    },
-    "ATTMODE": {
-     "type": "number"
-    },
-    "AUNITS": {
-     "type": "number"
-    },
-    "AUPREC": {
-     "type": "number"
-    },
-    "AUTOSNAP": {
-     "type": "number"
-    },
-    "CECOLOR": {
-     "type": "number"
-    },
-    "CELTSCALE": {
-     "type": "number"
-    },
-    "CELTYPE": {
-     "type": "string"
-    },
-    "CELWEIGHT": {
-     "type": "number"
-    },
-    "CHAMFERA": {
-     "type": "number"
-    },
-    "CHAMFERB": {
-     "type": "number"
-    },
-    "CLAYER": {
-     "type": "string"
-    },
-    "CMLEADERSTYLE": {
-     "type": "string"
-    },
-    "CTABLESTYLE": {
-     "type": "string"
-    },
-    "CURSORSIZE": {
-     "type": "number"
-    },
-    "DIMSCALE": {
-     "type": "number"
-    },
-    "DIMSTYLE": {
-     "type": "string"
-    },
-    "DWGCODEPAGE": {
-     "type": "string"
-    },
-    "DYNMODE": {
-     "type": "number"
-    },
-    "DYNPICOORDS": {
-     "type": "number"
-    },
-    "DYNPIFORMAT": {
-     "type": "number"
-    },
-    "ELEVATION": {
-     "type": "number"
-    },
-    "EXTMAX": {
-     "additionalProperties": true,
-     "properties": {
-      "x": {
-       "type": "number"
-      },
-      "y": {
-       "type": "number"
-      },
-      "z": {
-       "type": "number"
-      }
-     },
-     "type": "object"
-    },
-    "EXTMIN": {
-     "additionalProperties": true,
-     "properties": {
-      "x": {
-       "type": "number"
-      },
-      "y": {
-       "type": "number"
-      },
-      "z": {
-       "type": "number"
-      }
-     },
-     "type": "object"
-    },
-    "FILLETRAD": {
-     "type": "number"
-    },
-    "FILLMODE": {
-     "type": "number"
-    },
-    "FONTALT": {
-     "type": "string"
-    },
-    "FONTFALLBACK": {
-     "type": "string"
-    },
-    "GRIDMAJOR": {
-     "type": "number"
-    },
-    "GRIDMODE": {
-     "type": "number"
-    },
-    "GRIDUNIT": {
+    "variables": {
      "items": {
-      "type": "number"
+      "additionalProperties": true,
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "value": {
+        "type": "json"
+       }
+      },
+      "type": "object"
      },
      "type": "array"
-    },
-    "GRIPSIZE": {
-     "type": "number"
-    },
-    "HANDSEED": {
-     "type": "string"
-    },
-    "INSBASE": {
-     "additionalProperties": true,
-     "properties": {
-      "x": {
-       "type": "number"
-      },
-      "y": {
-       "type": "number"
-      },
-      "z": {
-       "type": "number"
-      }
-     },
-     "type": "object"
-    },
-    "INSUNITS": {
-     "type": "number"
-    },
-    "LASTPOINT": {
-     "items": {
-      "type": "number"
-     },
-     "type": "array"
-    },
-    "LIMMAX": {
-     "additionalProperties": true,
-     "properties": {
-      "x": {
-       "type": "number"
-      },
-      "y": {
-       "type": "number"
-      },
-      "z": {
-       "type": "number"
-      }
-     },
-     "type": "object"
-    },
-    "LIMMIN": {
-     "additionalProperties": true,
-     "properties": {
-      "x": {
-       "type": "number"
-      },
-      "y": {
-       "type": "number"
-      },
-      "z": {
-       "type": "number"
-      }
-     },
-     "type": "object"
-    },
-    "LTSCALE": {
-     "type": "number"
-    },
-    "LUNITS": {
-     "type": "number"
-    },
-    "LUPREC": {
-     "type": "number"
-    },
-    "LWDISPLAY": {
-     "type": "number"
-    },
-    "MAXARRAY": {
-     "type": "number"
-    },
-    "MEASUREMENT": {
-     "type": "number"
-    },
-    "MIRRTEXT": {
-     "type": "number"
-    },
-    "ORTHOMODE": {
-     "type": "number"
-    },
-    "OSMODE": {
-     "type": "number"
-    },
-    "OSNAPHATCH": {
-     "type": "number"
-    },
-    "PDMODE": {
-     "type": "number"
-    },
-    "PDSIZE": {
-     "type": "number"
-    },
-    "PICKADD": {
-     "type": "number"
-    },
-    "PICKBOX": {
-     "type": "number"
-    },
-    "PICKFIRST": {
-     "type": "number"
-    },
-    "POLARADDANG": {
-     "type": "string"
-    },
-    "POLARANG": {
-     "type": "number"
-    },
-    "POLARMODE": {
-     "type": "number"
-    },
-    "PSLTSCALE": {
-     "type": "number"
-    },
-    "QPMODE": {
-     "type": "number"
-    },
-    "SNAPANG": {
-     "type": "number"
-    },
-    "SNAPBASE": {
-     "additionalProperties": true,
-     "properties": {
-      "x": {
-       "type": "number"
-      },
-      "y": {
-       "type": "number"
-      },
-      "z": {
-       "type": "number"
-      }
-     },
-     "type": "object"
-    },
-    "SNAPMODE": {
-     "type": "number"
-    },
-    "SNAPUNIT": {
-     "items": {
-      "type": "number"
-     },
-     "type": "array"
-    },
-    "TEXTSIZE": {
-     "type": "number"
-    },
-    "TEXTSTYLE": {
-     "type": "string"
-    },
-    "THICKNESS": {
-     "type": "number"
     }
    },
    "type": "object"

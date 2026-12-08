@@ -97,15 +97,15 @@ fn repeated_line_points_make_no_zero_length_line() {
 #[test]
 fn dimension_style_sizes_out_of_range_are_ignored() {
     let mut s = Session::new();
-    let r = s.execute("dimensionStyle.open", &json!({"name": "D", "DIMTXT": -1, "DIMASZ": -1, "DIMSCALE": -2, "DIMGAP": 0.1})).unwrap();
+    let r = s.execute("dimensionStyle.open", &json!({"name": "D", "textHeight": -1, "arrowSize": -1, "scale": -2, "textGap": 0.1})).unwrap();
     let ignored: Vec<&str> = r["ignored"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
-    for k in ["DIMTXT", "DIMASZ", "DIMSCALE"] {
+    for k in ["textHeight", "arrowSize", "scale"] {
         assert!(ignored.contains(&k), "{r}");
     }
     let st = s.doc().unwrap().dim_style("D").unwrap();
     assert!(st.text_height > 0.0 && st.arrow_size >= 0.0 && st.scale >= 0.0);
     assert!((st.text_gap - 0.1).abs() < 1e-12);
     // Zero arrows and DIMSCALE 0 stay valid.
-    let r = s.execute("dimensionStyle.open", &json!({"name": "D", "DIMASZ": 0, "DIMSCALE": 0})).unwrap();
+    let r = s.execute("dimensionStyle.open", &json!({"name": "D", "arrowSize": 0, "scale": 0})).unwrap();
     assert!(r.get("ignored").is_none(), "{r}");
 }

@@ -384,8 +384,8 @@ fn export_param<'a, T>(params: &'a Value, key: &str, read: fn(&'a Value) -> Opti
     }
 }
 
-/// Commands whose top level takes any dimension style field or DIM* variable as a key (as
-/// DIMSTYLE and DIMOVERRIDE do), so a schema cannot list them; every other command refuses a key
+/// Commands whose top level takes any dimension style field as a key (as DIMSTYLE and
+/// DIMOVERRIDE do), so a schema cannot list them; every other command refuses a key
 /// its schema does not name (platform rule E7a).
 const OPEN_PARAMETERS: &[&str] = &["dimensionStyle.open", "dimensionStyle.openManager", "dimensionStyle.override", "dimension.override"];
 

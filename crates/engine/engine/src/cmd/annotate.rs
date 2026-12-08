@@ -78,7 +78,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("dimension.override", "Override", run_override)
             .menu(&["Dimension", "Override"])
             .alias(&["dov", "dimover"])
-            .params("{ids?, …any dimension style field or DIM* variable as its own key with its value, clear?: bool, text?: override text}")
+            .params("{ids?, …any dimension style field as its own key with its value (tickSize, arrowBlock), clear?: bool, text?: override text}")
             .interactive(|s| Ok(Box::new(OverrideM::new(s)))),
         CommandSpec::new("dimension.reassociate", "Reassociate Dimensions", run_reassociate)
             .menu(&["Dimension", "Reassociate Dimensions"])
@@ -844,8 +844,9 @@ impl Interactive for OverrideM {
                 if t.eq_ignore_ascii_case("c") {
                     self.clear = true;
                     self.selecting = Some(super::machines::SelectPhase::default());
-                } else if kition_cad_doc::DimStyle::field_name(&t).is_some() {
-                    self.var = Some(t);
+                } else if let Some(field) = kition_cad_doc::DimStyle::field_name(&t).filter(|f| *f != "name") {
+                    // The prompt takes a DIM* variable or a field name; the override is stored by field.
+                    self.var = Some(field.to_string());
                 } else {
                     s.echo(format!("Unknown dimension variable \"{t}\"."));
                 }

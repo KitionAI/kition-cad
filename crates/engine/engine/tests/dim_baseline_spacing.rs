@@ -34,12 +34,12 @@ fn baseline_spacing_follows_overrides_and_dimscale() {
     assert!(near(scaled, 3.8), "SETVAR DIMSCALE scales the spacing: {scaled}");
     let dli = baseline_spacing(&[("variable.set", json!({"name": "DIMDLI", "value": 1}))]);
     assert!(near(dli, 1.0), "SETVAR DIMDLI sets the spacing: {dli}");
-    let zero = baseline_spacing(&[("dimensionStyle.open", json!({"name": "Standard", "DIMSCALE": 0}))]);
+    let zero = baseline_spacing(&[("dimensionStyle.open", json!({"name": "Standard", "scale": 0}))]);
     assert!(near(zero, 0.38), "DIMSCALE 0 in model space is scale 1, not a collapsed spacing: {zero}");
 
     // DIMSPACE's default spacing (twice DIMDLI) uses the same scale.
     let mut s = Session::new();
-    s.execute("dimensionStyle.open", &json!({"name": "Standard", "DIMSCALE": 0})).unwrap();
+    s.execute("dimensionStyle.open", &json!({"name": "Standard", "scale": 0})).unwrap();
     let a = s.execute("dimension.addLinear", &json!({"p1": [0, 0], "p2": [30, 0], "at": [15, 5]})).unwrap();
     let b = s.execute("dimension.addLinear", &json!({"p1": [0, 0], "p2": [50, 0], "at": [25, 6]})).unwrap();
     s.execute("dimension.space", &json!({"base": a["id"], "ids": [b["id"]]})).unwrap();

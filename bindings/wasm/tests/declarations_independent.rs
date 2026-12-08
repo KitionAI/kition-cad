@@ -1363,9 +1363,9 @@ const ROWS: &[Row] = &[
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.override",
-        r##"{"ids":["$Dim"],"DIMASZ":2}"##,
+        r##"{"ids":["$Dim"],"arrowSize":2}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverride_arrowSize", "-"), ("$Dim", "~dimOverride_arrowSize", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideArrowSize", "-"), ("$Dim", "~dimOverrideArrowSize", "-")],
     ),
     // dimoverride: clear: kind.overrides replaced by {} (nothing read)
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1374,7 +1374,7 @@ const ROWS: &[Row] = &[
     // dimoverride: text path: kind.text := text, kind.block cleared
     r("dimension.override", r##"{"ids":["$Dim"],"text":"X"}"##, "", &[("$Dim", "kind.kind,kind.text", "-")]),
     // dimoverride: selection fallback ([$Circ]): not a dimension, nothing changed
-    r("dimension.override", r##"{"DIMASZ":2}"##, "selection", &[("$Circ", "kind.kind", "-")]),
+    r("dimension.override", r##"{"arrowSize":2}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // annotate.rs::run_reassociate scans each target's owning space.
     // dimreassociate: dimension by handle: assoc replaced by a scan of its owning space at p13/p14
     // Source: assoc.rs:92-112 / annotate.rs:149-160,646-668: ranked snap membership is replayed; selected source geometry remains explicit; absolute list indices are not inputs.
@@ -1407,7 +1407,7 @@ const ROWS: &[Row] = &[
         "dimension.editText",
         r##"{"ids":["$Dim"],"mode":"left"}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,~dimOverrideTextJust", "-")],
     ),
     // dimtedit: angle: kind.textRotation
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1418,7 +1418,7 @@ const ROWS: &[Row] = &[
         "dimension.textHome",
         r##"{"ids":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,kind.textRotation,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,kind.textRotation,~dimOverrideTextJust", "-")],
     ),
     // dimension.textLeft: left: run_dimtedit mode left; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1426,7 +1426,7 @@ const ROWS: &[Row] = &[
         "dimension.textLeft",
         r##"{"ids":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,~dimOverrideTextJust", "-")],
     ),
     // dimension.textCenter: center: run_dimtedit mode center; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1434,7 +1434,7 @@ const ROWS: &[Row] = &[
         "dimension.textCenter",
         r##"{"ids":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,~dimOverrideTextJust", "-")],
     ),
     // dimension.textRight: right: run_dimtedit mode right; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1442,7 +1442,7 @@ const ROWS: &[Row] = &[
         "dimension.textRight",
         r##"{"ids":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverride_textJust", "-"), ("$Dim", "kind.userTextPos,~dimOverride_textJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,~dimOverrideTextJust", "-")],
     ),
     // dimension.textAngle: angle: kind.textRotation
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -3899,9 +3899,9 @@ const ROWS: &[Row] = &[
     r("dimensionStyle.delete", r##"{"name":"D2"}"##, "", &[("dimstyle:D2", "*", "-"), ("dimstyle:D2", "~canDelete", "-")]),
     // dimensionStyle.override: by handle; only a Dimension's overrides map is merged
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimensionStyle.override", r##"{"ids":["$Dim"],"DIMASZ":3}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "~dimOverride_arrowSize", "-")]),
+    r("dimensionStyle.override", r##"{"ids":["$Dim"],"arrowSize":3}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "~dimOverrideArrowSize", "-")]),
     // dimensionStyle.override: selection fallback ($Circ is not a dimension: skipped, nothing written)
-    r("dimensionStyle.override", r##"{"DIMASZ":3}"##, "selection", &[("$Circ", "kind.kind", "-")]),
+    r("dimensionStyle.override", r##"{"arrowSize":3}"##, "selection", &[("$Circ", "kind.kind", "-")]),
     // dimensionStyle.rename: renames the record, DIMSTYLE if current, and dims/leaders in model+layouts using it
     // UNSURE: Standard cannot be renamed and the fixture has no other dimension style
     // [corrected: crates/engine/engine/src/cmd/layer.rs:185-233; crates/engine/engine/src/cmd/props.rs:565-578,744-757,927-980; crates/engine/engine/src/cmd/props/rename.rs:41-55,83-102 check typed destination occupancy; add name-gap replay]

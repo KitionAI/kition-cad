@@ -1673,7 +1673,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
             && p.get("spacing").and_then(Value::as_f64).is_none_or(|v| !v.is_finite() || v < 0.0)
             && let EntityKind::Dimension(dm) = &e.kind
         {
-            premises.push(need(h.hex(), vec!["kind.style".into(), "~dimOverride_baselineSpacing".into(), "~dimOverride_scale".into()]));
+            premises.push(need(h.hex(), vec!["kind.style".into(), "~dimOverrideBaselineSpacing".into(), "~dimOverrideScale".into()]));
             named_need(d, "DimStyle", &dm.style, &["name", "data.baselineSpacing", "data.scale"], &mut premises);
             let effective = d.dim_style(&dm.style).cloned().unwrap_or_default().with_overrides(&dm.overrides);
             if effective.scale <= 0.0 || !effective.scale.is_finite() {
@@ -2285,7 +2285,7 @@ pub fn derived(d: &Drawing, ids: &[Value], names: &[String]) -> Result<Vec<Deriv
         // Independent scalars avoid coarse parent-map diffs on first override insertion.
         // Null retains absence as a fact; each scalar is exactly its canonical stored field.
         for (_, field) in kition_cad_doc::DIMVARS {
-            let key = format!("dimOverride_{field}");
+            let key = override_fact(field);
             if wanted(&key) {
                 let value = if let EntityKind::Dimension(dm) = &e.kind { dm.overrides.get(*field).cloned().unwrap_or(Value::Null) } else { Value::Null };
                 values.insert(key, value);
@@ -2711,4 +2711,12 @@ pub fn carried(d: &Drawing, ids: &[Value], changes: &[Value]) -> Vec<Carried> {
             })
         })
         .collect()
+}
+
+/// The derived fact that holds a dimension's override of one style field: `dimOverride` and the
+/// field's name with its first letter in capitals (`arrowSize` -> `dimOverrideArrowSize`).
+pub(crate) fn override_fact(field: &str) -> String {
+    let mut chars = field.chars();
+    let first = chars.next().map(|c| c.to_ascii_uppercase().to_string()).unwrap_or_default();
+    format!("dimOverride{first}{}", chars.as_str())
 }

@@ -571,7 +571,7 @@ async fn current_dimension_style_is_a_premise() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if relevant {
-            ("dimensionStyle.open", json!({"name":"ISO-25","DIMTXT":7}))
+            ("dimensionStyle.open", json!({"name":"ISO-25","textHeight":7}))
         } else {
             ("layer.add", json!({"name":"Unrelated"}))
         }]);

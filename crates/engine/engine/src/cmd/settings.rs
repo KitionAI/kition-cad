@@ -212,10 +212,8 @@ impl Interactive for SetvarM {
         match (self.name.clone(), i) {
             (_, Input::Enter | Input::Cancel) => Ok(Step::Done),
             (None, Input::Keyword(_)) => {
-                if let Value::Object(m) = crate::sysvars::list(s) {
-                    for (k, v) in m {
-                        s.echo(format!("{k:<12} {}", show_value(&v)));
-                    }
+                for (k, v) in crate::sysvars::values(s) {
+                    s.echo(format!("{k:<12} {}", show_value(&v)));
                 }
                 Ok(Step::Done)
             }

@@ -119,7 +119,7 @@ fn locked_entity_writes_are_atomic_across_command_families() {
             "purge-text" => ("file.purge", json!({"kind":"emptyText"})),
             "object.setProperties" => (case, json!({"ids":[a],"color":{"index":1}})),
             "object.matchProperties" => (case, json!({"source":source,"ids":[a]})),
-            "dimension.override" => (case, json!({"ids":[dim],"DIMASZ":7})),
+            "dimension.override" => (case, json!({"ids":[dim],"arrowSize":7})),
             "dimension.editText" => (case, json!({"ids":[dim],"mode":"left"})),
             "dimension.updateStyle" | "dimension.disassociate" | "dimension.reassociate" => (case, json!({"ids":[dim]})),
             "layer.changeToCurrent" => (case, json!({"ids":[a]})),

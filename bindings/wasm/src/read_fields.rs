@@ -138,12 +138,9 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
                 if p.get("clear").and_then(Value::as_bool) == Some(true) {
                     f.push("kind.overrides".into());
                 } else {
-                    f.extend(
-                        p.as_object()
-                            .into_iter()
-                            .flatten()
-                            .filter_map(|(key, _)| DimStyle::field_name(key).map(|field| format!("~dimOverride_{field}"))),
-                    );
+                    f.extend(p.as_object().into_iter().flatten().filter_map(|(key, _)| {
+                        DimStyle::field(key).filter(|f| *f != "name").map(|field| format!("~{}", crate::place::override_fact(field)))
+                    }));
                 }
             }
             f
@@ -156,9 +153,9 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
                 }
                 let mode = crate::acts::dimension_text_mode(id).or_else(|| p.get("mode").and_then(Value::as_str)).unwrap_or("").to_ascii_lowercase();
                 match mode.as_str() {
-                    "home" => f.extend(fields(&["kind.userTextPos", "kind.textRotation", "~dimOverride_textJust"])),
+                    "home" => f.extend(fields(&["kind.userTextPos", "kind.textRotation", "~dimOverrideTextJust"])),
                     "angle" => f.push("kind.textRotation".into()),
-                    "left" | "center" | "right" => f.extend(fields(&["kind.userTextPos", "~dimOverride_textJust"])),
+                    "left" | "center" | "right" => f.extend(fields(&["kind.userTextPos", "~dimOverrideTextJust"])),
                     _ => {}
                 }
             }
@@ -282,10 +279,10 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
     })
 }
 
-/// Publish exactly the DIM* and camelCase fields `DimStyle::apply_fields` accepts. Its coercions
-/// are part of the handler contract: booleans/numbers accept numeric text, a colour is the stored
-/// form (a DIM* variable also takes its ACI number), and a string field also accepts a number as
-/// text. Unknown keys remain absent.
+/// Publish exactly the camelCase dimension style fields the commands take (the DIM* system
+/// variable names are refused). Their coercions are part of the handler contract: booleans and
+/// numbers accept numeric text, a colour is the stored kdm.Color form, and a string field also
+/// accepts a number as text. Unknown keys remain absent.
 pub(crate) fn declare(c: &mut KitCommand) {
     if !matches!(c.id.as_str(), "dimensionStyle.open" | "dimensionStyle.openManager" | "dimensionStyle.override" | "dimension.override") {
         return;
@@ -295,22 +292,15 @@ pub(crate) fn declare(c: &mut KitCommand) {
     let schema_for = |value: &Value| match value {
         Value::Bool(_) | Value::Number(_) => json!({"oneOf":[{"type":"boolean"},{"type":"number"},{"type":"string"}]}),
         Value::String(_) => json!({"oneOf":[{"type":"string"},{"type":"number"}]}),
-        Value::Object(_) => json!({"oneOf":[
-            {"type":"object","properties":{"byLayer":{"type":"boolean"},"byBlock":{"type":"boolean"},
-                "index":{"type":"integer","minimum":1,"maximum":255},
-                "rgb":{"type":"string"}},
-                "additionalProperties":false},
-            {"type":"number"}]}),
+        Value::Object(_) => json!({"type":"object","properties":{"byLayer":{"type":"boolean"},"byBlock":{"type":"boolean"},
+            "index":{"type":"integer","minimum":1,"maximum":255},
+            "rgb":{"type":"string"}},
+            "additionalProperties":false}),
         _ => json!({}),
     };
     for (field, value) in default {
-        if field != "name" && DimStyle::field_name(field).is_some() {
+        if field != "name" && DimStyle::field(field).is_some() {
             schema.entry(field.clone()).or_insert_with(|| schema_for(value));
-        }
-    }
-    for (var, field) in kition_cad_doc::DIMVARS {
-        if let Some(value) = default.get(*field) {
-            schema.entry((*var).to_owned()).or_insert_with(|| schema_for(value));
         }
     }
 }

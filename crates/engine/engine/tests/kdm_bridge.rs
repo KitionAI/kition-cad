@@ -381,8 +381,8 @@ fn each_person_dimensions_with_their_own_dimension_settings() {
 fn making_my_dimension_style_current_leaves_a_colleagues_dimensions_their_size() {
     let mut a = new_session();
     a.execute("variable.set", &json!({"name": "DIMSCALE", "value": 2})).unwrap();
-    a.execute("dimensionStyle.open", &json!({"name": "Fit", "DIMSCALE": 0})).unwrap();
-    a.execute("dimensionStyle.open", &json!({"name": "Big", "DIMSCALE": 5, "current": false})).unwrap();
+    a.execute("dimensionStyle.open", &json!({"name": "Fit", "scale": 0})).unwrap();
+    a.execute("dimensionStyle.open", &json!({"name": "Big", "scale": 5, "current": false})).unwrap();
     let x = handle(&a.execute("dimension.addLinear", &json!({"p1": [0, 90], "p2": [10, 90], "at": [5, 95]})).unwrap());
     let mut b = peer(&mut a);
     let dimension = |s: &Session, h: &str| match &doc(s).entity(Handle::parse_hex(h).unwrap()).unwrap().kind {
@@ -397,7 +397,7 @@ fn making_my_dimension_style_current_leaves_a_colleagues_dimensions_their_size()
     assert!((drawn - fit.text_height * 2.0).abs() < 1e-9, "{drawn}");
     // b makes another style current and edits it: b's own scale, not the drawing's.
     b.execute("dimensionStyle.setCurrent", &json!({"name": "Big"})).unwrap();
-    b.execute("dimensionStyle.open", &json!({"name": "Big", "DIMTXT": 0.25})).unwrap();
+    b.execute("dimensionStyle.open", &json!({"name": "Big", "textHeight": 0.25})).unwrap();
     sync(&mut a, &mut b);
     assert_same(&mut a, &mut b, "after b made a style current");
     for s in [&a, &b] {

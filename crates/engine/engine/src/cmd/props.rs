@@ -11,7 +11,7 @@ use super::*;
 use crate::{Result, Session};
 
 /// `dimensionStyle.open` and its Dimension menu entry, `dimensionStyle.openManager`.
-const DIMSTYLE_PARAMS: &str = "{name: str, current?: bool (make it the current style; default true), DIMTSZ?, DIMBLK?, DIMTAD?, …or any other dimension style field or DIM* variable as its own key (arrowSize or DIMASZ, DIMLUNIT)} → styles";
+const DIMSTYLE_PARAMS: &str = "{name: str, current?: bool (make it the current style; default true), tickSize?, arrowBlock?, textAbove?, …or any other dimension style field as its own key (arrowSize, linearUnit)} → styles";
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -42,7 +42,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("dimensionStyle.delete", "Delete Dimension Style", run_dimstyle_delete).params("{name} (not Standard, the current style or one in use)"),
         CommandSpec::new("dimensionStyle.setCurrent", "Set Current Dimension Style", run_dimstyle_current).params("{name}"),
         CommandSpec::new("dimensionStyle.override", "Dimension Style Override", dim_override)
-            .params("{ids?, …any dimension style field or DIM* variable as its own key with its value, clear?: bool} (per-dimension overrides)"),
+            .params("{ids?, …any dimension style field as its own key with its value (tickSize, arrowBlock), clear?: bool} (per-dimension overrides)"),
         CommandSpec::new("tableStyle.open", "Table Style...", run_tablestyle)
             .menu(&["Format", "Table Style..."])
             .alias(&["ts"])
@@ -689,6 +689,38 @@ fn dimstyles_json(d: &kition_cad_doc::Drawing) -> Value {
     json!({ "current": d.header.str("DIMSTYLE", "Standard"), "styles": d.dim_styles.iter().map(|s| s.name.clone()).collect::<Vec<_>>() })
 }
 
+/// The dimension style fields a command's parameters set, by their stored names (`tickSize`,
+/// `arrowBlock`), and the keys that name no field. A DIM* system variable name is refused with
+/// the field it stands for: it is a name for `variable.set`, not a parameter.
+pub(super) fn style_fields(
+    command: &str,
+    src: &serde_json::Map<String, Value>,
+    own: &[&str],
+) -> Result<(serde_json::Map<String, Value>, Vec<String>)> {
+    let mut fields = serde_json::Map::new();
+    let mut unknown = Vec::new();
+    for (k, v) in src.iter().filter(|(k, _)| !own.contains(&k.as_str())) {
+        match kition_cad_doc::DimStyle::field(k).filter(|f| *f != "name") {
+            Some(f) => {
+                if v.is_number() && matches!(f, "dimLineColor" | "extLineColor" | "textColor") {
+                    return Err(bad(
+                        command,
+                        format!(
+                            "`{f}` is a colour: write {{\"index\": {v}}}, {{\"rgb\": \"#RRGGBB\"}}, {{\"byLayer\": true}} or {{\"byBlock\": true}}, not {v}"
+                        ),
+                    ));
+                }
+                fields.insert(f.to_string(), v.clone());
+            }
+            None => match kition_cad_doc::DimStyle::variable_field(k) {
+                Some(f) => return Err(bad(command, format!("`{k}` is a system variable, not a parameter: write the dimension style field `{f}`"))),
+                None => unknown.push(k.clone()),
+            },
+        }
+    }
+    Ok((fields, unknown))
+}
+
 fn run_dimstyle(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_param(p, "name").ok_or_else(|| bad("dimensionStyle.open", "`name` is required"))?.trim().to_string();
     if name.is_empty() || name.len() > 255 {
@@ -705,9 +737,9 @@ fn run_dimstyle(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let mut rejected = Vec::new();
     if let (Some(st), Some(src)) = (d.dim_styles.get_mut(idx), p.as_object()) {
-        let fields: serde_json::Map<String, Value> =
-            src.iter().filter(|(k, _)| !matches!(k.as_str(), "name" | "current")).map(|(k, v)| (k.clone(), v.clone())).collect();
-        rejected = st.apply_fields(&fields);
+        let (fields, unknown) = style_fields("dimensionStyle.open", src, &["name", "current"])?;
+        rejected = unknown;
+        rejected.extend(st.apply_fields(&fields));
     }
     if bool_or(p, "current", true) {
         d.header.set_str("DIMSTYLE", &name);
@@ -730,13 +762,8 @@ fn run_dimstyle_list(s: &mut Session, p: &Value) -> Result<Value> {
     let mut out = dimstyles_json(d);
     if let Some(n) = str_param(p, "name") {
         let st = d.dim_style(n).ok_or_else(|| bad("dimensionStyle.list", format!("no dimension style `{n}`")))?;
-        let vars: serde_json::Map<String, Value> = {
-            let v = serde_json::to_value(st).unwrap_or(Value::Null);
-            kition_cad_doc::DIMVARS.iter().filter_map(|(var, field)| v.get(*field).map(|x| ((*var).to_string(), x.clone()))).collect()
-        };
         if let Some(o) = out.as_object_mut() {
             o.insert("style".into(), serde_json::to_value(st).unwrap_or(Value::Null));
-            o.insert("variables".into(), Value::Object(vars));
         }
     }
     Ok(out)
@@ -856,24 +883,19 @@ fn run_dimstyle_delete(s: &mut Session, p: &Value) -> Result<Value> {
 pub(super) fn dim_override(s: &mut Session, p: &Value) -> Result<Value> {
     let hs = targets(s, p)?;
     let clear = bool_or(p, "clear", false);
-    let fields: serde_json::Map<String, Value> = p
-        .as_object()
-        .map(|o| o.iter().filter(|(k, _)| !matches!(k.as_str(), "ids" | "id" | "clear")).map(|(k, v)| (k.clone(), v.clone())).collect())
-        .unwrap_or_default();
-    // Validate against a scratch style; store canonical field names and the values as the style
-    // stores them (a colour as a colour, a switch as a boolean, a count as an integer), whatever
-    // form they were typed in (KitModel M28).
+    let empty = serde_json::Map::new();
+    let (fields, mut rejected) = style_fields("dimension.override", p.as_object().unwrap_or(&empty), &["ids", "id", "clear"])?;
+    // Validate against a scratch style; store the values as the style stores them (a colour as a
+    // colour, a switch as a boolean, a count as an integer), whatever form they were typed in
+    // (KitModel M28).
     let mut scratch = kition_cad_doc::DimStyle::default();
-    let rejected = scratch.apply_fields(&fields);
+    let invalid = scratch.apply_fields(&fields);
     let stored = serde_json::to_value(&scratch).unwrap_or_default();
-    let good: serde_json::Map<String, Value> = fields
-        .keys()
-        .filter(|k| !rejected.contains(k))
-        .filter_map(|k| kition_cad_doc::DimStyle::field_name(k.as_str()))
-        .filter_map(|f| Some((f.to_string(), stored.get(f)?.clone())))
-        .collect();
+    let good: serde_json::Map<String, Value> =
+        fields.keys().filter(|k| !invalid.contains(k)).filter_map(|f| Some((f.clone(), stored.get(f.as_str())?.clone()))).collect();
+    rejected.extend(invalid);
     if !clear && good.is_empty() {
-        return Err(bad("dimension.override", format!("no valid dimension variables given (ignored: {})", rejected.join(", "))));
+        return Err(bad("dimension.override", format!("no valid dimension style fields given (ignored: {})", rejected.join(", "))));
     }
     let d = s.doc_mut()?;
     let mut n = 0;

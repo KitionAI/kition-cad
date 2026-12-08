@@ -208,9 +208,9 @@ async fn attribute_values_do_not_hold_insert_placement() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_dimension_override_does_not_hold_other_override_keys() {
     check(
-        |f| ("dimension.override", json!({"ids":[f.dim],"DIMASZ":4})),
+        |f| ("dimension.override", json!({"ids":[f.dim],"arrowSize":4})),
         |f| vec![("object.delete", json!({"ids":[f.dim]}))],
-        |f| vec![("dimension.override", json!({"ids":[f.dim],"DIMTXT":8}))],
+        |f| vec![("dimension.override", json!({"ids":[f.dim],"textHeight":8}))],
     )
     .await;
 }
@@ -219,9 +219,9 @@ async fn a_dimension_override_does_not_hold_other_override_keys() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_dimension_override_holds_the_assigned_keys_old_value() {
     check(
-        |f| ("dimension.override", json!({"ids":[f.dim],"DIMASZ":4})),
-        |f| vec![("dimension.override", json!({"ids":[f.dim],"DIMASZ":8}))],
-        |f| vec![("dimension.override", json!({"ids":[f.dim],"DIMTXT":8}))],
+        |f| ("dimension.override", json!({"ids":[f.dim],"arrowSize":4})),
+        |f| vec![("dimension.override", json!({"ids":[f.dim],"arrowSize":8}))],
+        |f| vec![("dimension.override", json!({"ids":[f.dim],"textHeight":8}))],
     )
     .await;
 }
