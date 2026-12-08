@@ -227,6 +227,11 @@ fn lineweight_value(w: Lineweight) -> Value {
     }
 }
 
+/// A colour in its stored form (`{"index":1}`), as commands take it.
+fn color_json(c: Color) -> Value {
+    serde_json::to_value(c).unwrap_or(Value::Null)
+}
+
 /// An opacity in its stored form (`{"kind":"amount","amount":0.5}`), as `object.setProperties` takes it.
 fn opacity_value(t: Transparency) -> Value {
     serde_json::to_value(t).unwrap_or(Value::Null)
@@ -252,7 +257,7 @@ fn rgb_of(d: &Drawing, color: Color, layer: &str) -> String {
 /// (from 0; the last one past its end).
 fn object_rows(d: &Drawing, e: &Entity, rows: &mut Rows<'_>, vertex: usize) {
     let c = &e.common;
-    rows.push("General", "color", "Color", "color", None, json!(c.color.name()), Some(rows.set("color")));
+    rows.push("General", "color", "Color", "color", None, color_json(c.color), Some(rows.set("color")));
     if let Some(last) = rows.rows.last_mut() {
         last.rgb = Some(rgb_of(d, c.color, &c.layer));
     }
@@ -383,7 +388,9 @@ fn display(units: &Units, row: &Row) -> String {
         (Value::Number(n), None) => n.as_f64().map_or_else(String::new, |v| format!("{v:.2} mm")),
         (Value::Bool(b), _) => if *b { "Yes" } else { "No" }.into(),
         (Value::String(s), _) => s.clone(),
-        (other, _) => opacity_label(other).unwrap_or_else(|| other.to_string()),
+        (other, _) => {
+            opacity_label(other).or_else(|| serde_json::from_value::<Color>(other.clone()).ok().map(Color::name)).unwrap_or_else(|| other.to_string())
+        }
     }
 }
 
@@ -409,7 +416,7 @@ fn current_rows(d: &Drawing) -> Vec<Row> {
     vec![
         Row {
             rgb: Some(rgb_of(d, color, &layer)),
-            ..row("color", "Color", "color", None, json!(color.name()), write("property.color", json!({}), "color"))
+            ..row("color", "Color", "color", None, color_json(color), write("property.color", json!({}), "color"))
         },
         row("layer", "Layer", "choice", None, json!(layer), write("layer.setCurrent", json!({}), "name")),
         row("linetype", "Linetype", "choice", None, json!(h.str("CELTYPE", "ByLayer")), write("property.linetype", json!({}), "current")),
@@ -463,10 +470,10 @@ fn options(d: &Drawing, key: &str) -> Option<Value> {
     let option = |value: Value, label: String| json!({ "value": value, "label": label });
     let list: Vec<Value> = match key {
         "color" => {
-            let mut list = vec![option(json!("ByLayer"), "ByLayer".into()), option(json!("ByBlock"), "ByBlock".into())];
+            let mut list = vec![option(color_json(Color::ByLayer), "ByLayer".into()), option(color_json(Color::ByBlock), "ByBlock".into())];
             list.extend(STANDARD_COLORS.map(|i| {
                 let color = Color::Index(i);
-                json!({ "value": color.name(), "label": color.name(), "rgb": aci_rgb(i).hex() })
+                json!({ "value": color_json(color), "label": color.name(), "rgb": aci_rgb(i).hex() })
             }));
             list
         }
@@ -539,7 +546,8 @@ fn layers(d: &Drawing) -> Vec<Value> {
             };
             json!({
                 "name": l.name,
-                "color": l.color.name(),
+                "color": color_json(l.color),
+                "colorLabel": l.color.name(),
                 "rgb": l.color.resolve(Color::Index(7), Color::Index(7)).hex(),
                 "linetype": l.linetype,
                 "lineweight": lineweight_value(l.lineweight),
@@ -715,7 +723,7 @@ impl CadDocument {
             "linetypes": d.linetypes.iter().map(|l| l.name.clone()).collect::<Vec<_>>(),
             "library": kition_cad_doc::library::standard_linetypes().into_iter().filter(|l| d.linetype(&l.name).is_none()).map(|l| l.name).collect::<Vec<_>>(),
             "patterns": kition_cad_doc::library::standard_patterns().into_iter().map(|p| p.name).collect::<Vec<_>>(),
-            "colors": STANDARD_COLORS.map(|i| json!({ "value": Color::Index(i).name(), "rgb": aci_rgb(i).hex() })).collect::<Vec<_>>(),
+            "colors": STANDARD_COLORS.map(|i| json!({ "value": color_json(Color::Index(i)), "label": Color::Index(i).name(), "rgb": aci_rgb(i).hex() })).collect::<Vec<_>>(),
             "lineweights": options(d, "lineweight"),
         });
         // One object edited in place (Edit Text in the drawing menu): what a double-click on it asks.

@@ -9,7 +9,7 @@ async fn spacing_preserves_base_color() {
     check(
         |f| ("dimension.space", json!({"base":f.dim,"ids":[f.attached_dim],"spacing":12})),
         |f| vec![("object.move", json!({"ids":[f.dim],"delta":[0,5]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.dim],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.dim],"color":{"index":5}}))],
     )
     .await;
 }

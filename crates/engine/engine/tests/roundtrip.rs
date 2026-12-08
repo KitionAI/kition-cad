@@ -151,10 +151,10 @@ fn text_and_mtext_survive_save_and_reopen() {
 #[test]
 fn layers_survive_save_and_reopen() {
     let mut s = Session::new();
-    ok(&mut s, "layer.add", json!({ "name": "Walls", "color": "red", "current": true }));
+    ok(&mut s, "layer.add", json!({ "name": "Walls", "color": {"index": 1}, "current": true }));
     ok(&mut s, "line.add", json!({ "points": [[0, 0], [50, 0]] }));
     ok(&mut s, "layer.add", json!({ "name": "Furniture" }));
-    ok(&mut s, "layer.set", json!({ "name": "Furniture", "frozen": true, "color": 3 }));
+    ok(&mut s, "layer.set", json!({ "name": "Furniture", "frozen": true, "color": {"index": 3} }));
     ok(&mut s, "layer.setCurrent", json!({ "name": "0" }));
     ok(&mut s, "circle.add", json!({ "center": [10, 10], "radius": 2 }));
     let d = s.doc().unwrap();

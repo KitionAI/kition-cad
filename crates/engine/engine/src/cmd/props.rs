@@ -18,7 +18,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("object.properties", "Properties", run_get).menu(&["Modify", "Properties"]).alias(&["pr", "props", "ch"]).params("{ids?} → properties of the selection").noundo(),
         CommandSpec::new("object.setProperties", "Set Properties", run_set).params("{ids?, layer?: string (a layer name), color?, linetype?, lineweight?, ltscale?: number, opacity?: {kind: byLayer|byBlock|amount, amount?: number (0.1 to 1, 1 opaque)}, hidden?: bool, dimStyle?: string (a dimension style name), start?: [x,y], end?: [x,y], length?: number (a line's), angle?: number (degrees; a line's, or a hatch pattern's), center?: [x,y] (a circle's, an arc's or an ellipse's), radius?: number, diameter?: number, circumference?: number, area?: number, startAngle?: number (degrees), endAngle?: number (degrees), text?: string, textOverride?: string (a dimension's), height?: number, rotation?: number (degrees), widthFactor?: number, width?: number (a polyline's or text frame's), position?: [x,y] (where a text, a paragraph, a point or a block reference is placed), vertex?: number (a polyline vertex, from 0, that vertexAt moves), vertexAt?: [x,y], closed?: bool, scale?: number (a block's or hatch pattern's), pattern?: string (a hatch pattern name)}"),
         CommandSpec::new("object.matchProperties", "Match Properties", run_matchprop).menu(&["Modify", "Match Properties"]).alias(&["ma", "painter"]).params("{source, ids: [str]}"),
-        CommandSpec::new("property.color", "Color...", run_color).menu(&["Format", "Color..."]).alias(&["col", "colour"]).params("{color: \"ByLayer\" | \"red\" | 1..255 | \"r,g,b\"}"),
+        CommandSpec::new("property.color", "Color...", run_color).menu(&["Format", "Color..."]).alias(&["col", "colour"]).params("{color: {index: 1..255} | {rgb: \"#RRGGBB\"} | {byLayer: true} | {byBlock: true}}"),
         CommandSpec::new("property.linetype", "Linetype...", run_linetype).menu(&["Format", "Linetype..."]).alias(&["lt", "ltype"]).params("{current?: name, load?: name | \"*\"}"),
         CommandSpec::new("property.lineweight", "Lineweight...", run_lweight).menu(&["Format", "Lineweight..."]).alias(&["lw", "lineweight"]).params("{lineweight: mm | ByLayer}"),
         CommandSpec::new("property.linetypeScale", "Linetype Scale", run_ltscale).alias(&["lts"]).params("{scale}"),
@@ -65,7 +65,7 @@ pub(super) fn entity_props(d: &kition_cad_doc::Drawing, e: &kition_cad_doc::Enti
         "id": e.handle.hex(),
         "kind": e.kind.kind_name(),
         "layer": e.common.layer,
-        "color": e.common.color.name(),
+        "color": color_json(e.common.color),
         "linetype": e.common.linetype,
         "lineweight": e.common.lineweight.name(),
         "ltscale": e.common.ltscale,
@@ -127,10 +127,6 @@ fn run_get(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "count": ents.len(), "objects": ents }))
 }
 
-fn parse_color(v: &Value) -> Option<Color> {
-    v.as_str().and_then(Color::parse).or_else(|| v.as_i64().and_then(|i| i16::try_from(i).ok()).map(Color::from_aci))
-}
-
 /// An entity's opacity as the drawing stores it, the form `object.setProperties` takes.
 pub(super) fn opacity_value(t: Transparency) -> Value {
     serde_json::to_value(t).unwrap_or(Value::Null)
@@ -160,7 +156,7 @@ fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
     if hs.is_empty() {
         return Err(bad("object.setProperties", "nothing selected"));
     }
-    let color = p.get("color").map(|c| parse_color(c).ok_or_else(|| bad("object.setProperties", "bad colour"))).transpose()?;
+    let color = color_param("object.setProperties", p, "color")?;
     let transparency = p.get("opacity").map(|v| parse_opacity("object.setProperties", v)).transpose()?;
     let hidden = p
         .get("hidden")
@@ -431,7 +427,8 @@ fn run_matchprop(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn run_color(s: &mut Session, p: &Value) -> Result<Value> {
-    let c = p.get("color").and_then(parse_color).ok_or_else(|| bad("property.color", "`color` is required"))?;
+    let c = color_param("property.color", p, "color")?
+        .ok_or_else(|| bad("property.color", format!("`color` is required: {}", kition_cad_color::COLOR_FORMS)))?;
     let d = s.doc_mut()?;
     match c {
         Color::True(rgb) => {

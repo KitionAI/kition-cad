@@ -17,9 +17,9 @@ pub fn specs() -> Vec<CommandSpec> {
             .alias(&["la", "layers", "-layer"])
             .params("{} → layers, states (typed -LAYER: option prompts)")
             .interactive(|_| Ok(Box::new(prompts::LayerM::default()))),
-        CommandSpec::new("layer.add", "New Layer", run_new).params("{name, color?, linetype?, lineweight? (mm), current?: bool}"),
+        CommandSpec::new("layer.add", "New Layer", run_new).params("{name, color?: {index} | {rgb}, linetype?, lineweight? (mm), current?: bool}"),
         CommandSpec::new("layer.set", "Set Layer Properties", run_set)
-            .params("{name, on?, frozen?, locked?, plot?, color?, linetype?, lineweight?, opacity?: number (0.1 to 1, 1 opaque), description?, newVpFreeze?, plotStyle? (named plot style), newName?}"),
+            .params("{name, on?, frozen?, locked?, plot?, color?: {index: 1..255} | {rgb: \"#RRGGBB\"}, linetype?, lineweight?, opacity?: number (0.1 to 1, 1 opaque), description?, newVpFreeze?, plotStyle? (named plot style), newName?}"),
         CommandSpec::new("layer.setCurrent", "Make Current", run_current)
             .menu(&["Format", "Layer Tools", "Make Current"])
             .alias(&["clayer"])
@@ -71,7 +71,7 @@ pub fn specs() -> Vec<CommandSpec> {
 fn layer_json(l: &Layer, current: bool) -> Value {
     json!({
         "name": l.name, "on": l.on, "frozen": l.frozen, "locked": l.locked, "plot": l.plot,
-        "color": l.color.name(), "colorRgb": l.color.resolve(Color::Index(7), Color::Index(7)).hex(),
+        "color": color_json(l.color), "colorRgb": l.color.resolve(Color::Index(7), Color::Index(7)).hex(),
         "linetype": l.linetype, "lineweight": l.lineweight.name(), "opacity": kition_cad_doc::opacity_of(l.transparency),
         "description": l.description, "current": current, "newVpFreeze": l.vp_freeze_new, "plotStyle": l.plot_style,
     })
@@ -138,14 +138,9 @@ fn apply(l: &mut Layer, p: &Value) -> Result<()> {
         }
         l.plot_style = v.chars().take(255).collect();
     }
-    if let Some(c) = p.get("color") {
-        let c = c
-            .as_str()
-            .and_then(Color::parse)
-            .or_else(|| c.as_u64().and_then(|i| u8::try_from(i).ok()).filter(|i| *i > 0).map(Color::Index))
-            .ok_or_else(|| bad("layer.open", "bad colour"))?;
+    if let Some(c) = color_param("layer.set", p, "color")? {
         if matches!(c, Color::ByLayer | Color::ByBlock) {
-            return Err(bad("layer.open", "a layer colour must be an index or true colour"));
+            return Err(bad("layer.set", r##"a layer's `color` is an index or true colour: {"index": 1 to 255} or {"rgb": "#RRGGBB"}"##));
         }
         l.color = c;
     }
@@ -465,9 +460,9 @@ mod tests {
     #[test]
     fn layer_states_save_list_restore_delete() {
         let mut s = Session::new();
-        s.execute("layer.add", &json!({ "name": "A", "color": 1 })).unwrap();
+        s.execute("layer.add", &json!({ "name": "A", "color": {"index": 1} })).unwrap();
         s.execute("layerState.save", &json!({ "name": "base" })).unwrap();
-        s.execute("layer.set", &json!({ "name": "A", "on": false, "color": 3 })).unwrap();
+        s.execute("layer.set", &json!({ "name": "A", "on": false, "color": {"index": 3} })).unwrap();
         let l = s.execute("layerState.list", &json!({})).unwrap();
         assert_eq!(l["states"][0]["name"], "base");
         s.execute("layerState.restore", &json!({ "name": "base" })).unwrap();
@@ -491,22 +486,22 @@ mod tests {
         // Layer 0 is current; freezing it is rejected and must not apply the colour either.
         let before = s.doc().unwrap().layer("0").unwrap().clone();
         let undo = s.state().unwrap().undo.len();
-        assert!(s.execute("layer.set", &json!({ "name": "0", "frozen": true, "color": 3 })).is_err());
+        assert!(s.execute("layer.set", &json!({ "name": "0", "frozen": true, "color": {"index": 3} })).is_err());
         assert_eq!(s.doc().unwrap().layer("0").unwrap(), &before);
         assert_eq!(s.state().unwrap().undo.len(), undo, "no undo step for a rejected call");
         // Same for a rejected rename.
-        assert!(s.execute("layer.set", &json!({ "name": "0", "newName": "X", "color": 3 })).is_err());
+        assert!(s.execute("layer.set", &json!({ "name": "0", "newName": "X", "color": {"index": 3} })).is_err());
         assert_eq!(s.doc().unwrap().layer("0").unwrap(), &before);
         assert_eq!(s.state().unwrap().undo.len(), undo, "no undo step for a rejected call");
         // A valid colour-only edit of the current layer still applies.
-        s.execute("layer.set", &json!({ "name": "0", "color": 3 })).unwrap();
+        s.execute("layer.set", &json!({ "name": "0", "color": {"index": 3} })).unwrap();
         assert_ne!(s.doc().unwrap().layer("0").unwrap(), &before);
     }
 
     #[test]
     fn delete_and_purge_keep_layers_used_by_block_definitions() {
         let mut s = Session::new();
-        s.execute("layer.add", &json!({ "name": "A", "color": 1 })).unwrap();
+        s.execute("layer.add", &json!({ "name": "A", "color": {"index": 1} })).unwrap();
         s.execute("layer.setCurrent", &json!({ "name": "A" })).unwrap();
         let l = s.execute("line.add", &json!({ "points": [[0, 0], [1, 1]] })).unwrap()["ids"][0].as_str().unwrap().to_string();
         s.execute("block.addDialog", &json!({ "name": "B", "base": [0, 0], "ids": [l], "keep": "delete" })).unwrap();
@@ -520,7 +515,7 @@ mod tests {
     #[test]
     fn rename_repoints_paper_space_and_block_entities() {
         let mut s = Session::new();
-        s.execute("layer.add", &json!({ "name": "A", "color": "red", "current": true })).unwrap();
+        s.execute("layer.add", &json!({ "name": "A", "color": {"index": 1}, "current": true })).unwrap();
         s.execute("line.add", &json!({ "points": [[0, 0], [1, 1]] })).unwrap();
         s.execute("edit.selectAll", &json!({})).unwrap();
         s.execute("block.addDialog", &json!({ "name": "Part", "base": [0, 0], "keep": "delete" })).unwrap();

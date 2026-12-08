@@ -94,7 +94,7 @@ pub struct PlotStyle {
     pub name: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub description: String,
-    /// Output colour (`"#rrggbb"` in JSON); `None` uses the object's colour.
+    /// Output colour (`{"rgb": "#RRGGBB"}` in JSON, a true colour); `None` uses the object's colour.
     #[serde(with = "rgb_hex", skip_serializing_if = "Option::is_none")]
     pub color: Option<Rgb>,
     /// Print the colour as the grey of its luminance.
@@ -129,30 +129,21 @@ fn is_default<T: Default + PartialEq>(v: &T) -> bool {
 
 /// `Option<Rgb>` as `"#rrggbb"` (also read from `[r, g, b]`).
 mod rgb_hex {
-    use kition_cad_color::Rgb;
+    use kition_cad_color::{Color, Rgb};
     use serde::{Deserialize, Deserializer, Serializer};
 
     pub fn serialize<S: Serializer>(c: &Option<Rgb>, s: S) -> Result<S::Ok, S::Error> {
         match c {
-            Some(c) => s.serialize_str(&c.hex()),
+            Some(c) => serde::Serialize::serialize(&Color::True(*c), s),
             None => s.serialize_none(),
         }
     }
 
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Any {
-        Hex(String),
-        Triple(u8, u8, u8),
-    }
-
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Rgb>, D::Error> {
-        Ok(match Option::<Any>::deserialize(d)? {
+        Ok(match Option::<Color>::deserialize(d)? {
             None => None,
-            Some(Any::Triple(r, g, b)) => Some(Rgb(r, g, b)),
-            Some(Any::Hex(h)) => {
-                Some(Rgb::parse_hex(h.trim().trim_start_matches('#')).ok_or_else(|| serde::de::Error::custom("colour must be \"#rrggbb\""))?)
-            }
+            Some(Color::True(rgb)) => Some(rgb),
+            Some(_) => return Err(serde::de::Error::custom(r##"a plot style's colour is a true colour: {"rgb": "#RRGGBB"}"##)),
         })
     }
 }
@@ -476,9 +467,11 @@ mod tests {
         assert!(PlotStyleTable::from_file_text("{}").is_err());
         assert!(PlotStyleTable::from_file_text("{\"kitionCadPlotStyleTable\": 9}").is_err());
         assert!(PlotStyleTable::from_file_text("not json").is_err());
-        let rgb: PlotStyle = serde_json::from_value(serde_json::json!({"name": "x", "color": [1, 2, 3]})).unwrap();
+        let rgb: PlotStyle = serde_json::from_value(serde_json::json!({"name": "x", "color": {"rgb": "#010203"}})).unwrap();
         assert_eq!(rgb.color, Some(Rgb(1, 2, 3)));
-        assert!(serde_json::from_value::<PlotStyle>(serde_json::json!({"color": "#zz0000"})).is_err());
+        // An older form is not read.
+        assert!(serde_json::from_value::<PlotStyle>(serde_json::json!({"name": "x", "color": [1, 2, 3]})).is_err());
+        assert!(serde_json::from_value::<PlotStyle>(serde_json::json!({"color": {"rgb": "#zz0000"}})).is_err());
     }
 
     #[test]

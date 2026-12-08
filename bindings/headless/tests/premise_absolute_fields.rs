@@ -155,7 +155,7 @@ async fn a_dimension_text_angle_does_not_hold_its_color() {
     check(
         |f| ("dimension.textAngle", json!({"ids":[f.dim],"angle":30})),
         |f| vec![("object.delete", json!({"ids":[f.dim]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.dim],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.dim],"color":{"index":5}}))],
     )
     .await;
 }
@@ -173,7 +173,7 @@ async fn reversing_a_line_does_not_hold_its_color() {
     check(
         |f| ("object.reverse", json!({"ids":[f.line]})),
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
     )
     .await;
 }
@@ -182,7 +182,7 @@ async fn lengthening_a_line_does_not_hold_its_color() {
     check(
         |f| ("object.lengthen", json!({"id":f.line,"delta":5,"pick":[100,0]})),
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
     )
     .await;
 }
@@ -242,7 +242,7 @@ async fn a_center_mark_does_not_copy_source_common_properties() {
     check(
         |f| ("centerMark.add", json!({"ids":[f.circle]})),
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }
@@ -260,7 +260,7 @@ async fn selecting_a_layer_through_an_object_does_not_hold_geometry() {
 async fn copying_properties_does_not_hold_source_geometry() {
     check(
         |f| ("object.matchProperties", json!({"source":f.line,"ids":[f.text]})),
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
     )
     .await;

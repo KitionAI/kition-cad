@@ -54,15 +54,17 @@ not a member of its geometry:
   "defpt": { "x": 10, "y": 20, "z": 0 }, "textMid": { "x": 10, "y": 10, "z": 0 }, "p13": { "x": 0, "y": 0, "z": 0 },
   "p14": { "x": 0, "y": 20, "z": 0 }, "p15": { "x": 0, "y": 0, "z": 0 }, "p16": { "x": 0, "y": 0, "z": 0 },
   "style": "ISO-25", "measurement": 0, "textRotation": 0, "userTextPos": false,
-  "overrides": { "decimals": 1, "textColor": { "kind": "index", "index": 1 } },
+  "overrides": { "decimals": 1, "textColor": { "index": 1 } },
   "assoc": [{ "point": "p13", "id": "<entity id>", "snap": { "kind": "onCircle", "angle": 0.5 } }] }
 ```
 
-A **colour**, a **lineweight** and an **opacity** are objects in every case, the logical values
-too, so one member never holds a word in one drawing and a number in another:
+A **colour** is the shared `kdm.Color`, one member naming its base; a **lineweight** and an
+**opacity** are objects told apart by `kind`. All three are objects in every case, the logical
+values too, so one member never holds a word in one drawing and a number in another:
 
 ```json
-{ "kind": "byLayer" }   { "kind": "byBlock" }   { "kind": "index", "index": 7 }   { "kind": "rgb", "rgb": "#ff8000" }
+{ "byLayer": true }   { "byBlock": true }   { "index": 7 }   { "rgb": "#FF8000" }
+{ "kind": "byLayer" }   { "kind": "byBlock" }
 { "kind": "default" }   { "kind": "width", "width": 25 }
 { "kind": "amount", "amount": 0.5 }
 ```
@@ -464,7 +466,7 @@ Told apart by `kind`:
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `layer` | string |  | required |  |
-| `color` | [`Color`](#color) |  | required |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 
 `Entity.kind.cells` members (variant `table`):
 
@@ -669,7 +671,7 @@ An attribute: its definition in a block, or its value on a block reference.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `layer` | string |  |  |  |
-| `color` | [`Color`](#color) |  |  |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  |  |
 | `linetype` | string |  |  |  |
 | `lineweight` | [`Lineweight`](#lineweight) |  |  |  |
 
@@ -687,19 +689,6 @@ A block definition's settings.
 | `explodable` | boolean |  | required |  |
 | `units` | integer |  | required | The insertion units, as the drawing's `INSUNITS` codes them (0 none, 1 inches, 4 millimetres, ...). |
 
-### `Color`
-
-A colour, told apart by `kind`.
-
-Value: object tagged by `kind`: `byLayer`, `byBlock`, `index`, `rgb`.
-
-Told apart by `kind`:
-
-- `byLayer`: no further members
-- `byBlock`: no further members
-- `index`: `index`: integer (≥ 1, ≤ 255)
-- `rgb`: `rgb`: `#RRGGBB`
-
 ### `Common`
 
 The properties every entity has.
@@ -707,7 +696,7 @@ The properties every entity has.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `layer` | string |  | required | The layer, by name. |
-| `color` | [`Color`](#color) |  | required |  |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `linetype` | string |  | required | The linetype, by name, or `ByLayer` or `ByBlock`. |
 | `lineweight` | [`Lineweight`](#lineweight) |  | required |  |
 | `ltscale` | number |  | required | The linetype scale. |
@@ -782,9 +771,9 @@ A dimension style's settings, each named after its DIM* system variable; lengths
 | `textOutsideHorizontal` | boolean |  | `true` | DIMTOH. |
 | `arrowBlock` | string |  | `""` | DIMBLK, the arrowhead's block; empty is closed filled. |
 | `tickSize` | number |  | `0` | DIMTSZ; above 0, ticks replace the arrows. |
-| `dimLineColor` | [`Color`](#color) |  | `{"kind":"byBlock"}` | DIMCLRD. |
-| `extLineColor` | [`Color`](#color) |  | `{"kind":"byBlock"}` | DIMCLRE. |
-| `textColor` | [`Color`](#color) |  | `{"kind":"byBlock"}` | DIMCLRT. |
+| `dimLineColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | `{"byBlock":true}` | DIMCLRD. |
+| `extLineColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | `{"byBlock":true}` | DIMCLRE. |
+| `textColor` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | `{"byBlock":true}` | DIMCLRT. |
 | `textStyle` | string |  | `"Standard"` | DIMTXSTY, by name. |
 | `post` | string |  | `""` | DIMPOST, a prefix and suffix around `<>`. |
 | `centerMark` | number |  | `0.09` | DIMCEN; negative draws centre lines. |
@@ -895,7 +884,7 @@ A hatch; lengths in drawing units, angles in degrees counter-clockwise.
 | `elevation` | number |  | required |  |
 | `gradient` | object: `name`, `color1`, `color2`, `angle`, `centered` |  |  | A gradient fill. |
 | `origin` | [`Point2`](#point2) |  | required | The pattern's origin. |
-| `background` | [`Color`](#color) |  |  |  |
+| `background` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  |  |
 | `patternLines` | array of object: `angle`, `origin`, `delta`, `dashes` |  |  | The pattern's line families as the file defined them, for a pattern the kit's library lacks, at unit scale and angle. |
 
 `Hatch.loops[]` members:
@@ -910,8 +899,8 @@ A hatch; lengths in drawing units, angles in degrees counter-clockwise.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `name` | string |  | required | The gradient's name (`LINEAR`, `CYLINDER`). |
-| `color1` | [`Color`](#color) |  | required |  |
-| `color2` | [`Color`](#color) |  | required |  |
+| `color1` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
+| `color2` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required |  |
 | `angle` | number | degrees | required |  |
 | `centered` | boolean |  | required |  |
 
@@ -960,7 +949,7 @@ A layer's settings.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `name` | string |  | required |  |
-| `color` | [`Color`](#color) |  | required | An index or true colour, never `byLayer` or `byBlock`. |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  | required | An index or true colour, never `byLayer` or `byBlock`. |
 | `linetype` | string |  | required | The linetype, by name. |
 | `lineweight` | [`Lineweight`](#lineweight) |  | required |  |
 | `on` | boolean |  | required |  |
@@ -1102,7 +1091,7 @@ One plot style; a member left out keeps the object's property.
 | --- | --- | --- | --- | --- |
 | `name` | string |  | required |  |
 | `description` | string |  |  |  |
-| `color` | `#RRGGBB` |  |  | The printed colour, `#rrggbb`. |
+| `color` | [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor) |  |  | The printed colour, a true colour (`{"rgb": "#RRGGBB"}`). |
 | `grayscale` | boolean |  |  | Prints the colour as the grey of its luminance. |
 | `screening` | number (≥ 0, ≤ 1) | fraction | `1` | Ink intensity, 0 white to 1 full colour; the drawing holds whole percents. |
 | `linetype` | string |  |  |  |
@@ -1241,6 +1230,7 @@ A named view; lengths in drawing units.
 
 The shared types this format stores, defined in kition-sdk:
 
+- [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 
@@ -1292,7 +1282,7 @@ header variables, each in the form shown here.
       "order": 0,
       "data": {
         "name": "0",
-        "color": { "kind": "index", "index": 7 },
+        "color": { "index": 7 },
         "linetype": "Continuous",
         "lineweight": { "kind": "default" },
         "on": true,
@@ -1311,7 +1301,7 @@ header variables, each in the form shown here.
       "description": "Line on layer 0",
       "common": {
         "layer": "0",
-        "color": { "kind": "byLayer" },
+        "color": { "byLayer": true },
         "linetype": "ByLayer",
         "lineweight": { "kind": "byLayer" },
         "ltscale": 1,

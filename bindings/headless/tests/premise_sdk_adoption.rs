@@ -33,7 +33,7 @@ async fn boundary_visibility_is_refreshed_from_layer_changes() {
     check_with_setup(
         |_| ("boundary.add", json!({"points":[[50,25]]})),
         |_| vec![("layer.set", json!({"name":"Editable","on":false}))],
-        |_| vec![("layer.set", json!({"name":"Editable","color":"blue"}))],
+        |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
         |_| vec![("line.add", json!({"points":[[100,50],[0,50],[0,0]]}))],
     )
     .await;
@@ -56,7 +56,7 @@ async fn boundary_outline_is_refreshed_from_extents_changes() {
             );
             vec![("line.add", json!({"points":[[10000,10000],[20000,20000]]}))]
         },
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }

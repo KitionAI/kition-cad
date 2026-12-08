@@ -23,7 +23,7 @@ async fn written_field(command: &'static str) {
             "attribute.edit" => vec![(command, json!({"id":f.insert,"values":{"CODE":"Colleague"}}))],
             "plot.style" => vec![(command, json!({"ids":[f.circle],"name":"Normal"}))],
             "layer.changeToCurrent" => vec![("object.setProperties", json!({"ids":[f.circle],"layer":"Secondary"}))],
-            "object.matchProperties" => vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+            "object.matchProperties" => vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
             "table.set" => vec![(command, json!({"id":f.table,"row":1,"col":1,"text":"Colleague"}))],
             _ => panic!("command"),
         },
@@ -63,7 +63,7 @@ async fn current_setting(command: &'static str) {
             "attribute.display" => vec![("attribute.display", json!({"mode":"off"}))],
             _ => vec![("layer.setCurrent", json!({"name":"Secondary"}))],
         },
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }
@@ -87,7 +87,7 @@ async fn my_current_layer(command: &'static str) {
         let colleague = if colleague_current {
             vec![("layer.setCurrent", json!({"name":"Secondary"}))]
         } else {
-            vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))]
+            vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))]
         };
         f.colleague(&colleague);
         let before = f.disk();
@@ -140,7 +140,7 @@ async fn injected_header(command: &str, variable: &str, code: &str, value: &str,
             let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
             assert!(d.header.get(variable).is_some(), "{variable} is a real saved colleague change");
         } else {
-            f.colleague(&[("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))]);
+            f.colleague(&[("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))]);
         }
         let before = f.disk();
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;

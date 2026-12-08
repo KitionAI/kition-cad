@@ -16,7 +16,7 @@ async fn finite_line_boundary_still_holds_endpoints() {
     check_with_setup(
         |_| ("boundary.add", json!({"points":[[50,25]]})),
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[0,5]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
         |_| vec![("line.add", json!({"points":[[100,50],[0,50],[0,0]]}))],
     )
     .await;

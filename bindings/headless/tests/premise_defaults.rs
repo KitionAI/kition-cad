@@ -10,7 +10,7 @@ async fn defaults_layout_without_viewport_does_not_read_current_color() {
     check(
         |_| ("layout.add", json!({"name":"Mine","viewport":false})),
         |_| vec![("file.setUnits", json!({"insunits":1})), ("layout.add", json!({"name":"Other","viewport":false}))],
-        |_| vec![("property.color", json!({"color":"red"}))],
+        |_| vec![("property.color", json!({"color":{"index":1}}))],
     )
     .await;
 }
@@ -39,8 +39,8 @@ async fn defaults_explicit_table_height_does_not_read_style_height() {
 async fn defaults_retained_block_uses_source_properties() {
     check(
         |f| ("block.addDialog", json!({"name":"Mine","ids":[f.line],"base":[0,0],"keep":"retain"})),
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
-        |_| vec![("property.color", json!({"color":"red"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
+        |_| vec![("property.color", json!({"color":{"index":1}}))],
     )
     .await;
 }
@@ -50,7 +50,7 @@ async fn defaults_spline_conversion_uses_source_properties() {
     check(
         |f| ("spline.add", json!({"convert":true,"ids":[f.rect]})),
         |f| vec![("object.move", json!({"ids":[f.rect],"delta":[1,0]}))],
-        |_| vec![("property.color", json!({"color":"red"}))],
+        |_| vec![("property.color", json!({"color":{"index":1}}))],
     )
     .await;
 }

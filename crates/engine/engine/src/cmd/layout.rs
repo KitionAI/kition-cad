@@ -55,7 +55,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "{id? (default: selected viewports), ids?, scale?: paper units per model unit | \"1:50\", viewHeight?, center?: [x,y], locked?, freeze?: [layer], thaw?: [layer], colors?: {layer: color | null}}",
         ),
         CommandSpec::new("viewport.freezeLayer", "Viewport Layer Freeze", run_viewport_set)
-            .params("{id?, ids?, scale?: paper units per model unit | \"1:50\", viewHeight?, center?: [x,y], locked?: bool, freeze?: [layer], thaw?: [layer], colors?: {layer: color (\"red\" | 1..255 | \"r,g,b\") | null to clear}} (typed: option prompts)")
+            .params("{id?, ids?, scale?: paper units per model unit | \"1:50\", viewHeight?, center?: [x,y], locked?: bool, freeze?: [layer], thaw?: [layer], colors?: {layer: color ({index} | {rgb}) | null to clear}} (typed: option prompts)")
             .interactive(|_| Ok(Box::new(vplayer::VplayerM::default()))),
         CommandSpec::new("plot.pageSetup", "Page Setup Manager...", run_pagesetup)
             .menu(&["File", "Page Setup Manager..."])
@@ -601,7 +601,7 @@ fn viewport_json(h: Handle, v: &Viewport) -> Value {
         "scale": if v.view_height > 0.0 { v.height / v.view_height } else { 0.0 },
         "locked": v.locked,
         "frozenLayers": v.frozen_layers,
-        "layerColors": v.layer_colors.iter().map(|(l, c)| json!({ "layer": l, "color": c.name() })).collect::<Vec<_>>(),
+        "layerColors": v.layer_colors.iter().map(|(l, c)| json!({ "layer": l, "color": color_json(*c) })).collect::<Vec<_>>(),
     })
 }
 
@@ -647,15 +647,7 @@ fn run_viewport_set(s: &mut Session, p: &Value) -> Result<Value> {
         for (layer, c) in m.iter().take(10_000) {
             let col = match c {
                 Value::Null => None,
-                Value::String(t) => Some(kition_cad_color::Color::parse(t).ok_or_else(|| bad(cmd, format!("bad colour for `{layer}`")))?),
-                Value::Number(n) => Some(
-                    n.as_u64()
-                        .and_then(|i| u8::try_from(i).ok())
-                        .filter(|i| *i > 0)
-                        .map(kition_cad_color::Color::Index)
-                        .ok_or_else(|| bad(cmd, "colour index 1..255"))?,
-                ),
-                _ => return Err(bad(cmd, "`colors` values are colours or null")),
+                c => Some(color_value_param(cmd, &format!("colors.{layer}"), c)?),
             };
             if matches!(col, Some(kition_cad_color::Color::ByLayer | kition_cad_color::Color::ByBlock)) {
                 return Err(bad(cmd, "a viewport layer colour must be an index or true colour"));

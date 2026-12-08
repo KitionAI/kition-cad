@@ -265,6 +265,25 @@ pub fn typed_error(e: &EngineError) -> String {
 pub(crate) fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
 }
+/// The colour parameter `key` holds, in the stored form (`{"index": 1}`, `{"rgb": "#FF8000"}`,
+/// `{"byLayer": true}`, `{"byBlock": true}`); `None` when it is left out.
+pub(crate) fn color_param(cmd: &str, p: &Value, key: &str) -> Result<Option<kition_cad_color::Color>> {
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => color_value_param(cmd, key, v).map(Some),
+    }
+}
+
+/// A colour `v` given for `key`; a refusal names the forms there are.
+pub(crate) fn color_value_param(cmd: &str, key: &str, v: &Value) -> Result<kition_cad_color::Color> {
+    serde_json::from_value(v.clone()).map_err(|why| bad(cmd, format!("`{key}` is {v} ({why}): write {}", kition_cad_color::COLOR_FORMS)))
+}
+
+/// A colour as commands take it and readouts answer it, the form the drawing stores.
+pub fn color_json(c: kition_cad_color::Color) -> Value {
+    serde_json::to_value(c).unwrap_or(Value::Null)
+}
+
 /// The entity kind parameter `key` names: one of the words the drawing stores an entity's kind
 /// under (`EntityKind::KIND_NAMES`); `None` when it is left out.
 pub(crate) fn kind_param(cmd: &str, p: &Value, key: &str) -> Result<Option<&'static str>> {

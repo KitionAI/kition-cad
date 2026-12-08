@@ -42,7 +42,7 @@ async fn map_owned_records_are_present_in_saved_rereads() {
     let answer = tools::call_as(
         &kits,
         "cad_run",
-        &json!({"path":"Map.dxf","changes":"all","steps":[{"command":"layer.set","params":{"name":"0","color":"red"}}]}),
+        &json!({"path":"Map.dxf","changes":"all","steps":[{"command":"layer.set","params":{"name":"0","color":{"index":1}}}]}),
         CallOptions::default(),
         "probe",
     )

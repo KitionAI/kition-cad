@@ -340,7 +340,7 @@
                 "layerColors": {
                   "optional": true,
                   "description": "Layer colours in this viewport.",
-                  "items": { "members": { "layer": { "kind": "string" }, "color": { "type": "Color" } } }
+                  "items": { "members": { "layer": { "kind": "string" }, "color": { "type": "kdm.Color" } } }
                 }
               }
             },
@@ -429,16 +429,6 @@
       "kind": "string",
       "description": "An entity, by its object id; a handle that named no entity when it was written (a file's dangling reference) is `#` and the handle in hexadecimal (`#2A`)."
     },
-    "Color": {
-      "description": "A colour, told apart by `kind`.",
-      "tag": "kind",
-      "variants": {
-        "byLayer": { "description": "The layer's colour." },
-        "byBlock": { "description": "The colour of the block reference the entity is drawn in." },
-        "index": { "members": { "index": { "kind": "integer", "minimum": 1, "maximum": 255, "description": "An index colour (ACI), 1 to 255." } } },
-        "rgb": { "members": { "rgb": { "format": "rgb", "description": "A true colour, `#rrggbb`." } } }
-      }
-    },
     "Lineweight": {
       "description": "A lineweight, told apart by `kind`.",
       "tag": "kind",
@@ -462,7 +452,7 @@
       "description": "The properties every entity has.",
       "members": {
         "layer": { "kind": "string", "description": "The layer, by name." },
-        "color": { "type": "Color" },
+        "color": { "type": "kdm.Color" },
         "linetype": { "kind": "string", "description": "The linetype, by name, or `ByLayer` or `ByBlock`." },
         "lineweight": { "type": "Lineweight" },
         "ltscale": { "kind": "number", "description": "The linetype scale." },
@@ -524,7 +514,7 @@
           "description": "The attribute's own properties on a block reference; each one left out follows the attribute definition.",
           "members": {
             "layer": { "kind": "string", "optional": true },
-            "color": { "type": "Color", "optional": true },
+            "color": { "type": "kdm.Color", "optional": true },
             "linetype": { "kind": "string", "optional": true },
             "lineweight": { "type": "Lineweight", "optional": true }
           }
@@ -590,9 +580,9 @@
         "textOutsideHorizontal": { "kind": "boolean", "default": true, "description": "DIMTOH." },
         "arrowBlock": { "kind": "string", "default": "", "description": "DIMBLK, the arrowhead's block; empty is closed filled." },
         "tickSize": { "kind": "number", "default": 0, "description": "DIMTSZ; above 0, ticks replace the arrows." },
-        "dimLineColor": { "type": "Color", "default": { "kind": "byBlock" }, "description": "DIMCLRD." },
-        "extLineColor": { "type": "Color", "default": { "kind": "byBlock" }, "description": "DIMCLRE." },
-        "textColor": { "type": "Color", "default": { "kind": "byBlock" }, "description": "DIMCLRT." },
+        "dimLineColor": { "type": "kdm.Color", "default": { "byBlock": true }, "description": "DIMCLRD." },
+        "extLineColor": { "type": "kdm.Color", "default": { "byBlock": true }, "description": "DIMCLRE." },
+        "textColor": { "type": "kdm.Color", "default": { "byBlock": true }, "description": "DIMCLRT." },
         "textStyle": { "kind": "string", "default": "Standard", "description": "DIMTXSTY, by name." },
         "post": { "kind": "string", "default": "", "description": "DIMPOST, a prefix and suffix around `<>`." },
         "centerMark": { "kind": "number", "default": 0.09, "description": "DIMCEN; negative draws centre lines." },
@@ -677,14 +667,14 @@
           "description": "A gradient fill.",
           "members": {
             "name": { "kind": "string", "description": "The gradient's name (`LINEAR`, `CYLINDER`)." },
-            "color1": { "type": "Color" },
-            "color2": { "type": "Color" },
+            "color1": { "type": "kdm.Color" },
+            "color2": { "type": "kdm.Color" },
             "angle": { "unit": "deg" },
             "centered": { "kind": "boolean" }
           }
         },
         "origin": { "type": "Point2", "description": "The pattern's origin." },
-        "background": { "type": "Color", "optional": true },
+        "background": { "type": "kdm.Color", "optional": true },
         "patternLines": {
           "optional": true,
           "description": "The pattern's line families as the file defined them, for a pattern the kit's library lacks, at unit scale and angle.",
@@ -766,7 +756,7 @@
       "description": "A layer's settings.",
       "members": {
         "name": { "kind": "string" },
-        "color": { "type": "Color", "description": "An index or true colour, never `byLayer` or `byBlock`." },
+        "color": { "type": "kdm.Color", "description": "An index or true colour, never `byLayer` or `byBlock`." },
         "linetype": { "kind": "string", "description": "The linetype, by name." },
         "lineweight": { "type": "Lineweight" },
         "on": { "kind": "boolean" },
@@ -784,7 +774,7 @@
       "members": {
         "name": { "kind": "string" },
         "description": { "kind": "string", "optional": true },
-        "color": { "format": "rgb", "optional": true, "description": "The printed colour, `#rrggbb`." },
+        "color": { "type": "kdm.Color", "optional": true, "description": "The printed colour, a true colour (`{\"rgb\": \"#RRGGBB\"}`)." },
         "grayscale": { "kind": "boolean", "optional": true, "description": "Prints the colour as the grey of its luminance." },
         "screening": { "unit": "ratio", "minimum": 0, "maximum": 1, "default": 1, "description": "Ink intensity, 0 white to 1 full colour; the drawing holds whole percents." },
         "linetype": { "kind": "string", "optional": true },

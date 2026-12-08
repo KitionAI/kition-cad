@@ -33,7 +33,7 @@ async fn lock_conflicts_for_field_writes() {
                 (
                     command,
                     match command {
-                        "object.setProperties" => json!({"ids":[f.line],"color":"red"}),
+                        "object.setProperties" => json!({"ids":[f.line],"color":{"index":1}}),
                         "dimension.override" => json!({"ids":[f.dim],"DIMASZ":8}),
                         _ => json!({"id":f.insert,"values":{"CODE":"After"}}),
                     },

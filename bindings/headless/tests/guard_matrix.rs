@@ -143,22 +143,22 @@ fn drawing(change: &str) -> (CadDocument, DrawingIds) {
 }
 fn address_steps(row: &str, ids: &DrawingIds) -> Value {
     let p = match row {
-        "handle-color" => json!({"ids":[ids.a],"color":"red"}),
+        "handle-color" => json!({"ids":[ids.a],"color":{"index":1}}),
         "handle-move" => return json!([{"command":"object.move","params":{"ids":[ids.a],"delta":[2,0]}}]),
-        "point" => json!({"pick":[5,0],"aperture":0.1,"color":"red"}),
+        "point" => json!({"pick":[5,0],"aperture":0.1,"color":{"index":1}}),
         "window" | "crossing" | "fence" => {
             return json!([
                 {"command":"select.set","params": if row == "fence" {json!({"fence":[[5,-1],[5,11]]})}
                     else {json!({"window":[[-1,-1],[11,11]],"crossing":row == "crossing"})}},
-                {"command":"object.setProperties","params":{"color":"red"}}
+                {"command":"object.setProperties","params":{"color":{"index":1}}}
             ]);
         }
-        "layer-name" => return json!([{"command":"layer.set","params":{"name":"Walls","color":"red"}}]),
+        "layer-name" => return json!([{"command":"layer.set","params":{"name":"Walls","color":{"index":1}}}]),
         "style-name" => return json!([{"command":"textStyle.open","params":{"name":"S","height":4,"current":false}}]),
         "block-name" => return json!([{"command":"block.insert","params":{"name":"B","at":[120,0]}}]),
         "table-index" => return json!([{"command":"table.set","params":{"id":ids.table,"row":0,"col":0,"text":"Mine"}}]),
         "snap" => return json!([{"command":"dimension.addLinear","params":{"source":ids.source,"at":[30,10]}}]),
-        "dimension" => json!({"ids":[ids.dim],"color":"red"}),
+        "dimension" => json!({"ids":[ids.dim],"color":{"index":1}}),
         "view-name" | "ucs-name" => {
             return json!([{"command":"namedObject.rename","params":{"table":if row == "view-name" {"view"} else {"ucs"},"from":"N","to":"Mine"}}]);
         }
@@ -212,7 +212,7 @@ fn edit_address(d: &mut CadDocument, row: &str, change: &str, ids: &DrawingIds) 
                 run(
                     d,
                     "layer.set",
-                    if change == "same" { json!({"name":"Walls","color":"blue"}) } else { json!({"name":"Walls","description":"Colleague"}) },
+                    if change == "same" { json!({"name":"Walls","color":{"index":5}}) } else { json!({"name":"Walls","description":"Colleague"}) },
                 );
             }
         }
@@ -236,7 +236,7 @@ fn edit_address(d: &mut CadDocument, row: &str, change: &str, ids: &DrawingIds) 
             run(d, "table.set", json!({"id":ids.table,"row":1,"col":1,"text":"Theirs"}));
         }
         "same" => {
-            run(d, "object.setProperties", json!({"ids":[target],"color":"blue"}));
+            run(d, "object.setProperties", json!({"ids":[target],"color":{"index":5}}));
         }
         "other" => {
             run(d, "object.setProperties", json!({"ids":[target],"lineweight":30}));
@@ -515,7 +515,7 @@ async fn stored_settings_family_matrix() {
     // (the saved file carries mine); the others are the drawing's, shared, and replacing one
     // holds the value I observed.
     let rows = [
-        ("property.color", json!({"color":"red"}), json!({"color":"blue"}), true),
+        ("property.color", json!({"color":{"index":1}}), json!({"color":{"index":5}}), true),
         ("property.lineweight", json!({"lineweight":"ByLayer"}), json!({"lineweight":"ByBlock"}), true),
         ("property.linetypeScale", json!({"scale":2}), json!({"scale":3}), false),
         ("file.setUnits", json!({"luprec":2}), json!({"luprec":3}), false),

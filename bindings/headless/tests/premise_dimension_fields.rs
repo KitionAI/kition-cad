@@ -18,7 +18,7 @@ async fn dimension_text_override_holds_its_assigned_text() {
     check(
         |f| ("dimension.override", json!({"ids":[f.attached_dim],"text":"Agent"})),
         |f| vec![("text.edit", json!({"id":f.attached_dim,"text":"Colleague"}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }
@@ -27,7 +27,7 @@ async fn dimension_assigned_arrow_override_same_server() {
     check(
         |f| ("dimension.override", json!({"ids":[f.attached_dim],"DIMASZ":3})),
         |f| vec![("dimension.override", json!({"ids":[f.attached_dim],"DIMASZ":8}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }

@@ -55,7 +55,7 @@ fn drawing(count: usize) -> (CadDocument, Vec<Value>) {
 async fn receipt_bytes_and_parent_carries() {
     let (d, ids) = drawing(1);
     for (label, command, p) in
-        [("property", "object.setProperties", json!({"ids":ids,"color":"red"})), ("move", "object.move", json!({"ids":ids,"delta":[0,5]}))]
+        [("property", "object.setProperties", json!({"ids":ids,"color":{"index":1}})), ("move", "object.move", json!({"ids":ids,"delta":[0,5]}))]
     {
         let changes = receipt(&d, command, p).await;
         println!("BYTES {label}: {}", changes.to_string().len());

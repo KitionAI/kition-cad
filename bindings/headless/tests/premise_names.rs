@@ -31,7 +31,7 @@ async fn named_creations_hold_the_case_folded_record_type() {
             },
             |f| {
                 let mut edits = vec![if command == "textStyle.open" {
-                    ("layer.add", json!({"name":"free","color":3}))
+                    ("layer.add", json!({"name":"free","color":{"index":3}}))
                 } else {
                     ("textStyle.open", json!({"name":"free","current":false}))
                 }];

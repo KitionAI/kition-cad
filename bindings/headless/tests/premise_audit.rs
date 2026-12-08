@@ -95,7 +95,7 @@ async fn command_line_assignments_hold_the_same_field() {
 async fn an_empty_clipboard_does_not_consume_drawing_defaults() {
     let f = Fixture::new();
     let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
-    f.colleague(&[("property.color", json!({"color":"red"}))]);
+    f.colleague(&[("property.color", json!({"color":{"index":1}}))]);
     let saved = f.disk();
     let error = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.pasteAsBlock","params":{"at":[0,0]}}]})).await.unwrap_err();
     assert_eq!(error["error"]["code"], "command-failed", "{error}");
@@ -120,7 +120,7 @@ async fn radius_is_assigned_even_by_a_transform_with_unit_scale() {
                 )
             },
             |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":8}))],
-            |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+            |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
         )
         .await;
     }
@@ -134,7 +134,7 @@ async fn unavailable_layer_histories_do_not_consume_layer_values() {
         use kition_kit::KitDocument;
         assert!(native.execute(command, json!({})).is_err(), "fixture must lack the saved layer history");
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
-        f.colleague(&[("layer.set", json!({"name":"Editable","color":"red"}))]);
+        f.colleague(&[("layer.set", json!({"name":"Editable","color":{"index":1}}))]);
         let before = f.disk();
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command}]})).await.unwrap_err();
         assert_eq!(answer["error"]["code"], "command-failed", "{answer}");
@@ -169,7 +169,7 @@ async fn display_exception_handles_are_opaque_membership_ids() {
 async fn a_command_line_without_parameters_holds_its_native_snapshot() {
     check(
         |_| ("command.runLine", json!({"text":"layon"})),
-        |_| vec![("layer.set", json!({"name":"Editable","color":"blue"}))],
+        |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
         |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],
     )
     .await;
@@ -232,7 +232,7 @@ async fn terminal_close_has_no_document_or_save_and_stops_the_run() {
             // The guarded suffix is covered separately below.
             let mut steps = vec![json!({"command":command,"params":{}})];
             if guard == "off" {
-                steps.push(json!({"command":"property.color","params":{"color":"red"}}));
+                steps.push(json!({"command":"property.color","params":{"color":{"index":1}}}));
             }
             let result = kition_kits::tools::call_as(
                 &f.kits,
@@ -265,7 +265,7 @@ async fn guarded_planning_stops_after_terminal_close() {
         let before = f.disk();
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
         let result = f
-            .call("run", json!({"basis":basis,"steps":[{"command":command,"params":{}},{"command":"property.color","params":{"color":"red"}}]}))
+            .call("run", json!({"basis":basis,"steps":[{"command":command,"params":{}},{"command":"property.color","params":{"color":{"index":1}}}]}))
             .await
             .unwrap();
         assert_eq!(result["closed"], true, "{result}");
@@ -285,7 +285,7 @@ async fn a_new_display_exception_holds_its_live_recipient() {
         check(
             |f| (command, json!({"mode":"hide","ids":[f.circle]})),
             |f| vec![("object.delete", json!({"ids":[f.circle]}))],
-            |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+            |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
         )
         .await;
     }

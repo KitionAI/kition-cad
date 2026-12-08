@@ -46,7 +46,7 @@ async fn selected_layer_tools_hold_the_snapshot_they_capture() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if relevant {
-            ("layer.set", json!({"name":"Walls","color":"red"}))
+            ("layer.set", json!({"name":"Walls","color":{"index":1}}))
         } else {
             ("object.move", json!({"ids":[other],"delta":[1,0]}))
         }]);
@@ -341,7 +341,7 @@ async fn point_or_handle_measurements_hold_handles_without_treating_coordinates_
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {&a}else{&b}],"delta":[1,0]}))]);
-        f.steps(basis,json!([{"command":"object.measure","params":{"distance":[a,[0,5]]}},{"command":"object.setProperties","params":{"ids":[b],"color":"red"}}]),relevant).await;
+        f.steps(basis,json!([{"command":"object.measure","params":{"distance":[a,[0,5]]}},{"command":"object.setProperties","params":{"ids":[b],"color":{"index":1}}}]),relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -557,9 +557,9 @@ async fn identical_named_layer_swap_refuses_but_unrelated_layer_applies() {
                 ("layer.set", json!({"name":"Tmp","newName":"B"})),
             ]);
         } else {
-            f.colleague(&[("layer.set", json!({"name":"B","color":"blue"}))]);
+            f.colleague(&[("layer.set", json!({"name":"B","color":{"index":5}}))]);
         }
-        f.write(basis, "layer.set", json!({"name":"A","color":"red"}), swap).await;
+        f.write(basis, "layer.set", json!({"name":"A","color":{"index":1}}), swap).await;
         f.kits.shutdown().await;
     }
 }
@@ -647,7 +647,7 @@ async fn viewport_color_keys_hold_layer_identity() {
                 ("layer.set", json!({"name":"Tmp","newName":"B"})),
             ]);
         } else {
-            f.colleague(&[("layer.set", json!({"name":"B","color":"blue"}))]);
+            f.colleague(&[("layer.set", json!({"name":"B","color":{"index":5}}))]);
         }
         f.write(basis, "viewport.set", json!({"id":vp,"colors":{"A":"red"}}), relevant).await;
         f.kits.shutdown().await;
@@ -737,7 +737,7 @@ async fn layer_bulk_write_holds_the_layer_values_it_captures() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         if relevant {
-            f.colleague(&[("layer.set", json!({"name":"Walls","color":"red"}))]);
+            f.colleague(&[("layer.set", json!({"name":"Walls","color":{"index":1}}))]);
         } else {
             f.colleague(&[("object.move", json!({"ids":[line],"delta":[1,0]}))]);
         }

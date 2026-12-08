@@ -384,12 +384,12 @@ fn scale_reference_typed_and_picked() {
 #[test]
 fn layers_and_properties() {
     let mut s = Session::new();
-    s.execute("layer.add", &json!({"name": "Walls", "color": "red", "current": true})).unwrap();
+    s.execute("layer.add", &json!({"name": "Walls", "color": {"index": 1}, "current": true})).unwrap();
     let c = s.execute("circle.add", &json!({"center": [0, 0], "radius": 1})).unwrap();
     let h = kition_cad_doc::Handle::parse_hex(c["id"].as_str().unwrap()).unwrap();
     assert_eq!(s.doc().unwrap().entity(h).unwrap().common.layer, "Walls");
     assert!(s.execute("layer.set", &json!({"name": "Walls", "frozen": true})).is_err());
-    s.execute("object.setProperties", &json!({"ids": [h.hex()], "color": 3, "radius": 4})).unwrap();
+    s.execute("object.setProperties", &json!({"ids": [h.hex()], "color": {"index": 3}, "radius": 4})).unwrap();
     let e = s.doc().unwrap().entity(h).unwrap();
     assert_eq!(e.common.color, kition_cad_color::Color::Index(3));
     assert!(matches!(&e.kind, EntityKind::Circle(c) if c.radius == 4.0));

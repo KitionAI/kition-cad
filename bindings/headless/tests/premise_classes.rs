@@ -148,7 +148,7 @@ async fn new_viewports_take_my_current_colour_not_a_colleagues() {
         let f = Fixture::new();
         let basis = f.basis().await;
         // A move would change the model extents the viewport is fitted to.
-        f.colleague(&[if colleague_colour { ("property.color", json!({"color":"red"})) } else { ("layer.add", json!({"name":"Other"})) }]);
+        f.colleague(&[if colleague_colour { ("property.color", json!({"color":{"index":1}})) } else { ("layer.add", json!({"name":"Other"})) }]);
         let layout = |d: &kition_cad_doc::Drawing| d.layouts.iter().find(|l| l.name == "Layout1").map(|l| handles_of(&l.entities)).unwrap();
         let old = layout(&kition_cad_io::read(&f.disk(), FILE).unwrap());
         f.write(basis, "viewport.add", json!({"layout":"Layout1"})).await.unwrap();
@@ -217,7 +217,7 @@ async fn a_trim_rests_on_all_of_the_line_it_replaces() {
     check(
         |f| ("object.trim", json!({"id":f.line,"pick":[90,0],"edges":[f.cross],"mode":"quick"})),
         |f| vec![("arrange.group", json!({"name":"G","ids":[f.line]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.other],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.other],"color":{"index":5}}))],
     )
     .await;
 }
@@ -282,7 +282,7 @@ async fn a_new_line_does_not_hold_unrelated_constraint_geometry() {
         f.colleague(&[("constraint.perpendicular", json!({"id1":f.line,"id2":f.cross}))]);
         let basis = f.basis().await;
         f.colleague(&if colleague_colour {
-            vec![("property.color", json!({"color":"red"}))]
+            vec![("property.color", json!({"color":{"index":1}}))]
         } else {
             vec![("object.move", json!({"ids":[f.cross],"delta":[10,0]}))]
         });
@@ -302,11 +302,11 @@ async fn setting_my_current_colour_applies_over_a_colleagues() {
         let f = Fixture::new();
         let basis = f.basis().await;
         f.colleague(&[if colleague_colour {
-            ("property.color", json!({"color":"blue"}))
+            ("property.color", json!({"color":{"index":5}}))
         } else {
             ("object.move", json!({"ids":[f.circle],"delta":[1,0]}))
         }]);
-        f.write(basis, "property.color", json!({"color":"red"})).await.unwrap();
+        f.write(basis, "property.color", json!({"color":{"index":1}})).await.unwrap();
         let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
         assert_eq!(saved.header.i64("CECOLOR", 256), 1);
         f.stop().await;
@@ -398,7 +398,7 @@ async fn deletion_eligibility_ignores_unrelated_records_and_geometry() {
     let f = Fixture::new();
     f.colleague(&[("textStyle.open", json!({"name":"S","current":false}))]);
     let basis = f.basis().await;
-    f.colleague(&[("layer.add", json!({"name":"Colleague","color":3})), ("object.move", json!({"ids":[f.circle],"delta":[10,0]}))]);
+    f.colleague(&[("layer.add", json!({"name":"Colleague","color":{"index":3}})), ("object.move", json!({"ids":[f.circle],"delta":[10,0]}))]);
     f.write(basis, "textStyle.delete", json!({"name":"S"})).await.unwrap();
     let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
     assert!(d.text_style("S").is_none());
@@ -467,7 +467,7 @@ async fn incremental_layer_lock_is_a_conflict() {
     .unwrap();
     assert_ne!(f.disk(), before, "the colleague must save an independent change");
     let saved = f.disk();
-    let error = f.write(basis, "object.setProperties", json!({"ids":[f.line],"color":"red"})).await.unwrap_err();
+    let error = f.write(basis, "object.setProperties", json!({"ids":[f.line],"color":{"index":1}})).await.unwrap_err();
     assert_eq!(f.disk(), saved);
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     f.stop().await;

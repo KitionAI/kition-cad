@@ -28,7 +28,7 @@ async fn style_record_rename_preserves_data() {
     check(
         |_| ("namedObject.rename", json!({"table":"layer","from":"Editable","to":"Mine"})),
         |_| vec![("layer.set", json!({"name":"Editable","newName":"Theirs"}))],
-        |_| vec![("layer.set", json!({"name":"Editable","color":"blue"}))],
+        |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
     )
     .await;
 }

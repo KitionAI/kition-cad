@@ -50,8 +50,8 @@ fn hex(v: &Value) -> String {
 
 pub fn fixture() -> (CadDocument, Vec<(&'static str, String)>) {
     let mut d = <CadDocument as KitDocument>::create(FILE, 420, 297).unwrap();
-    run(&mut d, "layer.add", json!({"name":"Walls","color":1}));
-    run(&mut d, "layer.add", json!({"name":"Notes","color":3}));
+    run(&mut d, "layer.add", json!({"name":"Walls","color":{"index":1}}));
+    run(&mut d, "layer.add", json!({"name":"Notes","color":{"index":3}}));
     run(&mut d, "property.linetype", json!({"load":"DASHED"}));
     run(&mut d, "textStyle.open", json!({"name":"S","height":2,"current":false}));
     // A metric drawing starts on ISO-25; the readers were told the fixture's current dimension
@@ -1878,7 +1878,7 @@ const ROWS: &[Row] = &[
     // gradient: boundary by handle, scale/angle from HPSCALE/HPANG (HPNAME overridden by SOLID)
     r(
         "hatch.addGradient",
-        r##"{"ids":["$Rect"],"color1":"1","color2":"3"}"##,
+        r##"{"ids":["$Rect"],"color1":{"index":1},"color2":{"index":3}}"##,
         "active,part",
         &[
             ("drawing", "header.CLAYER,header.CECOLOR,header.CECOLOR_RGB,header.CELTYPE,header.CELWEIGHT,header.CELTSCALE,header.CPLOTSTYLE", "-"),
@@ -3261,7 +3261,7 @@ const ROWS: &[Row] = &[
     r("layer.open", r##"{}"##, "", &[]),
     // layer.add: plain new layer (name clash is an error, not a silent change)
     // [corrected: crates/engine/engine/src/cmd/layer.rs:185-193 checks the destination layer name; add name-gap replay]
-    r("layer.add", r##"{"name":"Red","color":1}"##, "", &[("~place", "name", "-")]),
+    r("layer.add", r##"{"name":"Red","color":{"index":1}}"##, "", &[("~place", "name", "-")]),
     // layer.add: linetype given by name; the record's canonical name is copied
     // [corrected: crates/engine/engine/src/cmd/layer.rs:185-193 checks the destination layer name; add name-gap replay]
     r("layer.add", r##"{"name":"Hidden","linetype":"DASHED"}"##, "", &[("$Dashed", "name", "-"), ("~place", "name", "-")]),
@@ -3273,7 +3273,7 @@ const ROWS: &[Row] = &[
     // Review R4 (lost update): the handler replaces the whole value on the drawing as it is when the
     // write runs, so no other writer's field is lost; the row holds what decides the result.
     // same-field decision: hold the values this write replaces.
-    r("layer.set", r##"{"name":"Walls","color":5}"##, "", &[("$Walls", "name", "-"), ("$Walls", "data.color", "-")]),
+    r("layer.set", r##"{"name":"Walls","color":{"index":5}}"##, "", &[("$Walls", "name", "-"), ("$Walls", "data.color", "-")]),
     // layer.set: frozen:true is refused on the current layer (reads CLAYER)
     // Review R4 (lost update): the handler replaces the whole value on the drawing as it is when the
     // write runs, so no other writer's field is lost; the row holds what decides the result.
@@ -3813,7 +3813,7 @@ const ROWS: &[Row] = &[
     r("plot.styleManager", r##"{"action":"new","name":"mine2.ctb"}"##, "", &[("~place", "name", "-")]),
     // color: sets header CECOLOR (and CECOLOR_RGB); reads nothing
     // same-field decision: hold the values this write replaces.
-    r("property.color", r##"{"color":1}"##, "", &[("drawing", "header.CECOLOR,header.CECOLOR_RGB", "-")]),
+    r("property.color", r##"{"color":{"index":1}}"##, "", &[("drawing", "header.CECOLOR,header.CECOLOR_RGB", "-")]),
     // ddptype: sets header PDMODE / PDSIZE
     // same-field decision: hold the values this write replaces.
     r("point.style", r##"{"pdmode":3,"pdsize":1}"##, "", &[("drawing", "header.PDMODE,header.PDSIZE", "-")]),
@@ -3943,10 +3943,10 @@ const ROWS: &[Row] = &[
     ),
     // object.setProperties: colour only, by handle (writes common.color, reads nothing of the target)
     // same-field decision: hold the values this write replaces.
-    r("object.setProperties", r##"{"ids":["$L1"],"color":1}"##, "", &[("$L1", "-", "-"), ("$L1", "common.color", "-")]),
+    r("object.setProperties", r##"{"ids":["$L1"],"color":{"index":1}}"##, "", &[("$L1", "-", "-"), ("$L1", "common.color", "-")]),
     // object.setProperties: colour only, selection fallback
     // same-field decision: hold the values this write replaces.
-    r("object.setProperties", r##"{"color":1}"##, "selection", &[("$Circ", "-", "-"), ("$Circ", "common.color", "-")]),
+    r("object.setProperties", r##"{"color":{"index":1}}"##, "selection", &[("$Circ", "-", "-"), ("$Circ", "common.color", "-")]),
     // object.setProperties: geometry — circle radius and line start; each key applies only to the matching kind
     // same-field decision: hold the values this write replaces.
     r(
@@ -4567,7 +4567,7 @@ const CONSTRAINED: &[Row] = &[
     ),
     // layer.set: the Notes record is read, edited and written back whole (no entity kind changes -> no solve)
     // same-field decision: hold the values this write replaces.
-    r_c("layer.set", r##"{"name":"Notes","color":2}"##, "", &[("$Notes", "name", "-"), ("$Notes", "data.color", "-")]),
+    r_c("layer.set", r##"{"name":"Notes","color":{"index":2}}"##, "", &[("$Notes", "name", "-"), ("$Notes", "data.color", "-")]),
     // move: $L1 is touched (kind changed) -> its component {constraint:1} is checked and, if unsatisfied, re-solved
     // (keeping $L1, moving $L2). Translation keeps the perpendicular, so on this fixture nothing else moves.
     // UNSURE: $Dim (associative to $L1's endpoints) is re-measured by assoc::after_command; outside group H's reading
@@ -4583,7 +4583,7 @@ const CONSTRAINED: &[Row] = &[
     r_c("object.move", r##"{"ids":["$Circ"],"delta":[1,0]}"##, "", &[("$Circ", "kind.center,~locked,~solve,kind.radius", "-")]),
     // object.setProperties: colour only, kind unchanged -> no solve; no lock check in object.setProperties
     // same-field decision: hold the values this write replaces.
-    r_c("object.setProperties", r##"{"ids":["$Circ"],"color":"red"}"##, "", &[("$Circ", "-", "-"), ("$Circ", "common.color", "-")]),
+    r_c("object.setProperties", r##"{"ids":["$Circ"],"color":{"index":1}}"##, "", &[("$Circ", "-", "-"), ("$Circ", "common.color", "-")]),
     // erase: $L2 removed (lock honoured: skipped silently if Walls locked); the hook purges constraint:1
     // (its ref is gone) and writes the constraint list without it; no solve (no constraint left in the component)
     // UNSURE: groups::after_command also drops $L2 from G1 (outside group H's reading)

@@ -304,7 +304,7 @@ fn run_properties(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn entity_summary(e: &kition_cad_doc::Entity) -> Value {
-    json!({ "id": e.handle.hex(), "kind": e.kind.kind_name(), "layer": e.common.layer, "color": e.common.color.name(), "opacity": super::props::opacity_value(e.common.transparency), "geometry": e.kind })
+    json!({ "id": e.handle.hex(), "kind": e.kind.kind_name(), "layer": e.common.layer, "color": color_json(e.common.color), "opacity": super::props::opacity_value(e.common.transparency), "geometry": e.kind })
 }
 
 fn run_inspect(s: &mut Session, p: &Value) -> Result<Value> {
@@ -327,7 +327,7 @@ fn run_inspect(s: &mut Session, p: &Value) -> Result<Value> {
         "entityCount": d.entity_count(),
         "counts": counts,
         "extents": if ext.is_empty() { Value::Null } else { json!([[ext.min.x, ext.min.y], [ext.max.x, ext.max.y]]) },
-        "layers": d.layers.iter().map(|l| json!({"name": l.name, "on": l.on, "frozen": l.frozen, "locked": l.locked, "color": l.color.name(), "linetype": l.linetype})).collect::<Vec<_>>(),
+        "layers": d.layers.iter().map(|l| json!({"name": l.name, "on": l.on, "frozen": l.frozen, "locked": l.locked, "color": color_json(l.color), "linetype": l.linetype})).collect::<Vec<_>>(),
         "currentLayer": d.header.str("CLAYER", "0"),
         "linetypes": d.linetypes.iter().map(|l| l.name.clone()).collect::<Vec<_>>(),
         "textStyles": d.text_styles.iter().map(|l| l.name.clone()).collect::<Vec<_>>(),

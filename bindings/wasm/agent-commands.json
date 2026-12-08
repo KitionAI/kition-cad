@@ -3172,7 +3172,24 @@
       "additionalProperties": true,
       "properties": {
        "color": {
-        "type": "string"
+        "additionalProperties": false,
+        "properties": {
+         "byBlock": {
+          "type": "boolean"
+         },
+         "byLayer": {
+          "type": "boolean"
+         },
+         "index": {
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "rgb": {
+          "type": "string"
+         }
+        },
+        "type": "object"
        },
        "geometry": {
         "additionalProperties": true,
@@ -3228,7 +3245,24 @@
       "additionalProperties": true,
       "properties": {
        "color": {
-        "type": "string"
+        "additionalProperties": false,
+        "properties": {
+         "byBlock": {
+          "type": "boolean"
+         },
+         "byLayer": {
+          "type": "boolean"
+         },
+         "index": {
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "rgb": {
+          "type": "string"
+         }
+        },
+        "type": "object"
        },
        "frozen": {
         "type": "boolean"
@@ -3616,24 +3650,44 @@
   "description": "Fills areas around internal points, or inside closed objects, with a two-colour gradient at an angle.",
   "params": {
    "color1": {
-    "oneOf": [
-     {
-      "type": "string"
+    "additionalProperties": false,
+    "properties": {
+     "byBlock": {
+      "type": "boolean"
      },
-     {
+     "byLayer": {
+      "type": "boolean"
+     },
+     "index": {
+      "maximum": 255,
+      "minimum": 1,
       "type": "integer"
+     },
+     "rgb": {
+      "type": "string"
      }
-    ]
+    },
+    "type": "object"
    },
    "color2": {
-    "oneOf": [
-     {
-      "type": "string"
+    "additionalProperties": false,
+    "properties": {
+     "byBlock": {
+      "type": "boolean"
      },
-     {
+     "byLayer": {
+      "type": "boolean"
+     },
+     "index": {
+      "maximum": 255,
+      "minimum": 1,
       "type": "integer"
+     },
+     "rgb": {
+      "type": "string"
      }
-    ]
+    },
+    "type": "object"
    },
    "ids": {
     "items": {
@@ -4629,7 +4683,24 @@
       "additionalProperties": true,
       "properties": {
        "color": {
-        "type": "string"
+        "additionalProperties": false,
+        "properties": {
+         "byBlock": {
+          "type": "boolean"
+         },
+         "byLayer": {
+          "type": "boolean"
+         },
+         "index": {
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "rgb": {
+          "type": "string"
+         }
+        },
+        "type": "object"
        },
        "current": {
         "type": "boolean"
@@ -5172,7 +5243,24 @@
         "type": "array"
        },
        "color": {
-        "type": "string"
+        "additionalProperties": false,
+        "properties": {
+         "byBlock": {
+          "type": "boolean"
+         },
+         "byLayer": {
+          "type": "boolean"
+         },
+         "index": {
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "rgb": {
+          "type": "string"
+         }
+        },
+        "type": "object"
        },
        "geometry": {
         "additionalProperties": true,
@@ -5251,7 +5339,24 @@
       "additionalProperties": true,
       "properties": {
        "color": {
-        "type": "string"
+        "additionalProperties": false,
+        "properties": {
+         "byBlock": {
+          "type": "boolean"
+         },
+         "byLayer": {
+          "type": "boolean"
+         },
+         "index": {
+          "maximum": 255,
+          "minimum": 1,
+          "type": "integer"
+         },
+         "rgb": {
+          "type": "string"
+         }
+        },
+        "type": "object"
        },
        "geometry": {
         "additionalProperties": true,
@@ -5586,14 +5691,24 @@
   "description": "Sets the current colour for new objects: ByLayer, ByBlock, a colour name, an index 1 to 255 or an r,g,b triple.",
   "params": {
    "color": {
-    "oneOf": [
-     {
-      "type": "string"
+    "additionalProperties": false,
+    "properties": {
+     "byBlock": {
+      "type": "boolean"
      },
-     {
+     "byLayer": {
+      "type": "boolean"
+     },
+     "index": {
+      "maximum": 255,
+      "minimum": 1,
       "type": "integer"
+     },
+     "rgb": {
+      "type": "string"
      }
-    ]
+    },
+    "type": "object"
    }
   }
  },

@@ -31,7 +31,8 @@ export type PropertyRow = {
 /** A layer as the layer list shows it; `deleteBlocked` says why it cannot be deleted. */
 export type LayerDetails = {
   name: string
-  color: string
+  color: Record<string, unknown>
+  colorLabel: string
   rgb: string
   linetype: string
   lineweight: string | number
@@ -53,7 +54,7 @@ export type Described = {
   linetypes: string[]
   library: string[]
   patterns: string[]
-  colors: Array<{ value: string; rgb: string }>
+  colors: Array<{ value: Record<string, unknown>; label: string; rgb: string }>
   lineweights: RowOption[]
   inPlace?: EditRequest
   parsed?: Array<number | null>

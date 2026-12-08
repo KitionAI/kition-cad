@@ -9,7 +9,7 @@ async fn polyline_open_preserves_color() {
     check(
         |f| ("polyline.edit", json!({"id":f.rect,"option":"open"})),
         |f| vec![("polyline.edit", json!({"id":f.rect,"option":"open"}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.rect],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.rect],"color":{"index":5}}))],
     )
     .await;
 }

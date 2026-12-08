@@ -9,7 +9,7 @@ async fn space_change_preserves_source_color() {
     check(
         |f| ("object.changeSpace", json!({"ids":[f.line],"to":"Layout1"})),
         |f| vec![("viewport.set", json!({"id":f.viewport,"viewHeight":10}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
     )
     .await;
 }
@@ -27,7 +27,7 @@ async fn space_change_holds_its_remeasured_dimension() {
     check(
         |f| ("object.changeSpace", json!({"ids":[f.line],"to":"Layout1"})),
         |f| vec![("text.edit", json!({"id":f.attached_dim,"text":"Colleague"}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.attached_dim],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.attached_dim],"color":{"index":5}}))],
     )
     .await;
 }

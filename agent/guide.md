@@ -189,6 +189,10 @@ copy-reference remapping remain separate engine audit work.
 
 - A drawing has **model space** (the full-size drawing) and **layouts** (paper sheets with
   viewports). Objects live in a space or in a **block** definition.
+- A **colour** is written the same way everywhere, in commands, readouts and the object model:
+  `{"index": 1}` (a colour index, 1 to 255), `{"rgb": "#FF8000"}`, `{"byLayer": true}` or
+  `{"byBlock": true}`. An **opacity** is `{"kind": "amount", "amount": 0.5}` (1 opaque),
+  `{"kind": "byLayer"}` or `{"kind": "byBlock"}`. **Angles** are degrees, counter-clockwise.
 - Coordinates are **drawing units** of the space: `x` grows right and `y` grows **up**, from its
   origin `[0, 0]`. Points are `[x, y]` arrays.
 - Every object is on a **layer**; layers can be off, frozen or locked. Linetypes, text styles and
@@ -276,7 +280,7 @@ one question per step):
 - **Receipts.** A successful `cad_run` or `cad_batch` answers `changes`: `created` (with `at`: the
   space's list it went in, `layout:Layout1` or the root's `model`), `changed` (field paths with
   `before` and `after` when available), `moved` and `deleted`, naming entities by id. JSON edits name leaves
-  such as `kind.a.x` or `common.color.value`. A move, a vertex edit
+  such as `kind.a.x` or `common.color.index`. A move, a vertex edit
   (`grip.stretch`, `polyline.edit`) or any change of shape is an edit of the entity's `kind` (its geometry,
   vertices included); a layer, colour or linetype change is an edit of `common`. An edit of an
   entity inside a block definition names that entity; the block's references are not listed, but
@@ -333,7 +337,7 @@ one question per step):
 
 ```json
 cad_run {"path": "Plan.dxf", "steps": [
-  {"command": "layer.add", "params": {"name": "Furniture", "color": 3}},
+  {"command": "layer.add", "params": {"name": "Furniture", "color": {"index": 3}}},
   {"command": "rectangle.add", "params": {"p1": [10, 10], "p2": [40, 30], "layer": "Furniture"}},
   {"command": "dimension.addAligned", "params": {"p1": [10, 10], "p2": [40, 10], "at": [25, 2], "layer": "Furniture"}}
 ]}

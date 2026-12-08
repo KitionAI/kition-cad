@@ -59,13 +59,13 @@ fn stylesmanager_creates_edits_saves_and_loads_tables() {
     let r = s
         .execute(
             "plot.styleManager",
-            &json!({"action": "set", "name": "office.stb", "style": {"name": "Pen 5", "color": "#00ff00", "screening": 0.4, "lineweight": 0.35, "linetype": "HIDDEN", "end": "round"}}),
+            &json!({"action": "set", "name": "office.stb", "style": {"name": "Pen 5", "color": {"rgb": "#00FF00"}, "screening": 0.4, "lineweight": 0.35, "linetype": "HIDDEN", "end": "round"}}),
         )
         .unwrap();
     let pen = r["styles"].as_array().unwrap().iter().find(|v| v["name"] == "Pen 5").unwrap().clone();
     assert_eq!(
-        (pen["color"].as_str(), pen["screening"].as_f64(), pen["lineweight"].as_u64(), pen["end"].as_str()),
-        (Some("#00ff00"), Some(0.4), Some(35), Some("round"))
+        (&pen["color"], pen["screening"].as_f64(), pen["lineweight"].as_u64(), pen["end"].as_str()),
+        (&json!({"rgb": "#00FF00"}), Some(0.4), Some(35), Some("round"))
     );
     // Bad edits are refused.
     for bad in [

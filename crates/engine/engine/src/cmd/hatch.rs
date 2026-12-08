@@ -21,7 +21,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("hatch.addGradient", "Gradient...", run_gradient)
             .menu(&["Draw", "Gradient..."])
             .alias(&["gd"])
-            .params("{points? | ids?, color1?, color2?, angle?}")
+            .params("{points? | ids?, color1?: {index} | {rgb}, color2?: {index} | {rgb}, angle? (degrees)}")
             .interactive(|s| Ok(Box::new(HatchM::new(s, true)))),
         CommandSpec::new("boundary.add", "Boundary...", run_boundary)
             .menu(&["Draw", "Boundary..."])
@@ -217,8 +217,8 @@ impl HatchSettings {
         let pattern = str_param(p, "pattern").map(str::to_ascii_uppercase).unwrap_or(hdr.0);
         let g = gradient.then(|| Gradient {
             name: str_param(p, "name").unwrap_or("LINEAR").to_string(),
-            color1: str_param(p, "color1").and_then(Color::parse).unwrap_or(Color::Index(5)),
-            color2: str_param(p, "color2").and_then(Color::parse).unwrap_or(Color::Index(7)),
+            color1: color_param("hatch.addGradient", p, "color1").ok().flatten().unwrap_or(Color::Index(5)),
+            color2: color_param("hatch.addGradient", p, "color2").ok().flatten().unwrap_or(Color::Index(7)),
             angle: f64_or(p, "angle", 0.0).to_radians(),
             centered: true,
         });
@@ -252,6 +252,10 @@ impl HatchSettings {
 fn make(s: &mut Session, p: &Value, gradient: bool) -> Result<Value> {
     // A zero or negative pattern scale would be clamped to a near-zero spacing.
     size_param(if gradient { "hatch.addGradient" } else { "hatch.add" }, p, "scale", false)?;
+    if gradient {
+        color_param("hatch.addGradient", p, "color1")?;
+        color_param("hatch.addGradient", p, "color2")?;
+    }
     let st = HatchSettings::from(s, p, gradient);
     let mut loops = Vec::new();
     if let Some(pts) = points_param(p, "points") {
@@ -547,7 +551,7 @@ mod tests {
     fn hatchedit_pattern_replaces_gradient() {
         let mut s = Session::new();
         s.execute("rectangle.add", &json!({ "p1": [0, 0], "p2": [10, 10] })).unwrap();
-        s.execute("hatch.addGradient", &json!({ "points": [[5, 5]], "color1": "1", "color2": "3" })).unwrap();
+        s.execute("hatch.addGradient", &json!({ "points": [[5, 5]], "color1": {"index": 1}, "color2": {"index": 3} })).unwrap();
         let (h, hatch) = only_hatch(&s);
         assert!(hatch.gradient.is_some());
         // Scale-only and angle-only edits keep the gradient.

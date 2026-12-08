@@ -23,7 +23,7 @@ async fn boundary_tolerance(command: &'static str) {
         f.colleague(&[if relevant {
             ("line.add", json!({"points":[[10000,10000],[20000,20000]]}))
         } else {
-            ("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))
+            ("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))
         }]);
         let before = f.disk();
         if relevant {
@@ -72,7 +72,7 @@ async fn point_dimension_scans_follow_new_sources_and_allow_unrelated_properties
     check(
         |_| ("dimension.addLinear", json!({"p1":[700,700],"p2":[710,700],"at":[705,690]})),
         |_| vec![("line.add", json!({"points":[[700,700],[710,700]]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }

@@ -73,7 +73,7 @@ async fn attribute_sync_preserves_reference_appearance() {
     check(
         |_| ("attribute.sync", json!({"name":"Marker"})),
         |f| vec![("attribute.edit", json!({"id":f.insert,"values":{"CODE":"colleague"}}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.insert],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.insert],"color":{"index":5}}))],
     )
     .await;
 }

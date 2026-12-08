@@ -383,7 +383,6 @@ impl DimStyle {
                     let c = n.as_i64().and_then(|i| i16::try_from(i).ok()).map(Color::from_aci);
                     c.and_then(|c| serde_json::to_value(c).ok()).unwrap_or_else(|| v.clone())
                 }
-                (Value::Object(_), Value::String(t)) => Color::parse(t).and_then(|c| serde_json::to_value(c).ok()).unwrap_or_else(|| v.clone()),
                 _ => v.clone(),
             };
             // Integers stored in u8 fields: round floats.

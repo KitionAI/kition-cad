@@ -15,24 +15,28 @@ function LayerColor({ layer, described, disabled }: { layer: LayerDetails; descr
   const { run, phrase } = useKitEditor()
   const [picking, setPicking] = useState(false)
   const colors = described?.colors ?? []
-  const known = colors.some((color) => color.value === layer.color)
+  const current = optionKey(layer.color)
+  const known = colors.some((color) => optionKey(color.value) === current)
   return (
     <span className="cad-choice cad-layer-color">
       <span className="cad-swatch" style={{ background: layer.rgb }} />
       <Select
         size="2xs"
         aria-label={`${phrase('Color')} ${layer.name}`}
-        title={phrase(layer.color)}
-        value={layer.color}
+        title={phrase(layer.colorLabel)}
+        value={current}
         disabled={disabled}
         onChange={(event) => {
           if (event.target.value === PICK_COLOR) setPicking(true)
-          else void run('layer.set', { name: layer.name, color: event.target.value })
+          else {
+            const color = colors.find((item) => optionKey(item.value) === event.target.value)
+            if (color) void run('layer.set', { name: layer.name, color: color.value })
+          }
         }}
         data-testid={`cad-layer-${layer.name}-color`}
       >
-        {!known && <option value={layer.color}>{layer.color}</option>}
-        {colors.map((color) => <option key={color.value} value={color.value}>{phrase(color.value)}</option>)}
+        {!known && <option value={current}>{layer.colorLabel}</option>}
+        {colors.map((color) => <option key={optionKey(color.value)} value={optionKey(color.value)}>{phrase(color.label)}</option>)}
         <option value={PICK_COLOR}>{phrase('Select Color...')}</option>
       </Select>
       {picking && <ColorDialog initial={layer.rgb} onPick={(color) => void run('layer.set', { name: layer.name, color })} onClose={() => setPicking(false)} />}
@@ -107,7 +111,7 @@ function LayerList({ info, described }: { info: CadInfo; described: Described | 
         detail: details ? (
           <div className="cad-layer-details" data-testid={`cad-layer-${layer.name}-details`}>
             <span className="cad-swatch" style={{ background: details.rgb }} />
-            {[phrase(details.color), details.linetype, phrase(described?.lineweights.find((item) => optionKey(item.value) === optionKey(details.lineweight))?.label ?? String(details.lineweight))].join(' · ')}
+            {[phrase(details.colorLabel), details.linetype, phrase(described?.lineweights.find((item) => optionKey(item.value) === optionKey(details.lineweight))?.label ?? String(details.lineweight))].join(' · ')}
           </div>
         ) : undefined,
       }

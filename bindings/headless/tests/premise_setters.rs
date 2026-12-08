@@ -38,7 +38,7 @@ async fn setter_rename_layer_preserves_color() {
     check(
         |_| ("layer.set", json!({"name":"Editable","newName":"Mine"})),
         |_| vec![("layer.set", json!({"name":"Editable","newName":"Theirs"}))],
-        |_| vec![("layer.set", json!({"name":"Editable","color":"blue"}))],
+        |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
     )
     .await;
 }
@@ -47,7 +47,7 @@ async fn setter_draw_order_preserves_color() {
     check(
         |f| ("arrange.bringToFront", json!({"ids":[f.circle]})),
         |f| vec![("arrange.sendToBack", json!({"ids":[f.circle]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }
@@ -57,7 +57,7 @@ async fn setter_hatch_pattern_preserves_color() {
     check(
         |f| ("hatch.edit", json!({"ids":[f.hatch],"pattern":"ANSI31"})),
         |f| vec![("hatch.edit", json!({"ids":[f.hatch],"pattern":"ANSI37"}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.hatch],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.hatch],"color":{"index":5}}))],
     )
     .await;
 }

@@ -31,7 +31,7 @@ async fn definition_input(command: &str) {
                 .unwrap();
             let mut changed = (**member).clone();
             let (field, value) = if command == "multileader.add" && !refuse {
-                changed.common.color = serde_json::from_value(json!({"kind":"index","index":5})).unwrap();
+                changed.common.color = serde_json::from_value(json!({"index":5})).unwrap();
                 ("common", serde_json::to_value(&changed.common).unwrap())
             } else {
                 match &mut changed.kind {
@@ -103,7 +103,7 @@ async fn attribute_sync_holds_reference_layer_lock() {
     check(
         |_| ("attribute.sync", json!({"name":"Marker"})),
         |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.insert],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.insert],"color":{"index":5}}))],
     )
     .await;
 }
@@ -113,7 +113,7 @@ async fn gradient_ignores_pattern_default_used_only_by_hatch() {
     check(
         |f| ("hatch.addGradient", json!({"ids":[f.rect],"angle":0})),
         |f| vec![("object.move", json!({"ids":[f.rect],"delta":[1,0]}))],
-        |f| vec![("variable.set", json!({"name":"HPNAME","value":"SOLID"})), ("object.setProperties", json!({"ids":[f.text],"color":"blue"}))],
+        |f| vec![("variable.set", json!({"name":"HPNAME","value":"SOLID"})), ("object.setProperties", json!({"ids":[f.text],"color":{"index":5}}))],
     )
     .await;
 }

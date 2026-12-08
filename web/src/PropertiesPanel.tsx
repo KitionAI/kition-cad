@@ -163,8 +163,8 @@ function ParagraphsRow({ label, placeholder, disabled, value, onCommit, testId }
   )
 }
 
-/** "Select Color…": the colour picker, giving a true colour ("r,g,b"). */
-export function ColorDialog({ initial, onPick, onClose }: { initial: string | undefined; onPick: (color: string) => void; onClose: () => void }) {
+/** "Select Color…": the colour picker, giving a true colour as commands take it (`{ rgb: '#RRGGBB' }`). */
+export function ColorDialog({ initial, onPick, onClose }: { initial: string | undefined; onPick: (color: { rgb: string }) => void; onClose: () => void }) {
   const { phrase } = useKitEditor()
   const [rgb, setRgb] = useState<RGB>(parseHex(initial ?? '') ?? [255, 255, 255])
   return (
@@ -174,7 +174,7 @@ export function ColorDialog({ initial, onPick, onClose }: { initial: string | un
       testId="cad-color-dialog"
       actions={<>
         <Button variant="secondary" onClick={onClose}>{phrase('Cancel')}</Button>
-        <Button variant="primary" onClick={() => { onPick(rgb.join(',')); onClose() }} data-testid="cad-color-dialog-ok">{phrase('OK')}</Button>
+        <Button variant="primary" onClick={() => { onPick({ rgb: rgbToHex(rgb).toUpperCase() }); onClose() }} data-testid="cad-color-dialog-ok">{phrase('OK')}</Button>
       </>}
     >
       <ColorPicker value={rgb} onChange={(next) => setRgb(next)} testId="cad-color-picker" />

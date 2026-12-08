@@ -1,7 +1,6 @@
 //! QSELECT: build a selection set from an entity kind and a property filter
 //! (`property operator value`), and `select.quickInfo` for the Quick Select dialog.
 
-use kition_cad_color::Color;
 use kition_cad_doc::{Drawing, Entity, Handle};
 use serde_json::{Value, json};
 
@@ -60,7 +59,9 @@ pub fn properties(d: &Drawing, e: &Entity) -> Vec<(String, Value)> {
     let v = super::props::entity_props(d, e);
     let mut out: Vec<(String, Value)> = Vec::new();
     let mut push = |k: &str, val: &Value| {
-        if matches!(val, Value::String(_) | Value::Number(_) | Value::Bool(_)) && !out.iter().any(|(n, _)| norm(n) == norm(k)) {
+        let scalar = matches!(val, Value::String(_) | Value::Number(_) | Value::Bool(_));
+        // A colour is compared in its stored form (`{"index": 1}`).
+        if (scalar || k == "color") && !out.iter().any(|(n, _)| norm(n) == norm(k)) {
             out.push((k.to_string(), val.clone()));
         }
     };
@@ -167,16 +168,7 @@ pub fn compare(prop: &Value, op: Op, value: &Value) -> bool {
     let vtxt = as_text(value);
     let same = || match num {
         Some((a, b)) => (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0),
-        None => {
-            if ptxt.eq_ignore_ascii_case(vtxt.trim()) {
-                return true;
-            }
-            // Colours: `red` = `1` = `Red`; `bylayer` = `ByLayer`.
-            match (Color::parse(&ptxt), Color::parse(vtxt.trim())) {
-                (Some(a), Some(b)) => a == b,
-                _ => false,
-            }
-        }
+        None => ptxt.eq_ignore_ascii_case(vtxt.trim()),
     };
     match op {
         Op::Eq => same(),
@@ -225,7 +217,7 @@ fn run_qselect(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(cmd, format!("unknown mode `{mode}` (use new, append or exclude)")));
     }
     let layer = str_param(p, "layer");
-    let color = p.get("color").filter(|c| !c.is_null());
+    let color = color_param(cmd, p, "color")?;
     let cands = candidates(s, p)?;
     let d = s.doc()?;
     let mut matched = Vec::new();
@@ -240,7 +232,7 @@ fn run_qselect(s: &mut Session, p: &Value) -> Result<Value> {
             ok &= e.common.layer.eq_ignore_ascii_case(l);
         }
         if let Some(c) = color {
-            ok &= compare(&Value::String(e.common.color.name()), Op::Eq, c);
+            ok &= e.common.color == c;
         }
         if let Some(pr) = &prop {
             let v = value.clone().unwrap_or(Value::String("*".into()));
@@ -319,7 +311,7 @@ mod tests {
         s.execute("circle.add", &json!({ "center": [0, 0], "radius": 2 })).unwrap();
         s.execute("circle.add", &json!({ "center": [5, 5], "radius": 7 })).unwrap();
         let h = s.doc().unwrap().model.iter().last().unwrap().handle.hex();
-        s.execute("object.setProperties", &json!({ "ids": [h], "layer": "Walls", "color": 1 })).unwrap();
+        s.execute("object.setProperties", &json!({ "ids": [h], "layer": "Walls", "color": {"index": 1} })).unwrap();
         s.set_selection(Vec::new());
         s
     }
@@ -338,8 +330,9 @@ mod tests {
         assert_eq!(n(&s.execute("select.quick", &json!({ "property": "layer", "operator": "=", "value": "walls" })).unwrap()), 1);
         assert_eq!(n(&s.execute("select.quick", &json!({ "property": "layer", "operator": "!=", "value": "Walls" })).unwrap()), 3);
         assert_eq!(n(&s.execute("select.quick", &json!({ "property": "layer", "operator": "*", "value": "W*s" })).unwrap()), 1);
-        assert_eq!(n(&s.execute("select.quick", &json!({ "property": "color", "operator": "=", "value": "red" })).unwrap()), 1);
-        assert_eq!(n(&s.execute("select.quick", &json!({ "property": "color", "operator": "=", "value": 1 })).unwrap()), 1);
+        assert_eq!(n(&s.execute("select.quick", &json!({ "property": "color", "operator": "=", "value": {"index": 1} })).unwrap()), 1);
+        // A colour's name or bare index is not a colour value.
+        assert_eq!(n(&s.execute("select.quick", &json!({ "property": "color", "operator": "=", "value": 1 })).unwrap()), 0);
         assert_eq!(n(&s.execute("select.quick", &json!({ "property": "centerX", "operator": "=", "value": 5 })).unwrap()), 1);
         // Back-compatible short form.
         assert_eq!(n(&s.execute("select.quick", &json!({ "layer": "Walls" })).unwrap()), 1);

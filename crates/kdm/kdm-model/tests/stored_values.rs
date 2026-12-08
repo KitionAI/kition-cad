@@ -120,7 +120,7 @@ fn drawing() -> (Drawing, Handle) {
         &Space::Model,
         on("0"),
         json!({"kind": "insert", "block": "Door", "insert": [150.0, 20.0, 0.0],
-            "attribs": [{"tag": "NO", "text": {"insert": [150.0, 20.0, 0.0], "height": 2.5, "value": "7"}, "props": {"color": {"kind": "index", "index": 2}}}]}),
+            "attribs": [{"tag": "NO", "text": {"insert": [150.0, 20.0, 0.0], "height": 2.5, "value": "7"}, "props": {"color": {"index": 2}}}]}),
     );
     add(&mut d, &Space::Model, on("0"), json!({"kind": "insert", "block": "Site", "insert": O}));
     // Dimensions: one as the file holds it (below), one associated with the line and the circle.
@@ -146,7 +146,7 @@ fn drawing() -> (Drawing, Handle) {
         &Space::Model,
         on("0"),
         json!({"kind": "hatch", "pattern": "SOLID", "solid": true, "loops": [{"vertices": [{"p": [0.0, 0.0]}, {"p": [10.0, 0.0]}, {"p": [10.0, 10.0]}], "outer": true}],
-            "gradient": {"name": "LINEAR", "color1": {"kind": "index", "index": 5}, "color2": {"kind": "rgb", "rgb": "#ffcc00"}, "angle": 45.0}}),
+            "gradient": {"name": "LINEAR", "color1": {"index": 5}, "color2": {"rgb": "#FFCC00"}, "angle": 45.0}}),
     );
     // A layout: a viewport with a layer colour, a saved view.
     let paper = Space::Paper("Layout1".into());
@@ -324,7 +324,7 @@ fn values_are_written_as_the_file_holds_them() {
     assert_eq!(
         the_line["common"],
         json!({
-            "layer": "Walls", "color": {"kind": "index", "index": 1}, "linetype": "ByLayer", "lineweight": {"kind": "width", "width": 35},
+            "layer": "Walls", "color": {"index": 1}, "linetype": "ByLayer", "lineweight": {"kind": "width", "width": 35},
             "ltscale": 1, "opacity": {"kind": "amount", "amount": 0.75}, "hidden": false, "thickness": 0,
             "extrusion": {"x": 0, "y": 0, "z": 1}, "plotStyle": "ByLayer"
         })
@@ -367,7 +367,7 @@ fn values_are_written_as_the_file_holds_them() {
                 {"p": {"x": 10, "y": 10}, "bulge": 0, "startWidth": 0, "endWidth": 0}
             ]}],
             "scale": 1, "angle": 0, "associative": false, "style": 0, "elevation": 0, "origin": {"x": 0, "y": 0},
-            "gradient": {"name": "LINEAR", "color1": {"kind": "index", "index": 5}, "color2": {"kind": "rgb", "rgb": "#ffcc00"},
+            "gradient": {"name": "LINEAR", "color1": {"index": 5}, "color2": {"rgb": "#FFCC00"},
                 "angle": 45, "centered": false}
         })
     );
@@ -376,7 +376,7 @@ fn values_are_written_as_the_file_holds_them() {
     assert_eq!(
         walls["data"],
         json!({
-            "name": "Walls", "color": {"kind": "index", "index": 3}, "linetype": "Continuous", "lineweight": {"kind": "width", "width": 50},
+            "name": "Walls", "color": {"index": 3}, "linetype": "Continuous", "lineweight": {"kind": "width", "width": 50},
             "on": true, "frozen": false, "locked": false, "plot": true, "opacity": 0.7, "description": "", "plotStyle": "Normal",
             "vpFreezeNew": false
         })
@@ -437,7 +437,7 @@ fn every_feature() -> (Drawing, Handle) {
             "attribs": [{"tag": "NO", "text": {"insert": O, "height": 2.5, "value": "8"},
                 "props": {"layer": "Walls", "linetype": "Fence", "lineweight": {"kind": "width", "width": 50}}}]}),
         json!({"kind": "hatch", "pattern": "BRICKS", "solid": false, "loops": [{"vertices": [{"p": [0.0, 0.0], "bulge": 0.3}, {"p": [10.0, 0.0]}, {"p": [10.0, 10.0]}]}],
-            "scale": 2.0, "angle": 0.25, "associative": true, "style": 1, "background": {"kind": "byLayer"},
+            "scale": 2.0, "angle": 0.25, "associative": true, "style": 1, "background": {"byLayer": true},
             "patternLines": [{"angle": 0.0, "origin": [0.0, 0.0], "delta": [0.0, 0.25], "dashes": [0.5, -0.5]}, {"angle": 90.0, "origin": [0.0, 0.0], "delta": [0.25, 0.5], "dashes": []}]}),
         json!({"kind": "image", "insert": O, "u": [0.1, 0.0, 0.0], "v": [0.0, 0.1, 0.0], "size": [64.0, 48.0], "name": "logo",
             "clip": [[0.0, 0.0], [32.0, 24.0]], "clipping": true, "display": 15, "pixelSize": [0.5, 0.5], "resolutionUnits": 2}),

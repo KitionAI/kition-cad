@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("plot.styleManager", "Plot Style Manager...", run_stylesmanager)
             .menu(&["File", "Plot Styles..."])
             .params(
-                "{action?: list (default)|get|new|set|delete|load|save, name?: table (\"x.ctb\"/\"x.stb\"), kind?: colorDependent|named (new), from?: table to copy (new), description?, style?: {name, color?: \"#rrggbb\"|null, grayscale?, screening?: 0-1 (ink intensity, a fraction), linetype?: name|null, lineweight?: mm|null, end?, join?, fill?, description?} (set), removeStyle?: name (set, named tables), path? (load/save; save without one returns `text`), text? (load)}",
+                "{action?: list (default)|get|new|set|delete|load|save, name?: table (\"x.ctb\"/\"x.stb\"), kind?: colorDependent|named (new), from?: table to copy (new), description?, style?: {name, color?: {rgb: \"#RRGGBB\"}|null, grayscale?, screening?: 0-1 (ink intensity, a fraction), linetype?: name|null, lineweight?: mm|null, end?, join?, fill?, description?} (set), removeStyle?: name (set, named tables), path? (load/save; save without one returns `text`), text? (load)}",
             ),
     ]
 }
@@ -133,13 +133,13 @@ fn edit_style(cmd: &str, st: &mut PlotStyle, v: &Value) -> Result<()> {
             Some(_) => Err(bad(cmd, format!("`{k}` must be a string or null"))),
         }
     };
-    if let Some(c) = opt_str("color")? {
-        st.color = match c {
-            None => None,
-            Some(h) => {
-                Some(kition_cad_color::Rgb::parse_hex(h.trim_start_matches('#')).ok_or_else(|| bad(cmd, "`color` must be \"#rrggbb\" or null"))?)
-            }
-        };
+    match v.get("color") {
+        None => {}
+        Some(Value::Null) => st.color = None,
+        Some(c) => match super::super::color_value_param(cmd, "style.color", c)? {
+            kition_cad_color::Color::True(rgb) => st.color = Some(rgb),
+            _ => return Err(bad(cmd, r##"`style.color` is a true colour, {"rgb": "#RRGGBB"}, or null"##)),
+        },
     }
     if let Some(lt) = opt_str("linetype")? {
         st.linetype = lt;

@@ -9,7 +9,7 @@ async fn propagation_move_holds_rendered_dimension_text() {
     check(
         |f| ("object.move", json!({"ids":[f.line],"delta":[0,5]})),
         |f| vec![("text.edit", json!({"id":f.attached_dim,"text":"Colleague"}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.attached_dim],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.attached_dim],"color":{"index":5}}))],
     )
     .await;
 }
@@ -18,7 +18,7 @@ async fn propagation_override_preserves_source_line_color() {
     check(
         |f| ("dimension.override", json!({"ids":[f.attached_dim],"DIMASZ":3})),
         |f| vec![("dimension.disassociate", json!({"ids":[f.attached_dim]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
     )
     .await;
 }
@@ -36,7 +36,7 @@ async fn propagation_holds_a_remeasured_targets_lock() {
     check_with_setup(
         |f| ("object.move", json!({"ids":[f.line],"delta":[0,5]})),
         |_| vec![("layer.set", json!({"name":"Secondary","locked":true}))],
-        |_| vec![("layer.set", json!({"name":"Secondary","color":"blue"}))],
+        |_| vec![("layer.set", json!({"name":"Secondary","color":{"index":5}}))],
         |f| vec![("object.setProperties", json!({"ids":[f.attached_dim],"layer":"Secondary"}))],
     )
     .await;

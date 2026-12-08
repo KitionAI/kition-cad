@@ -8,7 +8,7 @@ use serde_json::json;
 async fn copy_preserves_unrelated_source_group_membership() {
     check(
         |f| ("object.copy", json!({"ids":[f.line],"delta":[0,20]})),
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
         |f| vec![("group.edit", json!({"name":"Group","add":[f.circle]}))],
     )
     .await;
@@ -17,7 +17,7 @@ async fn copy_preserves_unrelated_source_group_membership() {
 async fn array_preserves_unrelated_source_layer_lock() {
     check(
         |f| ("object.arrayRectangular", json!({"ids":[f.line],"rows":2,"cols":2,"rowSpacing":20,"colSpacing":20})),
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
         |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
     )
     .await;

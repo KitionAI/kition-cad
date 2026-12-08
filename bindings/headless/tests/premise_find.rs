@@ -63,7 +63,7 @@ async fn search_find_then_move_merges_an_unrelated_entity_edit() {
     check_program(
         |_| vec![("edit.find", json!({"text":"Before"})), ("object.move", json!({"delta":[0,5]}))],
         |f| vec![("object.move", json!({"ids":[f.text],"delta":[1,0]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }

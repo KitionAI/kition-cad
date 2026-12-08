@@ -283,8 +283,9 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
 }
 
 /// Publish exactly the DIM* and camelCase fields `DimStyle::apply_fields` accepts. Its coercions
-/// are part of the handler contract: booleans/numbers accept numeric text, colours accept ACI
-/// numbers or names, and a string field also accepts a number as text. Unknown keys remain absent.
+/// are part of the handler contract: booleans/numbers accept numeric text, a colour is the stored
+/// form (a DIM* variable also takes its ACI number), and a string field also accepts a number as
+/// text. Unknown keys remain absent.
 pub(crate) fn declare(c: &mut KitCommand) {
     if !matches!(c.id.as_str(), "dimensionStyle.open" | "dimensionStyle.openManager" | "dimensionStyle.override" | "dimension.override") {
         return;
@@ -295,11 +296,11 @@ pub(crate) fn declare(c: &mut KitCommand) {
         Value::Bool(_) | Value::Number(_) => json!({"oneOf":[{"type":"boolean"},{"type":"number"},{"type":"string"}]}),
         Value::String(_) => json!({"oneOf":[{"type":"string"},{"type":"number"}]}),
         Value::Object(_) => json!({"oneOf":[
-            {"type":"object","properties":{"kind":{"type":"string","enum":["byLayer","byBlock","index","rgb"]},
+            {"type":"object","properties":{"byLayer":{"type":"boolean"},"byBlock":{"type":"boolean"},
                 "index":{"type":"integer","minimum":1,"maximum":255},
                 "rgb":{"type":"string"}},
                 "additionalProperties":false},
-            {"type":"number"},{"type":"string"}]}),
+            {"type":"number"}]}),
         _ => json!({}),
     };
     for (field, value) in default {

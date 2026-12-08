@@ -166,7 +166,7 @@ async fn receipts_name_entities_by_handle_with_before_and_after() {
     assert_eq!(edit(&moved, "kind.a.y"), json!({"field":"kind.a.y","before":80,"after":85}));
     assert_eq!(edit(&moved, "kind.b.y"), json!({"field":"kind.b.y","before":80,"after":85}));
     // A property change: its `common`.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "object.setProperties", "params": { "ids": [d.b], "color": "red" } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "object.setProperties", "params": { "ids": [d.b], "color": {"index": 1} } }] })).await;
     let common = entry(&ran["changes"]["changed"], &d.b);
     assert_eq!(edit(&common, "common.color.kind"), json!({"field":"common.color.kind","before":"byLayer","after":"index"}));
     assert_eq!(edit(&common, "common.color.index"), json!({"field":"common.color.index","before":null,"after":1}));

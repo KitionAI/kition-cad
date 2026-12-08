@@ -205,14 +205,16 @@ kind for them.
   name of a linetype or plot style), and header variable names (`LTSCALE`), which are map keys.
 - A value of several shapes is an object with a `kind`: an entity's geometry
   (`{"kind":"line","a":…,"b":…}`; a dimension's own type is its `dimensionType`,
-  `{"kind":"linear","rotation":0}`), a colour (`{"kind":"byLayer"}`, `{"kind":"index","index":7}`,
-  `{"kind":"rgb","rgb":"#ff8000"}`), a lineweight (`{"kind":"byLayer"}`, `byBlock`, `default`,
-  `{"kind":"width","width":25}`), a transparency (`byLayer`, `byBlock`,
+  `{"kind":"linear","rotation":0}`), a lineweight (`{"kind":"byLayer"}`, `byBlock`, `default`,
+  `{"kind":"width","width":25}`), an opacity (`byLayer`, `byBlock`,
   `{"kind":"amount","amount":0.5}`), an association snap (`{"kind":"onCircle","angle":0.5}`), a
   constraint type (`{"kind":"distance","axis":"horizontal"}`) and a header variable
   (`{"kind":"real","value":2.5}`, `integer`, `string`, `point` with `[x, y, z]`). A lineweight and
-  a transparency are objects in every case, the logical values too, so one member never holds a
+  an opacity are objects in every case, the logical values too, so one member never holds a
   word in one drawing and a number in another.
+- A colour is the shared `kdm.Color`: one member naming its base, `{"index":7}`,
+  `{"rgb":"#FF8000"}`, `{"byLayer":true}` or `{"byBlock":true}`; commands take it and readouts
+  answer it in the same form.
 - A member that is not set is left out, never `null`; a text, dimension or attribute definition's
   label is the entity's `text` field, not a member of its geometry.
 - A pair is an object with named members (a viewport's layer colours `[{"layer","color"}]`, a

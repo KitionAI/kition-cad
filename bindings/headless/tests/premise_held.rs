@@ -8,8 +8,8 @@ use serde_json::json;
 async fn held_layer_current_copies_other_layer_data_into_previous_snapshot() {
     check(
         |_| ("layer.setCurrent", json!({"name":"Secondary"})),
-        |_| vec![("layer.set", json!({"name":"Editable","color":"blue"}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }
@@ -17,7 +17,7 @@ async fn held_layer_current_copies_other_layer_data_into_previous_snapshot() {
 async fn held_layer_deletion_discards_every_member_value() {
     check(
         |_| ("layer.deleteWithObjects", json!({"names":["Secondary"]})),
-        |f| vec![("object.setProperties", json!({"ids":[f.joined],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.joined],"color":{"index":5}}))],
         |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],
     )
     .await;
@@ -27,7 +27,7 @@ async fn held_linetype_library_scale_uses_measurement() {
     check(
         |_| ("property.linetype", json!({"load":"HIDDEN"})),
         |_| vec![("variable.set", json!({"name":"MEASUREMENT","value":0}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }
@@ -45,7 +45,7 @@ async fn held_region_cannot_discard_a_new_constraint() {
     check(
         |f| ("region.add", json!({"ids":[f.circle]})),
         |f| vec![("constraint.fix", json!({"id1":f.circle}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
     .await;
 }

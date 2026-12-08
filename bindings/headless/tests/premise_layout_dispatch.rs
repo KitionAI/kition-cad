@@ -36,8 +36,8 @@ async fn layout_set_wrapper_uses_case_insensitive_address_identity() {
 async fn layout_set_model_forms_do_not_query_paper_names() {
     for params in [json!({"option":"set"}), json!({"option":"set","name":"Model"})] {
         check_program(
-            |f| vec![("layout.manage", params.clone()), ("object.setProperties", json!({"ids":[f.circle],"color":"blue"}))],
-            |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":"red"}))],
+            |f| vec![("layout.manage", params.clone()), ("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
+            |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":1}}))],
             |_| vec![("layout.delete", json!({"name":"Layout2"}))],
         )
         .await;

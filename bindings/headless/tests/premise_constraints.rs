@@ -29,7 +29,7 @@ async fn constraints_new_constraint_preserves_source_color() {
     check(
         |f| ("constraint.coincident", json!({"id1":f.line,"p1":"end","id2":f.joined,"p2":"start"})),
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[10,0]}))],
-        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":"blue"}))],
+        |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
     )
     .await;
 }

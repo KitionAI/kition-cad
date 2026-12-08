@@ -13,7 +13,7 @@ fn drawing() -> (CadDocument, Value) {
 #[test]
 fn a_common_property_holds_only_the_field_it_sets() {
     let (doc, h) = drawing();
-    let under = doc.under("object.setProperties", &json!({"ids":[h],"color":"red"})).unwrap().unwrap();
+    let under = doc.under("object.setProperties", &json!({"ids":[h],"color":{"index":1}})).unwrap().unwrap();
     let premise = under.premises.iter().find(|p| p.id == h).unwrap();
     assert_eq!(premise.fields, Some(vec!["~locked".into(), "common.color".into()]));
     assert_eq!(premise.positions, Some(vec![]));
@@ -51,7 +51,7 @@ fn a_move_holds_geometry_and_the_layer_lock() {
 #[test]
 fn a_pick_and_replay_use_the_same_engine_hit_test() {
     let (mut doc, h) = drawing();
-    let params = json!({"pick":[50,0],"aperture":0.1,"color":"red"});
+    let params = json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}});
     let under = doc.under("object.setProperties", &params).unwrap().unwrap();
     assert_eq!(under.objects, vec![h.clone()]);
     assert!(under.covers.is_some());
@@ -106,7 +106,7 @@ fn before_pick(doc: &mut CadDocument, id: Value) -> CoveredAsk {
 fn spatial_replay_restores_the_observed_draw_order() {
     let (mut doc, a) = drawing();
     let b = doc.execute("line.add", json!({"points":[[0,0],[100,0]]})).unwrap()["ids"][0].clone();
-    let params = json!({"pick":[50,0],"aperture":0.1,"color":"red"});
+    let params = json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}});
     assert_eq!(doc.under("object.setProperties", &params).unwrap().unwrap().objects, vec![b.clone()]);
     let asked = before_pick(&mut doc, a.clone());
     doc.execute("arrange.bringToFront", json!({"ids":[a.clone()]})).unwrap();
@@ -121,7 +121,7 @@ fn spatial_replay_restores_block_child_layer_visibility() {
     doc.execute("object.setProperties", json!({"ids":[child],"layer":"Children"})).unwrap();
     doc.execute("block.addDialog", json!({"name":"Parent","base":[0,0],"ids":[child],"keep":"delete"})).unwrap();
     let parent = doc.execute("block.insert", json!({"name":"Parent","at":[0,0]})).unwrap()["id"].clone();
-    let params = json!({"pick":[50,0],"aperture":0.1,"color":"red"});
+    let params = json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}});
     let asked = before_pick(&mut doc, parent.clone());
     doc.execute("layer.set", json!({"name":"Children","on":false})).unwrap();
     assert!(doc.under("object.setProperties", &params).unwrap().unwrap().objects.is_empty());
@@ -147,7 +147,7 @@ fn deleted_geometry_without_its_stored_kind_is_unknown() {
     let mut asked = before_pick(&mut doc, h.clone());
     asked.before.remove("kind");
     doc.execute("object.delete", json!({"ids":[h]})).unwrap();
-    let result = doc.covered("object.setProperties", &json!({"pick":[50,0],"aperture":0.1,"color":"red"}), &[asked]).unwrap().unwrap();
+    let result = doc.covered("object.setProperties", &json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}}), &[asked]).unwrap().unwrap();
     assert_eq!(result.covered[0].covered, None, "Missing historical geometry cannot prove that a deleted entity was unrelated");
 }
 

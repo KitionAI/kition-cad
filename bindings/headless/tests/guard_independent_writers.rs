@@ -104,7 +104,7 @@ async fn handleless_name_swaps_refuse_unknown() {
     let colleague = handleless_layers(true);
     assert_ne!(before, colleague, "independent writer swaps records without handles or identity metadata");
     std::fs::write(f.dir.path().join(FILE), &colleague).unwrap();
-    let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.set","params":{"name":"A","color":"red"}}]})).await;
+    let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.set","params":{"name":"A","color":{"index":1}}}]})).await;
     let error = answer.unwrap_err();
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     assert!(error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == "unknown"), "{error}");
@@ -122,7 +122,7 @@ async fn propagation_dimension_target_holds_its_sources() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {source} else {far}],"delta":[1,0]}))]);
-        f.steps(basis, json!([{"command":"object.setProperties","params":{"ids":[dim],"color":"red"}}]), relevant).await;
+        f.steps(basis, json!([{"command":"object.setProperties","params":{"ids":[dim],"color":{"index":1}}}]), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -164,14 +164,14 @@ async fn propagation_unpropagated_source_edit_refuses_every_dimension_write_form
                 .unwrap();
             });
             let steps = match form {
-                "ids" => json!([{"command":"object.setProperties","params":{"ids":[dim],"color":"red"}}]),
+                "ids" => json!([{"command":"object.setProperties","params":{"ids":[dim],"color":{"index":1}}}]),
                 "select.quick" => json!([
                     {"command":"select.quick","params":{"kind":"dimension"}},
-                    {"command":"object.setProperties","params":{"color":"red"}}
+                    {"command":"object.setProperties","params":{"color":{"index":1}}}
                 ]),
                 "select.set" => json!([
                     {"command":"select.set","params":{"ids":[dim]}},
-                    {"command":"object.setProperties","params":{"color":"red"}}
+                    {"command":"object.setProperties","params":{"color":{"index":1}}}
                 ]),
                 _ => json!([{"command":"edit.replace","params":{"text":"Old","replacement":"New","all":true}}]),
             };
@@ -354,7 +354,7 @@ async fn clipboard_capture_holds_layer_and_text_style_values() {
             let f = Fixture::new(&mut d);
             let basis = f.basis().await;
             f.colleague(&[if relevant {
-                (family, if family == "textStyle.open" { json!({"name":"Standard","height":8}) } else { json!({"name":"0","color":"red"}) })
+                (family, if family == "textStyle.open" { json!({"name":"Standard","height":8}) } else { json!({"name":"0","color":{"index":1}}) })
             } else {
                 ("layer.add", json!({"name":"Other"}))
             }]);
@@ -443,7 +443,7 @@ async fn scan_purge_holds_victim_content_and_degenerate_membership() {
                     ("object.move", json!({"ids":[b],"delta":[1,0]}))
                 } else {
                     match kind {
-                        "layers" => ("layer.set", json!({"name":"Unused","color":"red"})),
+                        "layers" => ("layer.set", json!({"name":"Unused","color":{"index":1}})),
                         "emptyText" => ("text.edit", json!({"id":a,"text":""})),
                         _ => ("line.add", json!({"points":[[0,40],[0,40]]})),
                     }
@@ -567,14 +567,14 @@ async fn query_matching_set_is_held_across_independent_rewrites() {
                 basis,
                 json!([
                     {"command":"select.quick","params":{"layer":"Walls"}},
-                    {"command":"object.setProperties","params":{"color":"red"}}
+                    {"command":"object.setProperties","params":{"color":{"index":1}}}
                 ]),
                 mutation != "unrelated",
             )
             .await;
         if result.is_some() {
             let mut saved = CadDocument::open(FILE, &f.disk()).unwrap();
-            assert_eq!(saved.execute("object.properties", json!({"ids":[a]})).unwrap()["objects"][0]["color"], "Red");
+            assert_eq!(saved.execute("object.properties", json!({"ids":[a]})).unwrap()["objects"][0]["color"], json!({"index":1}));
         }
         f.kits.shutdown().await;
     }
@@ -589,13 +589,13 @@ async fn query_chained_selection_holds_values_consumed_by_later_filters() {
             let b = line(&mut d, "0", 20.0);
             let f = Fixture::new(&mut d);
             let basis = f.basis().await;
-            f.colleague(&[("object.setProperties", json!({"ids":[if relevant {a.clone()} else {b}],"color":"red"}))]);
+            f.colleague(&[("object.setProperties", json!({"ids":[if relevant {a.clone()} else {b}],"color":{"index":1}}))]);
             f.steps(
                 basis,
                 json!([
                     {"command":"select.set","params":if by_window { json!({"window":[[-1,-1],[11,1]]}) } else { json!({"ids":[a]}) }},
-                    {"command":"select.quick","params":{"color":"red","applyTo":"selection","mode":"append"}},
-                    {"command":"object.setProperties","params":{"color":"yellow"}}
+                    {"command":"select.quick","params":{"color":{"index":1},"applyTo":"selection","mode":"append"}},
+                    {"command":"object.setProperties","params":{"color":{"index":2}}}
                 ]),
                 relevant,
             )
@@ -609,10 +609,10 @@ async fn query_chained_selection_holds_values_consumed_by_later_filters() {
 async fn query_type_color_numeric_wildcard_and_exclusion_use_engine_membership() {
     for (query, change) in [
         (json!({"kind":"circle"}), json!({"radius":4})),
-        (json!({"color":"red"}), json!({"color":"red"})),
+        (json!({"color":{"index":1}}), json!({"color":{"index":1}})),
         (json!({"kind":"circle","property":"radius","operator":">","value":3}), json!({"radius":4})),
         (json!({"property":"layer","operator":"*","value":"W*"}), json!({"layer":"Walls"})),
-        (json!({"color":"red","mode":"exclude"}), json!({"color":"red"})),
+        (json!({"color":{"index":1},"mode":"exclude"}), json!({"color":{"index":1}})),
     ] {
         for relevant in [false, true] {
             let mut d = drawing();
@@ -636,7 +636,7 @@ async fn query_type_color_numeric_wildcard_and_exclusion_use_engine_membership()
                 basis,
                 json!([
                     {"command":"select.quick","params":query},
-                    {"command":"object.setProperties","params":{"ids":[far],"color":"green"}}
+                    {"command":"object.setProperties","params":{"ids":[far],"color":{"index":3}}}
                 ]),
                 relevant,
             )
@@ -663,7 +663,7 @@ async fn query_selectall_replays_layer_flags_in_only_its_space() {
                 basis,
                 json!([
                     {"command":"edit.selectAll","at":{"part":{"layout":space}}},
-                    {"command":"object.setProperties","at":{"part":{"layout":space}},"params":{"color":"yellow"}}
+                    {"command":"object.setProperties","at":{"part":{"layout":space}},"params":{"color":{"index":2}}}
                 ]),
                 relevant,
             )

@@ -266,7 +266,7 @@ try {
     const drafting = async () => (await details()).drafting
     // A thick, 80% transparent line where nothing else is.
     const [line] = await agent(['line.add', { points: [[400, 230], [460, 230]] }])
-    await agent(['object.setProperties', { ids: [line.id ?? line.ids?.[0]], color: 'Red', lineweight: 1, opacity: { kind: 'amount', amount: 0.2 } }])
+    await agent(['object.setProperties', { ids: [line.id ?? line.ids?.[0]], color: { index: 1 }, lineweight: 1, opacity: { kind: 'amount', amount: 0.2 } }])
     await calibrate()
     const on = toScreen(430, 230)
     const red = async () => surface.evaluate((canvas, { x, y }) => {

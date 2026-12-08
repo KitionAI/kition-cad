@@ -117,7 +117,7 @@ fn locked_entity_writes_are_atomic_across_command_families() {
             "edit.replace" => (case, json!({"text":"Before","replacement":"After","all":true})),
             "purge-zero" => ("file.purge", json!({"kind":"zeroLength"})),
             "purge-text" => ("file.purge", json!({"kind":"emptyText"})),
-            "object.setProperties" => (case, json!({"ids":[a],"color":"red"})),
+            "object.setProperties" => (case, json!({"ids":[a],"color":{"index":1}})),
             "object.matchProperties" => (case, json!({"source":source,"ids":[a]})),
             "dimension.override" => (case, json!({"ids":[dim],"DIMASZ":7})),
             "dimension.editText" => (case, json!({"ids":[dim],"mode":"left"})),
@@ -170,6 +170,6 @@ fn an_idempotent_field_assignment_still_refuses_a_locked_target() {
     run(&mut s, "layer.setCurrent", json!({"name":"0"}));
     run(&mut s, "layer.set", json!({"name":"Locked","locked":true}));
     let before = s.doc().unwrap().clone();
-    assert!(s.execute("object.setProperties", &json!({"ids":[a],"color":"ByLayer"})).is_err());
+    assert!(s.execute("object.setProperties", &json!({"ids":[a],"color":{"byLayer":true}})).is_err());
     assert_eq!(s.doc().unwrap(), &before);
 }

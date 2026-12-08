@@ -115,7 +115,7 @@ fn several_objects_show_what_they_share_and_mark_what_differs() {
     assert_eq!(row(&described, "center.x")["editable"], false, "X is written with Y, on which they disagree");
     assert_eq!(row(&described, "color")["varies"], false);
     // A colour for both in one step.
-    write(&mut doc, row(&described, "color"), json!("Red"));
+    write(&mut doc, row(&described, "color"), json!({"index": 1}));
     assert!([&a, &b].iter().all(|h| color_of(&doc, h) == kition_cad_color::Color::Index(1)));
     doc.execute("edit.undo", json!({})).unwrap();
     assert!([&a, &b].iter().all(|h| color_of(&doc, h) == kition_cad_color::Color::ByLayer), "one undo step");
@@ -137,12 +137,12 @@ fn nothing_selected_describes_the_current_properties_with_their_own_commands() {
     assert_eq!(row(&described, "linetype")["write"]["command"], "property.linetype");
     assert_eq!(row(&described, "lineweight")["write"]["command"], "property.lineweight");
     write(&mut doc, row(&described, "layer"), json!("Walls"));
-    write(&mut doc, row(&described, "color"), json!("Blue"));
+    write(&mut doc, row(&described, "color"), json!({"index": 5}));
     write(&mut doc, row(&described, "lineweight"), json!(0.5));
     write(&mut doc, row(&described, "ltscale"), json!(2.0));
     let described = describe(&mut doc);
     assert_eq!(row(&described, "layer")["value"], "Walls");
-    assert_eq!(row(&described, "color")["value"], "Blue");
+    assert_eq!(row(&described, "color")["value"], json!({"index": 5}));
     assert_eq!(row(&described, "lineweight")["value"].as_f64(), Some(0.5));
     assert_eq!(row(&described, "ltscale")["display"], "2");
     // New objects get them.
@@ -156,7 +156,7 @@ fn nothing_selected_describes_the_current_properties_with_their_own_commands() {
 #[test]
 fn layers_say_why_one_cannot_be_deleted() {
     let mut doc = blank();
-    doc.execute("layer.add", json!({ "name": "Walls", "color": "red" })).unwrap();
+    doc.execute("layer.add", json!({ "name": "Walls", "color": {"index": 1} })).unwrap();
     doc.execute("layer.add", json!({ "name": "Empty" })).unwrap();
     doc.execute("layer.add", json!({ "name": "Here", "current": true })).unwrap();
     doc.execute("circle.add", json!({ "center": [0, 0], "radius": 5, "layer": "Walls" })).unwrap();
@@ -166,7 +166,7 @@ fn layers_say_why_one_cannot_be_deleted() {
     assert_eq!(layer("Walls")["deleteBlocked"], "used");
     assert_eq!(layer("Here")["deleteBlocked"], "current");
     assert!(layer("Empty")["deleteBlocked"].is_null());
-    assert_eq!(layer("Walls")["color"], "Red");
+    assert_eq!(layer("Walls")["color"], json!({"index": 1}));
     assert_eq!(layer("Walls")["rgb"], "#ff0000");
     assert!(described["library"].as_array().unwrap().iter().any(|name| name == "DASHED"), "{}", described["library"]);
 }
