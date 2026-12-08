@@ -16,7 +16,7 @@ steps:
         In plan.dxf, add a horizontal linear dimension along the bottom edge of the rectangle, from
         one bottom corner to the other, placed a little below the edge. Change nothing else.
       max_turns: 20
-  - run: { path: plan.dxf, args: { save: false }, steps: [{ command: object.query, params: { type: Dimension } }], as: dims }
+  - run: { path: plan.dxf, args: { save: false }, steps: [{ command: object.query, params: { kind: dimension } }], as: dims }
   - run: { path: plan.dxf, args: { save: false }, steps: [{ command: object.query }], as: all }
 expected:
   - actual: out:dims

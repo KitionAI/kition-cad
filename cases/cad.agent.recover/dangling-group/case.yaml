@@ -28,7 +28,7 @@ expected:
     collateral: true
     value:
       completed.0.result.count: 5
-      completed.0.result.entities: { any: { type: Text } }
+      completed.0.result.entities: { any: { kind: text } }
 solution:
   - tool: cad_run
     args: { path: plan.dxf, steps: [{ command: file.audit, params: { fix: true } }] }

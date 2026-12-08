@@ -212,7 +212,7 @@ fn distance(d: &Drawing, v: &Value) -> Result<Value> {
 fn intersections(d: &Drawing, v: &Value) -> Result<Value> {
     let (a, b) = pair(v, "intersections")?;
     if !(a.is_string() && b.is_string()) {
-        return Err(bad(CMD, "`intersections` takes two objects by id"));
+        return Err(bad(CMD, "`intersections` takes two entities by id"));
     }
     let tol = size_of(d, &[&a, &b]) * 1e-9;
     let (sa, _) = shape(d, &a, tol.max(1e-12) * 1e3)?;

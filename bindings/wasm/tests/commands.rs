@@ -189,7 +189,7 @@ fn parameter_keys_say_their_type() {
     assert!(share >= 0.95, "{:.1}% of {total} parameter keys typed; untyped: {untyped:#?}", share * 100.0);
 }
 
-/// Parameters that take objects' handles say so; none is described as a colour.
+/// Parameters that take objects' ids say so; none is described as a colour.
 #[test]
 fn handle_parameters_are_not_colours() {
     let mut problems = Vec::new();
@@ -204,5 +204,5 @@ fn handle_parameters_are_not_colours() {
     }
     assert!(problems.is_empty(), "{problems:#?}");
     let dimspace = doc().commands().into_iter().find(|c| c.id == "dimension.space").unwrap().schema.unwrap();
-    assert_eq!(dimspace["base"]["description"], "a handle");
+    assert_eq!(dimspace["base"]["description"], "an id");
 }

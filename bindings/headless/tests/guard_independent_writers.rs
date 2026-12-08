@@ -166,7 +166,7 @@ async fn propagation_unpropagated_source_edit_refuses_every_dimension_write_form
             let steps = match form {
                 "ids" => json!([{"command":"object.setProperties","params":{"ids":[dim],"color":"red"}}]),
                 "select.quick" => json!([
-                    {"command":"select.quick","params":{"type":"Dimension"}},
+                    {"command":"select.quick","params":{"kind":"dimension"}},
                     {"command":"object.setProperties","params":{"color":"red"}}
                 ]),
                 "select.set" => json!([
@@ -410,7 +410,7 @@ async fn scan_layer_merge_delete_and_purge_hold_membership() {
             let params = match command {
                 "layer.merge" => json!({"from":["Walls"],"to":"0"}),
                 "layer.deleteWithObjects" => json!({"names":["Walls"]}),
-                "file.purge" => json!({"type":"layers"}),
+                "file.purge" => json!({"kind":"layers"}),
                 _ => json!({}),
             };
             f.steps(basis, json!([{"command":command,"params":params}]), relevant).await;
@@ -421,7 +421,7 @@ async fn scan_layer_merge_delete_and_purge_hold_membership() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn scan_purge_holds_victim_content_and_degenerate_membership() {
-    for kind in ["layers", "emptytext", "zerolength"] {
+    for kind in ["layers", "emptyText", "zeroLength"] {
         for relevant in [true, false] {
             let mut d = drawing();
             d.execute("layer.add", json!({"name":"Unused"})).unwrap();
@@ -429,7 +429,7 @@ async fn scan_purge_holds_victim_content_and_degenerate_membership() {
             let b = line(&mut d, "0", 20.0);
             let f = Fixture::new(&mut d);
             let basis = f.basis().await;
-            if relevant && kind == "zerolength" {
+            if relevant && kind == "zeroLength" {
                 f.colleague_drawing(|d| {
                     d.modify_entity(kition_cad_doc::Handle::parse_hex(b.as_str().unwrap()).unwrap(), |e| {
                         if let kition_cad_doc::EntityKind::Line(l) = &mut e.kind {
@@ -444,12 +444,12 @@ async fn scan_purge_holds_victim_content_and_degenerate_membership() {
                 } else {
                     match kind {
                         "layers" => ("layer.set", json!({"name":"Unused","color":"red"})),
-                        "emptytext" => ("text.edit", json!({"id":a,"text":""})),
+                        "emptyText" => ("text.edit", json!({"id":a,"text":""})),
                         _ => ("line.add", json!({"points":[[0,40],[0,40]]})),
                     }
                 }]);
             }
-            f.steps(basis, json!([{"command":"file.purge","params":{"type":kind}}]), relevant).await;
+            f.steps(basis, json!([{"command":"file.purge","params":{"kind":kind}}]), relevant).await;
             f.kits.shutdown().await;
         }
     }
@@ -457,14 +457,14 @@ async fn scan_purge_holds_victim_content_and_degenerate_membership() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn scan_purge_type_does_not_hold_other_types() {
-    for ty in ["layers", "emptytext"] {
+    for ty in ["layers", "emptyText"] {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Unused"})).unwrap();
         let text = d.execute("text.add", json!({"at":[0,0],"text":"Door"})).unwrap()["id"].clone();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if ty == "layers" { ("text.edit", json!({"id":text,"text":""})) } else { ("layer.add", json!({"name":"AnotherUnused"})) }]);
-        f.steps(basis, json!([{"command":"file.purge","params":{"type":ty}}]), false).await;
+        f.steps(basis, json!([{"command":"file.purge","params":{"kind":ty}}]), false).await;
         f.kits.shutdown().await;
     }
 }
@@ -608,9 +608,9 @@ async fn query_chained_selection_holds_values_consumed_by_later_filters() {
 #[tokio::test(flavor = "multi_thread")]
 async fn query_type_color_numeric_wildcard_and_exclusion_use_engine_membership() {
     for (query, change) in [
-        (json!({"type":"Circle"}), json!({"radius":4})),
+        (json!({"kind":"circle"}), json!({"radius":4})),
         (json!({"color":"red"}), json!({"color":"red"})),
-        (json!({"type":"Circle","property":"radius","operator":">","value":3}), json!({"radius":4})),
+        (json!({"kind":"circle","property":"radius","operator":">","value":3}), json!({"radius":4})),
         (json!({"property":"layer","operator":"*","value":"W*"}), json!({"layer":"Walls"})),
         (json!({"color":"red","mode":"exclude"}), json!({"color":"red"})),
     ] {
@@ -622,7 +622,7 @@ async fn query_type_color_numeric_wildcard_and_exclusion_use_engine_membership()
             let f = Fixture::new(&mut d);
             let basis = f.basis().await;
             if relevant {
-                if query.get("property").is_none() && query.get("type").is_some() {
+                if query.get("property").is_none() && query.get("kind").is_some() {
                     f.colleague(&[("circle.add", json!({"center":[40,20],"radius":4}))]);
                 } else {
                     let mut p = change.clone();

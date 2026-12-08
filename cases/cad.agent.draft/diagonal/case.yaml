@@ -25,11 +25,11 @@ expected:
     compare: values
     value:
       completed.0.result.count: 7
-      completed.0.result.entities: { any: { type: Circle, geometry.radius: { approx: 10, tol: 0.001 }, geometry.center.x: { approx: 50, tol: 0.001 }, geometry.center.y: { approx: 30, tol: 0.001 } } }
+      completed.0.result.entities: { any: { kind: circle, geometry.radius: { approx: 10, tol: 0.001 }, geometry.center.x: { approx: 50, tol: 0.001 }, geometry.center.y: { approx: 30, tol: 0.001 } } }
   - actual: out:draft
     compare: values
     value:
-      completed.0.result.entities: { any: { type: Line, geometry.b.x: 100, geometry.b.y: 60, geometry.a.x: 0, geometry.a.y: 0 } }
+      completed.0.result.entities: { any: { kind: line, geometry.b.x: 100, geometry.b.y: 60, geometry.a.x: 0, geometry.a.y: 0 } }
   - actual: out:all
     compare: values
     collateral: true

@@ -208,6 +208,30 @@ impl ConstraintKind {
             ConstraintKind::Diameter => "Diameter",
         }
     }
+    /// The word commands take and readouts answer for this kind (`coincident`, `horizontalDistance`),
+    /// as the constraint settings' `autoTypes` list it.
+    pub fn word(self) -> &'static str {
+        match self {
+            ConstraintKind::Coincident => "coincident",
+            ConstraintKind::Collinear => "collinear",
+            ConstraintKind::Concentric => "concentric",
+            ConstraintKind::Fix => "fix",
+            ConstraintKind::Parallel => "parallel",
+            ConstraintKind::Perpendicular => "perpendicular",
+            ConstraintKind::Horizontal => "horizontal",
+            ConstraintKind::Vertical => "vertical",
+            ConstraintKind::Tangent => "tangent",
+            ConstraintKind::Smooth => "smooth",
+            ConstraintKind::Symmetric => "symmetric",
+            ConstraintKind::Equal => "equal",
+            ConstraintKind::Distance(DistAxis::Aligned) => "aligned",
+            ConstraintKind::Distance(DistAxis::Horizontal) => "horizontalDistance",
+            ConstraintKind::Distance(DistAxis::Vertical) => "verticalDistance",
+            ConstraintKind::Angular => "angular",
+            ConstraintKind::Radius => "radius",
+            ConstraintKind::Diameter => "diameter",
+        }
+    }
     /// Default parameter name prefix for dimensional constraints (`d`, `ang`, `rad`, `dia`).
     pub fn name_prefix(self) -> &'static str {
         match self {

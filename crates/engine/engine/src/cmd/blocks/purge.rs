@@ -1,7 +1,7 @@
 //! PURGE / -PURGE: remove unused named objects (blocks, layers, linetypes, styles, groups) and
 //! zero-length geometry or empty text.
 //!
-//! The JSON form takes `{type?, names?}` and purges without asking. Typed, it asks for the type,
+//! The JSON form takes `{kind?, names?}` and purges without asking. Typed, it asks for the type,
 //! the names and whether to verify each one, as -PURGE does at the command line.
 
 use std::collections::{HashSet, VecDeque};
@@ -85,26 +85,54 @@ fn noun(kind: Kind) -> &'static str {
     }
 }
 
+/// The word the JSON form takes for `kind` and answers in `purged`.
 fn json_key(kind: Kind) -> &'static str {
     match kind {
         Kind::Blocks => "blocks",
-        Kind::Dimstyles => "dimstyles",
+        Kind::Dimstyles => "dimStyles",
         Kind::Groups => "groups",
         Kind::Layers => "layers",
         Kind::Linetypes => "linetypes",
-        Kind::MleaderStyles => "mleaderstyles",
-        Kind::TableStyles => "tablestyles",
-        Kind::TextStyles => "textstyles",
+        Kind::MleaderStyles => "mleaderStyles",
+        Kind::TableStyles => "tableStyles",
+        Kind::TextStyles => "textStyles",
         Kind::ZeroLength => "zeroLength",
         Kind::EmptyText => "emptyText",
         Kind::Absent | Kind::All => "other",
     }
 }
 
+/// The kinds the JSON form takes, by their words.
+pub const JSON_KINDS: &[&str] =
+    &["all", "blocks", "dimStyles", "groups", "layers", "linetypes", "mleaderStyles", "tableStyles", "textStyles", "zeroLength", "emptyText"];
+
+/// The kind `{kind}` names (default `all`); an unknown word is refused with the words there are.
+fn json_kind(p: &Value) -> Result<Kind> {
+    let word = match p.get("kind") {
+        None | Some(Value::Null) => return Ok(Kind::All),
+        Some(Value::String(word)) => word.as_str(),
+        Some(v) => return Err(bad("file.purge", format!("`kind` must be one of {}; got {v}", JSON_KINDS.join(", ")))),
+    };
+    if word == "all" {
+        return Ok(Kind::All);
+    }
+    KINDS
+        .iter()
+        .map(|(_, _, kind)| *kind)
+        .find(|kind| *kind != Kind::Absent && *kind != Kind::All && json_key(*kind) == word)
+        .ok_or_else(|| bad("file.purge", format!("`kind` is {word:?}: write one of {}", JSON_KINDS.join(", "))))
+}
+
+/// The derived fact a purge of `{kind}` holds: `purgeAll`, `purgeBlocks`, …
 pub fn purge_premise_key(p: &Value) -> Result<String> {
-    let ty = str_param(p, "type").unwrap_or("all");
-    let (_, kind) = kind_of(ty).ok_or_else(|| bad("file.purge", format!("unknown type `{ty}`")))?;
-    Ok(format!("purge_{}", if kind == Kind::All { "all" } else { json_key(kind) }))
+    let kind = json_kind(p)?;
+    Ok(premise_key(if kind == Kind::All { "all" } else { json_key(kind) }))
+}
+
+/// `purge` and the kind's word with a capital: `purgeBlocks`.
+pub fn premise_key(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map_or_else(|| "purge".into(), |first| format!("purge{}{}", first.to_ascii_uppercase(), chars.as_str()))
 }
 
 fn entities(d: &Drawing) -> impl Iterator<Item = &std::sync::Arc<kition_cad_doc::Entity>> {
@@ -346,8 +374,7 @@ fn purge_kind(s: &mut Session, kind: Kind, names: &str, r: &mut Report) -> Resul
 }
 
 pub(in crate::cmd) fn run(s: &mut Session, p: &Value) -> Result<Value> {
-    let ty = str_param(p, "type").unwrap_or("all");
-    let (_, kind) = kind_of(ty).ok_or_else(|| bad("file.purge", format!("unknown type `{ty}`")))?;
+    let kind = json_kind(p)?;
     let names = str_param(p, "names").unwrap_or("*");
     let mut r = Report::default();
     purge_kind(s, kind, names, &mut r)?;

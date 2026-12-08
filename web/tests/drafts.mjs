@@ -49,8 +49,8 @@ const details = (draft = false) =>
     const answer = await window.devHost.connection().ai.inspect(draft ? { draft: true } : undefined)
     return answer.details ?? answer
   }, draft)
-/** The model-space entities of `type` (`object.query`), in the drawing or the draft. */
-const query = async (type, draft = false) => (await run('object.query', { type }, draft)).entities
+/** The model-space entities of kind `type` (`object.query`), in the drawing or the draft. */
+const query = async (type, draft = false) => (await run('object.query', { kind: type }, draft)).entities
 const objects = async (draft = false) => (await details(draft)).entities
 /** Whether the status bar counts `count` objects: what the person sees. */
 const counted = async (count) => (await kit.getByTestId('cad-status').textContent()) === `${count} objects`

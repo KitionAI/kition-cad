@@ -49,7 +49,7 @@ const agent = async (...steps) => {
   const run = await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps.map(([command, params]) => ({ command, params })), false), steps)
   return (run.completed ?? []).map((done) => done?.result ?? done?.value ?? done)
 }
-const query = async (type) => (await agent(['object.query', type ? { type } : {}]))[0]?.entities ?? []
+const query = async (type) => (await agent(['object.query', type ? { kind: type } : {}]))[0]?.entities ?? []
 // Drawing units to page pixels: measured with the coordinate readout (the point under the pointer
 // between commands) at two whole pixels, after every change of view.
 let scale = null
@@ -146,7 +146,7 @@ try {
     await wait(200)
     await page.mouse.click(other.x, other.y)
     await idle()
-    const made = (await query('lwpolyline')).filter((poly) => poly.geometry.vertices.some((v) => near(v.p.x, 400, 2 * perPixel)))
+    const made = (await query('lwPolyline')).filter((poly) => poly.geometry.vertices.some((v) => near(v.p.x, 400, 2 * perPixel)))
     const ys = made[0]?.geometry.vertices.map((v) => v.p.y) ?? []
     const height = ys.length ? Math.max(...ys) - Math.min(...ys) : 0
     step('with Ortho and polar on, two clicks draw the narrow rectangle', made.length === 1, `${made.length} rectangles; history ${JSON.stringify((await details()).drafting.commandLine.history.lines.slice(-2))}`)
@@ -175,7 +175,7 @@ try {
     const history = (await details()).drafting.commandLine.history.lines.slice(-2)
     await page.keyboard.press('Enter')
     await idle()
-    const beds = (await query('lwpolyline')).filter((poly) => poly.geometry.vertices.some((v) => near(v.p.x, 495, 1e-6) && near(v.p.y, 306, 1e-6)))
+    const beds = (await query('lwPolyline')).filter((poly) => poly.geometry.vertices.some((v) => near(v.p.x, 495, 1e-6) && near(v.p.y, 306, 1e-6)))
     const dimensions = await query('dimension')
     step('the click inside the bed picks the bed, not the dimension under it', beds.length === 0 && dimensions.some((dimension) => near(dimension.geometry.p13.x, 400, 1e-6)), `pointer at ${pointer}; ${JSON.stringify(history)}; beds left ${beds.length}`)
     step('the bed became the block', (await query('insert')).length === 1 || (await details()).blocks?.some((block) => (block.name ?? block) === 'Bed'))
@@ -268,7 +268,7 @@ try {
     await kit.getByTestId('cad-grip-menu-convert-to-Line').click()
     await until(async () => !(await gripping()))
     await wait(300)
-    const [poly] = (await query('lwpolyline')).filter((found) => near(found.geometry.vertices[0].p.x, 400, 1e-6) && near(found.geometry.vertices[0].p.y, 260, 1e-6))
+    const [poly] = (await query('lwPolyline')).filter((found) => near(found.geometry.vertices[0].p.x, 400, 1e-6) && near(found.geometry.vertices[0].p.y, 260, 1e-6))
     step('Convert to Line straightens the segment', poly && poly.geometry.vertices.every((v) => v.bulge === 0), JSON.stringify(poly?.geometry.vertices))
   })
 

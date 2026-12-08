@@ -343,7 +343,7 @@ async fn mixed_fifty_rounds_fixed_seed() {
                 f.call(
                     "run",
                     json!({"basis":basis,"steps":[
-                        {"command":"select.quick","params":{"type":"Line"}},
+                        {"command":"select.quick","params":{"kind":"line"}},
                         {"command":"object.setProperties","params":{"color":"red"}}
                     ]}),
                 )

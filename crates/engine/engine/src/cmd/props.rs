@@ -63,7 +63,7 @@ pub fn specs() -> Vec<CommandSpec> {
 pub(super) fn entity_props(d: &kition_cad_doc::Drawing, e: &kition_cad_doc::Entity) -> Value {
     let mut v = json!({
         "id": e.handle.hex(),
-        "type": e.kind.type_name(),
+        "kind": e.kind.kind_name(),
         "layer": e.common.layer,
         "color": e.common.color.name(),
         "linetype": e.common.linetype,

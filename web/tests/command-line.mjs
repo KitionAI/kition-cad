@@ -143,7 +143,7 @@ try {
     step('the radius prompt offers its default', (await fallback.count()) === 1 && /12/.test(await fallback.innerText()), await kit.getByTestId('cad-prompt').innerText())
     await fallback.click()
     await idle()
-    const circles = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'object.query', params: { type: 'circle' } }], false))
+    const circles = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'object.query', params: { kind: 'circle' } }], false))
     const drawn = (circles.completed?.[0]?.result ?? circles.completed?.[0]?.value ?? circles.completed?.[0])?.entities ?? []
     step('clicking the default enters it', drawn.some((c) => Math.abs((c.geometry?.radius ?? 0) - 12) < 1e-9 && Math.abs((c.geometry?.center?.x ?? 0) - 340) < 1e-9), JSON.stringify(drawn.map((c) => c.geometry)))
   })

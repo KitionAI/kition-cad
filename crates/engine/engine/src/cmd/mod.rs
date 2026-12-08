@@ -8,7 +8,7 @@ mod array;
 pub use array::array_operation;
 mod audit;
 mod blocks;
-pub use blocks::{attribute_references, attsync_block, purge_premise_key};
+pub use blocks::{attribute_references, attsync_block, purge_key, purge_premise_key};
 pub mod clipboard;
 pub mod constraints;
 mod draw;
@@ -264,6 +264,20 @@ pub fn typed_error(e: &EngineError) -> String {
 
 pub(crate) fn bad(cmd: &str, msg: impl Into<String>) -> EngineError {
     EngineError::BadParams { cmd: cmd.into(), msg: msg.into() }
+}
+/// The entity kind parameter `key` names: one of the words the drawing stores an entity's kind
+/// under (`EntityKind::KIND_NAMES`); `None` when it is left out.
+pub(crate) fn kind_param(cmd: &str, p: &Value, key: &str) -> Result<Option<&'static str>> {
+    let choices = || kition_cad_doc::EntityKind::KIND_NAMES.join(", ");
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => kition_cad_doc::EntityKind::KIND_NAMES
+            .iter()
+            .find(|k| **k == s.as_str())
+            .map(|k| Some(*k))
+            .ok_or_else(|| bad(cmd, format!("`{key}` is {s:?}, not an entity kind: write one of {}", choices()))),
+        Some(v) => Err(bad(cmd, format!("`{key}` must be an entity kind, one of {}; got {v}", choices()))),
+    }
 }
 pub(crate) fn f64_or(p: &Value, key: &str, default: f64) -> f64 {
     p.get(key).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(default)

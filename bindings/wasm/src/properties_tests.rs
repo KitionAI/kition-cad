@@ -122,7 +122,7 @@ fn several_objects_show_what_they_share_and_mark_what_differs() {
     // Of several kinds, only the general rows.
     select(&mut doc, &[&a, &line]);
     let described = describe(&mut doc);
-    assert_eq!(described["types"].as_array().unwrap().len(), 2);
+    assert_eq!(described["kinds"].as_array().unwrap().len(), 2);
     assert!(has_row(&described, "layer") && !has_row(&described, "radius") && !has_row(&described, "length"));
 }
 

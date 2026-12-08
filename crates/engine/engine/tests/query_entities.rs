@@ -15,7 +15,7 @@ fn malformed_filters_are_errors() {
         json!({"window": [[-5, -5], [5, 5], [9, 9]]}),
         json!({"window": {"min": [-5, -5], "max": [5, 5]}}),
         json!({"window": "x"}),
-        json!({"type": 7}),
+        json!({"kind": 7}),
         json!({"layer": ["0"]}),
         json!({"limit": -1}),
         json!({"offset": "1"}),

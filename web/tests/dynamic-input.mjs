@@ -41,7 +41,7 @@ const command = async (...entries) => {
 }
 const idle = () => until(async () => (await details()).running == null)
 const query = async (type) => {
-  const run = await page.evaluate(async (type) => window.devHost.connection().ai.run([{ command: 'object.query', params: { type } }], false), type)
+  const run = await page.evaluate(async (type) => window.devHost.connection().ai.run([{ command: 'object.query', params: { kind: type } }], false), type)
   const result = run.completed?.[0]?.result ?? run.completed?.[0]?.value ?? run.completed?.[0]
   return result?.entities ?? []
 }

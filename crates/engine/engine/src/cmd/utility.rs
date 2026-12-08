@@ -308,7 +308,7 @@ impl Search {
             .filter_map(|h| {
                 let e = d.entity(h)?;
                 let hits = self.apply(&mut e.kind.clone(), &self.text);
-                (hits > 0).then(|| (h, e.kind.type_name(), hits))
+                (hits > 0).then(|| (h, e.kind.kind_name(), hits))
             })
             .collect())
     }
@@ -362,7 +362,7 @@ fn run_find(s: &mut Session, p: &Value) -> Result<Value> {
         "count": count,
         "current": at.map_or(0, |i| i + 1),
         "total": total,
-        "matches": found.iter().map(|(h, ty, hits)| json!({ "id": h.hex(), "type": ty, "count": hits })).collect::<Vec<_>>(),
+        "matches": found.iter().map(|(h, ty, hits)| json!({ "id": h.hex(), "kind": ty, "count": hits })).collect::<Vec<_>>(),
         "message": message,
     }))
 }

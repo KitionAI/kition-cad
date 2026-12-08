@@ -2851,7 +2851,7 @@
        "id": {
         "type": "string"
        },
-       "type": {
+       "kind": {
         "type": "string"
        }
       },
@@ -3136,7 +3136,7 @@
   }
  },
  "file.inspect": {
-  "description": "Answers an overview of the drawing: object counts by type, layers, blocks, styles, current settings and, optionally, a page of its objects.",
+  "description": "Answers an overview of the drawing: object counts by kind, layers, blocks, styles, current settings and, optionally, a page of its objects.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -3146,10 +3146,10 @@
     "counts": {
      "additionalProperties": true,
      "properties": {
-      "Line": {
+      "line": {
        "type": "number"
       },
-      "Text": {
+      "text": {
        "type": "number"
       }
      },
@@ -3187,7 +3187,7 @@
        "transparency": {
         "type": "string"
        },
-       "type": {
+       "kind": {
         "type": "string"
        }
       },
@@ -4786,14 +4786,14 @@
      },
      "type": "array"
     },
-    "types": {
+    "kinds": {
      "items": {
       "additionalProperties": true,
       "properties": {
        "count": {
         "type": "integer"
        },
-       "type": {
+       "kind": {
         "type": "string"
        }
       },
@@ -5148,7 +5148,7 @@
   }
  },
  "object.properties": {
-  "description": "Answers the properties of the given objects, or the selection: type, id, layer, colour, linetype, bounds and geometry.",
+  "description": "Answers the properties of the given objects, or the selection: kind, id, layer, colour, linetype, bounds and geometry.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -5193,7 +5193,7 @@
        "transparency": {
         "type": "string"
        },
-       "type": {
+       "kind": {
         "type": "string"
        },
        "visible": {
@@ -5217,7 +5217,7 @@
   }
  },
  "object.query": {
-  "description": "Answers a page of objects of one space (Model, or a layout by `layout`, without going there; default the space shown) filtered by type, layer and a crossing or inside window, with their ids, properties and geometry and the total count.",
+  "description": "Answers a page of objects of one space (Model, or a layout by `layout`, without going there; default the space shown) filtered by kind, layer and a crossing or inside window, with their ids, properties and geometry and the total count.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -5244,7 +5244,7 @@
        "transparency": {
         "type": "string"
        },
-       "type": {
+       "kind": {
         "type": "string"
        }
       },
@@ -5265,7 +5265,7 @@
    "limit": {
     "type": "integer"
    },
-   "type": {
+   "kind": {
     "type": "string"
    }
   }
@@ -5673,7 +5673,7 @@
    "property": {
     "type": "string"
    },
-   "type": {
+   "kind": {
     "type": "string"
    },
    "value": {
@@ -5692,7 +5692,7 @@
   }
  },
  "select.quickInfo": {
-  "description": "Answers the object types in the drawing or selection with their counts, and the properties and operators Quick Select offers for a type.",
+  "description": "Answers the entity kinds in the drawing or selection with their counts, and the properties and operators Quick Select offers for a kind.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -5711,14 +5711,14 @@
      },
      "type": "array"
     },
-    "types": {
+    "kinds": {
      "items": {
       "additionalProperties": true,
       "properties": {
        "count": {
         "type": "number"
        },
-       "type": {
+       "kind": {
         "type": "string"
        }
       },
@@ -5730,7 +5730,7 @@
    "type": "object"
   },
   "params": {
-   "type": {
+   "kind": {
     "type": "string"
    }
   }

@@ -49,7 +49,7 @@ const agent = async (...steps) => {
   const run = await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps.map(([command, params]) => ({ command, params })), false), steps)
   return (run.completed ?? []).map((done) => done?.result ?? done?.value ?? done)
 }
-const query = async (type) => (await agent(['object.query', type ? { type } : {}]))[0]?.entities ?? []
+const query = async (type) => (await agent(['object.query', type ? { kind: type } : {}]))[0]?.entities ?? []
 const text = async (testId) => (await kit.getByTestId(testId).innerText({ timeout: 1000 })).trim()
 // Drawing units to page pixels: measured with the coordinate readout (the point under the pointer
 // between commands) at two whole pixels, after every change of view.
@@ -209,7 +209,7 @@ try {
     await agent(['block.add', { name: 'Stool', base: [0, 0], ids: [circle.id] }], ['block.insert', { name: 'Stool', at: [500, 215] }])
     await calibrate()
     const field = (key) => kit.getByTestId(`cad-property-${key}`)
-    const vertices = async () => (await query('lwpolyline')).find((item) => item.id === poly.id)?.geometry.vertices.map((v) => [v.p.x, v.p.y]) ?? []
+    const vertices = async () => (await query('lwPolyline')).find((item) => item.id === poly.id)?.geometry.vertices.map((v) => [v.p.x, v.p.y]) ?? []
     // A click on empty paper gives the keyboard to the drawing (and opens a window): Escape drops
     // the window, Escape again the selection.
     const deselect = async () => {

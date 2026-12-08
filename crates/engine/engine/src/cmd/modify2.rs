@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .menu(&["Modify", "Object", "Polyline"])
             .alias(&["pe"])
             .params(
-                "{handle | handles, option: close|open|join|width|fit|spline|decurve|reverse|ltypegen|vertex, width?, handles2? (join), fuzz?, \
+                "{id | ids, option: close|open|join|width|fit|spline|decurve|reverse|ltypegen|vertex, width?, joinIds? (join), fuzz?, \
                  action?: move|insert|remove|straighten|width, index?, to?, startWidth?, endWidth?, convert?: bool}",
             )
             .interactive(|_| Ok(Box::new(PeditM::default()))),

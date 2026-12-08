@@ -23,13 +23,13 @@ expected:
     compare: values
     value:
       completed.0.result.count: 4
-      completed.0.result.entities: { any: { id: "100", type: Line } }
+      completed.0.result.entities: { any: { id: "100", kind: line } }
   - actual: out:all
     compare: values
     collateral: true
     value:
       completed.0.result.count: 5
-      completed.0.result.entities: { any: { type: Text, layer: "0" } }
+      completed.0.result.entities: { any: { kind: text, layer: "0" } }
       completed.0.result.entities.0.geometry.b.x: 100
 solution:
   - tool: cad_run

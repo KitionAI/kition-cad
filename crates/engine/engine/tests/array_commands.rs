@@ -68,9 +68,9 @@ fn array_asks_for_the_type_and_continues_as_that_array() {
     let mut s = Session::new();
     let r = s.execute("circle.add", &json!({"center": [10, 0], "radius": 1})).unwrap();
     let h = r["id"].clone();
-    let r = s.execute("object.array", &json!({"type": "polar", "ids": [h], "center": [0, 0], "count": 3})).unwrap();
+    let r = s.execute("object.array", &json!({"kind": "polar", "ids": [h], "center": [0, 0], "count": 3})).unwrap();
     assert_eq!(r["created"], 2);
-    assert!(s.execute("object.array", &json!({"type": "spiral", "ids": [h]})).is_err());
+    assert!(s.execute("object.array", &json!({"kind": "spiral", "ids": [h]})).is_err());
 }
 
 #[test]

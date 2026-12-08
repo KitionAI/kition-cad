@@ -2792,12 +2792,12 @@ const ROWS: &[Row] = &[
     r("object.array", r##"{"ids":["$L1"],"rows":2,"cols":2,"rowSpacing":10,"colSpacing":15}"##, "", &[("$L1", "common,kind,~space", "-")]),
     // array: dispatch to arraypolar
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
-    r("object.array", r##"{"type":"polar","ids":["$Circ"],"center":[50,20],"count":4}"##, "", &[("$Circ", "common,kind,~space", "-")]),
+    r("object.array", r##"{"kind":"polar","ids":["$Circ"],"center":[50,20],"count":4}"##, "", &[("$Circ", "common,kind,~space", "-")]),
     // array: dispatch to arraypath, path curve geometry read
     // Source: modify.rs:108-124 clones stored common/kind into the source space; derived eligibility and groups are not copied.
     r(
         "object.array",
-        r##"{"type":"path","ids":["$Circ"],"path":"$L1","count":3}"##,
+        r##"{"kind":"path","ids":["$Circ"],"path":"$L1","count":3}"##,
         "",
         &[("$Circ", "common,kind,~space", "-"), ("$L1", "kind.a,kind.b", "-")],
     ),
@@ -3041,13 +3041,13 @@ const ROWS: &[Row] = &[
     // same-field decision: hold the values this write replaces.
     r("block.setBase", r##"{"at":[5,5]}"##, "", &[("drawing", "header.INSBASE", "-")]),
     // purge: default all — cascading named purges
-    r("file.purge", r##"{}"##, "", &[("drawing", "~purge_all", "-")]),
+    r("file.purge", r##"{}"##, "", &[("drawing", "~purgeAll", "-")]),
     // purge: blocks by name pattern
-    r("file.purge", r##"{"type":"blocks","names":"*"}"##, "", &[("drawing", "~purge_blocks", "-")]),
+    r("file.purge", r##"{"kind":"blocks","names":"*"}"##, "", &[("drawing", "~purgeBlocks", "-")]),
     // purge: zero-length geometry (scan of model + layouts, no lock check)
-    r("file.purge", r##"{"type":"zerolength"}"##, "", &[("drawing", "~purge_zeroLength", "-")]),
+    r("file.purge", r##"{"kind":"zeroLength"}"##, "", &[("drawing", "~purgeZeroLength", "-")]),
     // purge: layers
-    r("file.purge", r##"{"type":"layers"}"##, "", &[("drawing", "~purge_layers", "-")]),
+    r("file.purge", r##"{"kind":"layers"}"##, "", &[("drawing", "~purgeLayers", "-")]),
     // UNSURE: host-gated (path); the drawing is not written, only the file — holds are what the file's content depends on
     // wblock: a block by name, with the drawing's tables
     r(
@@ -4308,7 +4308,7 @@ const CONSTRAINED: &[Row] = &[
     // dimconstraint: radius of a circle, value given
     r_c(
         "constraint.addDimensional",
-        r##"{"type":"radius","id1":"$Circ","value":6}"##,
+        r##"{"kind":"radius","id1":"$Circ","value":6}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4321,7 +4321,7 @@ const CONSTRAINED: &[Row] = &[
     // dimconstraint: explicit name + expr (a clash with an existing name is an error, not a silent change)
     r_c(
         "constraint.addDimensional",
-        r##"{"type":"linear","id1":"$L1","name":"w","expr":"12"}"##,
+        r##"{"kind":"linear","id1":"$L1","name":"w","expr":"12"}"##,
         "",
         &[("drawing", "constraints", "-"), ("constraint:1", "*", "-"), ("$L1", "kind.a,kind.b,~solve", "-"), ("$L2", "kind.a,kind.b", "-")],
     ),
@@ -4498,7 +4498,7 @@ const CONSTRAINED: &[Row] = &[
     // geomconstraint: type by name, polyline segment
     r_c(
         "constraint.addGeometric",
-        r##"{"type":"horizontal","id1":"$Rect","p1":"seg0"}"##,
+        r##"{"kind":"horizontal","id1":"$Rect","p1":"seg0"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),
@@ -4511,7 +4511,7 @@ const CONSTRAINED: &[Row] = &[
     // geomconstraint: fix a whole circle
     r_c(
         "constraint.addGeometric",
-        r##"{"type":"fix","id1":"$Circ"}"##,
+        r##"{"kind":"fix","id1":"$Circ"}"##,
         "",
         &[
             ("drawing", "constraints", "-"),

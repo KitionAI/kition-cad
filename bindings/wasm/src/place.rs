@@ -184,7 +184,7 @@ pub fn declare(c: &mut KitCommand) {
         c.places = &["name", "to"];
     }
     if c.id == "select.quick" {
-        c.places = &["type", "layer", "color", "property", "operator", "value", "mode", "applyTo"];
+        c.places = &["kind", "layer", "color", "property", "operator", "value", "mode", "applyTo"];
     }
     if matches!(c.id.as_str(), "edit.find" | "edit.replace") {
         c.places = &["text"];
@@ -2104,22 +2104,22 @@ pub fn derived(d: &Drawing, ids: &[Value], names: &[String]) -> Result<Vec<Deriv
         for ty in [
             "all",
             "blocks",
-            "dimstyles",
+            "dimStyles",
             "groups",
             "layers",
             "linetypes",
-            "mleaderstyles",
-            "tablestyles",
-            "textstyles",
+            "mleaderStyles",
+            "tableStyles",
+            "textStyles",
             "zeroLength",
             "emptyText",
             "other",
         ] {
-            let key = format!("purge_{ty}");
+            let key = kition_cad_engine::cmd::purge_key(ty);
             if wanted(&key) {
                 values.insert(
                     key,
-                    if ty == "other" { json!([]) } else { crate::scan::effects(d, Space::Model, vec![], "file.purge", &json!({"type":ty}))? },
+                    if ty == "other" { json!([]) } else { crate::scan::effects(d, Space::Model, vec![], "file.purge", &json!({"kind":ty}))? },
                 );
             }
         }

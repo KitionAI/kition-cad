@@ -7,7 +7,7 @@ Kition command naming standard, `<object>.<action>` ([`line.add`](/kits/cad/comm
 [`layer.set`](/kits/cad/commands/layer.set/), [`file.audit`](/kits/cad/commands/file.audit/)). The classic CAD
 command names (LINE, MOVE, ERASE, and aliases such as L) are what a person types at the command
 line; `cad_run` takes ids only. An agent can
-draw and modify objects, add dimensions, work with layers and blocks, find objects by type, layer or
+draw and modify objects, add dimensions, work with layers and blocks, find objects by kind, layer or
 window, and check the drawing database for damage, stray objects and hidden layers.
 
 A new drawing is a `.dxf` (`cad_create` with a `.dxf` path). Make a `.kcad`, the kit's own file, only
@@ -193,8 +193,8 @@ copy-reference remapping remain separate engine audit work.
   origin `[0, 0]`. Points are `[x, y]` arrays.
 - Every object is on a **layer**; layers can be off, frozen or locked. Linetypes, text styles and
   dimension styles are named table entries (`style:Titles` in diagnostics).
-- Find existing objects with [`object.query`](/kits/cad/commands/object.query/) `{layout?, type?, layer?,
-  window?: [[x,y],[x,y]], limit?, offset?}` → `{count, entities: [{id, layer, geometry…}]}`: any
+- Find existing objects with [`object.query`](/kits/cad/commands/object.query/) `{layout?, kind?, layer?,
+  window?: [[x,y],[x,y]], limit?, offset?}` → `{count, entities: [{id, kind, layer, geometry…}]}`: any
   space by `layout` (the space shown when left out), a page at a time.
 
 ## Where a step acts: `target`, `at` and `on`

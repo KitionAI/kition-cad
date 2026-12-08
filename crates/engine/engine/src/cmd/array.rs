@@ -26,7 +26,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("object.array", "Array", run_array)
             .alias(&["ar"])
-            .params("{type?: \"rectangular\" (default) | \"polar\" | \"path\", ids?: [str], rows?, cols?, rowSpacing?, colSpacing?, center?: [x,y], count?, angle?, rotate?: bool, path?: str (an id), spacing?, align?: bool}")
+            .params("{kind?: rectangular|polar|path (default rectangular), ids?: [str], rows?, cols?, rowSpacing?, colSpacing?, center?: [x,y], count?, angle?, rotate?: bool, path?: str (an id), spacing?, align?: bool}")
             .interactive(|_| Ok(Box::new(ArrayM::default()))),
         CommandSpec::new("object.arrayRectangular", "Rectangular Array", run_arrayrect)
             .menu(&["Modify", "Array", "Rectangular Array"])
@@ -166,11 +166,12 @@ fn yes_no(i: &Input, cur: bool) -> Option<bool> {
 
 /// Concrete JSON command used by ARRAY, shared with its premise declaration.
 pub fn array_operation(p: &Value) -> Result<&'static str> {
-    Ok(match str_param(p, "type").unwrap_or("rectangular").to_ascii_lowercase().as_str() {
-        "rectangular" | "rect" | "r" => "object.arrayRectangular",
-        "polar" | "po" => "object.arrayPolar",
-        "path" | "pa" => "object.arrayPath",
-        _ => return Err(bad("object.array", "`type` must be \"rectangular\", \"polar\" or \"path\"")),
+    Ok(match p.get("kind") {
+        None | Some(Value::Null) => "object.arrayRectangular",
+        Some(Value::String(kind)) if kind == "rectangular" => "object.arrayRectangular",
+        Some(Value::String(kind)) if kind == "polar" => "object.arrayPolar",
+        Some(Value::String(kind)) if kind == "path" => "object.arrayPath",
+        Some(v) => return Err(bad("object.array", format!("`kind` is {v}: write rectangular, polar or path"))),
     })
 }
 

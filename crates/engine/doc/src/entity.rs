@@ -827,6 +827,69 @@ pub enum Prim {
 }
 
 impl EntityKind {
+    /// Every entity kind, by the word the drawing stores it under (`kind.kind`), which commands
+    /// take and readouts answer.
+    pub const KIND_NAMES: &'static [&'static str] = &[
+        "line",
+        "point",
+        "circle",
+        "arc",
+        "ellipse",
+        "lwPolyline",
+        "polyline3d",
+        "spline",
+        "ray",
+        "xLine",
+        "text",
+        "mText",
+        "attDef",
+        "insert",
+        "dimension",
+        "leader",
+        "mLeader",
+        "hatch",
+        "solid",
+        "trace",
+        "face3d",
+        "viewport",
+        "image",
+        "wipeout",
+        "table",
+        "unknown",
+    ];
+
+    /// The word the drawing stores this kind under (`kind.kind`): one of [`Self::KIND_NAMES`].
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            EntityKind::Line(_) => "line",
+            EntityKind::Point(_) => "point",
+            EntityKind::Circle(_) => "circle",
+            EntityKind::Arc(_) => "arc",
+            EntityKind::Ellipse(_) => "ellipse",
+            EntityKind::LwPolyline(_) => "lwPolyline",
+            EntityKind::Polyline3d(_) => "polyline3d",
+            EntityKind::Spline(_) => "spline",
+            EntityKind::Ray(_) => "ray",
+            EntityKind::XLine(_) => "xLine",
+            EntityKind::Text(_) => "text",
+            EntityKind::MText(_) => "mText",
+            EntityKind::AttDef(_) => "attDef",
+            EntityKind::Insert(_) => "insert",
+            EntityKind::Dimension(_) => "dimension",
+            EntityKind::Leader(_) => "leader",
+            EntityKind::MLeader(_) => "mLeader",
+            EntityKind::Hatch(_) => "hatch",
+            EntityKind::Solid(_) => "solid",
+            EntityKind::Trace(_) => "trace",
+            EntityKind::Face3d(_) => "face3d",
+            EntityKind::Viewport(_) => "viewport",
+            EntityKind::Image(_) => "image",
+            EntityKind::Wipeout(_) => "wipeout",
+            EntityKind::Table(_) => "table",
+            EntityKind::Unknown(_) => "unknown",
+        }
+    }
+
     /// The object type name the Properties panel shows.
     pub fn type_name(&self) -> &'static str {
         match self {

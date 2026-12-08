@@ -38,7 +38,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("constraint.addGeometric", "Geometric Constraint", run_geomconstraint)
             .alias(&["gcon"])
-            .params("{type: coincident|collinear|concentric|fix|parallel|perpendicular|horizontal|vertical|tangent|smooth|symmetric|equal, id1, p1?, id2?, p2?, id3?, p3?}")
+            .params("{kind: coincident|collinear|concentric|fix|parallel|perpendicular|horizontal|vertical|tangent|smooth|symmetric|equal, id1, p1?, id2?, p2?, id3?, p3?}")
             .interactive(|_| Ok(Box::new(GeomM::default()))),
         gc!("constraint.coincident", "Coincident", K::Coincident, "Coincident"),
         gc!("constraint.perpendicular", "Perpendicular", K::Perpendicular, "Perpendicular"),
@@ -66,7 +66,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .menu(&["Tools", "Parametric", "Constraint Bars", "Hide All"]),
         CommandSpec::new("constraint.addDimensional", "Dimensional Constraint", run_dimconstraint)
             .alias(&["dcon"])
-            .params("{type: linear|aligned|horizontal|vertical|angular|radius|diameter, id1, p1?, id2?, p2?, expr? | value?, name?}")
+            .params("{kind?: linear|aligned|horizontal|vertical|angular|radius|diameter (default aligned), id1, p1?, id2?, p2?, expr? | value?, name?}")
             .interactive(|_| Ok(Box::new(DcM::new(None)))),
         dc!("constraint.dimensionAligned", "Aligned", Dc::Aligned, "Aligned"),
         dc!("constraint.dimensionHorizontal", "Horizontal", Dc::Horizontal, "Horizontal"),
@@ -87,7 +87,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .menu(&["Tools", "Parametric", "Dynamic Dimensions", "Hide All"]),
         CommandSpec::new("constraint.delete", "Delete Constraints", run_delconstraint)
             .menu(&["Tools", "Parametric", "Delete Constraints"])
-            .params("{ids? | ids?: [n]}")
+            .params("{entityIds?: [str] (the objects whose constraints go), ids?: [n] (the constraints; instead of entityIds)}")
             .interactive(|_| Ok(Box::new(SelM::new(SelOp::Delete)))),
         CommandSpec::new("constraint.parameters", "Parameters Manager", run_parameters)
             .menu(&["Tools", "Parametric", "Parameters Manager"])
@@ -301,7 +301,7 @@ fn add_constraint(s: &mut Session, c: Constraint) -> Result<u32> {
 fn constraint_json(d: &Drawing, id: u32) -> Value {
     match d.constraints.iter().find(|c| c.id == id) {
         Some(c) => {
-            let mut v = json!({ "id": id, "type": c.kind.name(), "refs": c.refs.iter().map(|r| json!({"id": r.handle.hex(), "sub": r.sub.label()})).collect::<Vec<_>>() });
+            let mut v = json!({ "id": id, "kind": c.kind.word(), "refs": c.refs.iter().map(|r| json!({"id": r.handle.hex(), "sub": r.sub.label()})).collect::<Vec<_>>() });
             if c.kind.is_dimensional() {
                 v["name"] = json!(c.name);
                 v["expr"] = json!(c.expr);
@@ -333,9 +333,30 @@ fn kind_from_name(t: &str) -> Option<K> {
     })
 }
 
+/// The geometric constraint kinds `constraint.addGeometric` takes, by their words.
+const GEOMETRIC_KINDS: &[&str] = &[
+    "coincident",
+    "collinear",
+    "concentric",
+    "fix",
+    "parallel",
+    "perpendicular",
+    "horizontal",
+    "vertical",
+    "tangent",
+    "smooth",
+    "symmetric",
+    "equal",
+];
+
 fn run_geomconstraint(s: &mut Session, p: &Value) -> Result<Value> {
-    let t = str_param(p, "type").ok_or_else(|| bad("constraint.addGeometric", "`type` is required"))?;
-    let kind = kind_from_name(t).ok_or_else(|| bad("constraint.addGeometric", format!("unknown constraint type `{t}`")))?;
+    let cmd = "constraint.addGeometric";
+    let t = str_param(p, "kind").ok_or_else(|| bad(cmd, format!("`kind` is required: one of {}", GEOMETRIC_KINDS.join(", "))))?;
+    let kind = GEOMETRIC_KINDS
+        .contains(&t)
+        .then(|| kind_from_name(t))
+        .flatten()
+        .ok_or_else(|| bad(cmd, format!("`kind` is {t:?}, not a geometric constraint: write one of {}", GEOMETRIC_KINDS.join(", "))))?;
     run_gc(s, p, kind)
 }
 
@@ -534,9 +555,21 @@ fn dc_kind(d: &Drawing, dc: Dc, refs: &[GeomRef]) -> K {
     }
 }
 
+/// The dimensional constraint kinds `constraint.addDimensional` takes, by their words.
+const DIMENSIONAL_KINDS: &[&str] = &["linear", "aligned", "horizontal", "vertical", "angular", "radius", "diameter"];
+
 fn run_dimconstraint(s: &mut Session, p: &Value) -> Result<Value> {
-    let t = str_param(p, "type").unwrap_or("aligned");
-    let dc = dc_from_name(t).ok_or_else(|| bad("constraint.addDimensional", format!("unknown type `{t}`")))?;
+    let cmd = "constraint.addDimensional";
+    let t = match p.get("kind") {
+        None | Some(Value::Null) => "aligned",
+        Some(Value::String(t)) => t.as_str(),
+        Some(v) => return Err(bad(cmd, format!("`kind` must be one of {}; got {v}", DIMENSIONAL_KINDS.join(", ")))),
+    };
+    let dc = DIMENSIONAL_KINDS
+        .contains(&t)
+        .then(|| dc_from_name(t))
+        .flatten()
+        .ok_or_else(|| bad(cmd, format!("`kind` is {t:?}, not a dimensional constraint: write one of {}", DIMENSIONAL_KINDS.join(", "))))?;
     run_dc(s, p, dc)
 }
 

@@ -52,7 +52,7 @@ const agent = async (...calls) => {
   const run = await page.evaluate(async (calls) => window.devHost.connection().ai.run(calls.map(([command, params]) => ({ command, params })), false), calls)
   return (run.completed ?? []).map((item) => item?.result ?? item?.value ?? item)
 }
-const query = async (type) => (await agent(['object.query', { type }]))[0]?.entities ?? []
+const query = async (type) => (await agent(['object.query', { kind: type }]))[0]?.entities ?? []
 const describe = async (ids) => (await agent(['object.describeProperties', ids ? { ids } : {}]))[0]
 const entity = async (type, handle) => (await query(type)).find((item) => item.id === handle)
 // Drawing units to page pixels, from the view the editor shows.
@@ -267,7 +267,7 @@ try {
     await page.keyboard.type('Line two')
     await screenshot('mtext-in-place')
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
-    step('the two lines are stored with \\P', await until(async () => (await query('mtext')).some((item) => item.geometry.contents === 'Line one\\PLine two')), JSON.stringify((await query('mtext')).map((item) => item.geometry.contents)))
+    step('the two lines are stored with \\P', await until(async () => (await query('mText')).some((item) => item.geometry.contents === 'Line one\\PLine two')), JSON.stringify((await query('mText')).map((item) => item.geometry.contents)))
     await idle()
 
     // TEXT types in place: Space is a space, Enter the next line, Enter on an empty box ends it.
@@ -319,7 +319,7 @@ try {
     const hatch = hatches.at(-1)
     step('the hatch has the pattern and scale', hatch?.geometry.pattern === 'ANSI37' && hatch?.geometry.scale === 3, JSON.stringify(hatch?.geometry ?? null).slice(0, 200))
     // The hatch alone: a patterned hatch is picked by its boundary, which the rectangle shares.
-    const rectangle = (await query('polyline')).at(-1)
+    const rectangle = (await query('lwPolyline')).at(-1)
     if (rectangle) await agent(['object.delete', { ids: [rectangle.id] }])
     await doubleClick(320, 220)
     step('a double-click on the hatch opens its dialog', await until(async () => (await kit.getByTestId('cad-hatch-dialog').count()) === 1 && (await kit.getByTestId('cad-hatch-scale').inputValue()) === '3'))

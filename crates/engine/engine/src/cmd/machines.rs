@@ -105,7 +105,7 @@ impl SelectPhase {
     }
 }
 
-/// "Select objects:", then run a JSON command on them as `{handles}`. With a pickfirst selection it
+/// "Select objects:", then run a JSON command on them as `{ids}`. With a pickfirst selection it
 /// runs at once, exactly like the JSON form does on the current selection.
 pub struct SelectRun {
     id: &'static str,

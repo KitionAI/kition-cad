@@ -197,7 +197,7 @@ fn modified_and_arrayed_objects_survive_save_and_reopen() {
     ok(&mut s, "object.scale", json!({ "ids": [c], "base": [20, 0], "factor": 2 }));
     ok(&mut s, "object.copy", json!({ "ids": [c], "delta": [0, 30] }));
     ok(&mut s, "object.mirror", json!({ "ids": [l], "p1": [-1, 0], "p2": [-1, 1] }));
-    ok(&mut s, "object.array", json!({ "type": "polar", "ids": [c], "center": [0, 0], "count": 3 }));
+    ok(&mut s, "object.array", json!({ "kind": "polar", "ids": [c], "center": [0, 0], "count": 3 }));
     let r = handle(&ok(&mut s, "rectangle.add", json!({ "p1": [40, 40], "p2": [60, 60] })));
     ok(&mut s, "hatch.add", json!({ "ids": [r] }));
     assert!(kinds(&s).iter().any(|k| k == "Hatch"), "{:?}", kinds(&s));

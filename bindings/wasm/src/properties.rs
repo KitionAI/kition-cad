@@ -579,12 +579,12 @@ impl CadDocument {
         let entities: Vec<&Entity> = handles.iter().filter_map(|h| d.entity(*h)).map(|e| &**e).collect();
         let names: Vec<String> = entities.iter().map(|e| e.handle.hex()).collect();
         let current = entities.is_empty();
-        let mut types: Vec<(&'static str, usize)> = Vec::new();
+        let mut kinds: Vec<(&'static str, usize)> = Vec::new();
         for e in &entities {
-            let name = e.kind.type_name();
-            match types.iter_mut().find(|(t, _)| *t == name) {
+            let name = e.kind.kind_name();
+            match kinds.iter_mut().find(|(t, _)| *t == name) {
                 Some((_, n)) => *n += 1,
-                None => types.push((name, 1)),
+                None => kinds.push((name, 1)),
             }
         }
         // A locked member keeps every row from being changed, as the layer lock keeps the objects.
@@ -691,7 +691,7 @@ impl CadDocument {
         let mut out = json!({
             "count": entities.len(),
             "current": current,
-            "types": types.iter().map(|(name, count)| json!({ "type": name, "count": count })).collect::<Vec<_>>(),
+            "kinds": kinds.iter().map(|(name, count)| json!({ "kind": name, "count": count })).collect::<Vec<_>>(),
             "locked": locked,
             "rows": rows,
             "layers": layers(d),

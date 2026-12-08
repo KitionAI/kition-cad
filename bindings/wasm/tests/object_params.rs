@@ -17,16 +17,16 @@ fn id_parameters_are_marked_and_typed() {
     for c in &commands {
         for key in c.schema.as_ref().and_then(|s| s.as_object()).into_iter().flatten().map(|(k, _)| k.as_str()) {
             // All of these are entity handles in their implementations; no coordinates.
-            let opaque =
-                (c.id == "constraint.delete" || kition_cad_kit::acts::constraint_bars(&c.id) || kition_cad_kit::acts::dynamic_dimensions(&c.id))
-                    && matches!(key, "id" | "ids")
-                    || c.id == "group.edit" && key == "remove";
+            let opaque = c.id == "constraint.delete" && key == "entityIds"
+                || (kition_cad_kit::acts::constraint_bars(&c.id) || kition_cad_kit::acts::dynamic_dimensions(&c.id)) && matches!(key, "id" | "ids")
+                || c.id == "group.edit" && key == "remove";
             if opaque {
                 assert_ne!(c.targets, Some(key), "{} {key} is membership data", c.id);
                 assert!(!c.objects.contains(&key), "{} {key} must remain opaque", c.id);
                 assert!(!c.object_types.iter().any(|(field, _)| *field == key), "{} {key} must not resolve an entity", c.id);
             }
             let entity = !opaque
+                && !(c.id == "constraint.delete" && key == "ids")
                 && (matches!(key, "id" | "ids" | "id1" | "id2" | "id3" | "baseId" | "joinIds")
                     || matches!(
                         (c.id.as_str(), key),
@@ -35,7 +35,7 @@ fn id_parameters_are_marked_and_typed() {
                             | ("object.changeSpace", "viewport")
                             | ("object.trim" | "object.extend", "edges")
                             | ("group.edit", "add")
-                            | ("dimension.add" | "dimension.addLinear" | "spline.add", "object")
+                            | ("dimension.add" | "dimension.addLinear", "source")
                             | ("dimension.addAngular", "lines" | "arc")
                             | ("dimension.space", "base")
                             | ("object.measure", "bounds" | "intersections")

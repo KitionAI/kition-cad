@@ -47,7 +47,7 @@ export type Described = {
   count: number
   current: boolean
   locked: boolean
-  types: Array<{ type: string; count: number }>
+  kinds: Array<{ kind: string; count: number }>
   rows: PropertyRow[]
   layers: LayerDetails[]
   linetypes: string[]

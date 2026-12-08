@@ -43,7 +43,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .noundo(),
         CommandSpec::new("file.inspect", "Inspect Drawing", run_inspect).params("{entities?: bool, limit?: n}").noundo(),
         CommandSpec::new("object.query", "Query Entities", run_entities)
-            .params("{layout?: string (\"Model\" or a layout's name; default the space shown), type?, layer?: string (a layer name), window?: [[x,y],[x,y]], crossing?: bool (default true; false = entirely inside), limit?, offset?} → {count (all matches), returned, offset, entities}")
+            .params("{layout?: string (\"Model\" or a layout's name; default the space shown), kind?: line|point|circle|arc|ellipse|lwPolyline|polyline3d|spline|ray|xLine|text|mText|attDef|insert|dimension|leader|mLeader|hatch|solid|trace|face3d|viewport|image|wipeout|table|unknown, layer?: string (a layer name), window?: [[x,y],[x,y]], crossing?: bool (default true; false = entirely inside), limit?, offset?} → {count (all matches), returned, offset, entities}")
             .noundo(),
         CommandSpec::new("object.count", "Count", run_count)
             .menu(&["Tools", "Count"])
@@ -304,7 +304,7 @@ fn run_properties(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn entity_summary(e: &kition_cad_doc::Entity) -> Value {
-    json!({ "id": e.handle.hex(), "type": e.kind.type_name(), "layer": e.common.layer, "color": e.common.color.name(), "transparency": super::props::transparency_value(e.common.transparency), "geometry": e.kind })
+    json!({ "id": e.handle.hex(), "kind": e.kind.kind_name(), "layer": e.common.layer, "color": e.common.color.name(), "transparency": super::props::transparency_value(e.common.transparency), "geometry": e.kind })
 }
 
 fn run_inspect(s: &mut Session, p: &Value) -> Result<Value> {
@@ -316,7 +316,7 @@ fn run_inspect(s: &mut Session, p: &Value) -> Result<Value> {
     let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
     if let Some(store) = d.space(&space) {
         for e in store.iter() {
-            *counts.entry(e.kind.type_name()).or_default() += 1;
+            *counts.entry(e.kind.kind_name()).or_default() += 1;
         }
     }
     let mut out = json!({
@@ -357,7 +357,7 @@ fn run_entities(s: &mut Session, p: &Value) -> Result<Value> {
             v.as_u64().map(|n| usize::try_from(n).unwrap_or(usize::MAX)).ok_or_else(|| bad(CMD, format!("`{k}` must be a whole number, 0 or more")))
         })
     };
-    let ty = text("type")?;
+    let kind = kind_param(CMD, p, "kind")?;
     let layer = text("layer")?;
     let window = given("window")
         .map(|w| {
@@ -391,7 +391,7 @@ fn run_entities(s: &mut Session, p: &Value) -> Result<Value> {
     let tol = window.as_ref().map(crate::select::window_tol).unwrap_or(0.0);
     let matches: Vec<&std::sync::Arc<kition_cad_doc::Entity>> = store
         .iter()
-        .filter(|e| ty.as_ref().is_none_or(|t| e.kind.type_name().to_ascii_lowercase() == *t || e.kind.dxf_name().to_ascii_lowercase() == *t))
+        .filter(|e| kind.is_none_or(|k| e.kind.kind_name() == k))
         .filter(|e| layer.as_ref().is_none_or(|l| e.common.layer.to_ascii_lowercase() == *l))
         .filter(|e| window.as_ref().is_none_or(|w| crate::select::in_window(d, e, None, w, crossing, tol)))
         .collect();

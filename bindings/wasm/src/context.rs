@@ -126,7 +126,7 @@ pub(crate) fn space_name(space: &Space) -> &str {
 /// The entity an `on` item names, and its space.
 fn on_item(doc: &Drawing, item: &Value) -> Result<(Handle, Space), String> {
     let handle = item.as_str().and_then(Handle::parse_hex).ok_or_else(|| {
-        format!("`on` holds {item}, which is not an entity handle: a handle is a hex string (\"1A2\"), as `object.query` lists it; {LISTED}")
+        format!("`on` holds {item}, which is not an entity id: an id is a hex string (\"1A2\"), as `object.query` lists it; {LISTED}")
     })?;
     if let Some(space) = doc.space_of(handle) {
         return Ok((handle, space));
@@ -243,7 +243,7 @@ impl CadDocument {
                 && part != space
             {
                 return Err(format!(
-                    "entity {} is in {}, and the call's part is {}: give it with that space, or leave the part out (a handle names its space)",
+                    "entity {} is in {}, and the call's part is {}: give it with that space, or leave the part out (an id names its space)",
                     handle.hex(),
                     space_name(space),
                     space_name(part)

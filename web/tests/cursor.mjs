@@ -299,7 +299,7 @@ try {
     await idle()
     const made = await page.evaluate(async () => {
       const ai = window.devHost.connection().ai
-      const query = await ai.run([{ command: 'object.query', params: { type: 'line' } }], false)
+      const query = await ai.run([{ command: 'object.query', params: { kind: 'line' } }], false)
       const found = query.completed?.[0]?.result ?? query.completed?.[0]?.value ?? query.completed?.[0]
       const last = (found?.entities ?? []).at(-1)
       const handle = last?.id

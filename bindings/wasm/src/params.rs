@@ -66,9 +66,8 @@ fn names(id: &str) -> &'static [(&'static str, &'static [&'static str])] {
 }
 
 pub fn declare(commands: &mut [KitCommand]) {
-    for command in
-        commands.iter_mut().filter(|c| c.id == "constraint.delete" || crate::acts::constraint_bars(&c.id) || crate::acts::dynamic_dimensions(&c.id))
-    {
+    // constraint.delete's `ids` are constraint ids: numbers, or `constraint:<n>`.
+    for command in commands.iter_mut().filter(|c| c.id == "constraint.delete") {
         if let Some(schema) = command.schema.as_mut().and_then(Value::as_object_mut)
             && schema.contains_key("ids")
         {
@@ -100,7 +99,6 @@ pub fn declare(commands: &mut [KitCommand]) {
                     .collect();
                 if c.id == "constraint.delete" {
                     types.push(("ids", &["Constraint"]));
-                    types.push(("entityIds", &["Entity"]));
                 }
                 let objects: Vec<_> = types.iter().filter_map(|(key, _)| (c.targets != Some(*key)).then_some(*key)).collect();
                 let mut named: Vec<_> = names(&c.id).iter().filter(|(key, _)| has(key)).copied().collect();

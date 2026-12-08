@@ -1,7 +1,7 @@
 //! Blocks: BLOCK, INSERT, ATTDEF, ATTEDIT (programmatic), WBLOCK, BASE, PURGE, block listing.
 
 mod purge;
-pub use purge::purge_premise_key;
+pub use purge::{premise_key as purge_key, purge_premise_key};
 
 use std::sync::Arc;
 
@@ -45,7 +45,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("block.setBase", "Base", run_base).menu(&["Draw", "Block", "Base"]).params("{at: [x,y]}"),
         CommandSpec::new("file.purge", "Purge", purge::run)
             .alias(&["pu", "-purge"])
-            .params("{type?: all|blocks|dimstyles|groups|layers|linetypes|mleaderstyles|tablestyles|textstyles|zerolength|emptytext (default all: every named type), names?: \"A*,B\" (default *)} → purged")
+            .params("{kind?: all|blocks|dimStyles|groups|layers|linetypes|mleaderStyles|tableStyles|textStyles|zeroLength|emptyText (default all: every named kind), names?: \"A*,B\" (default *)} → purged")
             .interactive(|_| Ok(Box::new(purge::PurgeM::default()))),
         CommandSpec::new("block.list", "List Blocks", run_list).enabled(has_doc).noundo(),
         CommandSpec::new("attribute.manage", "Block Attribute Manager...", run_battman)

@@ -47,7 +47,7 @@ const command = async (...entries) => {
 }
 const idle = () => until(async () => (await details()).running == null)
 const query = async (type) => {
-  const run = await page.evaluate(async (type) => window.devHost.connection().ai.run([{ command: 'object.query', params: { type } }], false), type)
+  const run = await page.evaluate(async (type) => window.devHost.connection().ai.run([{ command: 'object.query', params: { kind: type } }], false), type)
   const result = run.completed?.[0]?.result ?? run.completed?.[0]?.value ?? run.completed?.[0]
   return result?.entities ?? []
 }
@@ -250,7 +250,7 @@ try {
     step('a polyline vertex\'s menu offers Stretch Vertex and Remove Vertex', await until(async () => (await kit.getByTestId('cad-grip-menu-Remove-vertex').count()) === 1) && /Vertex/.test(await kit.getByTestId('cad-grip-menu-stretch').innerText()))
     await kit.getByTestId('cad-grip-menu-Remove-vertex').click()
     await until(async () => !(await gripping()))
-    const polyline = (await query('polyline')).find((item) => item.geometry.vertices.some((vertex) => near(vertex.p.x, 320, 1e-6) && near(vertex.p.y, 140, 1e-6)))
+    const polyline = (await query('lwPolyline')).find((item) => item.geometry.vertices.some((vertex) => near(vertex.p.x, 320, 1e-6) && near(vertex.p.y, 140, 1e-6)))
     step('Remove Vertex removes the corner', polyline && polyline.geometry.vertices.length === 2, JSON.stringify(polyline?.geometry.vertices.map((vertex) => vertex.p)))
   })
 

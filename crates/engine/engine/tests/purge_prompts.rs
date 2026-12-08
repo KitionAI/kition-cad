@@ -87,10 +87,10 @@ fn verify_asks_for_each_name_and_absent_types_take_their_tokens() {
 #[test]
 fn json_type_and_names_and_kept_linetypes() {
     let mut s = drawing();
-    let r = s.execute("file.purge", &json!({ "type": "blocks", "names": "U2" })).unwrap();
+    let r = s.execute("file.purge", &json!({ "kind": "blocks", "names": "U2" })).unwrap();
     assert_eq!(r["purged"]["blocks"], json!(["U2"]));
     assert_eq!(kinds(&s), (1, true, true, true, true));
-    assert!(s.execute("file.purge", &json!({ "type": "nonsense" })).is_err());
+    assert!(s.execute("file.purge", &json!({ "kind": "nonsense" })).is_err());
     // A linetype used only inside a block definition, or the current linetype, is kept.
     s.execute("property.linetype", &json!({ "load": "HIDDEN" })).unwrap();
     s.execute("property.linetype", &json!({ "load": "CENTER" })).unwrap();
@@ -98,7 +98,7 @@ fn json_type_and_names_and_kept_linetypes() {
     s.execute("object.setProperties", &json!({ "ids": [l], "linetype": "HIDDEN" })).unwrap();
     s.execute("block.addDialog", &json!({ "name": "Part", "base": [0, 0], "ids": [l], "keep": "convert" })).unwrap();
     s.execute("property.linetype", &json!({ "current": "CENTER" })).unwrap();
-    s.execute("file.purge", &json!({ "type": "ltypes" })).unwrap();
+    s.execute("file.purge", &json!({ "kind": "linetypes" })).unwrap();
     let d = s.doc().unwrap();
     assert!(d.linetype("HIDDEN").is_some() && d.linetype("CENTER").is_some());
     assert!(d.linetype("DASHED").is_none());

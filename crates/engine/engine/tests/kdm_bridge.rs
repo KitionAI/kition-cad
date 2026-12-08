@@ -131,7 +131,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
         }),
         ("a constraint, solved in the same transaction", |s| {
             let h = model(s)[1].clone();
-            s.execute("constraint.addGeometric", &json!({"type": "horizontal", "id1": h})).unwrap();
+            s.execute("constraint.addGeometric", &json!({"kind": "horizontal", "id1": h})).unwrap();
         }),
         ("an associative dimension follows its line", |s| {
             let h = first_line(s);
@@ -585,7 +585,7 @@ fn erasing_the_object_of_a_dimension_inside_a_block_drops_its_attachment() {
 fn s_dim(s: &mut Session) {
     let h = first_line(s);
     s.execute("dimension.addLinear", &json!({"source": h, "at": [5, -4]})).unwrap();
-    s.execute("constraint.addGeometric", &json!({"type": "horizontal", "id1": h})).unwrap();
+    s.execute("constraint.addGeometric", &json!({"kind": "horizontal", "id1": h})).unwrap();
 }
 
 #[test]
@@ -654,7 +654,7 @@ fn random_command(s: &mut Session, rng: &mut Rng) -> String {
         10 => ("layer.setCurrent", json!({"name": "0"})),
         11 => ("namedObject.rename", json!({"table": "layer", "from": format!("L{}", rng.below(5)), "to": format!("R{}", rng.below(50))})),
         12 => match lines.get(rng.below(lines.len() as u64) as usize) {
-            Some(h) => ("constraint.addGeometric", json!({"type": if rng.below(2) == 0 { "horizontal" } else { "fix" }, "id1": h})),
+            Some(h) => ("constraint.addGeometric", json!({"kind": if rng.below(2) == 0 { "horizontal" } else { "fix" }, "id1": h})),
             None => ("line.add", json!({"points": [[4, 0], [9, 1]]})),
         },
         13 => match lines.get(rng.below(lines.len() as u64) as usize) {

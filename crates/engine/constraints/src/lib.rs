@@ -655,7 +655,7 @@ pub fn glyphs(d: &Drawing) -> Vec<Glyph> {
                 .collect();
             Glyph {
                 id: c.id,
-                kind: c.kind.name(),
+                kind: c.kind.word(),
                 dimensional: c.kind.is_dimensional(),
                 handles: c.refs.iter().map(|r| r.handle.hex()).collect(),
                 anchors,

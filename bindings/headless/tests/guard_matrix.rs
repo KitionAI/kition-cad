@@ -464,7 +464,7 @@ fn derived(row: &str) -> (CadDocument, Value, Value, Value) {
         "dimension-object" => ("dimension.addLinear", json!({"source":source,"at":[35,5]})),
         "dimension-snap" => ("dimension.addLinear", json!({"p1":[30,0],"p2":[40,0],"at":[35,5]})),
         "object.arrayPath" => (row, json!({"ids":[a],"path":source,"count":3})),
-        "array-dispatch" => ("object.array", json!({"type":"path","ids":[a],"path":source,"count":3})),
+        "array-dispatch" => ("object.array", json!({"kind":"path","ids":[a],"path":source,"count":3})),
         "object.join" => (row, json!({"ids":[a,source]})),
         "pedit-join" => ("polyline.edit", json!({"id":a,"option":"join","joinIds":[source]})),
         _ => panic!("unknown derived row"),

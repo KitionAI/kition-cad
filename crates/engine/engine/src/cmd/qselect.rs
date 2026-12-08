@@ -1,4 +1,4 @@
-//! QSELECT: build a selection set from an object type and a property filter
+//! QSELECT: build a selection set from an entity kind and a property filter
 //! (`property operator value`), and `select.quickInfo` for the Quick Select dialog.
 
 use kition_cad_color::Color;
@@ -14,12 +14,12 @@ pub fn specs() -> Vec<CommandSpec> {
             .menu(&["Edit", "Quick Select..."])
             .alias(&["qs"])
             .params(
-                "{type?: \"Line\"|\"Circle\"|..., property?, operator?: \"=\"|\"!=\"|\">\"|\"<\"|\"*\" (wildcard), value?, mode?: new|append|exclude, \
-                 applyTo?: drawing|selection, layer?: string (a layer name), color?} → selected handles",
+                "{kind?: line|point|circle|arc|ellipse|lwPolyline|polyline3d|spline|ray|xLine|text|mText|attDef|insert|dimension|leader|mLeader|hatch|solid|trace|face3d|viewport|image|wipeout|table|unknown, property?, operator?: \"=\"|\"!=\"|\">\"|\"<\"|\"*\" (wildcard), value?, mode?: new|append|exclude, \
+                 applyTo?: drawing|selection, layer?: string (a layer name), color?} → selected ids",
             )
             .noundo(),
         CommandSpec::new("select.quickInfo", "Quick Select Properties", run_info)
-            .params("{applyTo?: drawing|selection, type?} → object types with counts and the properties available for `type`")
+            .params("{applyTo?: drawing|selection, kind?: line|point|circle|arc|ellipse|lwPolyline|polyline3d|spline|ray|xLine|text|mText|attDef|insert|dimension|leader|mLeader|hatch|solid|trace|face3d|viewport|image|wipeout|table|unknown} → the entity kinds with counts and the properties available for `kind`")
             .noundo(),
     ]
 }
@@ -65,7 +65,7 @@ pub fn properties(d: &Drawing, e: &Entity) -> Vec<(String, Value)> {
         }
     };
     if let Some(o) = v.as_object() {
-        for k in ["type", "layer", "color", "linetype", "lineweight", "ltscale", "id", "visible"] {
+        for k in ["kind", "layer", "color", "linetype", "lineweight", "ltscale", "id", "visible"] {
             if let Some(x) = o.get(k) {
                 push(k, x);
             }
@@ -77,7 +77,7 @@ pub fn properties(d: &Drawing, e: &Entity) -> Vec<(String, Value)> {
         }
         if let Some(g) = o.get("geometry").and_then(Value::as_object) {
             for (k, x) in g {
-                if k == "type" {
+                if k == "kind" {
                     continue;
                 }
                 match x {
@@ -99,9 +99,6 @@ pub fn properties(d: &Drawing, e: &Entity) -> Vec<(String, Value)> {
 
 fn property(d: &Drawing, e: &Entity, name: &str) -> Option<Value> {
     let n = norm(name);
-    if n == "objecttype" {
-        return Some(Value::String(e.kind.type_name().into()));
-    }
     properties(d, e).into_iter().find(|(k, _)| norm(k) == n).map(|(_, v)| v)
 }
 
@@ -196,19 +193,9 @@ pub fn compare(prop: &Value, op: Op, value: &Value) -> bool {
     }
 }
 
-fn type_matches(e: &Entity, ty: Option<&str>) -> bool {
-    match ty {
-        None => true,
-        Some(t) => {
-            let t = t.trim();
-            t.is_empty()
-                || t == "*"
-                || t.eq_ignore_ascii_case("multiple")
-                || t.eq_ignore_ascii_case("all")
-                || e.kind.type_name().eq_ignore_ascii_case(t)
-                || e.kind.dxf_name().eq_ignore_ascii_case(t)
-        }
-    }
+/// Is `e` of `kind` (any kind when `kind` is left out)?
+fn kind_matches(e: &Entity, kind: Option<&str>) -> bool {
+    kind.is_none_or(|k| e.kind.kind_name() == k)
 }
 
 /// The candidate objects: the whole edit space, or the current selection.
@@ -223,7 +210,7 @@ fn candidates(s: &Session, p: &Value) -> Result<Vec<Handle>> {
 
 fn run_qselect(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "select.quick";
-    let ty = str_param(p, "type");
+    let kind = kind_param(cmd, p, "kind")?;
     let op = match str_param(p, "operator") {
         Some(o) => Some(Op::parse(o).ok_or_else(|| bad(cmd, format!("unknown operator `{o}` (use =, !=, >, <, *)")))?),
         None => None,
@@ -245,7 +232,7 @@ fn run_qselect(s: &mut Session, p: &Value) -> Result<Value> {
     let mut excluded = Vec::new();
     for h in &cands {
         let Some(e) = d.entity(*h) else { continue };
-        if !type_matches(e, ty) {
+        if !kind_matches(e, kind) {
             continue;
         }
         let mut ok = true;
@@ -290,18 +277,18 @@ fn run_qselect(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_info(s: &mut Session, p: &Value) -> Result<Value> {
     let cands = candidates(s, p)?;
-    let ty = str_param(p, "type");
+    let kind = kind_param("select.quickInfo", p, "kind")?;
     let d = s.doc()?;
-    let mut types: Vec<(String, usize)> = Vec::new();
+    let mut kinds: Vec<(&'static str, usize)> = Vec::new();
     let mut props: Vec<String> = Vec::new();
     for h in &cands {
         let Some(e) = d.entity(*h) else { continue };
-        let tn = e.kind.type_name();
-        match types.iter_mut().find(|(n, _)| n == tn) {
+        let name = e.kind.kind_name();
+        match kinds.iter_mut().find(|(n, _)| *n == name) {
             Some((_, c)) => *c += 1,
-            None => types.push((tn.to_string(), 1)),
+            None => kinds.push((name, 1)),
         }
-        if type_matches(e, ty) && props.len() < 200 {
+        if kind_matches(e, kind) && props.len() < 200 {
             for (k, _) in properties(d, e) {
                 if k != "id" && !props.contains(&k) {
                     props.push(k);
@@ -309,10 +296,10 @@ fn run_info(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
     }
-    types.sort();
+    kinds.sort();
     Ok(json!({
         "count": cands.len(),
-        "types": types.iter().map(|(n, c)| json!({ "type": n, "count": c })).collect::<Vec<_>>(),
+        "kinds": kinds.iter().map(|(n, c)| json!({ "kind": n, "count": c })).collect::<Vec<_>>(),
         "properties": props,
         "operators": ["=", "!=", ">", "<", "*"],
     }))
@@ -344,10 +331,10 @@ mod tests {
     #[test]
     fn type_and_property_filters() {
         let mut s = session();
-        assert_eq!(n(&s.execute("select.quick", &json!({ "type": "Line" })).unwrap()), 2);
-        assert_eq!(n(&s.execute("select.quick", &json!({ "type": "Circle", "property": "radius", "operator": ">", "value": 3 })).unwrap()), 1);
-        assert_eq!(n(&s.execute("select.quick", &json!({ "type": "Circle", "property": "Radius", "operator": "<", "value": "3" })).unwrap()), 1);
-        assert_eq!(n(&s.execute("select.quick", &json!({ "type": "Line", "property": "length", "operator": "=", "value": 5 })).unwrap()), 1);
+        assert_eq!(n(&s.execute("select.quick", &json!({ "kind": "line" })).unwrap()), 2);
+        assert_eq!(n(&s.execute("select.quick", &json!({ "kind": "circle", "property": "radius", "operator": ">", "value": 3 })).unwrap()), 1);
+        assert_eq!(n(&s.execute("select.quick", &json!({ "kind": "circle", "property": "Radius", "operator": "<", "value": "3" })).unwrap()), 1);
+        assert_eq!(n(&s.execute("select.quick", &json!({ "kind": "line", "property": "length", "operator": "=", "value": 5 })).unwrap()), 1);
         assert_eq!(n(&s.execute("select.quick", &json!({ "property": "layer", "operator": "=", "value": "walls" })).unwrap()), 1);
         assert_eq!(n(&s.execute("select.quick", &json!({ "property": "layer", "operator": "!=", "value": "Walls" })).unwrap()), 3);
         assert_eq!(n(&s.execute("select.quick", &json!({ "property": "layer", "operator": "*", "value": "W*s" })).unwrap()), 1);
@@ -361,18 +348,18 @@ mod tests {
     #[test]
     fn modes_append_exclude_and_scope() {
         let mut s = session();
-        s.execute("select.quick", &json!({ "type": "Circle" })).unwrap();
+        s.execute("select.quick", &json!({ "kind": "circle" })).unwrap();
         assert_eq!(
-            n(&s.execute("select.quick", &json!({ "type": "Line", "property": "length", "operator": ">", "value": 6, "mode": "append" })).unwrap()),
+            n(&s.execute("select.quick", &json!({ "kind": "line", "property": "length", "operator": ">", "value": 6, "mode": "append" })).unwrap()),
             3
         );
         // Exclude: everything that does NOT match.
         assert_eq!(n(&s.execute("select.quick", &json!({ "property": "layer", "operator": "=", "value": "Walls", "mode": "exclude" })).unwrap()), 3);
         // Apply to the current selection only.
-        let r = s.execute("select.quick", &json!({ "applyTo": "selection", "type": "Line" })).unwrap();
+        let r = s.execute("select.quick", &json!({ "applyTo": "selection", "kind": "line" })).unwrap();
         assert_eq!(n(&r), 2);
-        let info = s.execute("select.quickInfo", &json!({ "type": "Circle" })).unwrap();
-        assert_eq!(info["types"].as_array().unwrap().len(), 2);
+        let info = s.execute("select.quickInfo", &json!({ "kind": "circle" })).unwrap();
+        assert_eq!(info["kinds"].as_array().unwrap().len(), 2);
         assert!(info["properties"].as_array().unwrap().iter().any(|p| p == "radius"));
     }
 
@@ -384,7 +371,7 @@ mod tests {
         assert!(s.execute("select.quick", &json!({ "property": "radius" })).is_err());
         for v in [json!(null), json!([1, 2]), json!({"a": 1}), json!(f64::MAX), json!("*".repeat(5000))] {
             let _ = s.execute("select.quick", &json!({ "property": "radius", "operator": "*", "value": v }));
-            let _ = s.execute("select.quick", &json!({ "property": v, "operator": ">", "value": v, "type": v }));
+            let _ = s.execute("select.quick", &json!({ "property": v, "operator": ">", "value": v, "kind": v }));
         }
     }
 

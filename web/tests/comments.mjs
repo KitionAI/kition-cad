@@ -72,7 +72,7 @@ try {
   const start = (await details()).entities
   await typed('circle', '60,250', '10')
   step('the person draws a circle', await until(async () => (await details()).entities === start + 1))
-  const circle = (await ai([{ command: 'object.query', params: { type: 'circle' } }])).completed[0].result.entities.at(-1).id
+  const circle = (await ai([{ command: 'object.query', params: { kind: 'circle' } }])).completed[0].result.entities.at(-1).id
   await typed('zoom', 'e')
   // SELECT, the last object: the person's selection (an agent's selection is put back after its run).
   await typed('select', 'l', '')

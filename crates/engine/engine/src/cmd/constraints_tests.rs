@@ -23,10 +23,10 @@ fn json_geometric_and_dimensional_constraints() {
     let b = line(&mut s, [10.2, 0.3], [10.5, 6.0]);
     s.execute("constraint.horizontal", &json!({ "id1": a })).unwrap();
     s.execute("constraint.coincident", &json!({ "id1": a, "id2": b })).unwrap(); // closest end points
-    s.execute("constraint.addGeometric", &json!({ "type": "perpendicular", "id1": a, "id2": b })).unwrap();
+    s.execute("constraint.addGeometric", &json!({ "kind": "perpendicular", "id1": a, "id2": b })).unwrap();
     let r = s.execute("constraint.dimensionAligned", &json!({ "id1": a, "expr": "8" })).unwrap();
     assert_eq!(r["name"], "d1");
-    s.execute("constraint.addDimensional", &json!({ "type": "aligned", "id1": b, "expr": "d1/2" })).unwrap();
+    s.execute("constraint.addDimensional", &json!({ "kind": "aligned", "id1": b, "expr": "d1/2" })).unwrap();
     let ((a0, a1), (b0, b1)) = (ends(&s, &a), ends(&s, &b));
     assert!((a0.y - a1.y).abs() < 1e-6);
     assert!(a1.near(b0, 1e-6));
@@ -53,7 +53,7 @@ fn json_geometric_and_dimensional_constraints() {
     let inspect = s.execute("constraint.inspect", &json!({})).unwrap();
     assert_eq!(inspect["constraints"].as_array().unwrap().len(), 5);
     assert_eq!(inspect["satisfied"], true);
-    assert_eq!(inspect["glyphs"][0]["kind"], "Horizontal");
+    assert_eq!(inspect["glyphs"][0]["kind"], "horizontal");
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn hostile_constraint_params_never_panic() {
         json!({ "id1": a, "value": -5 }),
         json!({ "id1": c, "expr": "1e309" }),
         json!({ "id1": a, "name": "bad name", "expr": "3" }),
-        json!({ "type": "nope", "id1": a }),
+        json!({ "kind": "nope", "id1": a }),
         json!({ "name": "x", "expr": "x+1" }),
         json!({ "name": "", "expr": "1" }),
         json!({ "delete": "nothing" }),
@@ -213,8 +213,8 @@ fn delconstraint_rejects_referenced_dimension() {
     let mut s = Session::new();
     let a = line(&mut s, [0.0, 0.0], [10.0, 0.0]);
     let b = line(&mut s, [0.0, 5.0], [4.0, 5.0]);
-    s.execute("constraint.addDimensional", &json!({ "type": "horizontal", "id1": a, "expr": "8" })).unwrap();
-    s.execute("constraint.addDimensional", &json!({ "type": "horizontal", "id1": b, "expr": "d1/2" })).unwrap();
+    s.execute("constraint.addDimensional", &json!({ "kind": "horizontal", "id1": a, "expr": "8" })).unwrap();
+    s.execute("constraint.addDimensional", &json!({ "kind": "horizontal", "id1": b, "expr": "d1/2" })).unwrap();
     let before = s.doc().unwrap().clone();
     let first = s.doc().unwrap().constraints[0].id;
     let e = s.execute("constraint.delete", &json!({ "ids": [first] })).unwrap_err().to_string();
