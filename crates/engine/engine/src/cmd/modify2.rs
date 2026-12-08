@@ -1314,7 +1314,12 @@ fn run_blend(s: &mut Session, p: &Value) -> Result<Value> {
     let h2 = curves::handle_param(p, "id2").ok_or_else(|| bad("object.blend", "`id2` is required"))?;
     let p1 = point_req("object.blend", p, "p1")?;
     let p2 = point_req("object.blend", p, "p2")?;
-    let smooth = str_param(p, "continuity").is_some_and(|c| c.eq_ignore_ascii_case("smooth"));
+    let smooth = match p.get("continuity") {
+        None | Some(Value::Null) => false,
+        Some(Value::String(w)) if w == "tangent" => false,
+        Some(Value::String(w)) if w == "smooth" => true,
+        Some(v) => return Err(bad("object.blend", format!("`continuity` is {v}: write tangent or smooth"))),
+    };
     let h = blend(s, h1, p1, h2, p2, smooth)?;
     Ok(json!({ "id": h.hex() }))
 }

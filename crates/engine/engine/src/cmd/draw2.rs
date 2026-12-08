@@ -976,7 +976,12 @@ fn cloud_entity(vs: Vec<PolyVertex>, calligraphy: bool, arc_len: f64) -> EntityK
 fn run_revcloud(s: &mut Session, p: &Value) -> Result<Value> {
     let arc_len = p.get("arcLength").and_then(Value::as_f64).filter(|v| v.is_finite() && *v > 0.0).unwrap_or_else(|| default_arc_len(s));
     let reverse = bool_or(p, "reverse", false);
-    let calligraphy = str_param(p, "style").is_some_and(|x| x.eq_ignore_ascii_case("calligraphy"));
+    let calligraphy = match p.get("style") {
+        None | Some(Value::Null) => false,
+        Some(Value::String(w)) if w == "normal" => false,
+        Some(Value::String(w)) if w == "calligraphy" => true,
+        Some(v) => return Err(bad("revisionCloud.add", format!("`style` is {v}: write normal or calligraphy"))),
+    };
     let (pts, per_edge, src) = if let (Some(a), Some(b)) = (point_param(p, "p1"), point_param(p, "p2")) {
         (rect_vertices(a, b).into_iter().map(|v| v.p).collect(), true, None)
     } else if let Some(pts) = points_param(p, "points") {
