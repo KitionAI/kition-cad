@@ -87,12 +87,19 @@ const iconOf = (id: string): IconComponent | undefined => {
  * The edit each kind of object offers in the drawing menu when everything selected is of it. One
  * text, paragraph or dimension opens in place, hatches in their dialog; the rest start their prompts.
  */
-const KIND_EDITS: Array<[string[], string, string]> = [
-  [['text', 'mText', 'attDef'], 'text.edit', 'Edit Text'],
-  [['hatch'], 'hatch.edit', 'Edit Hatch'],
-  [['lwPolyline'], 'polyline.edit', 'Edit Polyline'],
-  [['dimension'], 'dimension.editText', 'Edit Dimension Text'],
+const KIND_EDITS: Array<[string, string]> = [
+  ['text.edit', 'Edit Text'],
+  ['hatch.edit', 'Edit Hatch'],
+  ['polyline.edit', 'Edit Polyline'],
+  ['dimension.editText', 'Edit Dimension Text'],
 ]
+/** The kinds of object (the words the drawing stores) each of [`KIND_EDITS`] edits. */
+const EDITED_KINDS: Record<string, string[]> = {
+  'text.edit': ['text', 'mText', 'attDef'],
+  'hatch.edit': ['hatch'],
+  'polyline.edit': ['lwPolyline'],
+  'dimension.editText': ['dimension'],
+}
 /** The most recent commands the drawing menu lists. */
 const RECENT = 8
 
@@ -446,7 +453,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
             {command('object.scale', 'Scale')}{command('object.rotate', 'Rotate')}{command('object.mirror', 'Mirror')}
             <MenuItem icon={T.BringToFrontIcon} label={editor.phrase('Draw Order')} onSelect={() => open('drawOrder')} testId="cad-context-draworder" submenu />
             {command('arrange.group', 'Group')}{command('arrange.ungroup', 'Ungroup')}
-            {KIND_EDITS.filter(([edits]) => [...kinds].every((kind) => edits.includes(kind))).map(([, id, label]) => edit(id, label))}
+            {KIND_EDITS.filter(([id]) => [...kinds].every((kind) => EDITED_KINDS[id].includes(kind))).map(([id, label]) => edit(id, label))}
             <MenuSeparator />
             {command('select.similar', 'Select Similar')}
             {command('edit.deselectAll', 'Deselect All')}
