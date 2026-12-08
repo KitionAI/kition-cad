@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@kition/tessera/icons/react'
 import { Button, ColorPicker, Dialog, IconButton, Select, TextInput, Textarea, parseHex, rgbToHex, useKitEditor, useReadOnly, type RGB } from '@kition/sdk/editor'
 import { NumberField } from '@kition/tessera/ui'
-import type { CadInfo } from './cad'
+import { kindLabel, type CadInfo } from './cad'
 import { optionKey, useDescribed, useRowWriter, type Described, type PropertyRow, type RowOption } from './properties'
 
 /** The Properties panel's groups, in order. */
@@ -286,7 +286,7 @@ export function PropertiesPanel({ info, described, onVertex }: { info: CadInfo; 
   const { t, phrase } = useKitEditor()
   const readOnly = useReadOnly()
   const objects = info.selectedObjects
-  const type = objects.length && objects.every((object) => object.type === objects[0].type) ? objects[0].type : 'Multiple types'
+  const type = objects.length && objects.every((object) => object.kind === objects[0].kind) ? kindLabel(objects[0].kind) : 'Multiple types'
   // The description follows the selection; until it has, nothing stale shows.
   const fresh = described && (described.current ? objects.length === 0 : described.count === objects.length)
   const rows = fresh && !(readOnly && described.current) ? described.rows : []

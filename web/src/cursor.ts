@@ -61,7 +61,7 @@ const GRIP_TAG = [255, 0, 0, 0]
 export type GripOption = { label: string; keyword: string; immediate: boolean }
 
 /** The grip under the pointer, for its menu: its object and number, its options, where it is on the page. */
-export type GripUnder = { handle: string; index: number; actions: GripOption[]; x: number; y: number }
+export type GripUnder = { id: string; index: number; actions: GripOption[]; x: number; y: number }
 
 /** The cursor's state shared by the overlay hook (drawn every frame) and the canvas element. */
 export class CadCursor {

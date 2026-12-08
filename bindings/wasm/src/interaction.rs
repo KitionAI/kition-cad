@@ -313,8 +313,9 @@ impl CadDocument {
             .into_iter()
             .filter_map(|handle| {
                 let e = doc.entity(handle)?;
-                let mut value = json!({ "handle": handle.hex(), "type": e.kind.type_name(), "layer": e.common.layer,
-                "color": e.common.color.name(), "locked": doc.layer(&e.common.layer).is_some_and(|l| l.locked) });
+                // The names and values object.query answers: the id, the stored kind word, the colour object.
+                let mut value = json!({ "id": handle.hex(), "kind": e.kind.kind_name(), "layer": e.common.layer,
+                "color": kition_cad_engine::cmd::color_json(e.common.color), "locked": doc.layer(&e.common.layer).is_some_and(|l| l.locked) });
                 if let EntityKind::Circle(circle) = &e.kind {
                     value["radius"] = json!(circle.radius);
                     value["center"] = json!([circle.center.x, circle.center.y]);

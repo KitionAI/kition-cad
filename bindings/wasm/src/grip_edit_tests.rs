@@ -307,7 +307,7 @@ fn grip_options_and_the_grip_menu() {
     click(&mut doc, Vec2::new(50.0, 0.0));
     let info = grip_info(&hover(&mut doc, Vec2::new(100.0, 0.0))).unwrap();
     assert_eq!(info["actions"], json!([{ "label": "Lengthen", "keyword": "Lengthen", "immediate": false }]));
-    let handle = info["handle"].as_str().unwrap().to_owned();
+    let handle = info["id"].as_str().unwrap().to_owned();
     click(&mut doc, Vec2::new(100.0, 0.0));
     assert!(doc.prompt().contains("[Base point/Copy/Undo/Lengthen/eXit]"), "{}", doc.prompt());
     doc.command_line("l").unwrap();

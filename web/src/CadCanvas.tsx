@@ -87,11 +87,11 @@ const iconOf = (id: string): IconComponent | undefined => {
  * The edit each kind of object offers in the drawing menu when everything selected is of it. One
  * text, paragraph or dimension opens in place, hatches in their dialog; the rest start their prompts.
  */
-const TYPE_EDITS: Array<[string[], string, string]> = [
-  [['Text', 'MText', 'Attribute Definition'], 'text.edit', 'Edit Text'],
-  [['Hatch'], 'hatch.edit', 'Edit Hatch'],
-  [['Polyline'], 'polyline.edit', 'Edit Polyline'],
-  [['Dimension'], 'dimension.editText', 'Edit Dimension Text'],
+const KIND_EDITS: Array<[string[], string, string]> = [
+  [['text', 'mText', 'attDef'], 'text.edit', 'Edit Text'],
+  [['hatch'], 'hatch.edit', 'Edit Hatch'],
+  [['lwPolyline'], 'polyline.edit', 'Edit Polyline'],
+  [['dimension'], 'dimension.editText', 'Edit Dimension Text'],
 ]
 /** The most recent commands the drawing menu lists. */
 const RECENT = 8
@@ -136,8 +136,8 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
     }
   }, [scene,editing,editor.host])
   const openEdit = (request: EditRequest) => {
-    if (request.kind === 'hatch') onHatch({ mode: 'edit', handles: [request.handle], pattern: request.pattern, scale: request.scale, angle: request.angle })
-    else setEditing({ source: 'object', kind: request.kind, handle: request.handle, text: request.text, box: request.box })
+    if (request.kind === 'hatch') onHatch({ mode: 'edit', handles: [request.id], pattern: request.pattern, scale: request.scale, angle: request.angle })
+    else setEditing({ source: 'object', kind: request.kind, handle: request.id, text: request.text, box: request.box })
   }
   useEditRequests(info, (request) => { if (!readOnly) openEdit(request) })
   useEffect(() => setEditing(null), [doc])
@@ -232,7 +232,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
    * `option`; an option that changes the drawing at once (Remove vertex) is answered at the prompt.
    */
   const editGrip = (grip: GripUnder, choice: { mode?: string; option?: string }, answer?: string) => {
-    void editor.run('grip.edit', { id: grip.handle, index: grip.index, ...choice }).then(() => (answer ? typeLine(answer) : refresh()))
+    void editor.run('grip.edit', { id: grip.id, index: grip.index, ...choice }).then(() => (answer ? typeLine(answer) : refresh()))
   }
 
   const synchronize = (view: KitCanvasView) => {
@@ -305,7 +305,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
     const prompts = () => { if (entry?.interactive && entry.commandLine) start(id); else void editor.run(id, {}).then(refresh) }
     const select = async () => {
       const now = fresh()
-      const handles = now?.selectedObjects.map((object) => object.handle) ?? []
+      const handles = now?.selectedObjects.map((object) => object.id) ?? []
       // Hatches open their dialog (several at once); one text, paragraph or dimension opens in place.
       if (id === 'hatch.edit' || handles.length === 1) {
         const described = await editor.query<Described>(DESCRIBE, { ids: handles.slice(0, 1) })
@@ -323,7 +323,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
   const options = now?.drafting.commandLine.prompt.keywords ?? []
   const gripping = isGripping(now)
   const selected = now?.selectedObjects ?? []
-  const types = new Set(selected.map((object) => object.type))
+  const kinds = new Set(selected.map((object) => object.kind))
   // The commands run from the command line lately, newest first ("Command: LINE" on the history),
   // then those typed here; Repeat names the newest.
   const recent: string[] = []
@@ -446,7 +446,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
             {command('object.scale', 'Scale')}{command('object.rotate', 'Rotate')}{command('object.mirror', 'Mirror')}
             <MenuItem icon={T.BringToFrontIcon} label={editor.phrase('Draw Order')} onSelect={() => open('drawOrder')} testId="cad-context-draworder" submenu />
             {command('arrange.group', 'Group')}{command('arrange.ungroup', 'Ungroup')}
-            {TYPE_EDITS.filter(([kinds]) => [...types].every((type) => kinds.includes(type))).map(([, id, label]) => edit(id, label))}
+            {KIND_EDITS.filter(([edits]) => [...kinds].every((kind) => edits.includes(kind))).map(([, id, label]) => edit(id, label))}
             <MenuSeparator />
             {command('select.similar', 'Select Similar')}
             {command('edit.deselectAll', 'Deselect All')}

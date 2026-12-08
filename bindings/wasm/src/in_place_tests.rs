@@ -39,7 +39,7 @@ fn a_double_click_on_text_asks_to_edit_it_where_it_is() {
     double_click(&mut doc, Vec2::new(12.0, 12.0));
     let request = edit(&doc);
     assert_eq!(request["kind"], "text", "{request}");
-    assert_eq!(request["handle"], text);
+    assert_eq!(request["id"], text);
     assert_eq!(request["text"], "Kitchen");
     assert_eq!(request["serial"], 1);
     assert_eq!(request["box"]["height"], 5.0);

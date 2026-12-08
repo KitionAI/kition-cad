@@ -183,7 +183,7 @@ try {
     await page.keyboard.press('Escape')
     await wait(300)
     await click(488, 220)
-    step('a click on its circle picks it', await until(async () => (await details()).selection === 1 && (await details()).selectedObjects[0]?.type === 'Block Reference'), JSON.stringify((await details()).selectedObjects))
+    step('a click on its circle picks it', await until(async () => (await details()).selection === 1 && (await details()).selectedObjects[0]?.kind === 'insert'), JSON.stringify((await details()).selectedObjects))
     await page.keyboard.press('Escape')
     await wait(300)
     // Escape closes the dialog and the keys go back to the drawing.
@@ -239,7 +239,7 @@ try {
     await deselect()
     // The ellipse's centre.
     await click(478, 215)
-    step('a click selects the ellipse', await until(async () => (await details()).selectedObjects[0]?.type === 'Ellipse'), JSON.stringify((await details()).selectedObjects))
+    step('a click selects the ellipse', await until(async () => (await details()).selectedObjects[0]?.kind === 'ellipse'), JSON.stringify((await details()).selectedObjects))
     await field('center.x').fill('480')
     await field('center.x').press('Enter')
     const ellipse = async () => (await query('ellipse'))[0]?.geometry.center
@@ -247,7 +247,7 @@ try {
     await deselect()
     // The block reference's position and rotation.
     await click(503, 215)
-    step('a click selects the block reference', await until(async () => (await details()).selectedObjects[0]?.type === 'Block Reference'), JSON.stringify((await details()).selectedObjects))
+    step('a click selects the block reference', await until(async () => (await details()).selectedObjects[0]?.kind === 'insert'), JSON.stringify((await details()).selectedObjects))
     await field('position.x').fill('510')
     await field('position.x').press('Enter')
     const stool = async () => (await query('insert')).find((ref) => ref.geometry.block === 'Stool')?.geometry

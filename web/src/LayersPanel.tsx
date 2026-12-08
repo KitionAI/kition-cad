@@ -184,7 +184,7 @@ export function LayersPanel({ info, focus, onClose }: { info: CadInfo; focus: { 
   const readOnly = useReadOnly()
   // The polyline vertex the Properties panel shows (from 0); a new selection starts at the first.
   const [vertex, setVertex] = useState(0)
-  const selected = info.selectedObjects.map((object) => object.handle).join(',')
+  const selected = info.selectedObjects.map((object) => object.id).join(',')
   useEffect(() => setVertex(0), [selected])
   const described = useDescribed(info, vertex)
   const properties = useRef<HTMLDivElement>(null)

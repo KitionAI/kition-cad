@@ -110,7 +110,7 @@ try {
       assert.match(await id('property-row-radius').innerText(), /30/)
       await absent(id('property-row-radius').locator('input,select,button'))
       await clickAt(63, 181, { clickCount: 2 }) // Living room label
-      await until(async () => (await inspect()).details.selectedObjects[0]?.type === 'Text', 'double-click on text')
+      await until(async () => (await inspect()).details.selectedObjects[0]?.kind === 'text', 'double-click on text')
       await absent(kit.locator('.cad-in-place, [contenteditable=true], .kui-dialog-backdrop'))
       const before = (await inspect()).details.view
       const box = await surface.boundingBox()

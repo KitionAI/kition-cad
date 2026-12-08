@@ -76,7 +76,7 @@ try {
   await typed('zoom', 'e')
   // SELECT, the last object: the person's selection (an agent's selection is put back after its run).
   await typed('select', 'l', '')
-  step('the circle is selected', await until(async () => JSON.stringify((await details()).selectedObjects?.map((o) => o.handle) ?? []) === JSON.stringify([circle])), JSON.stringify((await details()).selectedObjects))
+  step('the circle is selected', await until(async () => JSON.stringify((await details()).selectedObjects?.map((o) => o.id) ?? []) === JSON.stringify([circle])), JSON.stringify((await details()).selectedObjects))
   const count = (await details()).entities
   step('the comments button is in the top bar', (await kit.getByTestId('cad-comments').count()) === 1)
   step('the comments panel opens', await openPanel())

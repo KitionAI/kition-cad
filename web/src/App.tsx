@@ -28,7 +28,7 @@ import {
 import { engineManifest, threadScope } from './engine'
 import manifest from '../../kit.json'
 import { CATALOGS } from './strings'
-import { HOST_FILE_COMMANDS, MENU_TABS, SHARED_FILE_COMMANDS, describe, gripping } from './cad'
+import { HOST_FILE_COMMANDS, MENU_TABS, SHARED_FILE_COMMANDS, describe, gripping, kindLabel } from './cad'
 import { HomeTab } from './ribbon/HomeTab'
 import { CadCommandTab } from './ribbon/CommandTab'
 import { CatalogProvider, offeredToViewer, startsPrompt, useCatalog, useCatalogLoader, useStartCommand } from './commands'
@@ -252,8 +252,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       selectionAnchor: () => {
         const now = editor.session.doc ? describe(editor.session.doc.info) : null
         if (!now) return null
-        const ids = now.selectedObjects.map((object) => object.handle).slice(0, 100)
-        if (ids.length) return { ids, label: t('commentObject', { type: now.selectedObjects[0]?.type ?? '' }) }
+        const ids = now.selectedObjects.map((object) => object.id).slice(0, 100)
+        if (ids.length) return { ids, label: t('commentObject', { type: now.selectedObjects[0] ? kindLabel(now.selectedObjects[0].kind) : '' }) }
         const view = canvas.current?.view()
         const units = now.units
         if (!view || !units || !(units.perPixel > 0)) return null

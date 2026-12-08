@@ -38,8 +38,8 @@ export type TextBox = { at: [number, number]; height: number; rotation: number; 
 
 /** What a double-click (or Edit Text) edits in place: text where it is, or a hatch in its dialog. */
 export type EditRequest =
-  | { serial?: number; kind: 'text' | 'paragraphs' | 'dimension'; handle: string; text: string; box: TextBox }
-  | { serial?: number; kind: 'hatch'; handle: string; pattern: string; scale: number; angle: number }
+  | { serial?: number; kind: 'text' | 'paragraphs' | 'dimension'; id: string; text: string; box: TextBox }
+  | { serial?: number; kind: 'hatch'; id: string; pattern: string; scale: number; angle: number }
 
 /** What a prompt asks for; `command` between commands. */
 export type PromptKind = 'command' | 'point' | 'distance' | 'angle' | 'select' | 'text' | 'keyword'
@@ -75,7 +75,19 @@ export type DraftingMode = 'ortho' | 'polar' | 'osnap' | 'otrack' | 'grid' | 'sn
 /** The canvas's drawing units per document pixel, and the document pixel of the drawing's origin. */
 export type Units = { perPixel: number; origin: [number, number] }
 
-export type SelectedObject = { handle: string; type: string; layer: string; color: string; locked: boolean; radius?: number; center?: [number, number] }
+/** A selected object as the engine's session state gives it: its id, its kind as the drawing stores it, its layer and its colour object. */
+export type SelectedObject = { id: string; kind: string; layer: string; color: Record<string, unknown>; locked: boolean; radius?: number; center?: [number, number] }
+
+/** The name the editor shows for each kind word the drawing stores. */
+const KIND_LABELS: Record<string, string> = {
+  line: 'Line', point: 'Point', circle: 'Circle', arc: 'Arc', ellipse: 'Ellipse', lwPolyline: 'Polyline', polyline3d: '3D Polyline',
+  spline: 'Spline', ray: 'Ray', xLine: 'Xline', text: 'Text', mText: 'MText', attDef: 'Attribute Definition', insert: 'Block Reference',
+  dimension: 'Dimension', leader: 'Leader', mLeader: 'Multileader', hatch: 'Hatch', solid: '2D Solid', trace: 'Trace', face3d: '3D Face',
+  viewport: 'Viewport', image: 'Raster Image', wipeout: 'Wipeout', table: 'Table', unknown: 'Proxy',
+}
+
+/** The name the editor shows for an object's kind (`lwPolyline` is "Polyline"). */
+export const kindLabel = (kind: string): string => KIND_LABELS[kind] ?? kind
 export type ViewRequest = { serial: number; x: number; y: number; height: number }
 
 /** What the editor reads from the engine's `inspect()`. */

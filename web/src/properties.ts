@@ -65,7 +65,7 @@ export type Described = {
  * selection changes; a polyline's rows show its vertex `vertex` (from 0).
  */
 export function useDescribed(info: CadInfo, vertex = 0): Described | null {
-  const key = `${info.selectedObjects.map((object) => object.handle).join(',')}|${info.entities}|${info.currentLayer}|${JSON.stringify(info.layers)}|${vertex}`
+  const key = `${info.selectedObjects.map((object) => object.id).join(',')}|${info.entities}|${info.currentLayer}|${JSON.stringify(info.layers)}|${vertex}`
   return useEngineQuery<Described>(DESCRIBE, vertex ? { vertex } : {}, key)
 }
 

@@ -720,7 +720,7 @@ impl CadDocument {
     }
 
     /// The grip under the pointer between edits, for the editor's grip menu: a transparent label at
-    /// the grip with its object, index and options (`{"handle","index","actions":[{"label","keyword",
+    /// the grip with its object, index and options (`{"id","index","actions":[{"label","keyword",
     /// "immediate"}]}`; an immediate option, Remove vertex or Convert to Line, changes the drawing as soon as it is
     /// answered, so the menu answers it at the prompt rather than through [`EDIT`]).
     fn grip_info(&self) -> Option<ToolOverlay> {
@@ -731,7 +731,7 @@ impl CadDocument {
             .map(|action| json!({ "label": action.label(), "keyword": action.keyword(), "immediate": !action.needs_point() }))
             .collect();
         let (x, y) = self.placement().to_doc(grip.point);
-        let text = json!({ "handle": grip.handle.hex(), "index": grip.index, "actions": actions }).to_string();
+        let text = json!({ "id": grip.handle.hex(), "index": grip.index, "actions": actions }).to_string();
         Some(ToolOverlay::Label { x, y, text, color: GRIP_INFO })
     }
 

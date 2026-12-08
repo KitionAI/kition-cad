@@ -58,7 +58,7 @@ pub(super) fn request(doc: &kition_cad_doc::Drawing, e: &Entity) -> Option<Value
         EntityKind::Hatch(h) => {
             return Some(json!({
                 "kind": "hatch",
-                "handle": e.handle.hex(),
+                "id": e.handle.hex(),
                 "pattern": h.pattern,
                 "scale": finite(h.scale),
                 "angle": finite(h.angle.to_degrees()),
@@ -66,7 +66,7 @@ pub(super) fn request(doc: &kition_cad_doc::Drawing, e: &Entity) -> Option<Value
         }
         _ => return None,
     };
-    Some(json!({ "kind": kind, "handle": e.handle.hex(), "text": text, "box": place }))
+    Some(json!({ "kind": kind, "id": e.handle.hex(), "text": text, "box": place }))
 }
 
 impl CadDocument {
