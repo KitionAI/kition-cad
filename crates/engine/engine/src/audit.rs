@@ -22,8 +22,8 @@ pub struct Issue {
     pub kind: &'static str,
     /// Where: `header`, `tables`, `Model`, `layout <name>`, `block <name>`, `groups` or `constraints`.
     pub location: String,
-    /// The object concerned, as a hex handle.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// The object concerned: the entity's `id` (its handle in hexadecimal).
+    #[serde(rename = "id", skip_serializing_if = "Option::is_none")]
     pub handle: Option<String>,
     pub message: String,
     /// What the repair does (or did).

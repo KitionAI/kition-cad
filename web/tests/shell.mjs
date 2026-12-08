@@ -255,7 +255,7 @@ try {
     await until(async () => (await field('rotation').inputValue()) === '0')
     await field('rotation').fill('30')
     await field('rotation').press('Enter')
-    step('its Rotation turns it', await until(async () => near((await stool())?.rotation ?? 0, Math.PI / 6, 1e-9)), JSON.stringify(await stool()))
+    step('its Rotation turns it', await until(async () => near((await stool())?.rotation ?? 0, 30, 1e-9)), JSON.stringify(await stool()))
     await screenshot('properties-block')
   })
 

@@ -157,7 +157,7 @@ Opened `circuits.dxf`: 1307 × 924
 Ran 5 commands on `circuits.dxf` (saved): 1307 × 924 Changes: objects 3 created, 1 changed.
 {"changes":{"changed":[{"edits":[{"after":208,"before":184,"field":"kind.insert.x"}],…,"type":"Entity"}],
   "created":[…,{…,"description":"Block Reference on layer Symbols","kind":{"attribs":[{…,"tag":"ID","text":{…,"value":"L6",…}}],"block":"LAMP",…}}],…},
-  "completed":[{"command":"object.move","result":{"moved":1}},…,{"command":"block.insert","result":{"handle":"6217000000002"}},
+  "completed":[{"command":"object.move","result":{"moved":1}},…,{"command":"block.insert","result":{"id":"6217000000002"}},
     {"changed":false,"command":"object.count","result":{"block":"LAMP","count":7,"message":"Block LAMP: 7 in model space."}}],
   "diagnostics":{"new":[],"resolved":[]},"revision":"mdk1","saved":true}
 

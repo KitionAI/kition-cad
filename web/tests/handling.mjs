@@ -342,7 +342,7 @@ try {
     // A group of the two lines (made by an agent: the setup).
     const pair = mine(await lines()).length
     const handles = (await query('line')).filter((line) => line.geometry.a.x >= 390).map((line) => line.id)
-    await agent(['arrange.group', { name: 'Pair', handles }])
+    await agent(['arrange.group', { name: 'Pair', ids: handles }])
     await agent(['edit.deselectAll', {}])
     await click(412, 220)
     step('a click on one member selects the group', await until(async () => (await details()).selection === pair), `${(await details()).selection} of ${pair}`)

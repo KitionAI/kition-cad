@@ -3886,7 +3886,7 @@
   "description": "Undoes the last change to layer settings, restoring the previous layer state."
  },
  "layer.set": {
-  "description": "Changes a layer's properties: on, frozen, locked, plot, colour, linetype, lineweight, transparency, description, plot style, or name.",
+  "description": "Changes a layer's properties: on, frozen, locked, plot, colour, linetype, lineweight, opacity, description, plot style, or name.",
   "params": {
    "description": {
     "type": "string"
@@ -4686,7 +4686,7 @@
   }
  },
  "object.describeProperties": {
-  "description": "Describes the selected objects (or `ids`) for the editor's Properties panel: rows in groups (General: colour, layer, linetype, linetype scale, lineweight, transparency; then each kind's geometry, text or pattern), each with its kind, its value as the drawing's units show it (a polyline shows one vertex: `vertex`, from 0, the first by default), whether the objects disagree on it, its choices, and the existing command and parameter that write a new value (object.setProperties for objects). With nothing selected the rows are the current properties new objects get, each written by its own command (property.color, layer.setCurrent, property.linetype, property.lineweight, variable.set). Also answers the layers with colour, linetype, lineweight and why one cannot be deleted, the loaded and library linetypes and the hatch patterns, and reads typed values (`parse`: arithmetic, feet and inches, a unit after a number, angles in the drawing's angle units). It changes nothing.",
+  "description": "Describes the selected objects (or `ids`) for the editor's Properties panel: rows in groups (General: colour, layer, linetype, linetype scale, lineweight, opacity; then each kind's geometry, text or pattern), each with its kind, its value as the drawing's units show it (a polyline shows one vertex: `vertex`, from 0, the first by default), whether the objects disagree on it, its choices, and the existing command and parameter that write a new value (object.setProperties for objects). With nothing selected the rows are the current properties new objects get, each written by its own command (property.color, layer.setCurrent, property.linetype, property.lineweight, variable.set). Also answers the layers with colour, linetype, lineweight and why one cannot be deleted, the loaded and library linetypes and the hatch patterns, and reads typed values (`parse`: arithmetic, feet and inches, a unit after a number, angles in the drawing's angle units). It changes nothing.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -5527,7 +5527,7 @@
   }
  },
  "object.setProperties": {
-  "description": "Sets properties of the given objects, or the selection: layer, colour, linetype, lineweight, scale, transparency, visibility and geometry fields.",
+  "description": "Sets properties of the given objects, or the selection: layer, colour, linetype, lineweight, scale, opacity, whether they are hidden, and geometry fields.",
   "params": {
    "center": {
     "items": {

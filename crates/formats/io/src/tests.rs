@@ -791,7 +791,7 @@ fn dimension_overrides_roundtrip_as_dstyle_xdata() {
     let mut dm = dim(DimKind::Linear { rotation: 0.0 }, Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0));
     let raw = serde_json::json!({
         "arrowSize": 0.5,
-        "dimLineColor": 3,
+        "dimLineColor": { "index": 3 },
         "textStyle": "Romans",
         "arrowBlock1": "_Dot",
         "arrowBlock": "",
@@ -1329,7 +1329,7 @@ fn extension_sample() -> Drawing {
         DimAssoc { point: "p13".into(), handle: l1, snap: AssocSnap::Start },
         DimAssoc { point: "p14".into(), handle: l2, snap: AssocSnap::Start },
     ];
-    dm.overrides = serde_json::json!({"arrowBlock2": "_BoxFilled", "textColor": 2, "decimals": 1}).as_object().unwrap().clone();
+    dm.overrides = serde_json::json!({"arrowBlock2": "_BoxFilled", "textColor": { "index": 2 }, "decimals": 1}).as_object().unwrap().clone();
     d.add(&Space::Model, Common::default(), EntityKind::Dimension(dm)).unwrap();
     let ci = d.add(&Space::Model, Common::default(), EntityKind::Circle(Circle { center: Vec3::new(20.0, 30.0, 0.0), radius: 2.0 })).unwrap();
     let mut al = dim(DimKind::Aligned, Vec3::new(22.0, 30.0, 0.0), Vec3::new(8.0, 35.0, 0.0));
