@@ -595,7 +595,8 @@ pub struct Block {
     pub xref_path: Option<String>,
     #[serde(default)]
     pub explodable: bool,
-    #[serde(default)]
+    /// The insertion units as the `INSUNITS` code; stored as a word ([`crate::INSERT_UNIT_WORDS`]).
+    #[serde(default, with = "crate::stored::insert_units")]
     pub units: u8,
 }
 

@@ -359,7 +359,7 @@
                 "contrast": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents." },
                 "fade": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents." },
                 "pixelSize": { "type": "Point2", "description": "The definition's size of one pixel, in `resolutionUnits`." },
-                "resolutionUnits": { "kind": "integer", "description": "0 none, 2 centimetres, 5 inches." }
+                "resolutionUnits": { "values": ["none", "centimeters", "inches"], "description": "The unit of the image's resolution." }
               }
             },
             "wipeout": { "members": { "boundary": { "items": { "type": "Point2" } } } },
@@ -660,7 +660,7 @@
         "scale": { "kind": "number" },
         "angle": { "unit": "deg" },
         "associative": { "kind": "boolean" },
-        "style": { "kind": "integer", "minimum": 0, "maximum": 2, "description": "0 normal (odd parity), 1 outer, 2 ignore." },
+        "style": { "values": ["normal", "outer", "ignore"], "description": "The island style: `normal` fills by odd parity, `outer` only the outermost area, `ignore` ignores inner loops." },
         "elevation": { "kind": "number" },
         "gradient": {
           "optional": true,
@@ -896,7 +896,7 @@
         "anonymous": { "kind": "boolean" },
         "xref": { "type": "kdm.Link", "optional": true, "description": "An external reference's drawing file, an `embed` link with a path relative to the drawing." },
         "explodable": { "kind": "boolean" },
-        "units": { "kind": "integer", "description": "The insertion units, as the drawing's `INSUNITS` codes them (0 none, 1 inches, 4 millimetres, ...)." }
+        "units": { "values": ["unitless", "inches", "feet", "miles", "millimeters", "centimeters", "meters", "kilometers", "microinches", "mils", "yards", "angstroms", "nanometers", "microns", "decimeters", "decameters", "hectometers", "gigameters", "astronomicalUnits", "lightYears", "parsecs", "usSurveyFeet", "usSurveyInches", "usSurveyYards", "usSurveyMiles"], "description": "The insertion units." }
       }
     },
     "LayoutRecord": {

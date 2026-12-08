@@ -137,6 +137,82 @@ dim_word_field!(
     angular_unit = "angularUnit",
 );
 
+/// A hatch's island style, by its DXF code (group 75).
+pub const HATCH_STYLE_WORDS: &[(u8, &str)] = &[(0, "normal"), (1, "outer"), (2, "ignore")];
+
+/// An image's resolution unit, by its DXF code (IMAGEDEF group 281).
+pub const RESOLUTION_UNIT_WORDS: &[(u8, &str)] = &[(0, "none"), (2, "centimeters"), (5, "inches")];
+
+/// A block's insertion units, by the drawing's `INSUNITS` code.
+pub const INSERT_UNIT_WORDS: &[(u8, &str)] = &[
+    (0, "unitless"),
+    (1, "inches"),
+    (2, "feet"),
+    (3, "miles"),
+    (4, "millimeters"),
+    (5, "centimeters"),
+    (6, "meters"),
+    (7, "kilometers"),
+    (8, "microinches"),
+    (9, "mils"),
+    (10, "yards"),
+    (11, "angstroms"),
+    (12, "nanometers"),
+    (13, "microns"),
+    (14, "decimeters"),
+    (15, "decameters"),
+    (16, "hectometers"),
+    (17, "gigameters"),
+    (18, "astronomicalUnits"),
+    (19, "lightYears"),
+    (20, "parsecs"),
+    (21, "usSurveyFeet"),
+    (22, "usSurveyInches"),
+    (23, "usSurveyYards"),
+    (24, "usSurveyMiles"),
+];
+
+/// The code `words` gives for `code` if it names one, else the first word's (the formats' "none").
+pub fn known_code(words: &[(u8, &str)], code: i64) -> u8 {
+    words.iter().find(|(c, _)| i64::from(*c) == code).map_or(words[0].0, |(c, _)| *c)
+}
+
+/// A setting the Rust model keeps as a file format's integer code written as a word of a table
+/// (`(code, word)`); a code the table does not name is written as its first word.
+fn code_word_out<S: Serializer>(words: &[(u8, &str)], code: u8, s: S) -> Result<S::Ok, S::Error> {
+    words.iter().find(|(c, _)| *c == code).unwrap_or(&words[0]).1.serialize(s)
+}
+
+fn code_word_in<'de, D: Deserializer<'de>>(name: &str, words: &[(u8, &str)], d: D) -> Result<u8, D::Error> {
+    let word = String::deserialize(d)?;
+    words.iter().find(|(_, w)| *w == word).map(|(c, _)| *c).ok_or_else(|| {
+        let all: Vec<&str> = words.iter().map(|(_, w)| *w).collect();
+        serde::de::Error::custom(format!("`{name}` is {word:?}: write one of {}", all.join(", ")))
+    })
+}
+
+macro_rules! code_word_field {
+    ($($module:ident = $name:literal, $words:ident);* $(;)?) => {$(
+        pub(crate) mod $module {
+            use serde::{Deserializer, Serializer};
+
+            pub fn serialize<S: Serializer>(code: &u8, s: S) -> Result<S::Ok, S::Error> {
+                super::code_word_out(super::$words, *code, s)
+            }
+
+            pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+                super::code_word_in($name, super::$words, d)
+            }
+        }
+    )*};
+}
+
+code_word_field!(
+    hatch_style = "style", HATCH_STYLE_WORDS;
+    resolution_units = "resolutionUnits", RESOLUTION_UNIT_WORDS;
+    insert_units = "units", INSERT_UNIT_WORDS;
+);
+
 /// A flag the Rust model keeps as its opposite (`visible`) written as `hidden`.
 pub(crate) mod inverted {
     use super::*;

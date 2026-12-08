@@ -366,7 +366,7 @@ fn values_are_written_as_the_file_holds_them() {
                 {"p": {"x": 10, "y": 0}, "bulge": 0, "startWidth": 0, "endWidth": 0},
                 {"p": {"x": 10, "y": 10}, "bulge": 0, "startWidth": 0, "endWidth": 0}
             ]}],
-            "scale": 1, "angle": 0, "associative": false, "style": 0, "elevation": 0, "origin": {"x": 0, "y": 0},
+            "scale": 1, "angle": 0, "associative": false, "style": "normal", "elevation": 0, "origin": {"x": 0, "y": 0},
             "gradient": {"name": "LINEAR", "color1": {"index": 5}, "color2": {"rgb": "#FFCC00"},
                 "angle": 45, "centered": false}
         })
@@ -437,10 +437,10 @@ fn every_feature() -> (Drawing, Handle) {
             "attribs": [{"tag": "NO", "text": {"insert": O, "height": 2.5, "value": "8"},
                 "props": {"layer": "Walls", "linetype": "Fence", "lineweight": {"kind": "width", "width": 50}}}]}),
         json!({"kind": "hatch", "pattern": "BRICKS", "solid": false, "loops": [{"vertices": [{"p": [0.0, 0.0], "bulge": 0.3}, {"p": [10.0, 0.0]}, {"p": [10.0, 10.0]}]}],
-            "scale": 2.0, "angle": 0.25, "associative": true, "style": 1, "background": {"byLayer": true},
+            "scale": 2.0, "angle": 0.25, "associative": true, "style": "outer", "background": {"byLayer": true},
             "patternLines": [{"angle": 0.0, "origin": [0.0, 0.0], "delta": [0.0, 0.25], "dashes": [0.5, -0.5]}, {"angle": 90.0, "origin": [0.0, 0.0], "delta": [0.25, 0.5], "dashes": []}]}),
         json!({"kind": "image", "insert": O, "u": [0.1, 0.0, 0.0], "v": [0.0, 0.1, 0.0], "size": [64.0, 48.0], "name": "logo",
-            "clip": [[0.0, 0.0], [32.0, 24.0]], "clipping": true, "display": 15, "pixelSize": [0.5, 0.5], "resolutionUnits": 2}),
+            "clip": [[0.0, 0.0], [32.0, 24.0]], "clipping": true, "display": 15, "pixelSize": [0.5, 0.5], "resolutionUnits": "centimeters"}),
         json!({"kind": "point", "p": [5.0, 5.0, 0.0], "angle": 0.5}),
         json!({"kind": "leader", "vertices": [O, [5.0, 5.0, 0.0], [9.0, 5.0, 0.0]], "arrow": false, "spline": true}),
     ] {

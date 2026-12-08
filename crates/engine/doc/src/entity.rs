@@ -607,8 +607,9 @@ pub struct Hatch {
     pub angle: f64,
     #[serde(default)]
     pub associative: bool,
-    /// 0 normal (odd parity), 1 outer, 2 ignore.
-    #[serde(default)]
+    /// The island style as its DXF code (0 normal, odd parity; 1 outer; 2 ignore); stored as a
+    /// word ([`crate::HATCH_STYLE_WORDS`]).
+    #[serde(default, with = "crate::stored::hatch_style")]
     pub style: u8,
     #[serde(default)]
     pub elevation: f64,
@@ -705,10 +706,11 @@ pub struct Image {
     pub contrast: u8,
     #[serde(default, with = "crate::stored::percent")]
     pub fade: u8,
-    /// The definition's default size of one pixel and its resolution unit (0 none, 2 cm, 5 inch).
+    /// The definition's default size of one pixel and its resolution unit as its DXF code (0
+    /// none, 2 centimetres, 5 inches), stored as a word ([`crate::RESOLUTION_UNIT_WORDS`]).
     #[serde(default = "image_pixel")]
     pub pixel_size: Vec2,
-    #[serde(default)]
+    #[serde(default, with = "crate::stored::resolution_units")]
     pub resolution_units: u8,
 }
 fn image_display() -> u16 {

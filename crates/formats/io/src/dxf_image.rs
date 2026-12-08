@@ -111,7 +111,9 @@ pub(crate) fn resolve(secs: &[Section], d: &mut Drawing) {
                     (Some(x), Some(y)) if x > 0.0 && y > 0.0 => Some(Vec2::new(x, y)),
                     _ => None,
                 };
-                let units = body.iter().find(|t| t.code == 281).and_then(|t| u8::try_from(t.i64()).ok()).unwrap_or(0);
+                // A unit code the format does not define reads as none.
+                let units =
+                    kition_cad_doc::known_code(kition_cad_doc::RESOLUTION_UNIT_WORDS, body.iter().find(|t| t.code == 281).map_or(0, |t| t.i64()));
                 let path = body.iter().find(|t| t.code == 1).map(Tag::str).unwrap_or_default();
                 defs.insert(h, Def { path, pixel_size: pixel, units, ..Def::default() });
             }

@@ -665,7 +665,8 @@ fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
         scale,
         angle,
         associative: t.i(71).unwrap_or(0) != 0 || hatch_associative(tags),
-        style: t.i(75).unwrap_or(0) as u8,
+        // A style code the format does not define reads as normal.
+        style: kition_cad_doc::known_code(kition_cad_doc::HATCH_STYLE_WORDS, t.i(75).unwrap_or(0)),
         // The first 30 is the elevation point's z (boundary points are 2D).
         elevation: t.f(30).filter(|z| z.is_finite()).unwrap_or(0.0),
         gradient: gradient(tags),
@@ -1180,7 +1181,8 @@ fn tables(tags: &[Tag], d: &mut Drawing, rx: &mut Rx) {
                 rx.styles.insert(h.trim().to_ascii_uppercase(), n);
             }
             "BLOCK_RECORD" => {
-                let units = t.i(70).and_then(|u| u8::try_from(u).ok()).unwrap_or(0);
+                // A units code the format does not define reads as unitless.
+                let units = kition_cad_doc::known_code(kition_cad_doc::INSERT_UNIT_WORDS, t.i(70).unwrap_or(0));
                 rx.block_props.insert(n.to_ascii_uppercase(), (units, t.i(280).unwrap_or(1) != 0));
                 rx.brs.insert(h.trim().to_ascii_uppercase(), n);
             }
