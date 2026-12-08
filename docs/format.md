@@ -990,8 +990,8 @@ A layout's settings.
 | --- | --- | --- | --- | --- |
 | `device` | string |  | required |  |
 | `paper` | string |  | required | The paper's name. |
-| `width` | number | `mm` | required | The paper's width, portrait (before `landscape` turns it). |
-| `height` | number | `mm` | required | The paper's height, portrait. |
+| `width` | number | [`mm`](#domain-units) | required | The paper's width, portrait (before `landscape` turns it). |
+| `height` | number | [`mm`](#domain-units) | required | The paper's height, portrait. |
 | `margins` | [number, number, number, number] |  | required | `[left, bottom, right, top]`. |
 | `landscape` | boolean |  | required |  |
 | `plotArea` | one of `layout`, `extents`, `display`, `window`, `limits` |  | required |  |
@@ -1228,6 +1228,14 @@ A named view; lengths in drawing units.
 | `height` | number |  | required |  |
 | `width` | number |  | required |  |
 | `layerState` | string |  |  | The layer state the view restores, by name. |
+
+## Domain units
+
+The units of the kit's domain the schema declares (`units`), beside KitModel M29's; a `unit` names one of them:
+
+| Unit | What it is |
+| --- | --- |
+| `mm` | millimetres: the paper's size and margins in a page setup, a physical length that does not follow the drawing's units |
 
 ## Shared types
 
