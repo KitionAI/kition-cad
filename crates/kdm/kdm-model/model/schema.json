@@ -246,7 +246,7 @@
         },
         "kind": {
           "kind": "json",
-          "description": "The entity's geometry, told apart by `kind`; lengths in drawing units, angles in degrees counter-clockwise (y up).",
+          "description": "The entity's geometry, told apart by `kind`; lengths in drawing units, angles in degrees, positive from x+ toward y+.",
           "tag": "kind",
           "variants": {
             "line": { "members": { "a": { "type": "Point3" }, "b": { "type": "Point3" } } },
@@ -467,13 +467,13 @@
       "description": "A polyline or hatch boundary vertex; lengths in drawing units.",
       "members": {
         "p": { "type": "Point2" },
-        "bulge": { "kind": "number", "description": "The bulge of the segment to the next vertex: the tangent of a quarter of its arc's angle, positive counter-clockwise; 0 is a straight segment." },
+        "bulge": { "kind": "number", "description": "The bulge of the segment to the next vertex: the tangent of a quarter of its arc's angle, positive when the arc turns from x+ toward y+; 0 is a straight segment." },
         "startWidth": { "kind": "number" },
         "endWidth": { "kind": "number" }
       }
     },
     "Text": {
-      "description": "A single line of text; lengths in drawing units, angles in degrees counter-clockwise.",
+      "description": "A single line of text; lengths in drawing units, angles in degrees, positive from x+ toward y+.",
       "members": {
         "insert": { "type": "Point3", "description": "The start point (DXF group 10)." },
         "alignPt": { "type": "Point3", "optional": true, "description": "The alignment point (DXF group 11) of justified text." },
@@ -488,7 +488,7 @@
       }
     },
     "MText": {
-      "description": "Paragraph text; lengths in drawing units, angles in degrees counter-clockwise.",
+      "description": "Paragraph text; lengths in drawing units, angles in degrees, positive from x+ toward y+.",
       "members": {
         "insert": { "type": "Point3" },
         "height": { "kind": "number" },
@@ -522,7 +522,7 @@
       }
     },
     "Insert": {
-      "description": "A block reference; lengths in drawing units, angles in degrees counter-clockwise.",
+      "description": "A block reference; lengths in drawing units, angles in degrees, positive from x+ toward y+.",
       "members": {
         "block": { "kind": "string", "description": "The block, by name." },
         "insert": { "type": "Point3" },
@@ -539,7 +539,7 @@
       "description": "A dimension's type (DXF group 70), told apart by `kind`.",
       "tag": "kind",
       "variants": {
-        "linear": { "members": { "rotation": { "unit": "deg", "description": "The dimension line's angle, counter-clockwise: 0 horizontal, 90 vertical." } } },
+        "linear": { "members": { "rotation": { "unit": "deg", "description": "The dimension line's angle, positive from x+ toward y+: 0 horizontal, 90 vertical." } } },
         "aligned": {},
         "angular": {},
         "angular3P": { "description": "An angular dimension by three points." },
@@ -557,7 +557,7 @@
         "end": { "description": "The end point of a line or an arc." },
         "mid": { "description": "The midpoint." },
         "center": { "description": "The centre of a circle or an arc." },
-        "onCircle": { "members": { "angle": { "unit": "deg", "description": "The angle from the centre, counter-clockwise." } } },
+        "onCircle": { "members": { "angle": { "unit": "deg", "description": "The angle from the centre, positive from x+ toward y+." } } },
         "intersection": { "members": { "other": { "type": "EntityRef", "description": "The other line." } } },
         "vertex": { "members": { "index": { "kind": "integer", "minimum": 0, "description": "The polyline vertex." } } }
       }
@@ -629,7 +629,7 @@
         "text": { "kind": "string", "optional": true, "description": "Left out: the text is the entity's `text` field (empty the measurement, `<>` in it the measurement's place)." },
         "style": { "kind": "string", "description": "The dimension style, by name." },
         "measurement": { "kind": "number" },
-        "textRotation": { "unit": "deg", "description": "Counter-clockwise." },
+        "textRotation": { "unit": "deg", "description": "Positive from x+ toward y+." },
         "userTextPos": { "kind": "boolean", "description": "The text was moved: `textMid` places it." },
         "block": { "kind": "string", "optional": true, "description": "The anonymous block holding the drawn dimension, as a file gave it; regenerated when the dimension changes." },
         "overrides": { "type": "DimStyleRecord", "optional": true, "description": "The dimension's own style settings, over its style's." },
@@ -647,7 +647,7 @@
       }
     },
     "Hatch": {
-      "description": "A hatch; lengths in drawing units, angles in degrees counter-clockwise.",
+      "description": "A hatch; lengths in drawing units, angles in degrees, positive from x+ toward y+.",
       "members": {
         "pattern": { "kind": "string", "description": "The pattern's name (`SOLID`, `ANSI31`)." },
         "solid": { "kind": "boolean" },
@@ -680,7 +680,7 @@
           "description": "The pattern's line families as the file defined them, for a pattern the kit's library lacks, at unit scale and angle.",
           "items": {
             "members": {
-              "angle": { "unit": "deg", "description": "Counter-clockwise, as pattern files give it." },
+              "angle": { "unit": "deg", "description": "Positive from x+ toward y+, as pattern files give it." },
               "origin": { "tuple": [{ "kind": "number" }, { "kind": "number" }], "description": "`[x, y]`." },
               "delta": { "tuple": [{ "kind": "number" }, { "kind": "number" }], "description": "`[shift along the line, spacing]`." },
               "dashes": { "items": { "kind": "number" }, "description": "Dashes (positive), gaps (negative) and dots (0)." }
@@ -808,7 +808,7 @@
               "shape": { "kind": "integer", "optional": true, "description": "A shape drawn in the element, by number." },
               "style": { "kind": "string", "optional": true, "description": "The text style of `text`, or the shape file's." },
               "scale": { "kind": "number" },
-              "rotation": { "unit": "deg", "description": "Counter-clockwise." },
+              "rotation": { "unit": "deg", "description": "Positive from x+ toward y+." },
               "offset": { "type": "Point2" },
               "absolute": { "kind": "boolean", "description": "The rotation is absolute, not relative to the line's direction." }
             }
