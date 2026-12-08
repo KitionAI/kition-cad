@@ -3,6 +3,7 @@
   "kit": "kit.cad",
   "schemaVersion": 1,
   "root": "Drawing",
+  "units": { "mm": { "description": "millimetres: the paper's size and margins in a page setup, a physical length that does not follow the drawing's units" } },
   "types": {
     "Drawing": { "batchOps": { "*": { "direct": true } },
       "derived": {
