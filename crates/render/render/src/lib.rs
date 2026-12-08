@@ -1096,7 +1096,7 @@ fn insert(b: &mut Builder, ctx: &Ctx, e: &Entity, ins: &kition_cad_doc::Insert, 
         // ATTMODE (ATTDISP): 0 shows no attributes, 1 the visible ones, 2 all of them.
         let attmode = ctx.d.header.i64("ATTMODE", 1);
         for a in &ins.attribs {
-            if attmode == 0 || (a.invisible && attmode != 2) {
+            if attmode == 0 || (a.hidden && attmode != 2) {
                 continue;
             }
             let (sh, _) = place_text_entity(ctx.d, &a.text, &a.text.value);

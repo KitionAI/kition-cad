@@ -109,7 +109,7 @@ fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String,
                 b = b.union(&Bounds2::from_points(b.corners().map(|c| c + off)));
             }
             for a in &ins.attribs {
-                if !a.invisible {
+                if !a.hidden {
                     b = b.union(&text_box(&a.text, a.text.value.chars().count()));
                 }
             }
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn right_justified_attdef_is_left_of_alignment_point() {
         let text = text(HAlign::Right, VAlign::Baseline);
-        let a = crate::Attrib { tag: "HELLO".into(), text, invisible: false, constant: false, prompt: String::new(), props: Default::default() };
+        let a = crate::Attrib { tag: "HELLO".into(), text, hidden: false, constant: false, prompt: String::new(), props: Default::default() };
         let b = bounds(EntityKind::AttDef(a));
         assert!(b.min.x <= -4.4 && b.max.x < 1.0);
     }

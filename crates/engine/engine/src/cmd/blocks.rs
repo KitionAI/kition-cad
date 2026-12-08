@@ -37,7 +37,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("attribute.define", "Define Attributes...", run_attdef)
             .menu(&["Draw", "Block", "Define Attributes..."])
             .alias(&["att", "-attdef"])
-            .params("{tag, prompt?, default?, at, height?, invisible?}")
+            .params("{tag, prompt?, default?, at, height?, hidden?}")
             .interactive(|_| Ok(Box::new(AttdefM::default()))),
         attedit::attedit_spec(),
         attedit::dash_attedit_spec(),
@@ -175,7 +175,7 @@ pub(crate) fn insert_with(
             ins.attribs.push(Attrib {
                 tag: ad.tag.clone(),
                 text: t,
-                invisible: ad.invisible,
+                hidden: ad.hidden,
                 constant: false,
                 prompt: String::new(),
                 props: Default::default(),
@@ -218,7 +218,7 @@ fn run_insert(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(attedit::with_unknown_tags(s, h, &vals, json!({ "id": h.hex() })))
 }
 
-fn attdef_kind(s: &Session, tag: &str, prompt: &str, default: &str, at: Vec2, height: f64, invisible: bool) -> EntityKind {
+fn attdef_kind(s: &Session, tag: &str, prompt: &str, default: &str, at: Vec2, height: f64, hidden: bool) -> EntityKind {
     let style = s.doc().map(|d| d.header.str("TEXTSTYLE", "Standard")).unwrap_or_else(|_| "Standard".into());
     EntityKind::AttDef(Attrib {
         tag: tag.to_ascii_uppercase(),
@@ -234,7 +234,7 @@ fn attdef_kind(s: &Session, tag: &str, prompt: &str, default: &str, at: Vec2, he
             halign: HAlign::Left,
             valign: VAlign::Baseline,
         },
-        invisible,
+        hidden,
         constant: false,
         prompt: prompt.into(),
         props: Default::default(),
@@ -248,7 +248,7 @@ fn run_attdef(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let at = point_req("attribute.define", p, "at")?;
     let h = f64_or(p, "height", s.doc()?.header.f64("TEXTSIZE", 0.2));
-    let k = attdef_kind(s, tag, str_param(p, "prompt").unwrap_or(tag), str_param(p, "default").unwrap_or(""), at, h, bool_or(p, "invisible", false));
+    let k = attdef_kind(s, tag, str_param(p, "prompt").unwrap_or(tag), str_param(p, "default").unwrap_or(""), at, h, bool_or(p, "hidden", false));
     Ok(json!({ "id": s.add_entity(k)?.hex() }))
 }
 
@@ -321,7 +321,7 @@ fn run_battman(s: &mut Session, p: &Value) -> Result<Value> {
         .iter()
         .filter_map(|e| {
             if let EntityKind::AttDef(a) = &e.kind {
-                Some(json!({"tag": a.tag, "prompt": a.prompt, "default": a.text.value, "invisible": a.invisible}))
+                Some(json!({"tag": a.tag, "prompt": a.prompt, "default": a.text.value, "hidden": a.hidden}))
             } else {
                 None
             }

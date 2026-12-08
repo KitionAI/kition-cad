@@ -99,10 +99,10 @@ impl Default for Specs {
 }
 
 /// The attributes of block references `hs` that match `specs`, as (block reference, attribute
-/// index). Invisible attributes count only with `invisible` (or while ATTMODE shows them).
-fn matching(s: &Session, hs: &[Handle], specs: &Specs, invisible: bool) -> Result<Vec<(Handle, usize)>> {
+/// index). Hidden attributes count only with `hidden` (or while ATTMODE shows them).
+fn matching(s: &Session, hs: &[Handle], specs: &Specs, hidden: bool) -> Result<Vec<(Handle, usize)>> {
     let d = s.doc()?;
-    let invisible = invisible || d.header.i64("ATTMODE", 1) == 2;
+    let hidden = hidden || d.header.i64("ATTMODE", 1) == 2;
     let mut out = Vec::new();
     for h in hs {
         let Some(EntityKind::Insert(ins)) = d.entity(*h).map(|e| &e.kind) else { continue };
@@ -110,7 +110,7 @@ fn matching(s: &Session, hs: &[Handle], specs: &Specs, invisible: bool) -> Resul
             continue;
         }
         for (k, a) in ins.attribs.iter().enumerate() {
-            if !a.constant && (invisible || !a.invisible) && spec_matches(&specs.tag, &a.tag) && spec_matches(&specs.value, &a.text.value) {
+            if !a.constant && (hidden || !a.hidden) && spec_matches(&specs.tag, &a.tag) && spec_matches(&specs.value, &a.text.value) {
                 out.push((*h, k));
             }
         }

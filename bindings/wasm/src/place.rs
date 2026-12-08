@@ -392,7 +392,7 @@ fn insert_attributes(block: &kition_cad_doc::Block) -> Value {
         .entities
         .iter()
         .filter_map(|e| match &e.kind {
-            EntityKind::AttDef(a) if !a.constant => Some(json!({"id":e.handle.hex(),"tag":a.tag,"text":a.text,"invisible":a.invisible})),
+            EntityKind::AttDef(a) if !a.constant => Some(json!({"id":e.handle.hex(),"tag":a.tag,"text":a.text,"hidden":a.hidden})),
             _ => None,
         })
         .collect();

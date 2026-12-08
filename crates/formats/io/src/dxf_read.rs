@@ -326,7 +326,7 @@ fn entity(kind: &str, tags: &[Tag]) -> Option<(Common, EntityKind)> {
         "ATTDEF" => EntityKind::AttDef(Attrib {
             tag: t.s(2).unwrap_or_default(),
             text: text_from(&t),
-            invisible: t.i(70).unwrap_or(0) & 1 != 0,
+            hidden: t.i(70).unwrap_or(0) & 1 != 0,
             constant: t.i(70).unwrap_or(0) & 2 != 0,
             prompt: t.s(3).unwrap_or_default(),
             props: Default::default(),
@@ -1000,7 +1000,7 @@ fn parse_entities(recs: &[(String, Vec<Tag>)], d: &mut Drawing, rx: &mut Rx) -> 
                         attribs.push(Attrib {
                             tag: tt.s(2).unwrap_or_default(),
                             text: text_from(&tt),
-                            invisible: tt.i(70).unwrap_or(0) & 1 != 0,
+                            hidden: tt.i(70).unwrap_or(0) & 1 != 0,
                             constant: false,
                             prompt: String::new(),
                             props: attrib_props(&tt, &ins_layer),

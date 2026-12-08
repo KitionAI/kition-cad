@@ -10,8 +10,8 @@ fn make_block(s: &mut Session, name: &str) {
     s.execute("block.addDialog", &json!({"name": name, "base": [0, 0], "ids": hs, "keep": "delete"})).unwrap();
 }
 
-fn attdef(s: &mut Session, tag: &str, default: &str, y: f64, height: f64, invisible: bool) {
-    s.execute("attribute.define", &json!({"tag": tag, "default": default, "at": [0, y], "height": height, "invisible": invisible})).unwrap();
+fn attdef(s: &mut Session, tag: &str, default: &str, y: f64, height: f64, hidden: bool) {
+    s.execute("attribute.define", &json!({"tag": tag, "default": default, "at": [0, y], "height": height, "hidden": hidden})).unwrap();
 }
 
 fn line(s: &mut Session) {
@@ -72,7 +72,7 @@ fn attsync_brings_references_in_line_with_the_definitions() {
     let nested = insert(&mut s, 0.0, json!({"A": "inner"}));
     s.execute("block.addDialog", &json!({"name": "N", "base": [0, 0], "ids": [nested.hex()], "keep": "delete"})).unwrap();
 
-    // Redefine B: A moves and grows and turns invisible, OLD goes, NEW comes.
+    // Redefine B: A moves and grows and turns hidden, OLD goes, NEW comes.
     attdef(&mut s, "A", "a", 5.0, 0.5, true);
     attdef(&mut s, "NEW", "new", 7.0, 0.2, false);
     line(&mut s);
@@ -93,7 +93,7 @@ fn attsync_brings_references_in_line_with_the_definitions() {
     assert_eq!(tags, ["A", "NEW"]);
     assert_eq!((a[0].text.value.as_str(), a[1].text.value.as_str()), ("kept", "new"));
     assert_eq!((a[0].text.insert.x, a[0].text.insert.y, a[0].text.height), (100.0, 5.0, 0.5));
-    assert!(a[0].invisible);
+    assert!(a[0].hidden);
     assert_eq!(attribs(&s, r2)[0].text.value, "a");
 
     let n = s.doc().unwrap().block("N").unwrap().clone();

@@ -350,7 +350,7 @@ fn attdef_in_block_is_ignored_in_insert_extents() {
                 halign: HAlign::Left,
                 valign: VAlign::Baseline,
             },
-            invisible: false,
+            hidden: false,
             constant: false,
             prompt: String::new(),
             props: Default::default(),

@@ -221,7 +221,7 @@ pub(crate) fn gather(
                 EntityKind::MText(t) => cands.push((mode::INS, t.insert.xy())),
                 EntityKind::Insert(i) => {
                     cands.push((mode::INS, i.insert.xy()));
-                    cands.extend(i.attribs.iter().filter(|a| !a.invisible).map(|a| (mode::INS, a.text.justify_point())));
+                    cands.extend(i.attribs.iter().filter(|a| !a.hidden).map(|a| (mode::INS, a.text.justify_point())));
                 }
                 _ => {}
             }

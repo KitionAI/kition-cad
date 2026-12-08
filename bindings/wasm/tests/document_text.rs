@@ -52,8 +52,8 @@ fn mtext(contents: &str) -> MText {
     }
 }
 
-fn attrib(tag: &str, value: &str, invisible: bool) -> Attrib {
-    Attrib { tag: tag.into(), text: text(value, 0.0), invisible, constant: false, prompt: String::new(), props: AttribProps::default() }
+fn attrib(tag: &str, value: &str, hidden: bool) -> Attrib {
+    Attrib { tag: tag.into(), text: text(value, 0.0), hidden, constant: false, prompt: String::new(), props: AttribProps::default() }
 }
 
 fn on(layer: &str) -> Common {

@@ -430,7 +430,7 @@ fn every_feature() -> (Drawing, Handle) {
     d.groups.push(Group { name: "*A1".into(), description: String::new(), selectable: false, members: vec![spline] });
     for v in [
         json!({"kind": "attDef", "tag": "ROOM", "text": {"insert": O, "height": 2.5, "value": "101", "alignPt": [1.0, 0.0, 0.0], "align": "right", "verticalAlign": "top"},
-            "prompt": "Room", "invisible": true, "constant": true}),
+            "prompt": "Room", "hidden": true, "constant": true}),
         json!({"kind": "mLeader", "leaders": [], "landing": [0.0, 0.0, 0.0], "dogleg": 2.0, "style": "Callout", "spline": true,
             "block": {"block": "Door", "insert": [0.0, 0.0, 0.0], "rotation": 0.5}}),
         json!({"kind": "insert", "block": "Door", "insert": [0.0, 50.0, 0.0], "scale": [2.0, 2.0, 1.0], "cols": 3, "rows": 2, "colSpacing": 10.0, "rowSpacing": 12.0,

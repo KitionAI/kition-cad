@@ -364,8 +364,9 @@ fn attach_tl() -> u8 {
 pub struct Attrib {
     pub tag: String,
     pub text: Text,
+    /// The attribute is not drawn (DXF group 70 bit 1), unless ATTMODE shows every attribute.
     #[serde(default)]
-    pub invisible: bool,
+    pub hidden: bool,
     #[serde(default)]
     pub constant: bool,
     #[serde(default)]

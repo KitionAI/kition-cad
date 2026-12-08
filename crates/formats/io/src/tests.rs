@@ -308,10 +308,10 @@ fn block_definition_properties_and_constant_attdefs_roundtrip() {
         halign: HAlign::Left,
         valign: VAlign::Baseline,
     };
-    let attdef = |tag: &str, invisible: bool, constant: bool| Attrib {
+    let attdef = |tag: &str, hidden: bool, constant: bool| Attrib {
         tag: tag.into(),
         text: text.clone(),
-        invisible,
+        hidden,
         constant,
         prompt: String::new(),
         props: Default::default(),
@@ -328,7 +328,7 @@ fn block_definition_properties_and_constant_attdefs_roundtrip() {
     let flags: Vec<(String, bool, bool)> = t
         .entities
         .iter()
-        .filter_map(|e| if let EntityKind::AttDef(a) = &e.kind { Some((a.tag.clone(), a.invisible, a.constant)) } else { None })
+        .filter_map(|e| if let EntityKind::AttDef(a) = &e.kind { Some((a.tag.clone(), a.hidden, a.constant)) } else { None })
         .collect();
     assert_eq!(flags, [("COMPANY".into(), false, true), ("SECRET".into(), true, true), ("SHEET".into(), false, false)]);
     let p = back.block("Plain").unwrap();
@@ -1179,14 +1179,12 @@ fn intl_sample() -> Drawing {
     )
     .unwrap();
     let def =
-        Attrib {
-            tag: "图号".into(), text: intl_text("默认"), invisible: false, constant: false, prompt: String::new(), props: Default::default()
-        };
+        Attrib { tag: "图号".into(), text: intl_text("默认"), hidden: false, constant: false, prompt: String::new(), props: Default::default() };
     let mut b = Block::new(&block);
     b.entities.push(Entity::new(Handle(0x50), EntityKind::AttDef(def)));
     d.blocks.insert(block.clone(), std::sync::Arc::new(b));
     let att =
-        Attrib { tag: "图号".into(), text: intl_text(INTL), invisible: false, constant: false, prompt: String::new(), props: Default::default() };
+        Attrib { tag: "图号".into(), text: intl_text(INTL), hidden: false, constant: false, prompt: String::new(), props: Default::default() };
     d.add(
         &Space::Model,
         on,
@@ -1433,7 +1431,7 @@ fn attdef_prompt_survives_dxf_roundtrip() {
         EntityKind::AttDef(Attrib {
             tag: "TAG1".into(),
             text: text.clone(),
-            invisible: false,
+            hidden: false,
             constant: false,
             prompt: prompt.into(),
             props: Default::default(),

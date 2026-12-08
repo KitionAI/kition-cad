@@ -506,7 +506,7 @@
       "members": {
         "tag": { "kind": "string" },
         "text": { "type": "Text" },
-        "invisible": { "kind": "boolean" },
+        "hidden": { "kind": "boolean", "description": "The attribute is not drawn, unless the drawing shows every attribute." },
         "constant": { "kind": "boolean" },
         "prompt": { "kind": "string" },
         "props": {

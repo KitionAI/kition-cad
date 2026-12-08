@@ -96,7 +96,7 @@ fn insert_text_boxes(d: &Drawing, ins: &kition_cad_doc::Insert) -> Vec<[Vec2; 4]
             }
         }
     }
-    for attrib in ins.attribs.iter().filter(|a| !a.invisible).take(MOST_BLOCK_TEXTS) {
+    for attrib in ins.attribs.iter().filter(|a| !a.hidden).take(MOST_BLOCK_TEXTS) {
         let shown = Entity::new(kition_cad_doc::Handle(0), EntityKind::Text(attrib.text.clone()));
         let b = entity_bounds(d, &shown, 0);
         if !b.is_empty() {

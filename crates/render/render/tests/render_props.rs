@@ -110,7 +110,7 @@ fn text(x: f64, value: &str) -> Text {
 }
 
 fn attdef(handle: u64, tag: &str, x: f64, common: Common) -> Entity {
-    let a = Attrib { tag: tag.into(), text: text(x, tag), invisible: false, constant: false, prompt: String::new(), props: Default::default() };
+    let a = Attrib { tag: tag.into(), text: text(x, tag), hidden: false, constant: false, prompt: String::new(), props: Default::default() };
     Entity { common, ..Entity::new(Handle(handle), EntityKind::AttDef(a)) }
 }
 
@@ -139,7 +139,7 @@ fn attributes_draw_with_their_own_properties() {
         .map(|(tag, x)| Attrib {
             tag: tag.into(),
             text: text(x, "X"),
-            invisible: false,
+            hidden: false,
             constant: false,
             prompt: String::new(),
             props: Default::default(),

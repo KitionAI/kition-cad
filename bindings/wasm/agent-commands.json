@@ -203,7 +203,7 @@
   }
  },
  "attribute.define": {
-  "description": "Defines a block attribute with a tag, prompt and default value at a point, with optional height and invisibility.",
+  "description": "Defines a block attribute with a tag, prompt and default value at a point, with optional height and whether it is hidden.",
   "params": {
    "at": {
     "items": {
@@ -214,7 +214,7 @@
    "default": {
     "type": "string"
    },
-   "invisible": {
+   "hidden": {
     "type": "boolean"
    },
    "prompt": {
@@ -276,7 +276,7 @@
   }
  },
  "attribute.manage": {
-  "description": "Answers the attribute definitions of the named block (tag, prompt, default and invisibility), as the Block Attribute Manager lists them.",
+  "description": "Answers the attribute definitions of the named block (tag, prompt, default and whether it is hidden), as the Block Attribute Manager lists them.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -287,7 +287,7 @@
        "default": {
         "type": "string"
        },
-       "invisible": {
+       "hidden": {
         "type": "boolean"
        },
        "prompt": {

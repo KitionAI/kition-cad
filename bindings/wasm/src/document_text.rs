@@ -95,7 +95,7 @@ impl Reader<'_> {
                 {
                     self.space(&block.entities, depth + 1);
                 }
-                for attribute in insert.attribs.iter().filter(|attribute| !attribute.invisible) {
+                for attribute in insert.attribs.iter().filter(|attribute| !attribute.hidden) {
                     self.block(&controls(&attribute.text.value));
                 }
             }

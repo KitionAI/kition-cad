@@ -412,7 +412,7 @@ fn attrib_common(d: &Drawing, e: &Entity, ins: &Insert, a: &Attrib) -> (Common, 
 
 /// ATTRIB/ATTDEF flags (group 70): 1 invisible, 2 constant.
 fn attrib_flags(a: &Attrib) -> i64 {
-    i64::from(a.invisible) | if a.constant { 2 } else { 0 }
+    i64::from(a.hidden) | if a.constant { 2 } else { 0 }
 }
 
 fn text_tags(w: &mut W, t: &Text, attrib_tag: Option<(&str, i64)>, attdef_prompt: Option<&str>) {
