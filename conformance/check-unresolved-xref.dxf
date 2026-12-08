@@ -165,7 +165,7 @@ Standard
   9
 $HANDSEED
   5
-1134
+1136
   0
 ENDSEC
   0
@@ -239,7 +239,7 @@ TABLE
   2
 VPORT
   5
-1113
+1114
 330
 0
 100
@@ -249,9 +249,9 @@ AcDbSymbolTable
   0
 VPORT
   5
-1114
+1115
 330
-1113
+1114
 100
 AcDbSymbolTableRecord
 100
@@ -311,7 +311,7 @@ TABLE
   2
 LTYPE
   5
-1115
+1116
 330
 0
 100
@@ -321,9 +321,9 @@ AcDbSymbolTable
   0
 LTYPE
   5
-1116
+1117
 330
-1115
+1116
 100
 AcDbSymbolTableRecord
 100
@@ -340,12 +340,16 @@ ByBlock
 0
  40
 -0.0
+1001
+KITION_CAD_ID
+1000
+["linetype","ByBlock"]
   0
 LTYPE
   5
-1117
+1118
 330
-1115
+1116
 100
 AcDbSymbolTableRecord
 100
@@ -362,12 +366,16 @@ ByLayer
 0
  40
 -0.0
+1001
+KITION_CAD_ID
+1000
+["linetype","ByLayer"]
   0
 LTYPE
   5
-1118
+1119
 330
-1115
+1116
 100
 AcDbSymbolTableRecord
 100
@@ -384,6 +392,10 @@ Solid line
 0
  40
 -0.0
+1001
+KITION_CAD_ID
+1000
+["linetype","Continuous"]
   0
 ENDTAB
   0
@@ -391,7 +403,7 @@ TABLE
   2
 LAYER
   5
-1119
+111A
 330
 0
 100
@@ -401,9 +413,9 @@ AcDbSymbolTable
   0
 LAYER
   5
-111A
+111B
 330
-1119
+111A
 100
 AcDbSymbolTableRecord
 100
@@ -419,13 +431,17 @@ Continuous
 370
 -3
 390
-110F
+1110
+1001
+KITION_CAD_ID
+1000
+["layer","0"]
   0
 LAYER
   5
-111B
+111C
 330
-1119
+111A
 100
 AcDbSymbolTableRecord
 100
@@ -443,7 +459,11 @@ Continuous
 370
 -3
 390
-110F
+1110
+1001
+KITION_CAD_ID
+1000
+["layer","Defpoints"]
   0
 ENDTAB
   0
@@ -451,7 +471,7 @@ TABLE
   2
 STYLE
   5
-111C
+111D
 330
 0
 100
@@ -461,9 +481,9 @@ AcDbSymbolTable
   0
 STYLE
   5
-111D
+111E
 330
-111C
+111D
 100
 AcDbSymbolTableRecord
 100
@@ -492,26 +512,16 @@ KITION_CAD
 FONT
 1000
 Kition CAD Stroke
+1001
+KITION_CAD_ID
+1000
+["textstyle","Standard"]
   0
 ENDTAB
   0
 TABLE
   2
 VIEW
-  5
-111E
-330
-0
-100
-AcDbSymbolTable
- 70
-0
-  0
-ENDTAB
-  0
-TABLE
-  2
-UCS
   5
 111F
 330
@@ -525,7 +535,7 @@ ENDTAB
   0
 TABLE
   2
-APPID
+UCS
   5
 1120
 330
@@ -533,13 +543,27 @@ APPID
 100
 AcDbSymbolTable
  70
-5
+0
   0
+ENDTAB
+  0
+TABLE
+  2
 APPID
   5
 1121
 330
-1120
+0
+100
+AcDbSymbolTable
+ 70
+6
+  0
+APPID
+  5
+1122
+330
+1121
 100
 AcDbSymbolTableRecord
 100
@@ -551,9 +575,9 @@ ACAD
   0
 APPID
   5
-1122
+1123
 330
-1120
+1121
 100
 AcDbSymbolTableRecord
 100
@@ -565,9 +589,23 @@ KITION_CAD
   0
 APPID
   5
-1123
+1124
 330
-1120
+1121
+100
+AcDbSymbolTableRecord
+100
+AcDbRegAppTableRecord
+  2
+KITION_CAD_ID
+ 70
+0
+  0
+APPID
+  5
+1125
+330
+1121
 100
 AcDbSymbolTableRecord
 100
@@ -579,9 +617,9 @@ AcadAnnotative
   0
 APPID
   5
-1124
+1126
 330
-1120
+1121
 100
 AcDbSymbolTableRecord
 100
@@ -593,9 +631,9 @@ AcCmTransparency
   0
 APPID
   5
-1125
+1127
 330
-1120
+1121
 100
 AcDbSymbolTableRecord
 100
@@ -611,7 +649,7 @@ TABLE
   2
 DIMSTYLE
   5
-1126
+1128
 330
 0
 100
@@ -625,9 +663,9 @@ AcDbDimStyleTable
   0
 DIMSTYLE
 105
-1127
+1129
 330
-1126
+1128
 100
 AcDbSymbolTableRecord
 100
@@ -719,13 +757,17 @@ Standard
 285
 0
 340
-111D
+111E
+1001
+KITION_CAD_ID
+1000
+["dimstyle","Standard"]
   0
 DIMSTYLE
 105
-1128
+112A
 330
-1126
+1128
 100
 AcDbSymbolTableRecord
 100
@@ -817,7 +859,11 @@ ISO-25
 285
 0
 340
-111D
+111E
+1001
+KITION_CAD_ID
+1000
+["dimstyle","ISO-25"]
   0
 ENDTAB
   0
@@ -825,7 +871,7 @@ TABLE
   2
 BLOCK_RECORD
   5
-1129
+112B
 330
 0
 100
@@ -837,7 +883,7 @@ BLOCK_RECORD
   5
 1105
 330
-1129
+112B
 100
 AcDbSymbolTableRecord
 100
@@ -845,13 +891,13 @@ AcDbBlockTableRecord
   2
 *Model_Space
 340
-1110
+1111
   0
 BLOCK_RECORD
   5
 1106
 330
-1129
+112B
 100
 AcDbSymbolTableRecord
 100
@@ -859,13 +905,13 @@ AcDbBlockTableRecord
   2
 *Paper_Space
 340
-1111
+1112
   0
 BLOCK_RECORD
   5
 1107
 330
-1129
+112B
 100
 AcDbSymbolTableRecord
 100
@@ -873,13 +919,13 @@ AcDbBlockTableRecord
   2
 *Paper_Space0
 340
-1112
+1113
   0
 BLOCK_RECORD
   5
 1108
 330
-1129
+112B
 100
 AcDbSymbolTableRecord
 100
@@ -903,57 +949,17 @@ BLOCKS
   0
 BLOCK
   5
-112A
-330
-1105
-100
-AcDbEntity
-  8
-0
-100
-AcDbBlockBegin
-  2
-*Model_Space
- 70
-0
- 10
-0.0
- 20
-0.0
- 30
-0.0
-  3
-*Model_Space
-  1
-
-  0
-ENDBLK
-  5
-112B
-330
-1105
-100
-AcDbEntity
-  8
-0
-100
-AcDbBlockEnd
-  0
-BLOCK
-  5
 112C
 330
-1106
+1105
 100
 AcDbEntity
- 67
-1
   8
 0
 100
 AcDbBlockBegin
   2
-*Paper_Space
+*Model_Space
  70
 0
  10
@@ -963,7 +969,7 @@ AcDbBlockBegin
  30
 0.0
   3
-*Paper_Space
+*Model_Space
   1
 
   0
@@ -971,11 +977,9 @@ ENDBLK
   5
 112D
 330
-1106
+1105
 100
 AcDbEntity
- 67
-1
   8
 0
 100
@@ -985,7 +989,7 @@ BLOCK
   5
 112E
 330
-1107
+1106
 100
 AcDbEntity
  67
@@ -995,7 +999,7 @@ AcDbEntity
 100
 AcDbBlockBegin
   2
-*Paper_Space0
+*Paper_Space
  70
 0
  10
@@ -1005,7 +1009,7 @@ AcDbBlockBegin
  30
 0.0
   3
-*Paper_Space0
+*Paper_Space
   1
 
   0
@@ -1013,7 +1017,7 @@ ENDBLK
   5
 112F
 330
-1107
+1106
 100
 AcDbEntity
  67
@@ -1026,6 +1030,48 @@ AcDbBlockEnd
 BLOCK
   5
 1130
+330
+1107
+100
+AcDbEntity
+ 67
+1
+  8
+0
+100
+AcDbBlockBegin
+  2
+*Paper_Space0
+ 70
+0
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  3
+*Paper_Space0
+  1
+
+  0
+ENDBLK
+  5
+1131
+330
+1107
+100
+AcDbEntity
+ 67
+1
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+1132
 330
 1108
 100
@@ -1048,10 +1094,14 @@ Site
 Site
   1
 site.dwg
+1001
+KITION_CAD_ID
+1000
+["block","Site"]
   0
 ENDBLK
   5
-1131
+1133
 330
 1108
 100
@@ -1215,15 +1265,19 @@ ACAD_LAYOUT
   3
 ACAD_MLEADERSTYLE
 350
-1132
+1134
   3
 ACAD_PLOTSTYLENAME
 350
-110E
+110F
   3
 ACAD_TABLESTYLE
 350
 110D
+  3
+KITION_CAD_RECORD_IDS
+350
+110E
   0
 DICTIONARY
   5
@@ -1237,7 +1291,7 @@ AcDbDictionary
   0
 DICTIONARY
   5
-1132
+1134
 330
 110A
 100
@@ -1247,19 +1301,19 @@ AcDbDictionary
   3
 Standard
 350
-1133
+1135
   0
 MLEADERSTYLE
   5
-1133
+1135
 102
 {ACAD_REACTORS
 330
-1132
+1134
 102
 }
 330
-1132
+1134
 100
 AcDbMLeaderStyle
 179
@@ -1281,25 +1335,25 @@ AcDbMLeaderStyle
  91
 -1056964608
 340
-1116
+1117
  92
 -2
 290
 1
  42
-0.09
+2.0
 291
 1
  43
-0.36
+8.0
   3
 
  44
-0.18
+4.0
 300
 
 342
-111D
+111E
 174
 1
 178
@@ -1311,7 +1365,7 @@ AcDbMLeaderStyle
  93
 -1056964608
  45
-0.18
+4.0
 292
 0
 297
@@ -1348,6 +1402,10 @@ AcDbMLeaderStyle
 9
 273
 9
+1001
+KITION_CAD_ID
+1000
+["mleaderstyle","Standard"]
   0
 DICTIONARY
   5
@@ -1383,9 +1441,9 @@ AcDbTableStyle
  71
 0
  40
-0.06
+1.5
  41
-0.06
+1.5
 280
 0
 281
@@ -1393,7 +1451,7 @@ AcDbTableStyle
   7
 Standard
 140
-0.18
+4.5
 170
 4
  62
@@ -1441,7 +1499,7 @@ Standard
   7
 Standard
 140
-0.18
+4.5
 170
 5
  62
@@ -1489,7 +1547,7 @@ Standard
   7
 Standard
 140
-0.252
+6.3
 170
 5
  62
@@ -1534,10 +1592,14 @@ Standard
 0
  69
 0
+1001
+KITION_CAD_ID
+1000
+["tablestyle","Standard"]
   0
 ACDBDICTIONARYWDFLT
   5
-110E
+110F
 102
 {ACAD_REACTORS
 330
@@ -1553,23 +1615,47 @@ AcDbDictionary
   3
 Normal
 350
-110F
+1110
 100
 AcDbDictionaryWithDefault
 340
-110F
+1110
   0
 ACDBPLACEHOLDER
   5
-110F
+1110
 102
 {ACAD_REACTORS
 330
-110E
+110F
 102
 }
 330
+110F
+  0
+XRECORD
+  5
 110E
+102
+{ACAD_REACTORS
+330
+110A
+102
+}
+330
+110A
+100
+AcDbXrecord
+280
+1
+  1
+[{"[\"block\",\"Site\",0]":"Site","[\"dimstyle\",\"ISO-25\",0]":"ISO-25","[\"dimstyle\",\"Standard\",0]":"Standard","[\"layer\",\"0\",0]":"0","[\"layer\",\"Defpoints\",0]":"Defpoints","[\"layout\",\"Layout1\",0]":"Layout1","[\"layout\",\"Layout2\",0]
+  1
+":"Layout2","[\"linetype\",\"ByBlock\",0]":"ByBlock","[\"linetype\",\"ByLayer\",0]":"ByLayer","[\"linetype\",\"Continuous\",0]":"Continuous","[\"mleaderstyle\",\"Standard\",0]":"Standard","[\"tablestyle\",\"Standard\",0]":"Standard","[\"textstyle\",\
+  1
+"Standard\",0]":"Standard"},["block:Site","dimstyle:ISO-25","dimstyle:Standard","layer:0","layer:Defpoints","layout:Layout1","layout:Layout2","linetype:ByBlock","linetype:ByLayer","linetype:Continuous","mleaderstyle:Standard","tablestyle:Standard","t
+  1
+extstyle:Standard"]]
   0
 DICTIONARY
   5
@@ -1583,19 +1669,19 @@ AcDbDictionary
   3
 Model
 350
-1110
+1111
   3
 Layout1
 350
-1111
+1112
   3
 Layout2
 350
-1112
+1113
   0
 LAYOUT
   5
-1110
+1111
 330
 110C
 100
@@ -1715,7 +1801,7 @@ Model
   0
 LAYOUT
   5
-1111
+1112
 330
 110C
 100
@@ -1832,10 +1918,14 @@ Layout1
 0
 330
 1106
+1001
+KITION_CAD_ID
+1000
+["layout","Layout1"]
   0
 LAYOUT
   5
-1112
+1113
 330
 110C
 100
@@ -1952,6 +2042,10 @@ Layout2
 0
 330
 1107
+1001
+KITION_CAD_ID
+1000
+["layout","Layout2"]
   0
 ENDSEC
   0

@@ -402,7 +402,7 @@ tool id `` + `id`.
 | `constraintState` | json | members `constraints`, `providers` | optional, read-only, What the constraint solver reads of this entity: the constraints connected to it and the parameters their expressions use; written so that a change to them reaches the entity. |
 | `description` | string |  | optional, read-only |
 | `id` | string |  | optional, read-only, The entity's id: its handle in the drawing, in hexadecimal (`2A`). |
-| `kind` | json | object tagged by `kind`: `line`, `point`, `circle`, `arc`, `ellipse`, `lwPolyline`, `polyline3d`, `spline`, `ray`, `xLine`, `text`, `mText` and 14 more | The entity's geometry, told apart by `kind`; lengths in drawing units, angles in degrees counter-clockwise (y up). |
+| `kind` | json | object tagged by `kind`: `line`, `point`, `circle`, `arc`, `ellipse`, `lwPolyline`, `polyline3d`, `spline`, `ray`, `xLine`, `text`, `mText` and 14 more | The entity's geometry, told apart by `kind`; lengths in drawing units, angles in degrees, positive from x+ toward y+. |
 | `removedText` | map | entries `*` | "Deleted character offsets in an inline label", The characters deleted from a label an older drawing keeps in `kind`, keyed by their place in it (`"3"`). |
 | `text` | text | rich text (marks below) |  |
 
@@ -448,9 +448,9 @@ Told apart by `kind`:
 - `hatch`: [`Hatch`](#hatch)
 - `solid`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]
 - `trace`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]
-- `face3d`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]; `hiddenEdges`: integer (≥ 0, ≤ 15)
+- `face3d`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]; `hiddenEdges`: array of one of `first`, `second`, `third`, `fourth`
 - `viewport`: `center`: [`Point3`](#point3); `width`: number; `height`: number; `viewCenter`: [`Point2`](#point2); `viewHeight`: number; `number`: integer (≥ 0); `locked`: boolean; `frozenLayers`: array of string; `layerColors`: array of object: `layer`, `color` (optional)
-- `image`: `insert`: [`Point3`](#point3); `u`: [`Point3`](#point3); `v`: [`Point3`](#point3); `size`: [`Point2`](#point2); `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `name`: string (optional); `clip`: array of [`Point2`](#point2) (optional); `clipping`: boolean; `display`: integer (≥ 0); `brightness`: number (≥ 0, ≤ 1); `contrast`: number (≥ 0, ≤ 1); `fade`: number (≥ 0, ≤ 1); `pixelSize`: [`Point2`](#point2); `resolutionUnits`: integer
+- `image`: `insert`: [`Point3`](#point3); `u`: [`Point3`](#point3); `v`: [`Point3`](#point3); `size`: [`Point2`](#point2); `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `name`: string (optional); `clip`: array of [`Point2`](#point2) (optional); `clipping`: boolean; `display`: array of one of `shown`, `shownWhenNotAligned`, `clipped`, `transparent`; `brightness`: number (≥ 0, ≤ 1); `contrast`: number (≥ 0, ≤ 1); `fade`: number (≥ 0, ≤ 1); `pixelSize`: [`Point2`](#point2); `resolutionUnits`: one of `none`, `centimeters`, `inches`
 - `wipeout`: `boundary`: array of [`Point2`](#point2)
 - `table`: `cellSeed`: integer (≥ 0); `insert`: [`Point3`](#point3); `colWidths`: array of number; `rowHeights`: array of number; `cells`: object of object of [`GridCell`](#gridcell); `style`: string; `textHeight`: number; `title`: boolean; `header`: boolean
 - `unknown`: `dxfType`: string; `tags`: array of object: `code`, `value`
@@ -664,7 +664,7 @@ An attribute: its definition in a block, or its value on a block reference.
 | --- | --- | --- | --- | --- |
 | `tag` | string |  | required |  |
 | `text` | [`Text`](#text) |  | required |  |
-| `invisible` | boolean |  | required |  |
+| `hidden` | boolean |  | required | The attribute is not drawn, unless the drawing shows every attribute. |
 | `constant` | boolean |  | required |  |
 | `prompt` | string |  | required |  |
 | `props` | object: `layer`, `color`, `linetype`, `lineweight` |  |  | The attribute's own properties on a block reference; each one left out follows the attribute definition. |
@@ -690,7 +690,7 @@ A block definition's settings.
 | `anonymous` | boolean |  | required |  |
 | `xref` | [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) |  |  | An external reference's drawing file, an `embed` link with a path relative to the drawing. |
 | `explodable` | boolean |  | required |  |
-| `units` | integer |  | required | The insertion units, as the drawing's `INSUNITS` codes them (0 none, 1 inches, 4 millimetres, ...). |
+| `units` | one of `unitless`, `inches`, `feet`, `miles`, `millimeters`, `centimeters`, `meters`, `kilometers`, `microinches`, `mils`, `yards`, `angstroms` and 13 more |  | required | The insertion units. |
 
 ### `Common`
 
@@ -769,7 +769,7 @@ A dimension style's settings, each named after its DIM* system variable; lengths
 | `decimals` | integer |  | `4` | DIMDEC, decimal places. |
 | `angularDecimals` | integer |  | `0` | DIMADEC. |
 | `linearFactor` | number |  | `1` | DIMLFAC, the linear scale factor. |
-| `textAbove` | integer |  | `0` | DIMTAD: 0 centred, 1 above the line. |
+| `textAbove` | one of `center`, `above`, `outside`, `jis`, `below` |  | `"center"` | DIMTAD, the text's place across the dimension line: centred on it, above it, on the side away from the definition points, JIS placement, or below it. |
 | `textInsideHorizontal` | boolean |  | `true` | DIMTIH. |
 | `textOutsideHorizontal` | boolean |  | `true` | DIMTOH. |
 | `arrowBlock` | string |  | `""` | DIMBLK, the arrowhead's block; empty is closed filled. |
@@ -780,8 +780,8 @@ A dimension style's settings, each named after its DIM* system variable; lengths
 | `textStyle` | string |  | `"Standard"` | DIMTXSTY, by name. |
 | `post` | string |  | `""` | DIMPOST, a prefix and suffix around `<>`. |
 | `centerMark` | number |  | `0.09` | DIMCEN; negative draws centre lines. |
-| `zeroSuppression` | integer |  | `0` | DIMZIN bits. |
-| `linearUnit` | integer |  | `2` | DIMLUNIT: 1 scientific, 2 decimal, 3 engineering, 4 architectural, 5 fractional, 6 the system's. |
+| `zeroSuppression` | array of one of `zeroFeet`, `zeroInches`, `leadingZeros`, `trailingZeros` |  | `["zeroFeet","zeroInches"]` | DIMZIN, the zeros measurements leave out: zero feet and zero inches of feet-and-inches values, the zero before a decimal point, trailing decimal zeros. |
+| `linearUnit` | one of `scientific`, `decimal`, `engineering`, `architectural`, `fractional`, `system` |  | `"decimal"` | DIMLUNIT, the format of linear measurements; `system` follows the operating system's number settings. |
 | `tolerance` | boolean |  | `false` | DIMTOL. |
 | `tolPlus` | number |  | `0` | DIMTP. |
 | `tolMinus` | number |  | `0` | DIMTM. |
@@ -790,22 +790,22 @@ A dimension style's settings, each named after its DIM* system variable; lengths
 | `arrowBlock1` | string |  | `""` | DIMBLK1; empty uses `arrowBlock`. |
 | `arrowBlock2` | string |  | `""` | DIMBLK2; empty uses `arrowBlock`. |
 | `dimLineExtend` | number |  | `0` | DIMDLE. |
-| `textJust` | integer |  | `0` | DIMJUST: 0 centred, 1 next to extension line 1, 2 next to extension line 2, 3 over extension line 1, 4 over extension line 2. |
+| `textJust` | one of `center`, `nearFirstExtensionLine`, `nearSecondExtensionLine`, `overFirstExtensionLine`, `overSecondExtensionLine` |  | `"center"` | DIMJUST, the text's place along the dimension line. |
 | `round` | number |  | `0` | DIMRND, the rounding increment; 0 none. |
 | `decimalSeparator` | string |  | `"."` | DIMDSEP. |
-| `fractionFormat` | integer |  | `0` | DIMFRAC: 0 horizontal stack, 1 diagonal stack, 2 not stacked. |
+| `fractionFormat` | one of `horizontal`, `diagonal`, `notStacked` |  | `"horizontal"` | DIMFRAC, how fractions stack. |
 | `limits` | boolean |  | `false` | DIMLIM. |
 | `tolDecimals` | integer |  | `4` | DIMTDEC. |
 | `tolScale` | number |  | `1` | DIMTFAC, the tolerance text's height relative to the dimension text. |
-| `tolZeroSuppression` | integer |  | `0` | DIMTZIN bits. |
+| `tolZeroSuppression` | array of one of `zeroFeet`, `zeroInches`, `leadingZeros`, `trailingZeros` |  | `["zeroFeet","zeroInches"]` | DIMTZIN, the zeros tolerance values leave out, as `zeroSuppression`. |
 | `alt` | boolean |  | `false` | DIMALT. |
 | `altFactor` | number |  | `25.4` | DIMALTF. |
 | `altDecimals` | integer |  | `2` | DIMALTD. |
 | `altPost` | string |  | `""` | DIMAPOST. |
 | `altRound` | number |  | `0` | DIMALTRND. |
-| `altUnit` | integer |  | `2` | DIMALTU. |
-| `altZeroSuppression` | integer |  | `0` | DIMALTZ bits. |
-| `angularUnit` | integer |  | `0` | DIMAUNIT: 0 decimal degrees, 1 degrees, minutes and seconds, 2 grads, 3 radians. |
+| `altUnit` | one of `scientific`, `decimal`, `engineering`, `architecturalStacked`, `fractionalStacked`, `architectural`, `fractional`, `system` |  | `"decimal"` | DIMALTU, the format of alternate units. |
+| `altZeroSuppression` | array of one of `zeroFeet`, `zeroInches`, `leadingZeros`, `trailingZeros` |  | `["zeroFeet","zeroInches"]` | DIMALTZ, the zeros alternate units leave out, as `zeroSuppression`. |
+| `angularUnit` | one of `decimalDegrees`, `degreesMinutesSeconds`, `gradians`, `radians`, `surveyor` |  | `"decimalDegrees"` | DIMAUNIT, the format of angles. |
 | `suppressExt1` | boolean |  | `false` | DIMSE1. |
 | `suppressExt2` | boolean |  | `false` | DIMSE2. |
 
@@ -825,7 +825,7 @@ A dimension. Definition points follow DXF: `defpt` (group 10) on the dimension l
 | `text` | string |  |  | Left out: the text is the entity's `text` field (empty the measurement, `<>` in it the measurement's place). |
 | `style` | string |  | required | The dimension style, by name. |
 | `measurement` | number |  | required |  |
-| `textRotation` | number | degrees | required | Counter-clockwise. |
+| `textRotation` | number | degrees | required | Positive from x+ toward y+. |
 | `userTextPos` | boolean |  | required | The text was moved: `textMid` places it. |
 | `block` | string |  |  | The anonymous block holding the drawn dimension, as a file gave it; regenerated when the dimension changes. |
 | `overrides` | [`DimStyleRecord`](#dimstylerecord) |  |  | The dimension's own style settings, over its style's. |
@@ -873,7 +873,7 @@ A table cell's place in the grid; its text is its `TableCell` object's.
 
 ### `Hatch`
 
-A hatch; lengths in drawing units, angles in degrees counter-clockwise.
+A hatch; lengths in drawing units, angles in degrees, positive from x+ toward y+.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -883,7 +883,7 @@ A hatch; lengths in drawing units, angles in degrees counter-clockwise.
 | `scale` | number |  | required |  |
 | `angle` | number | degrees | required |  |
 | `associative` | boolean |  | required |  |
-| `style` | integer (≥ 0, ≤ 2) |  | required | 0 normal (odd parity), 1 outer, 2 ignore. |
+| `style` | one of `normal`, `outer`, `ignore` |  | required | The island style: `normal` fills by odd parity, `outer` only the outermost area, `ignore` ignores inner loops. |
 | `elevation` | number |  | required |  |
 | `gradient` | object: `name`, `color1`, `color2`, `angle`, `centered` |  |  | A gradient fill. |
 | `origin` | [`Point2`](#point2) |  | required | The pattern's origin. |
@@ -911,7 +911,7 @@ A hatch; lengths in drawing units, angles in degrees counter-clockwise.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `angle` | number | degrees | required | Counter-clockwise, as pattern files give it. |
+| `angle` | number | degrees | required | Positive from x+ toward y+, as pattern files give it. |
 | `origin` | [number, number] |  | required | `[x, y]`. |
 | `delta` | [number, number] |  | required | `[shift along the line, spacing]`. |
 | `dashes` | array of number |  | required | Dashes (positive), gaps (negative) and dots (0). |
@@ -931,7 +931,7 @@ Told apart by `kind`:
 
 ### `Insert`
 
-A block reference; lengths in drawing units, angles in degrees counter-clockwise.
+A block reference; lengths in drawing units, angles in degrees, positive from x+ toward y+.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -981,7 +981,7 @@ A layout's settings.
 | --- | --- | --- | --- | --- |
 | `name` | string |  | required |  |
 | `tabOrder` | integer (≥ 0) |  | required |  |
-| `page` | object: `device`, `paper`, `widthMm`, `heightMm`, `marginsMm`, `landscape`, `plotArea`, `scaleToFit` and 5 more |  | required | The page setup; paper sizes and margins in millimetres. |
+| `page` | object: `device`, `paper`, `width`, `height`, `margins`, `landscape`, `plotArea`, `scaleToFit` and 5 more |  | required | The page setup; paper sizes and margins in millimetres. |
 | `view` | object: `center`, `height` |  |  | The saved paper view, in paper units. |
 
 `LayoutRecord.page` members:
@@ -990,9 +990,9 @@ A layout's settings.
 | --- | --- | --- | --- | --- |
 | `device` | string |  | required |  |
 | `paper` | string |  | required | The paper's name. |
-| `widthMm` | number |  | required |  |
-| `heightMm` | number |  | required |  |
-| `marginsMm` | [number, number, number, number] |  | required | `[left, bottom, right, top]`. |
+| `width` | number | `mm` | required | The paper's width, portrait (before `landscape` turns it). |
+| `height` | number | `mm` | required | The paper's height, portrait. |
+| `margins` | [number, number, number, number] |  | required | `[left, bottom, right, top]`. |
 | `landscape` | boolean |  | required |  |
 | `plotArea` | one of `layout`, `extents`, `display`, `window`, `limits` |  | required |  |
 | `scaleToFit` | boolean |  | required |  |
@@ -1028,7 +1028,7 @@ A linetype; lengths in drawing units.
 | `shape` | integer |  |  | A shape drawn in the element, by number. |
 | `style` | string |  |  | The text style of `text`, or the shape file's. |
 | `scale` | number |  | required |  |
-| `rotation` | number | degrees | required | Counter-clockwise. |
+| `rotation` | number | degrees | required | Positive from x+ toward y+. |
 | `offset` | [`Point2`](#point2) |  | required |  |
 | `absolute` | boolean |  | required | The rotation is absolute, not relative to the line's direction. |
 
@@ -1060,7 +1060,7 @@ A multileader style; lengths in drawing units.
 
 ### `MText`
 
-Paragraph text; lengths in drawing units, angles in degrees counter-clockwise.
+Paragraph text; lengths in drawing units, angles in degrees, positive from x+ toward y+.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -1140,7 +1140,7 @@ A polyline or hatch boundary vertex; lengths in drawing units.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `p` | [`Point2`](#point2) |  | required |  |
-| `bulge` | number |  | required | The bulge of the segment to the next vertex: the tangent of a quarter of its arc's angle, positive counter-clockwise; 0 is a straight segment. |
+| `bulge` | number |  | required | The bulge of the segment to the next vertex: the tangent of a quarter of its arc's angle, positive when the arc turns from x+ toward y+; 0 is a straight segment. |
 | `startWidth` | number |  | required |  |
 | `endWidth` | number |  | required |  |
 
@@ -1174,7 +1174,7 @@ A table style; lengths in drawing units.
 
 ### `Text`
 
-A single line of text; lengths in drawing units, angles in degrees counter-clockwise.
+A single line of text; lengths in drawing units, angles in degrees, positive from x+ toward y+.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
