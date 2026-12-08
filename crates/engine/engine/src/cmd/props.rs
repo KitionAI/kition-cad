@@ -113,10 +113,10 @@ fn run_get(s: &mut Session, p: &Value) -> Result<Value> {
         let h = &d.header;
         return Ok(json!({
             "selection": "No selection",
-            "color": Color::from_aci(h.i64("CECOLOR", 256) as i16).name(),
+            "color": color_json(Color::from_aci(h.i64("CECOLOR", 256) as i16)),
             "layer": h.str("CLAYER", "0"),
             "linetype": h.str("CELTYPE", "ByLayer"),
-            "linetypeScale": h.f64("CELTSCALE", 1.0),
+            "ltscale": h.f64("CELTSCALE", 1.0),
             "lineweight": super::lineweight_json(Lineweight::from_dxf(h.i64("CELWEIGHT", -1) as i16)),
             "textStyle": h.str("TEXTSTYLE", "Standard"),
             "dimStyle": h.str("DIMSTYLE", "Standard"),
