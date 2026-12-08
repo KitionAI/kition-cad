@@ -65,7 +65,7 @@ pub fn properties(d: &Drawing, e: &Entity) -> Vec<(String, Value)> {
         }
     };
     if let Some(o) = v.as_object() {
-        for k in ["kind", "layer", "color", "linetype", "lineweight", "ltscale", "id", "visible"] {
+        for k in ["kind", "layer", "color", "linetype", "lineweight", "ltscale", "id", "hidden"] {
             if let Some(x) = o.get(k) {
                 push(k, x);
             }

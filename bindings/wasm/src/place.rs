@@ -447,8 +447,8 @@ fn property_fields(e: &Entity, p: &Value) -> Vec<String> {
         ("linetype", "linetype"),
         ("lineweight", "lineweight"),
         ("ltscale", "ltscale"),
-        ("transparency", "transparency"),
-        ("visible", "visible"),
+        ("opacity", "opacity"),
+        ("hidden", "hidden"),
     ] {
         if p.get(param).is_some() {
             fields.push(format!("common.{field}"));
@@ -1224,7 +1224,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
     }
     if matches!(command, "object.trim" | "object.extend") {
         for h in p.get("edges").and_then(Value::as_array).into_iter().flatten().filter_map(handle) {
-            premises.push(need(h.hex(), vec!["~visible".into(), "~space".into()]));
+            premises.push(need(h.hex(), vec!["~hidden".into(), "~space".into()]));
         }
     }
     if command == "object.fillet"
@@ -1631,7 +1631,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
             let mut fields = vec!["kind".into(), "common".into()];
             let primary = p.get("id").and_then(handle).or_else(|| hs.first().copied());
             if matches!(command, "object.trim" | "object.extend") && primary != Some(*h) {
-                fields = vec!["kind".into(), "~visible".into(), "~space".into()];
+                fields = vec!["kind".into(), "~hidden".into(), "~space".into()];
             }
             if matches!(command, "object.fillet" | "object.chamfer")
                 || matches!(command, "object.trim" | "object.extend" | "polyline.edit") && primary == Some(*h)
@@ -1772,7 +1772,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
                             "color",
                             "linetype",
                             "lineweight",
-                            "transparency",
+                            "opacity",
                             "newVpFreeze",
                             "description",
                         ] {
@@ -1878,7 +1878,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
                     .filter(|(key, _)| {
                         matches!(
                             key.as_str(),
-                            "infer" | "distanceTolerance" | "angleTolerance" | "barsVisible" | "dimsVisible" | "barTransparency" | "autoTypes"
+                            "infer" | "distanceTolerance" | "angleTolerance" | "barsVisible" | "dimsVisible" | "barOpacity" | "autoTypes"
                         )
                     })
                     .map(|(key, _)| format!("parametric.settings.{key}")),
@@ -2031,7 +2031,7 @@ fn named(d: &Drawing, ty: &str, name: &str) -> Option<(String, String)> {
 
 #[derive(Serialize, Deserialize)]
 struct PickFact {
-    visible: bool,
+    hidden: bool,
     space: Option<Space>,
     order: Option<usize>,
     blocks: BTreeMap<String, PickBlock>,
@@ -2306,8 +2306,8 @@ pub fn derived(d: &Drawing, ids: &[Value], names: &[String]) -> Result<Vec<Deriv
         if wanted("locked") {
             values.insert("locked".into(), json!(d.layer(&e.common.layer).is_some_and(|l| l.locked)));
         }
-        if wanted("visible") {
-            values.insert("visible".into(), json!(d.is_visible(e)));
+        if wanted("hidden") {
+            values.insert("hidden".into(), json!(!d.is_visible(e)));
         }
         if wanted("space") {
             values.insert("space".into(), json!(d.space_of(e.handle)));
@@ -2319,7 +2319,7 @@ pub fn derived(d: &Drawing, ids: &[Value], names: &[String]) -> Result<Vec<Deriv
             let layer_names: BTreeSet<_> = definitions.values().flat_map(|b| b.entities.iter().map(|e| e.common.layer.as_str())).collect();
             let layers = d.layers.iter().filter(|l| layer_names.contains(l.name.as_str())).cloned().collect();
             let blocks = definitions.into_iter().map(|(name, b)| (name,PickBlock {data:b.as_ref().clone(),entities:b.entities.iter().map(|e| e.as_ref().clone()).collect()})).collect();
-            let fact = PickFact { visible:d.is_visible(e), space, order, blocks, layers };
+            let fact = PickFact { hidden: !d.is_visible(e), space, order, blocks, layers };
             values.insert("pick".into(),serde_json::to_value(fact).map_err(|e| e.to_string())?);
         }
         if wanted("boundaryOutline") {
@@ -2626,8 +2626,7 @@ fn covered_native(s: &Session, command: &str, p: &Value, asked: &[CoveredAsk]) -
                 }
                 d.blocks.insert(name, Arc::new(block.data));
             }
-            let restored =
-                Entity { handle: h, kind, common: Common { visible: fact.visible, layer: "premise:visible".into(), ..Default::default() } };
+            let restored = Entity { handle: h, kind, common: Common { visible: !fact.hidden, layer: "premise:hidden".into(), ..Default::default() } };
             let existing_space = d.space_of(h);
             if existing_space == fact.space {
                 let _ = d.modify_entity(h, |e| *e = restored.clone());

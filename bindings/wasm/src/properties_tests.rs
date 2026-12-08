@@ -64,7 +64,7 @@ fn a_line_is_described_by_group_and_its_end_x_is_written_in_one_step() {
         ("linetype", "General"),
         ("ltscale", "General"),
         ("lineweight", "General"),
-        ("transparency", "General"),
+        ("opacity", "General"),
     ] {
         assert_eq!(row(&described, key)["group"], group, "{key}");
     }

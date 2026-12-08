@@ -212,7 +212,7 @@ fn expand(fields: &Fields, _stored: Option<&Value>) -> Fields {
         let mut out: BTreeSet<String> = set
             .iter()
             .map(|field| match field.as_str() {
-                "~visible" => "~pick.visible".to_owned(),
+                "~hidden" => "~pick.hidden".to_owned(),
                 "~space" => "~pick.space".to_owned(),
                 _ => field.clone(),
             })
@@ -2600,7 +2600,7 @@ const ROWS: &[Row] = &[
         &[
             (
                 "$L1",
-                "common.color,common.linetype,common.lineweight,common.ltscale,common.transparency,common.visible,common.thickness,common.extrusion,common.plotStyle,kind.a,kind.b",
+                "common.color,common.linetype,common.lineweight,common.ltscale,common.opacity,common.hidden,common.thickness,common.extrusion,common.plotStyle,kind.a,kind.b",
                 "-",
             ),
             ("drawing", "header.CLAYER", "-"),
@@ -2632,35 +2632,35 @@ const ROWS: &[Row] = &[
         "object.trim",
         r##"{"id":"$L1","pick":[25,0],"edges":["$L2"],"mode":"quick"}"##,
         "part",
-        &[("$L1", "*", "-"), ("$L2", "kind.a,kind.b,~pick.visible,~pick.space", "-")],
+        &[("$L1", "*", "-"), ("$L2", "kind.a,kind.b,~pick.hidden,~pick.space", "-")],
     ),
     // trim: fence scan of the current space finds $L1
     r(
         "object.trim",
         r##"{"fence":[[25,-1],[25,1]],"edges":["$L2"],"mode":"quick"}"##,
         "part",
-        &[("$L1", "*", "-"), ("$L2", "kind.a,kind.b,~pick.visible,~pick.space", "-")],
+        &[("$L1", "*", "-"), ("$L2", "kind.a,kind.b,~pick.hidden,~pick.space", "-")],
     ),
     // trim: crossing window scan finds $L1
     r(
         "object.trim",
         r##"{"crossing":[[24,-1],[26,1]],"edges":["$L2"],"mode":"quick"}"##,
         "part",
-        &[("$L1", "*", "-"), ("$L2", "kind.a,kind.b,~pick.visible,~pick.space", "-")],
+        &[("$L1", "*", "-"), ("$L2", "kind.a,kind.b,~pick.hidden,~pick.space", "-")],
     ),
     // trim: selection fallback; a circle with < 2 crossings is erased in quick mode
     r(
         "object.trim",
         r##"{"pick":[55,5],"edges":["$L2"],"mode":"quick"}"##,
         "part,selection",
-        &[("$Circ", "*", "-"), ("$L2", "kind.a,kind.b,~pick.visible,~pick.space", "-")],
+        &[("$Circ", "*", "-"), ("$L2", "kind.a,kind.b,~pick.hidden,~pick.space", "-")],
     ),
     // extend: explicit boundary edge; locked target -> error; kind rewritten in place
     r(
         "object.extend",
         r##"{"id":"$L1","pick":[21,0],"edges":["$Rect"]}"##,
         "part",
-        &[("$L1", "kind.a,kind.b,~locked", "-"), ("$Rect", "kind.vertices,kind.closed,~pick.visible,~pick.space", "-")],
+        &[("$L1", "kind.a,kind.b,~locked", "-"), ("$Rect", "kind.vertices,kind.closed,~pick.hidden,~pick.space", "-")],
     ),
     // extend: implicit edges = every visible cutter of the current space
     r(
@@ -2683,7 +2683,7 @@ const ROWS: &[Row] = &[
         "object.extend",
         r##"{"fence":[[21,-1],[21,1]],"edges":["$Rect"]}"##,
         "part",
-        &[("$L1", "kind.a,kind.b,~locked,~pick", "-"), ("$Rect", "kind.vertices,kind.closed,~pick.visible,~pick.space", "-")],
+        &[("$L1", "kind.a,kind.b,~locked,~pick", "-"), ("$Rect", "kind.vertices,kind.closed,~pick.hidden,~pick.space", "-")],
     ),
     // fillet: two lines, radius given; arc copies h1's common, pushed into the current space; locks -> error
     r(
@@ -3928,9 +3928,9 @@ const ROWS: &[Row] = &[
         r##"{"source":"$L1","ids":["$Circ"]}"##,
         "",
         &[
-            ("$L1", "common.layer,common.color,common.linetype,common.lineweight,common.ltscale,common.transparency", "-"),
+            ("$L1", "common.layer,common.color,common.linetype,common.lineweight,common.ltscale,common.opacity", "-"),
             ("$Circ", "-", "-"),
-            ("$Circ", "common.layer,common.color,common.linetype,common.lineweight,common.ltscale,common.transparency", "-"),
+            ("$Circ", "common.layer,common.color,common.linetype,common.lineweight,common.ltscale,common.opacity", "-"),
         ],
     ),
     // mleaderstyle: edit (or create) a style by name; makes it current

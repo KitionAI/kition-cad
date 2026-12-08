@@ -38,7 +38,7 @@ async fn style_rename_with_constraints_preserves_display_settings() {
     check_with_setup(
         |_| ("namedObject.rename", json!({"table":"layer","from":"Editable","to":"Mine"})),
         |_| vec![("layer.set", json!({"name":"Editable","newName":"Theirs"}))],
-        |_| vec![("constraint.settings", json!({"barTransparency":0.4}))],
+        |_| vec![("constraint.settings", json!({"barOpacity":0.6}))],
         |f| vec![("constraint.perpendicular", json!({"id1":f.line,"id2":f.joined}))],
     )
     .await;

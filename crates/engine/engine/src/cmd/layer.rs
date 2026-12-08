@@ -19,7 +19,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .interactive(|_| Ok(Box::new(prompts::LayerM::default()))),
         CommandSpec::new("layer.add", "New Layer", run_new).params("{name, color?, linetype?, lineweight? (mm), current?: bool}"),
         CommandSpec::new("layer.set", "Set Layer Properties", run_set)
-            .params("{name, on?, frozen?, locked?, plot?, color?, linetype?, lineweight?, transparency?, description?, newVpFreeze?, plotStyle? (named plot style), newName?}"),
+            .params("{name, on?, frozen?, locked?, plot?, color?, linetype?, lineweight?, opacity?: number (0.1 to 1, 1 opaque), description?, newVpFreeze?, plotStyle? (named plot style), newName?}"),
         CommandSpec::new("layer.setCurrent", "Make Current", run_current)
             .menu(&["Format", "Layer Tools", "Make Current"])
             .alias(&["clayer"])
@@ -72,7 +72,7 @@ fn layer_json(l: &Layer, current: bool) -> Value {
     json!({
         "name": l.name, "on": l.on, "frozen": l.frozen, "locked": l.locked, "plot": l.plot,
         "color": l.color.name(), "colorRgb": l.color.resolve(Color::Index(7), Color::Index(7)).hex(),
-        "linetype": l.linetype, "lineweight": l.lineweight.name(), "transparency": l.transparency,
+        "linetype": l.linetype, "lineweight": l.lineweight.name(), "opacity": kition_cad_doc::opacity_of(l.transparency),
         "description": l.description, "current": current, "newVpFreeze": l.vp_freeze_new, "plotStyle": l.plot_style,
     })
 }
@@ -155,8 +155,9 @@ fn apply(l: &mut Layer, p: &Value) -> Result<()> {
     if let Some(lw) = p.get("lineweight") {
         l.lineweight = parse_lw(lw).ok_or_else(|| bad("layer.open", "bad lineweight"))?;
     }
-    if let Some(t) = p.get("transparency").and_then(Value::as_u64) {
-        l.transparency = t.min(90) as u8;
+    if let Some(v) = p.get("opacity") {
+        let opacity = v.as_f64().ok_or_else(|| bad("layer.set", format!("`opacity` is {v}: write a number from 0.1 to 1 (1 opaque)")))?;
+        l.transparency = kition_cad_doc::transparency_of(opacity).map_err(|why| bad("layer.set", format!("`opacity`: {why}")))?;
     }
     if let Some(v) = p.get("newVpFreeze").and_then(Value::as_bool) {
         l.vp_freeze_new = v;

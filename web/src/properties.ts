@@ -6,7 +6,7 @@ import type { CadInfo, EditRequest } from './cad'
 export const DESCRIBE = 'object.describeProperties'
 
 /** A choice of a choice or colour row; `load` marks a library linetype loaded first when chosen. */
-export type RowOption = { value: string | number | boolean; label: string; rgb?: string; load?: boolean }
+export type RowOption = { value: string | number | boolean | Record<string, unknown>; label: string; rgb?: string; load?: boolean }
 
 /** How a new value is written: `command` with `params`, the value under `key` (one coordinate of `point` at `index`). */
 export type RowWrite = { command: string; params: Record<string, unknown>; key: string; point?: [number, number]; index?: number }
@@ -18,7 +18,7 @@ export type PropertyRow = {
   label: string
   kind: 'number' | 'text' | 'choice' | 'color' | 'boolean'
   unit?: 'length' | 'angle' | 'area' | 'number'
-  value: string | number | boolean | null
+  value: string | number | boolean | Record<string, unknown> | null
   display: string
   varies: boolean
   editable: boolean
@@ -35,7 +35,7 @@ export type LayerDetails = {
   rgb: string
   linetype: string
   lineweight: string | number
-  transparency: number
+  opacity: number
   on: boolean
   frozen: boolean
   locked: boolean

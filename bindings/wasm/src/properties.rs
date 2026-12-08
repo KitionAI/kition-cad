@@ -1,6 +1,6 @@
 //! The editor's Properties panel and the details of its layer list:
 //! `object.describeProperties` describes the selected objects as rows in groups (General: colour,
-//! layer, linetype, linetype scale, lineweight, transparency; then each kind's own geometry, text,
+//! layer, linetype, linetype scale, lineweight, opacity; then each kind's own geometry, text,
 //! pattern…), or, with nothing selected, the current properties new objects get. Each row says
 //! what it holds (a number with its unit, text, a choice, a colour), its value as the drawing's
 //! units show it, whether the selected objects disagree on it, and how a new value is written:
@@ -227,10 +227,18 @@ fn lineweight_value(w: Lineweight) -> Value {
     }
 }
 
-fn transparency_value(t: Transparency) -> Value {
-    match t {
-        Transparency::Percent(p) => json!(p.to_string()),
-        other => json!(other.name()),
+/// An opacity in its stored form (`{"kind":"amount","amount":0.5}`), as `object.setProperties` takes it.
+fn opacity_value(t: Transparency) -> Value {
+    serde_json::to_value(t).unwrap_or(Value::Null)
+}
+
+/// How an opacity reads in the panel: ByLayer, ByBlock or a percentage of opacity.
+fn opacity_label(v: &Value) -> Option<String> {
+    match v.get("kind").and_then(Value::as_str)? {
+        "byLayer" => Some("ByLayer".into()),
+        "byBlock" => Some("ByBlock".into()),
+        "amount" => v.get("amount").and_then(Value::as_f64).map(|a| format!("{}%", (a * 100.0).round())),
+        _ => None,
     }
 }
 
@@ -252,7 +260,7 @@ fn object_rows(d: &Drawing, e: &Entity, rows: &mut Rows<'_>, vertex: usize) {
     rows.choice("General", "linetype", "Linetype", json!(c.linetype), Some("linetype"));
     rows.number("General", "ltscale", "Linetype scale", Unit::Number, c.ltscale, Some("ltscale"));
     rows.choice("General", "lineweight", "Lineweight", lineweight_value(c.lineweight), Some("lineweight"));
-    rows.text("General", "transparency", "Transparency", transparency_value(c.transparency).as_str().unwrap_or("ByLayer"), Some("transparency"));
+    rows.choice("General", "opacity", "Opacity", opacity_value(c.transparency), Some("opacity"));
     match &e.kind {
         EntityKind::Line(l) => {
             let (a, b) = (l.a.xy(), l.b.xy());
@@ -375,7 +383,7 @@ fn display(units: &Units, row: &Row) -> String {
         (Value::Number(n), None) => n.as_f64().map_or_else(String::new, |v| format!("{v:.2} mm")),
         (Value::Bool(b), _) => if *b { "Yes" } else { "No" }.into(),
         (Value::String(s), _) => s.clone(),
-        (other, _) => other.to_string(),
+        (other, _) => opacity_label(other).unwrap_or_else(|| other.to_string()),
     }
 }
 
@@ -493,6 +501,15 @@ fn options(d: &Drawing, key: &str) -> Option<Value> {
         "textStyle" => d.text_styles.iter().map(|s| option(json!(s.name), s.name.clone())).collect(),
         "pattern" => kition_cad_doc::library::standard_patterns().into_iter().map(|p| option(json!(p.name), p.name.to_owned())).collect(),
         "closed" => vec![option(json!(true), "Yes".into()), option(json!(false), "No".into())],
+        "opacity" => {
+            let mut list = vec![option(json!({ "kind": "byLayer" }), "ByLayer".into()), option(json!({ "kind": "byBlock" }), "ByBlock".into())];
+            list.extend((1..=10).rev().map(|tenths| {
+                let value = json!({ "kind": "amount", "amount": f64::from(tenths) / 10.0 });
+                let label = opacity_label(&value).unwrap_or_default();
+                option(value, label)
+            }));
+            list
+        }
         _ => return None,
     };
     Some(Value::Array(list))
@@ -526,7 +543,7 @@ fn layers(d: &Drawing) -> Vec<Value> {
                 "rgb": l.color.resolve(Color::Index(7), Color::Index(7)).hex(),
                 "linetype": l.linetype,
                 "lineweight": lineweight_value(l.lineweight),
-                "transparency": l.transparency,
+                "opacity": kition_cad_doc::opacity_of(l.transparency),
                 "on": l.on,
                 "frozen": l.frozen,
                 "locked": l.locked,
@@ -610,7 +627,7 @@ impl CadDocument {
                 });
             }
             // Only the general rows when the objects are of several kinds.
-            let one_kind = types.len() == 1;
+            let one_kind = kinds.len() == 1;
             let merged = merged.unwrap_or_default();
             let varied: Vec<String> = merged.iter().filter(|(_, varies)| *varies).map(|(row, _)| row.key.clone()).collect();
             merged

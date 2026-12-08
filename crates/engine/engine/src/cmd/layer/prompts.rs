@@ -67,7 +67,7 @@ impl Change {
             Change::Color(c) => json!({ "color": c }),
             Change::Ltype(l) => json!({ "linetype": l }),
             Change::Lweight(mm) => json!({ "lineweight": mm }),
-            Change::Transparency(t) => json!({ "transparency": t }),
+            Change::Transparency(t) => json!({ "opacity": kition_cad_doc::opacity_of(u8::try_from((*t).min(90)).unwrap_or(90)) }),
             Change::Plot(p) => json!({ "plot": p }),
             Change::Description(d) => json!({ "description": d }),
         }

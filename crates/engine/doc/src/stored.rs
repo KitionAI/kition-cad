@@ -24,6 +24,33 @@ pub(crate) mod percent {
     }
 }
 
+/// A transparency kept as a whole percentage (0 to 90, as DXF holds it) written as an opacity: a
+/// fraction from 0.1 to 1, 1 being opaque; read back rounded to the whole percent.
+pub(crate) mod opacity {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(p: &u8, s: S) -> Result<S::Ok, S::Error> {
+        crate::entity::opacity_of(*p).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+        crate::entity::transparency_of(f64::deserialize(d)?).map_err(serde::de::Error::custom)
+    }
+}
+
+/// A flag the Rust model keeps as its opposite (`visible`) written as `hidden`.
+pub(crate) mod inverted {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(b: &bool, s: S) -> Result<S::Ok, S::Error> {
+        (!*b).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+        Ok(!bool::deserialize(d)?)
+    }
+}
+
 /// A stored link (KitLinks LR-S1, `kition_kdm::link::Link`): `{"kind":…,"target":{"path":…}}`.
 #[derive(Serialize, Deserialize)]
 struct Link {

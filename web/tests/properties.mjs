@@ -111,7 +111,7 @@ try {
     await click(360, 220)
     await until(async () => (await details()).selection === 1)
     step('the panel describes the line by group', await until(async () => (await kit.getByTestId('cad-property-group-General').count()) === 1 && (await kit.getByTestId('cad-property-group-Geometry').count()) === 1))
-    for (const key of ['color', 'cad-selection-layer', 'linetype', 'ltscale', 'lineweight', 'transparency']) {
+    for (const key of ['color', 'cad-selection-layer', 'linetype', 'ltscale', 'lineweight', 'opacity']) {
       step(`General has ${key}`, (await (key.startsWith('cad-') ? kit.getByTestId(key) : field(key)).count()) === 1)
     }
     step('numbers are rounded to the drawing\'s precision', await until(async () => (await field('end.x').inputValue()) === '400.1235'), await field('end.x').inputValue())

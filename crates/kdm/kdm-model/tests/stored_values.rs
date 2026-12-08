@@ -151,7 +151,7 @@ fn drawing() -> (Drawing, Handle) {
     // A layout: a viewport with a layer colour, a saved view.
     let paper = Space::Paper("Layout1".into());
     let mut viewport = kind(
-        json!({"kind": "viewport", "center": [100.0, 100.0, 0.0], "width": 50.0, "height": 40.0, "viewCenter": [0.0, 0.0], "viewHeight": 100.0, "id": 2}),
+        json!({"kind": "viewport", "center": [100.0, 100.0, 0.0], "width": 50.0, "height": 40.0, "viewCenter": [0.0, 0.0], "viewHeight": 100.0, "number": 2}),
     );
     if let EntityKind::Viewport(v) = &mut viewport {
         v.layer_colors = vec![("Walls".into(), Color::True(Rgb(255, 0, 0)))];
@@ -325,7 +325,7 @@ fn values_are_written_as_the_file_holds_them() {
         the_line["common"],
         json!({
             "layer": "Walls", "color": {"kind": "index", "index": 1}, "linetype": "ByLayer", "lineweight": {"kind": "width", "width": 35},
-            "ltscale": 1, "transparency": {"kind": "amount", "amount": 0.25}, "visible": true, "thickness": 0,
+            "ltscale": 1, "opacity": {"kind": "amount", "amount": 0.75}, "hidden": false, "thickness": 0,
             "extrusion": {"x": 0, "y": 0, "z": 1}, "plotStyle": "ByLayer"
         })
     );
@@ -377,7 +377,7 @@ fn values_are_written_as_the_file_holds_them() {
         walls["data"],
         json!({
             "name": "Walls", "color": {"kind": "index", "index": 3}, "linetype": "Continuous", "lineweight": {"kind": "width", "width": 50},
-            "on": true, "frozen": false, "locked": false, "plot": true, "transparency": 0.3, "description": "", "plotStyle": "Normal",
+            "on": true, "frozen": false, "locked": false, "plot": true, "opacity": 0.7, "description": "", "plotStyle": "Normal",
             "vpFreezeNew": false
         })
     );

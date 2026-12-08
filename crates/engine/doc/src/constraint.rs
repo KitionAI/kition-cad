@@ -291,8 +291,8 @@ pub struct ParametricSettings {
     /// Dynamic dimensional constraints shown.
     pub dims_visible: bool,
     pub dim_exceptions: Vec<Handle>,
-    /// Constraint bar transparency, percent; stored as a fraction.
-    #[serde(with = "crate::stored::percent")]
+    /// Constraint bar transparency, percent; stored as `barOpacity`, a fraction from 0.1 to 1.
+    #[serde(rename = "barOpacity", with = "crate::stored::opacity")]
     pub bar_transparency: u8,
 }
 

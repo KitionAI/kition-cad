@@ -55,10 +55,10 @@ not a member of its geometry:
   "p14": { "x": 0, "y": 20, "z": 0 }, "p15": { "x": 0, "y": 0, "z": 0 }, "p16": { "x": 0, "y": 0, "z": 0 },
   "style": "ISO-25", "measurement": 0, "textRotation": 0, "userTextPos": false,
   "overrides": { "decimals": 1, "textColor": { "kind": "index", "index": 1 } },
-  "assoc": [{ "point": "p13", "handle": "<entity id>", "snap": { "kind": "onCircle", "angle": 0.5 } }] }
+  "assoc": [{ "point": "p13", "id": "<entity id>", "snap": { "kind": "onCircle", "angle": 0.5 } }] }
 ```
 
-A **colour**, a **lineweight** and a **transparency** are objects in every case, the logical values
+A **colour**, a **lineweight** and an **opacity** are objects in every case, the logical values
 too, so one member never holds a word in one drawing and a number in another:
 
 ```json
@@ -92,7 +92,7 @@ A **constraint** (`Constraint`) has a type told apart by `kind` and references t
 
 ```json
 "kind": { "kind": "distance", "axis": "horizontal" }
-"refs": [{ "handle": "<entity id>", "sub": { "kind": "whole" } }, { "handle": "<entity id>", "sub": { "kind": "vertex", "index": 1 } }]
+"refs": [{ "id": "<entity id>", "sub": { "kind": "whole" } }, { "id": "<entity id>", "sub": { "kind": "vertex", "index": 1 } }]
 ```
 
 A **comment thread**'s anchor is the shared `kdm.CommentAnchor` in two forms: on entities (`ids`,
@@ -122,7 +122,7 @@ text is `#rrggbb`. Otherwise a drawing keeps its domain's units, not points and 
 | A hatch pattern line's `angle` (`patternLines`), the constraint settings' `angleTolerance`, angles in constraint and parameter expressions | degrees, counter-clockwise, as pattern files and the parametric commands give them |
 | A lineweight's `width`, a plot style's `lineweight` | hundredths of a millimetre, the DXF code (group 370) |
 | A page setup's `widthMm`, `heightMm` and `marginsMm` | millimetres |
-| A transparency's `amount`, a layer's `transparency`, an image's `brightness`, `contrast` and `fade`, a plot style's `screening`, the constraint bars' `barTransparency` | fractions; the drawing and its DXF hold whole percents, so a fraction reads back rounded to one |
+| An opacity's `amount`, a layer's `opacity`, the constraint bars' `barOpacity` (1 opaque, 0.1 the most transparent), an image's `brightness`, `contrast` and `fade`, a plot style's `screening` | fractions; the drawing and its DXF hold whole percents (of transparency, for an opacity), so a fraction reads back rounded to one |
 | An image's `size` and `clip` | pixels |
 | Integer settings that are DXF codes (an MText's `attach`, a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, a dimension style's `decimals`, `textAbove`, `linearUnit` and its other integer settings) | the code as DXF and the system variables give it |
 
@@ -285,7 +285,7 @@ Generated from the kit's `model/schema.json` (`kit.cad`, schema version 1). The 
 | `barExceptions` | array of [`EntityRef`](#entityref) |  | required | Objects whose bars are hidden (when `barsVisible`) or shown (otherwise). |
 | `dimsVisible` | boolean |  | required | Dynamic dimensional constraints are shown. |
 | `dimExceptions` | array of [`EntityRef`](#entityref) |  | required |  |
-| `barTransparency` | number (≥ 0, ≤ 1) | fraction | required | The constraint bars' transparency; the drawing holds whole percents. |
+| `barOpacity` | number (≥ 0.1, ≤ 1) | fraction | required | The constraint bars' opacity, 1 opaque; the drawing holds whole percents of transparency. |
 
 `Drawing.plotStyleTables` entries:
 
@@ -711,8 +711,8 @@ The properties every entity has.
 | `linetype` | string |  | required | The linetype, by name, or `ByLayer` or `ByBlock`. |
 | `lineweight` | [`Lineweight`](#lineweight) |  | required |  |
 | `ltscale` | number |  | required | The linetype scale. |
-| `transparency` | [`Transparency`](#transparency) |  | required |  |
-| `visible` | boolean |  | required |  |
+| `opacity` | [`Opacity`](#opacity) |  | required |  |
+| `hidden` | boolean |  | required | The entity is not drawn (DXF group 60). |
 | `thickness` | number |  | required | The extrusion thickness, in drawing units. |
 | `extrusion` | [`Point3`](#point3) |  | required | The extrusion direction, a unit vector. |
 | `plotStyle` | string |  | required | The named plot style: `ByLayer`, `ByBlock` or a style of the layout's named plot style table. |
@@ -967,7 +967,7 @@ A layer's settings.
 | `frozen` | boolean |  | required |  |
 | `locked` | boolean |  | required |  |
 | `plot` | boolean |  | required |  |
-| `transparency` | number (≥ 0, ≤ 1) | fraction | required | The drawing holds whole percents, 0 to 90. |
+| `opacity` | number (≥ 0.1, ≤ 1) | fraction | required | 1 opaque; the drawing holds whole percents of transparency, 0 to 90. |
 | `description` | string |  | required |  |
 | `plotStyle` | string |  | required | The named plot style. |
 | `vpFreezeNew` | boolean |  | required | Frozen in viewports made from now on. |
@@ -1081,6 +1081,18 @@ Paragraph text; lengths in drawing units, angles in radians counter-clockwise.
 | `contents` | string |  |  | The text with its inline format codes (`\P`, `{\fArial\|b1;…}`). A paragraph text entity leaves it out: its label is the entity's `text` field. |
 | `lineSpacing` | number |  | required | The line spacing factor. |
 | `lineSpacingExact` | boolean |  | required | Lines are `lineSpacing` apart whatever the character heights; false lets taller characters push lines apart. |
+
+### `Opacity`
+
+An opacity, told apart by `kind`.
+
+Value: object tagged by `kind`: `byLayer`, `byBlock`, `amount`.
+
+Told apart by `kind`:
+
+- `byLayer`: no further members
+- `byBlock`: no further members
+- `amount`: `amount`: number (≥ 0.1, ≤ 1)
 
 ### `PlotStyle`
 
@@ -1202,18 +1214,6 @@ A text style.
 | `vertical` | boolean |  | required |  |
 | `annotative` | boolean |  | required |  |
 
-### `Transparency`
-
-A transparency, told apart by `kind`.
-
-Value: object tagged by `kind`: `byLayer`, `byBlock`, `amount`.
-
-Told apart by `kind`:
-
-- `byLayer`: no further members
-- `byBlock`: no further members
-- `amount`: `amount`: number (≥ 0, ≤ 1)
-
 ### `UcsRecord`
 
 A named coordinate system.
@@ -1280,7 +1280,7 @@ header variables, each in the form shown here.
           "barExceptions": [],
           "dimsVisible": true,
           "dimExceptions": [],
-          "barTransparency": 0.5
+          "barOpacity": 0.5
         }
       },
       "recordIdsUsed": { "layer:0": true }
@@ -1299,7 +1299,7 @@ header variables, each in the form shown here.
         "frozen": false,
         "locked": false,
         "plot": true,
-        "transparency": 0,
+        "opacity": 1,
         "description": "",
         "plotStyle": "Normal",
         "vpFreezeNew": false
@@ -1315,8 +1315,8 @@ header variables, each in the form shown here.
         "linetype": "ByLayer",
         "lineweight": { "kind": "byLayer" },
         "ltscale": 1,
-        "transparency": { "kind": "byLayer" },
-        "visible": true,
+        "opacity": { "kind": "byLayer" },
+        "hidden": false,
         "thickness": 0,
         "extrusion": { "x": 0, "y": 0, "z": 1 },
         "plotStyle": "ByLayer"
@@ -1339,6 +1339,6 @@ header variables, each in the form shown here.
   place in the table (`order`) and its settings: colour 7, the `Continuous` linetype, the default
   lineweight, on, thawed, unlocked, plotted, opaque, the `Normal` plot style.
 - The `Entity`: its id `100` (its DXF handle), a description of its type and layer, its common properties
-  (all `ByLayer` but the layer itself, linetype scale 1, visible, no thickness, extruded along z),
+  (all `ByLayer` but the layer itself, linetype scale 1, not hidden, no thickness, extruded along z),
   its geometry, a line from (0, 0, 0) to (100, 50, 0) in drawing units, and the constraint
   solver's witness, empty. A line has no label, so its `text` is empty and left out.

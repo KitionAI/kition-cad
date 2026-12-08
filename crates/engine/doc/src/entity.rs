@@ -94,8 +94,9 @@ impl Lineweight {
     }
 }
 
-/// Transparency: ByLayer, ByBlock, or 0..=90 percent. Stored as `{"kind":"byLayer"}`,
-/// `{"kind":"byBlock"}` or `{"kind":"amount","amount":0.5}` (a fraction, 1 being fully transparent).
+/// Transparency: ByLayer, ByBlock, or 0..=90 percent, as DXF holds it. Stored, read and written by
+/// commands as an opacity: `{"kind":"byLayer"}`, `{"kind":"byBlock"}` or
+/// `{"kind":"amount","amount":0.5}` (a fraction from 0.1 to 1, 1 being opaque).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(into = "TransparencyForm", try_from = "TransparencyForm")]
 pub enum Transparency {
@@ -114,12 +115,26 @@ enum TransparencyForm {
     Amount { amount: f64 },
 }
 
+/// The opacity of a transparency of `p` percent: 1 opaque, 0.1 the most transparent (90 %).
+pub fn opacity_of(p: u8) -> f64 {
+    f64::from(100 - p.min(100)) / 100.0
+}
+
+/// The transparency percent of an opacity from 0.1 to 1; another value is refused, saying the range.
+pub fn transparency_of(opacity: f64) -> Result<u8, String> {
+    if opacity.is_finite() && (0.1 - 1e-9..=1.0).contains(&opacity) {
+        Ok(((1.0 - opacity) * 100.0).round().clamp(0.0, 90.0) as u8)
+    } else {
+        Err(format!("opacity {opacity} is not a fraction from 0.1 to 1 (1 opaque)"))
+    }
+}
+
 impl From<Transparency> for TransparencyForm {
     fn from(t: Transparency) -> Self {
         match t {
             Transparency::ByLayer => TransparencyForm::ByLayer,
             Transparency::ByBlock => TransparencyForm::ByBlock,
-            Transparency::Percent(p) => TransparencyForm::Amount { amount: f64::from(p) / 100.0 },
+            Transparency::Percent(p) => TransparencyForm::Amount { amount: opacity_of(p) },
         }
     }
 }
@@ -130,8 +145,7 @@ impl TryFrom<TransparencyForm> for Transparency {
         Ok(match t {
             TransparencyForm::ByLayer => Transparency::ByLayer,
             TransparencyForm::ByBlock => Transparency::ByBlock,
-            TransparencyForm::Amount { amount } if (0.0..=1.0).contains(&amount) => Transparency::Percent((amount * 100.0).round() as u8),
-            TransparencyForm::Amount { amount } => return Err(format!("transparency {amount} is not a fraction from 0 to 1")),
+            TransparencyForm::Amount { amount } => Transparency::Percent(transparency_of(amount)?),
         })
     }
 }
@@ -156,7 +170,11 @@ pub struct Common {
     pub linetype: String,
     pub lineweight: Lineweight,
     pub ltscale: f64,
+    /// Stored as `opacity`.
+    #[serde(rename = "opacity")]
     pub transparency: Transparency,
+    /// Stored as `hidden`, its opposite.
+    #[serde(rename = "hidden", with = "crate::stored::inverted")]
     pub visible: bool,
     pub thickness: f64,
     pub extrusion: Vec3,

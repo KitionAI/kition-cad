@@ -228,7 +228,7 @@ Units. A drawing keeps its domain's units, not points and clockwise degrees (M29
 | A hatch pattern line's `angle` (`patternLines`), the constraint settings' `angleTolerance`, angles in constraint expressions | degrees, counter-clockwise, as pattern files and the parametric commands state them |
 | Lineweight (`width`, a plot style's `lineweight`) | hundredths of a millimetre, the DXF code (group 370) kept as the file writes it |
 | A page setup's paper size and margins (`widthMm`, `heightMm`, `marginsMm`) | millimetres |
-| Transparency `amount`, a layer's `transparency`, an image's `brightness`, `contrast` and `fade`, a plot style's `screening`, the constraint bars' `barTransparency` | fractions, 1 being 100%; the drawing and its DXF hold whole percents, so a fraction reads back rounded to one |
+| An opacity's `amount`, a layer's `opacity`, the constraint bars' `barOpacity` (1 opaque, 0.1 the most transparent), an image's `brightness`, `contrast` and `fade`, a plot style's `screening` | fractions, 1 being 100%; the drawing and its DXF hold whole percents (of transparency, for an opacity), so a fraction reads back rounded to one |
 | Integer settings that are DXF codes (an MText's `attach`, a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, the dimension style's `decimals`, `textAbove`, `linearUnit` and the other `DIM*` integer settings) | the code as DXF and the system variables give it |
 | A colour as text | `#rrggbb` |
 

@@ -1613,7 +1613,7 @@
       "barExceptions": {
        "type": "array"
       },
-      "barTransparency": {
+      "barOpacity": {
        "type": "number"
       },
       "barsVisible": {
@@ -1753,7 +1753,7 @@
    "angleTolerance": {
     "type": "number"
    },
-   "barTransparency": {
+   "barOpacity": {
     "type": "number"
    },
    "barsVisible": {
@@ -3184,8 +3184,8 @@
        "layer": {
         "type": "string"
        },
-       "transparency": {
-        "type": "string"
+       "opacity": {
+        "type": "object"
        },
        "kind": {
         "type": "string"
@@ -3825,15 +3825,8 @@
    "plotStyle": {
     "type": "string"
    },
-   "transparency": {
-    "oneOf": [
-     {
-      "type": "number"
-     },
-     {
-      "type": "string"
-     }
-    ]
+   "opacity": {
+    "type": "number"
    }
   }
  },
@@ -4649,8 +4642,8 @@
        "rgb": {
         "type": "string"
        },
-       "transparency": {
-        "type": "integer"
+       "opacity": {
+        "type": "number"
        }
       },
       "type": "object"
@@ -5190,13 +5183,13 @@
        "ltscale": {
         "type": "number"
        },
-       "transparency": {
-        "type": "string"
+       "opacity": {
+        "type": "object"
        },
        "kind": {
         "type": "string"
        },
-       "visible": {
+       "hidden": {
         "type": "boolean"
        }
       },
@@ -5241,8 +5234,8 @@
        "layer": {
         "type": "string"
        },
-       "transparency": {
-        "type": "string"
+       "opacity": {
+        "type": "object"
        },
        "kind": {
         "type": "string"
@@ -5337,15 +5330,8 @@
    "ltscale": {
     "type": "number"
    },
-   "transparency": {
-    "oneOf": [
-     {
-      "type": "number"
-     },
-     {
-      "type": "string"
-     }
-    ]
+   "opacity": {
+    "type": "object"
    }
   }
  },

@@ -78,7 +78,7 @@
                 "barExceptions": { "items": { "type": "EntityRef" }, "description": "Objects whose bars are hidden (when `barsVisible`) or shown (otherwise)." },
                 "dimsVisible": { "kind": "boolean", "description": "Dynamic dimensional constraints are shown." },
                 "dimExceptions": { "items": { "type": "EntityRef" } },
-                "barTransparency": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The constraint bars' transparency; the drawing holds whole percents." }
+                "barOpacity": { "unit": "ratio", "minimum": 0.1, "maximum": 1, "description": "The constraint bars' opacity, 1 opaque; the drawing holds whole percents of transparency." }
               }
             }
           }
@@ -201,7 +201,7 @@
         "words": { "premiseOnly": true, "description": "Text strings held by FIND matches, excluding geometry and placement." },
         "solve": { "premiseOnly": true, "description": "Geometry-connected constraints and the expression providers they use, excluding disconnected geometry and parameters." },
         "locked": { "premiseOnly": true, "description": "Whether the entity's current layer is locked; a rename preserving this state does not change the fact." },
-        "visible": { "premiseOnly": true, "description": "Effective entity visibility, independent of rank and owning space." },
+        "hidden": { "premiseOnly": true, "description": "Whether the entity is hidden in effect (its own flag, its layer, its space), independent of rank and owning space." },
         "space": { "premiseOnly": true, "description": "Owning model or paper space, independent of rank and visibility." },
         "pick": { "premiseOnly": true, "description": "Effective visibility, draw order, owning space and referenced block definitions. Spatial replay combines this metadata with the stored kind." },
         "grid": { "premiseOnly": true, "description": "Table row and column counts and merge anchors, excluding cell text and placement." }
@@ -449,13 +449,13 @@
         "width": { "members": { "width": { "kind": "integer", "minimum": 0, "maximum": 211, "description": "The width in hundredths of a millimetre (DXF group 370), 0 to 211." } } }
       }
     },
-    "Transparency": {
-      "description": "A transparency, told apart by `kind`.",
+    "Opacity": {
+      "description": "An opacity, told apart by `kind`.",
       "tag": "kind",
       "variants": {
-        "byLayer": { "description": "The layer's transparency." },
-        "byBlock": { "description": "The transparency of the block reference the entity is drawn in." },
-        "amount": { "members": { "amount": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "How transparent, 1 being fully transparent; the drawing holds whole percents." } } }
+        "byLayer": { "description": "The layer's opacity." },
+        "byBlock": { "description": "The opacity of the block reference the entity is drawn in." },
+        "amount": { "members": { "amount": { "unit": "ratio", "minimum": 0.1, "maximum": 1, "description": "How opaque, 1 being opaque; the drawing holds whole percents of transparency, 0 to 90." } } }
       }
     },
     "Common": {
@@ -466,8 +466,8 @@
         "linetype": { "kind": "string", "description": "The linetype, by name, or `ByLayer` or `ByBlock`." },
         "lineweight": { "type": "Lineweight" },
         "ltscale": { "kind": "number", "description": "The linetype scale." },
-        "transparency": { "type": "Transparency" },
-        "visible": { "kind": "boolean" },
+        "opacity": { "type": "Opacity" },
+        "hidden": { "kind": "boolean", "description": "The entity is not drawn (DXF group 60)." },
         "thickness": { "kind": "number", "description": "The extrusion thickness, in drawing units." },
         "extrusion": { "type": "Point3", "description": "The extrusion direction, a unit vector." },
         "plotStyle": { "kind": "string", "description": "The named plot style: `ByLayer`, `ByBlock` or a style of the layout's named plot style table." }
@@ -773,7 +773,7 @@
         "frozen": { "kind": "boolean" },
         "locked": { "kind": "boolean" },
         "plot": { "kind": "boolean" },
-        "transparency": { "unit": "ratio", "minimum": 0, "maximum": 1, "description": "The drawing holds whole percents, 0 to 90." },
+        "opacity": { "unit": "ratio", "minimum": 0.1, "maximum": 1, "description": "1 opaque; the drawing holds whole percents of transparency, 0 to 90." },
         "description": { "kind": "string" },
         "plotStyle": { "kind": "string", "description": "The named plot style." },
         "vpFreezeNew": { "kind": "boolean", "description": "Frozen in viewports made from now on." }

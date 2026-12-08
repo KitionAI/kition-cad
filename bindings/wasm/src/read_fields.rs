@@ -83,8 +83,8 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
                     "common.linetype",
                     "common.lineweight",
                     "common.ltscale",
-                    "common.transparency",
-                    "common.visible",
+                    "common.opacity",
+                    "common.hidden",
                     "common.thickness",
                     "common.extrusion",
                     "common.plotStyle",
@@ -265,7 +265,7 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
         "layer.match" | "layer.changeToCurrent" => fields(&["common.layer"]),
         // props.rs::run_matchprop copies six common fields, never source geometry.
         "object.matchProperties" => {
-            fields(&["common.layer", "common.color", "common.linetype", "common.lineweight", "common.ltscale", "common.transparency"])
+            fields(&["common.layer", "common.color", "common.linetype", "common.lineweight", "common.ltscale", "common.opacity"])
         }
         // hatch.rs::closed_loop converts only these source geometry fields.
         "region.add" => match e.kind {

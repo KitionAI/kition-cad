@@ -96,7 +96,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("constraint.settings", "Constraint Settings", run_constraintsettings)
             .menu(&["Tools", "Parametric", "Constraint Settings"])
             .alias(&["csettings"])
-            .params("{infer?, distanceTolerance?, angleTolerance?, autoTypes?: [names], barsVisible?, barTransparency?: 0-0.9 (a fraction), dimsVisible?}"),
+            .params("{infer?, distanceTolerance?, angleTolerance?, autoTypes?: [names], barsVisible?, barOpacity?: 0.1-1 (a fraction, 1 opaque), dimsVisible?}"),
         CommandSpec::new("constraint.inspect", "Inspect Constraints", run_inspect).noundo().params("{} → constraints, glyph anchors, parameters, settings"),
     ]
 }
@@ -961,9 +961,11 @@ fn run_constraintsettings(s: &mut Session, p: &Value) -> Result<Value> {
     set.angle_tolerance = f64_or(p, "angleTolerance", set.angle_tolerance).clamp(0.0, 45.0);
     set.bars_visible = bool_or(p, "barsVisible", set.bars_visible);
     set.dims_visible = bool_or(p, "dimsVisible", set.dims_visible);
-    if let Some(t) = p.get("barTransparency").and_then(Value::as_f64).filter(|v| v.is_finite()) {
+    if let Some(v) = p.get("barOpacity") {
         // A fraction, as the settings are stored and answered.
-        set.bar_transparency = (t.clamp(0.0, 0.9) * 100.0).round() as u8;
+        let opacity =
+            v.as_f64().ok_or_else(|| bad("constraint.settings", format!("`barOpacity` is {v}: write a number from 0.1 to 1 (1 opaque)")))?;
+        set.bar_transparency = kition_cad_doc::transparency_of(opacity).map_err(|why| bad("constraint.settings", format!("`barOpacity`: {why}")))?;
     }
     if let Some(t) = p.get("autoTypes").and_then(Value::as_array) {
         set.auto_types = t.iter().filter_map(Value::as_str).filter_map(|n| kind_from_name(n).map(|k| k.name().to_string())).take(32).collect();

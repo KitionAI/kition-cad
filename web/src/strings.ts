@@ -266,6 +266,7 @@ export const PHRASES: Record<string, Record<string, string>> = {
     Linetype: '线型',
     'Linetype scale': '线型比例',
     Transparency: '透明度',
+    Opacity: '不透明度',
     'Start X': '起点 X 坐标',
     'Start Y': '起点 Y 坐标',
     'End X': '端点 X 坐标',

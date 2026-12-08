@@ -16,7 +16,7 @@ const DIMSTYLE_PARAMS: &str = "{name: str, current?: bool (make it the current s
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("object.properties", "Properties", run_get).menu(&["Modify", "Properties"]).alias(&["pr", "props", "ch"]).params("{ids?} → properties of the selection").noundo(),
-        CommandSpec::new("object.setProperties", "Set Properties", run_set).params("{ids?, layer?: string (a layer name), color?, linetype?, lineweight?, ltscale?: number, transparency?: \"ByLayer\" | \"ByBlock\" | 0..90, visible?: bool, dimStyle?: string (a dimension style name), start?: [x,y], end?: [x,y], length?: number (a line's), angle?: number (degrees; a line's, or a hatch pattern's), center?: [x,y] (a circle's, an arc's or an ellipse's), radius?: number, diameter?: number, circumference?: number, area?: number, startAngle?: number (degrees), endAngle?: number (degrees), text?: string, textOverride?: string (a dimension's), height?: number, rotation?: number (degrees), widthFactor?: number, width?: number (a polyline's or text frame's), position?: [x,y] (where a text, a paragraph, a point or a block reference is placed), vertex?: number (a polyline vertex, from 0, that vertexAt moves), vertexAt?: [x,y], closed?: bool, scale?: number (a block's or hatch pattern's), pattern?: string (a hatch pattern name)}"),
+        CommandSpec::new("object.setProperties", "Set Properties", run_set).params("{ids?, layer?: string (a layer name), color?, linetype?, lineweight?, ltscale?: number, opacity?: {kind: byLayer|byBlock|amount, amount?: number (0.1 to 1, 1 opaque)}, hidden?: bool, dimStyle?: string (a dimension style name), start?: [x,y], end?: [x,y], length?: number (a line's), angle?: number (degrees; a line's, or a hatch pattern's), center?: [x,y] (a circle's, an arc's or an ellipse's), radius?: number, diameter?: number, circumference?: number, area?: number, startAngle?: number (degrees), endAngle?: number (degrees), text?: string, textOverride?: string (a dimension's), height?: number, rotation?: number (degrees), widthFactor?: number, width?: number (a polyline's or text frame's), position?: [x,y] (where a text, a paragraph, a point or a block reference is placed), vertex?: number (a polyline vertex, from 0, that vertexAt moves), vertexAt?: [x,y], closed?: bool, scale?: number (a block's or hatch pattern's), pattern?: string (a hatch pattern name)}"),
         CommandSpec::new("object.matchProperties", "Match Properties", run_matchprop).menu(&["Modify", "Match Properties"]).alias(&["ma", "painter"]).params("{source, ids: [str]}"),
         CommandSpec::new("property.color", "Color...", run_color).menu(&["Format", "Color..."]).alias(&["col", "colour"]).params("{color: \"ByLayer\" | \"red\" | 1..255 | \"r,g,b\"}"),
         CommandSpec::new("property.linetype", "Linetype...", run_linetype).menu(&["Format", "Linetype..."]).alias(&["lt", "ltype"]).params("{current?: name, load?: name | \"*\"}"),
@@ -69,8 +69,8 @@ pub(super) fn entity_props(d: &kition_cad_doc::Drawing, e: &kition_cad_doc::Enti
         "linetype": e.common.linetype,
         "lineweight": e.common.lineweight.name(),
         "ltscale": e.common.ltscale,
-        "transparency": transparency_value(e.common.transparency),
-        "visible": e.common.visible,
+        "opacity": opacity_value(e.common.transparency),
+        "hidden": !e.common.visible,
     });
     let geo = serde_json::to_value(&e.kind).unwrap_or(Value::Null);
     if let (Some(o), Some(g)) = (v.as_object_mut(), geo.as_object()) {
@@ -131,23 +131,21 @@ fn parse_color(v: &Value) -> Option<Color> {
     v.as_str().and_then(Color::parse).or_else(|| v.as_i64().and_then(|i| i16::try_from(i).ok()).map(Color::from_aci))
 }
 
-/// A transparency as JSON, in the form `object.setProperties` takes: "ByLayer", "ByBlock" or a percentage.
-pub(super) fn transparency_value(t: Transparency) -> Value {
-    match t {
-        Transparency::Percent(p) => json!(p),
-        other => json!(other.name()),
-    }
+/// An entity's opacity as the drawing stores it, the form `object.setProperties` takes.
+pub(super) fn opacity_value(t: Transparency) -> Value {
+    serde_json::to_value(t).unwrap_or(Value::Null)
 }
 
-/// "ByLayer", "ByBlock" or a percentage 0..=90 (a number, or a string such as "50" or "50%").
-fn parse_transparency(v: &Value) -> Option<Transparency> {
-    let pct = match v.as_str() {
-        Some(s) if s.trim().eq_ignore_ascii_case("bylayer") => return Some(Transparency::ByLayer),
-        Some(s) if s.trim().eq_ignore_ascii_case("byblock") => return Some(Transparency::ByBlock),
-        Some(s) => s.trim().trim_end_matches('%').trim_end().parse::<f64>().ok()?,
-        None => v.as_f64()?,
-    };
-    (pct.is_finite() && (0.0..=90.0).contains(&pct)).then(|| Transparency::Percent(pct.round() as u8))
+/// An opacity in its stored form; a refusal names the forms there are.
+pub(super) fn parse_opacity(cmd: &str, v: &Value) -> Result<Transparency> {
+    serde_json::from_value(v.clone()).map_err(|why| {
+        bad(
+            cmd,
+            format!(
+                "`opacity` is {v} ({why}): write {{\"kind\": \"byLayer\"}}, {{\"kind\": \"byBlock\"}} or {{\"kind\": \"amount\", \"amount\": 0.1 to 1}} (1 opaque)"
+            ),
+        )
+    })
 }
 
 fn set_xy(p: &mut Vec3, v: &Value) {
@@ -163,11 +161,10 @@ fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("object.setProperties", "nothing selected"));
     }
     let color = p.get("color").map(|c| parse_color(c).ok_or_else(|| bad("object.setProperties", "bad colour"))).transpose()?;
-    let transparency = p
-        .get("transparency")
-        .map(|v| {
-            parse_transparency(v).ok_or_else(|| bad("object.setProperties", "transparency must be ByLayer, ByBlock or a percentage from 0 to 90"))
-        })
+    let transparency = p.get("opacity").map(|v| parse_opacity("object.setProperties", v)).transpose()?;
+    let hidden = p
+        .get("hidden")
+        .map(|v| v.as_bool().ok_or_else(|| bad("object.setProperties", format!("`hidden` is {v}: write true or false"))))
         .transpose()?;
     let lw = p.get("lineweight").map(|v| match v.as_str().map(str::to_ascii_lowercase).as_deref() {
         Some("bylayer") => Lineweight::ByLayer,
@@ -236,8 +233,8 @@ fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(t) = transparency {
                 e.common.transparency = t;
             }
-            if let Some(v) = p.get("visible").and_then(Value::as_bool) {
-                e.common.visible = v;
+            if let Some(h) = hidden {
+                e.common.visible = !h;
             }
             let num = |k: &str| p.get(k).and_then(Value::as_f64).filter(|v| v.is_finite());
             match &mut e.kind {

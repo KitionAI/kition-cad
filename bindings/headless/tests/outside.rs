@@ -321,7 +321,7 @@ async fn mixed_fifty_rounds_fixed_seed() {
                 5 => ("layer.set", json!({"name":"Walls","newName":"Away"})),
                 6 => ("layer.set", json!({"name":"Walls","color":"blue"})),
                 7 => ("layer.add", json!({"name":"Other"})),
-                8 => ("object.setProperties", json!({"ids":[f.a],"visible":false})),
+                8 => ("object.setProperties", json!({"ids":[f.a],"hidden":true})),
                 _ => ("object.move", json!({"ids":[f.b],"delta":[1,0]})),
             };
             f.colleague(&[change]);

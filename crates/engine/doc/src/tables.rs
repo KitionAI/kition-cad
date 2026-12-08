@@ -21,8 +21,8 @@ pub struct Layer {
     pub frozen: bool,
     pub locked: bool,
     pub plot: bool,
-    /// 0..=90 percent; stored as a fraction.
-    #[serde(with = "crate::stored::percent")]
+    /// 0..=90 percent; stored as `opacity`, a fraction from 0.1 to 1.
+    #[serde(rename = "opacity", with = "crate::stored::opacity")]
     pub transparency: u8,
     pub description: String,
     pub plot_style: String,

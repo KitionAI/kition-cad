@@ -397,36 +397,48 @@ fn layers_and_properties() {
 }
 
 #[test]
-fn properties_set_transparency() {
+fn properties_set_opacity() {
     use kition_cad_doc::Transparency;
-    // `object.setProperties` applies `transparency`.
+    // `object.setProperties` applies `opacity`, in the form the drawing stores it.
     let mut s = Session::new();
     let r = s.execute("line.add", &json!({"points": [[0, 0], [10, 0]]})).unwrap();
     let h = r["ids"][0].as_str().unwrap().to_string();
     let hh = kition_cad_doc::Handle::parse_hex(&h).unwrap();
     let tr = |s: &Session| s.doc().unwrap().entity(hh).unwrap().common.transparency;
     for (v, want) in [
-        (json!(50), Transparency::Percent(50)),
-        (json!("ByBlock"), Transparency::ByBlock),
-        (json!("25%"), Transparency::Percent(25)),
-        (json!(0), Transparency::Percent(0)),
-        (json!("bylayer"), Transparency::ByLayer),
-        (json!(90), Transparency::Percent(90)),
+        (json!({"kind": "amount", "amount": 0.5}), Transparency::Percent(50)),
+        (json!({"kind": "byBlock"}), Transparency::ByBlock),
+        (json!({"kind": "amount", "amount": 0.75}), Transparency::Percent(25)),
+        (json!({"kind": "amount", "amount": 1}), Transparency::Percent(0)),
+        (json!({"kind": "byLayer"}), Transparency::ByLayer),
+        (json!({"kind": "amount", "amount": 0.1}), Transparency::Percent(90)),
     ] {
-        s.execute("object.setProperties", &json!({"ids": [h], "transparency": v})).unwrap();
+        s.execute("object.setProperties", &json!({"ids": [h], "opacity": v})).unwrap();
         assert_eq!(tr(&s), want, "{v}");
     }
-    // Out of range or not a transparency: an error, and the entity is unchanged.
-    for v in [json!(91), json!(-1), json!("NaN"), json!("inf"), json!("half"), json!(null), json!([50])] {
-        assert!(s.execute("object.setProperties", &json!({"ids": [h], "transparency": v})).is_err(), "{v}");
+    // Out of range or not an opacity: an error, and the entity is unchanged.
+    for v in [
+        json!({"kind": "amount", "amount": 0.09}),
+        json!({"kind": "amount", "amount": 1.01}),
+        json!("NaN"),
+        json!("inf"),
+        json!("half"),
+        json!(null),
+        json!([50]),
+    ] {
+        assert!(s.execute("object.setProperties", &json!({"ids": [h], "opacity": v})).is_err(), "{v}");
         assert_eq!(tr(&s), Transparency::Percent(90), "{v}");
     }
     // `properties` and `file.inspect` report it in the form `object.setProperties` takes.
     let p = s.execute("object.properties", &json!({"ids": [h]})).unwrap();
-    assert_eq!(p["objects"][0]["transparency"], json!(90));
-    s.execute("object.setProperties", &json!({"ids": [h], "transparency": "ByBlock"})).unwrap();
+    assert_eq!(p["objects"][0]["opacity"], json!({"kind": "amount", "amount": 0.1}));
+    s.execute("object.setProperties", &json!({"ids": [h], "opacity": {"kind": "byBlock"}})).unwrap();
     let i = s.execute("file.inspect", &json!({"entities": true})).unwrap();
-    assert_eq!(i["entities"][0]["transparency"], json!("ByBlock"));
+    assert_eq!(i["entities"][0]["opacity"], json!({"kind": "byBlock"}));
+    // What a readout gives goes back as it is and changes nothing.
+    let read = s.execute("object.properties", &json!({"ids": [h]})).unwrap()["objects"][0]["opacity"].clone();
+    s.execute("object.setProperties", &json!({"ids": [h], "opacity": read.clone()})).unwrap();
+    assert_eq!(s.execute("object.properties", &json!({"ids": [h]})).unwrap()["objects"][0]["opacity"], read);
 }
 
 #[test]
