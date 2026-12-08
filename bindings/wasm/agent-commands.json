@@ -3201,9 +3201,6 @@
           "type": "string"
          }
         },
-        "required": [
-         "kind"
-        ],
         "type": "object"
        },
        "kind": {
@@ -5216,9 +5213,6 @@
           "type": "string"
          }
         },
-        "required": [
-         "kind"
-        ],
         "type": "object"
        },
        "kind": {
@@ -5286,9 +5280,6 @@
           "type": "string"
          }
         },
-        "required": [
-         "kind"
-        ],
         "type": "object"
        },
        "kind": {
@@ -5401,9 +5392,6 @@
       "type": "string"
      }
     },
-    "required": [
-     "kind"
-    ],
     "type": "object"
    }
   }
