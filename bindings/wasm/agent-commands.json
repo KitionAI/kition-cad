@@ -6338,7 +6338,7 @@
   }
  },
  "view.get": {
-  "description": "Answers the current view's centre, visible height in drawing units and viewport size in pixels.",
+  "description": "Answers the current view's centre, its visible height in drawing units, and the viewport's size in screen pixels (pixelWidth, pixelHeight).",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -6351,11 +6351,11 @@
     "height": {
      "type": "number"
     },
-    "viewportPx": {
-     "items": {
-      "type": "number"
-     },
-     "type": "array"
+    "pixelHeight": {
+     "type": "number"
+    },
+    "pixelWidth": {
+     "type": "number"
     }
    },
    "type": "object"
