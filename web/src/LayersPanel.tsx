@@ -66,7 +66,7 @@ function LayerDetailsLine({ layer, details, described }: { layer: CadInfo['layer
         const option = described?.lineweights.find((item) => optionKey(item.value) === event.target.value)
         if (option) void run('layer.set', { name: layer.name, lineweight: option.value })
       }} data-testid={`cad-layer-${layer.name}-lineweight`}>
-        {(described?.lineweights ?? []).filter((item) => !['ByLayer', 'ByBlock'].includes(String(item.value))).map((item) => <option key={optionKey(item.value)} value={optionKey(item.value)}>{phrase(item.label)}</option>)}
+        {(described?.lineweights ?? []).filter((item) => !['byLayer', 'byBlock'].includes(String((item.value as { kind?: unknown } | null)?.kind))).map((item) => <option key={optionKey(item.value)} value={optionKey(item.value)}>{phrase(item.label)}</option>)}
       </Select>
     </div>
   )

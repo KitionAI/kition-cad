@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("plot.styleManager", "Plot Style Manager...", run_stylesmanager)
             .menu(&["File", "Plot Styles..."])
             .params(
-                "{action?: list (default)|get|new|set|delete|load|save, name?: table (\"x.ctb\"/\"x.stb\"), kind?: colorDependent|named (new), from?: table to copy (new), description?, style?: {name, color?: {rgb: \"#RRGGBB\"}|null, grayscale?, screening?: 0-1 (ink intensity, a fraction), linetype?: name|null, lineweight?: mm|null, end?, join?, fill?, description?} (set), removeStyle?: name (set, named tables), path? (load/save; save without one returns `text`), text? (load)}",
+                "{action?: list (default)|get|new|set|delete|load|save, name?: table (\"x.ctb\"/\"x.stb\"), kind?: colorDependent|named (new), from?: table to copy (new), description?, style?: {name, color?: {rgb: \"#RRGGBB\"}|null, grayscale?, screening?: 0-1 (ink intensity, a fraction), linetype?: name|null, lineweight?: integer (hundredths of a millimetre, 0 to 211)|null, end?, join?, fill?, description?} (set), removeStyle?: name (set, named tables), path? (load/save; save without one returns `text`), text? (load)}",
             ),
     ]
 }
@@ -158,13 +158,12 @@ fn edit_style(cmd: &str, st: &mut PlotStyle, v: &Value) -> Result<()> {
     match v.get("lineweight") {
         None => {}
         Some(Value::Null) => st.lineweight = None,
-        Some(Value::String(s)) if s.eq_ignore_ascii_case("object") => st.lineweight = None,
         Some(w) => {
-            let mm = w
-                .as_f64()
-                .filter(|n| n.is_finite() && (0.0..=2.11).contains(n))
-                .ok_or_else(|| bad(cmd, "`lineweight` must be 0 to 2.11 mm or null"))?;
-            st.lineweight = Some((mm * 100.0).round() as u16);
+            // Hundredths of a millimetre, as the style stores and lists it.
+            let width = w.as_u64().and_then(|n| u16::try_from(n).ok()).filter(|n| *n <= 211).ok_or_else(|| {
+                bad(cmd, format!("`lineweight` is {w}: write an integer from 0 to 211 (hundredths of a millimetre), or null for the object's own"))
+            })?;
+            st.lineweight = Some(width);
         }
     }
     fn field<T: serde::de::DeserializeOwned>(cmd: &str, v: &Value, k: &str, msg: &str) -> Result<Option<T>> {

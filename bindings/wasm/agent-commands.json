@@ -3750,14 +3750,24 @@
     "type": "string"
    },
    "lineweight": {
-    "oneOf": [
-     {
-      "type": "number"
-     },
-     {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "byLayer",
+       "byBlock",
+       "default",
+       "width"
+      ],
       "type": "string"
+     },
+     "width": {
+      "maximum": 211,
+      "minimum": 0,
+      "type": "integer"
      }
-    ]
+    },
+    "type": "object"
    }
   }
  },
@@ -3874,14 +3884,24 @@
     "type": "string"
    },
    "lineweight": {
-    "oneOf": [
-     {
-      "type": "number"
-     },
-     {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "byLayer",
+       "byBlock",
+       "default",
+       "width"
+      ],
       "type": "string"
+     },
+     "width": {
+      "maximum": 211,
+      "minimum": 0,
+      "type": "integer"
      }
-    ]
+    },
+    "type": "object"
    },
    "newVpFreeze": {
     "type": "boolean"
@@ -3993,7 +4013,7 @@
        "device": {
         "type": "string"
        },
-       "heightMm": {
+       "height": {
         "type": "number"
        },
        "landscape": {
@@ -4002,7 +4022,7 @@
        "lineweights": {
         "type": "boolean"
        },
-       "marginsMm": {
+       "margins": {
         "type": "array"
        },
        "paper": {
@@ -4023,7 +4043,7 @@
        "showPlotStyles": {
         "type": "boolean"
        },
-       "widthMm": {
+       "width": {
         "type": "number"
        }
       },
@@ -5296,7 +5316,16 @@
         "type": "string"
        },
        "lineweight": {
-        "type": "string"
+        "additionalProperties": true,
+        "properties": {
+         "kind": {
+          "type": "string"
+         },
+         "width": {
+          "type": "integer"
+         }
+        },
+        "type": "object"
        },
        "ltscale": {
         "type": "number"
@@ -5485,14 +5514,24 @@
     "type": "string"
    },
    "lineweight": {
-    "oneOf": [
-     {
-      "type": "number"
-     },
-     {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "byLayer",
+       "byBlock",
+       "default",
+       "width"
+      ],
       "type": "string"
+     },
+     "width": {
+      "maximum": 211,
+      "minimum": 0,
+      "type": "integer"
      }
-    ]
+    },
+    "type": "object"
    },
    "ltscale": {
     "type": "number"

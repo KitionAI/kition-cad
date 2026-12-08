@@ -3920,7 +3920,7 @@ const ROWS: &[Row] = &[
     r("property.linetypeScale", r##"{"scale":2}"##, "", &[("drawing", "header.LTSCALE", "-")]),
     // lweight: sets header CELWEIGHT
     // same-field decision: hold the values this write replaces.
-    r("property.lineweight", r##"{"lineweight":0.5}"##, "", &[("drawing", "header.CELWEIGHT", "-")]),
+    r("property.lineweight", r##"{"lineweight":{"kind":"width","width":50}}"##, "", &[("drawing", "header.CELWEIGHT", "-")]),
     // matchprop: copies the source's layer/color/linetype/lineweight/ltscale/transparency onto targets (handles only)
     // same-field decision: hold the values this write replaces.
     r(

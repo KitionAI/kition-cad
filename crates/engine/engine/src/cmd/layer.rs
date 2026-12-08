@@ -17,9 +17,9 @@ pub fn specs() -> Vec<CommandSpec> {
             .alias(&["la", "layers", "-layer"])
             .params("{} → layers, states (typed -LAYER: option prompts)")
             .interactive(|_| Ok(Box::new(prompts::LayerM::default()))),
-        CommandSpec::new("layer.add", "New Layer", run_new).params("{name, color?: {index} | {rgb}, linetype?, lineweight? (mm), current?: bool}"),
+        CommandSpec::new("layer.add", "New Layer", run_new).params("{name, color?: {index} | {rgb}, linetype?, lineweight?: {kind: default} | {kind: width, width: integer (hundredths of a millimetre)}, current?: bool}"),
         CommandSpec::new("layer.set", "Set Layer Properties", run_set)
-            .params("{name, on?, frozen?, locked?, plot?, color?: {index: 1..255} | {rgb: \"#RRGGBB\"}, linetype?, lineweight?, opacity?: number (0.1 to 1, 1 opaque), description?, newVpFreeze?, plotStyle? (named plot style), newName?}"),
+            .params("{name, on?, frozen?, locked?, plot?, color?: {index: 1..255} | {rgb: \"#RRGGBB\"}, linetype?, lineweight?: {kind: default} | {kind: width, width: integer (hundredths of a millimetre)}, opacity?: number (0.1 to 1, 1 opaque), description?, newVpFreeze?, plotStyle? (named plot style), newName?}"),
         CommandSpec::new("layer.setCurrent", "Make Current", run_current)
             .menu(&["Format", "Layer Tools", "Make Current"])
             .alias(&["clayer"])
@@ -72,7 +72,7 @@ fn layer_json(l: &Layer, current: bool) -> Value {
     json!({
         "name": l.name, "on": l.on, "frozen": l.frozen, "locked": l.locked, "plot": l.plot,
         "color": color_json(l.color), "colorRgb": l.color.resolve(Color::Index(7), Color::Index(7)).hex(),
-        "linetype": l.linetype, "lineweight": l.lineweight.name(), "opacity": kition_cad_doc::opacity_of(l.transparency),
+        "linetype": l.linetype, "lineweight": super::lineweight_json(l.lineweight), "opacity": kition_cad_doc::opacity_of(l.transparency),
         "description": l.description, "current": current, "newVpFreeze": l.vp_freeze_new, "plotStyle": l.plot_style,
     })
 }
@@ -107,15 +107,13 @@ pub fn used_layers(d: &kition_cad_doc::Drawing) -> std::collections::HashSet<Str
     set
 }
 
-fn parse_lw(v: &Value) -> Option<Lineweight> {
-    if let Some(f) = v.as_f64() {
-        return Some(Lineweight::Mm100((f * 100.0).round().clamp(0.0, 211.0) as u16));
-    }
-    match v.as_str()?.to_ascii_lowercase().as_str() {
-        "bylayer" => Some(Lineweight::ByLayer),
-        "byblock" => Some(Lineweight::ByBlock),
-        "default" => Some(Lineweight::Default),
-        s => s.trim_end_matches("mm").trim().parse::<f64>().ok().map(|f| Lineweight::Mm100((f * 100.0).round().clamp(0.0, 211.0) as u16)),
+/// A layer's lineweight: `{"kind": "default"}` or a width; a layer has no layer or block to follow.
+fn parse_lw(cmd: &str, v: &Value) -> Result<Lineweight> {
+    match super::lineweight_param(cmd, "lineweight", v)? {
+        Lineweight::ByLayer | Lineweight::ByBlock => {
+            Err(bad(cmd, format!(r#"`lineweight` is {v}: a layer's lineweight is {{"kind": "default"}} or {{"kind": "width", "width": 25}}"#)))
+        }
+        w => Ok(w),
     }
 }
 
@@ -148,7 +146,7 @@ fn apply(l: &mut Layer, p: &Value) -> Result<()> {
         l.linetype = lt.to_string();
     }
     if let Some(lw) = p.get("lineweight") {
-        l.lineweight = parse_lw(lw).ok_or_else(|| bad("layer.open", "bad lineweight"))?;
+        l.lineweight = parse_lw("layer.set", lw)?;
     }
     if let Some(v) = p.get("opacity") {
         let opacity = v.as_f64().ok_or_else(|| bad("layer.set", format!("`opacity` is {v}: write a number from 0.1 to 1 (1 opaque)")))?;

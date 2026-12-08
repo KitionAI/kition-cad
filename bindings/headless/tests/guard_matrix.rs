@@ -239,7 +239,7 @@ fn edit_address(d: &mut CadDocument, row: &str, change: &str, ids: &DrawingIds) 
             run(d, "object.setProperties", json!({"ids":[target],"color":{"index":5}}));
         }
         "other" => {
-            run(d, "object.setProperties", json!({"ids":[target],"lineweight":30}));
+            run(d, "object.setProperties", json!({"ids":[target],"lineweight":{"kind":"width","width":30}}));
         }
         "delete" => {
             run(d, "object.delete", json!({"ids":[target]}));
@@ -516,7 +516,7 @@ async fn stored_settings_family_matrix() {
     // holds the value I observed.
     let rows = [
         ("property.color", json!({"color":{"index":1}}), json!({"color":{"index":5}}), true),
-        ("property.lineweight", json!({"lineweight":"ByLayer"}), json!({"lineweight":"ByBlock"}), true),
+        ("property.lineweight", json!({"lineweight":{"kind":"byLayer"}}), json!({"lineweight":{"kind":"byBlock"}}), true),
         ("property.linetypeScale", json!({"scale":2}), json!({"scale":3}), false),
         ("file.setUnits", json!({"luprec":2}), json!({"luprec":3}), false),
         ("file.setLimits", json!({"min":[0,0],"max":[100,100]}), json!({"min":[0,0],"max":[200,200]}), false),

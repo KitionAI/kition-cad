@@ -75,7 +75,9 @@ impl Change {
             Change::Unlock => json!({ "locked": false }),
             Change::Color(c) => json!({ "color": super::super::color_json(*c) }),
             Change::Ltype(l) => json!({ "linetype": l }),
-            Change::Lweight(mm) => json!({ "lineweight": mm }),
+            Change::Lweight(mm) => {
+                json!({ "lineweight": super::super::lineweight_json(Lineweight::Mm100((mm * 100.0).round().clamp(0.0, 211.0) as u16)) })
+            }
             Change::Transparency(t) => json!({ "opacity": kition_cad_doc::opacity_of(u8::try_from((*t).min(90)).unwrap_or(90)) }),
             Change::Plot(p) => json!({ "plot": p }),
             Change::Description(d) => json!({ "description": d }),

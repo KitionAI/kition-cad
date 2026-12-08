@@ -20,7 +20,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("object.matchProperties", "Match Properties", run_matchprop).menu(&["Modify", "Match Properties"]).alias(&["ma", "painter"]).params("{source, ids: [str]}"),
         CommandSpec::new("property.color", "Color...", run_color).menu(&["Format", "Color..."]).alias(&["col", "colour"]).params("{color: {index: 1..255} | {rgb: \"#RRGGBB\"} | {byLayer: true} | {byBlock: true}}"),
         CommandSpec::new("property.linetype", "Linetype...", run_linetype).menu(&["Format", "Linetype..."]).alias(&["lt", "ltype"]).params("{current?: name, load?: name | \"*\"}"),
-        CommandSpec::new("property.lineweight", "Lineweight...", run_lweight).menu(&["Format", "Lineweight..."]).alias(&["lw", "lineweight"]).params("{lineweight: mm | ByLayer}"),
+        CommandSpec::new("property.lineweight", "Lineweight...", run_lweight).menu(&["Format", "Lineweight..."]).alias(&["lw", "lineweight"]).params("{lineweight: {kind: byLayer|byBlock|default} | {kind: width, width: integer (hundredths of a millimetre, 0 to 211)}}"),
         CommandSpec::new("property.linetypeScale", "Linetype Scale", run_ltscale).alias(&["lts"]).params("{scale}"),
         CommandSpec::new("file.setUnits", "Units...", run_units).menu(&["Format", "Units..."]).alias(&["un"]).params("{lunits?: 1..5, luprec?: 0..8, aunits?: 0..4, auprec?: 0..8, insunits?}"),
         CommandSpec::new("file.setLimits", "Drawing Limits", run_limits).menu(&["Format", "Drawing Limits"]).params("{min: [x,y], max: [x,y]}"),
@@ -67,7 +67,7 @@ pub(super) fn entity_props(d: &kition_cad_doc::Drawing, e: &kition_cad_doc::Enti
         "layer": e.common.layer,
         "color": color_json(e.common.color),
         "linetype": e.common.linetype,
-        "lineweight": e.common.lineweight.name(),
+        "lineweight": super::lineweight_json(e.common.lineweight),
         "ltscale": e.common.ltscale,
         "opacity": opacity_value(e.common.transparency),
         "hidden": !e.common.visible,
@@ -117,7 +117,7 @@ fn run_get(s: &mut Session, p: &Value) -> Result<Value> {
             "layer": h.str("CLAYER", "0"),
             "linetype": h.str("CELTYPE", "ByLayer"),
             "linetypeScale": h.f64("CELTSCALE", 1.0),
-            "lineweight": Lineweight::from_dxf(h.i64("CELWEIGHT", -1) as i16).name(),
+            "lineweight": super::lineweight_json(Lineweight::from_dxf(h.i64("CELWEIGHT", -1) as i16)),
             "textStyle": h.str("TEXTSTYLE", "Standard"),
             "dimStyle": h.str("DIMSTYLE", "Standard"),
             "textHeight": h.f64("TEXTSIZE", 0.2),
@@ -162,16 +162,7 @@ fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
         .get("hidden")
         .map(|v| v.as_bool().ok_or_else(|| bad("object.setProperties", format!("`hidden` is {v}: write true or false"))))
         .transpose()?;
-    let lw = p.get("lineweight").map(|v| match v.as_str().map(str::to_ascii_lowercase).as_deref() {
-        Some("bylayer") => Lineweight::ByLayer,
-        Some("byblock") => Lineweight::ByBlock,
-        Some("default") => Lineweight::Default,
-        _ => Lineweight::Mm100(
-            (v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim_end_matches("mm").trim().parse().ok())).unwrap_or(0.25) * 100.0)
-                .round()
-                .clamp(0.0, 211.0) as u16,
-        ),
-    });
+    let lw = p.get("lineweight").map(|v| super::lineweight_param("object.setProperties", "lineweight", v)).transpose()?;
     let d = s.doc_mut()?;
     if let Some(lt) = str_param(p, "linetype")
         && !["bylayer", "byblock"].contains(&lt.to_ascii_lowercase().as_str())
@@ -470,14 +461,9 @@ fn run_linetype(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 fn run_lweight(s: &mut Session, p: &Value) -> Result<Value> {
-    let v = p.get("lineweight").ok_or_else(|| bad("property.lineweight", "`lineweight` is required"))?;
-    let code = match v.as_str().map(str::to_ascii_lowercase).as_deref() {
-        Some("bylayer") => -1,
-        Some("byblock") => -2,
-        Some("default") => -3,
-        _ => (v.as_f64().ok_or_else(|| bad("property.lineweight", "bad lineweight"))? * 100.0).round().clamp(0.0, 211.0) as i64,
-    };
-    s.doc_mut()?.header.set_i64("CELWEIGHT", code);
+    let v = p.get("lineweight").ok_or_else(|| bad("property.lineweight", format!("`lineweight` is required: write {}", super::LINEWEIGHT_FORMS)))?;
+    let w = super::lineweight_param("property.lineweight", "lineweight", v)?;
+    s.doc_mut()?.header.set_i64("CELWEIGHT", i64::from(w.to_dxf()));
     ok()
 }
 

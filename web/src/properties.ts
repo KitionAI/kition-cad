@@ -35,7 +35,7 @@ export type LayerDetails = {
   colorLabel: string
   rgb: string
   linetype: string
-  lineweight: string | number
+  lineweight: Record<string, unknown>
   opacity: number
   on: boolean
   frozen: boolean

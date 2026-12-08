@@ -123,10 +123,10 @@ text is `#rrggbb`. Otherwise a drawing keeps its domain's units, not points and 
 | Angles (rotations, obliquing angles, arc and ellipse ends, a linear dimension's `rotation`, a hatch's and a gradient's `angle`, a linetype element's `rotation`, an `onCircle` snap's `angle`) | degrees, counter-clockwise from the x axis (x+ toward y+), y up |
 | A hatch pattern line's `angle` (`patternLines`), the constraint settings' `angleTolerance`, angles in constraint and parameter expressions | degrees, counter-clockwise, as pattern files and the parametric commands give them |
 | A lineweight's `width`, a plot style's `lineweight` | hundredths of a millimetre, the DXF code (group 370) |
-| A page setup's `widthMm`, `heightMm` and `marginsMm` | millimetres |
+| A page setup's `width`, `height` and `margins` | millimetres |
 | An opacity's `amount`, a layer's `opacity`, the constraint bars' `barOpacity` (1 opaque, 0.1 the most transparent), an image's `brightness`, `contrast` and `fade`, a plot style's `screening` | fractions; the drawing and its DXF hold whole percents (of transparency, for an opacity), so a fraction reads back rounded to one |
 | An image's `size` and `clip` | pixels |
-| Integer settings that are DXF codes (an MText's `attach`, a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, a dimension style's `decimals`, `textAbove`, `linearUnit` and its other integer settings) | the code as DXF and the system variables give it |
+| Integer settings that are DXF codes (a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, a dimension style's `decimals`, `textAbove`, `linearUnit` and its other integer settings) | the code as DXF and the system variables give it |
 
 ## Kept members
 

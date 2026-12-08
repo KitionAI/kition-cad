@@ -77,7 +77,10 @@ fn representative_writes_equal_the_saved_fixture_model() {
         let text = doc.execute("text.add", json!({"at":[10,30],"text":"original","height":2.123456789123})).unwrap()["id"].clone();
         let table = doc.execute("table.add", json!({"at":[200,0],"rows":3,"cols":2})).unwrap()["id"].clone();
         for (command, params) in [
-            ("object.setProperties", json!({"ids":[line],"lineweight":0.123456789,"opacity":{"kind":"amount","amount":0.77},"color":{"index":1}})),
+            (
+                "object.setProperties",
+                json!({"ids":[line],"lineweight":{"kind":"width","width":12},"opacity":{"kind":"amount","amount":0.77},"color":{"index":1}}),
+            ),
             ("object.move", json!({"ids":[line],"delta":[0.123456789123,0.234567891234]})),
             ("object.rotate", json!({"ids":[line],"base":[0,0],"angle":13.123456789123})),
             ("object.setProperties", json!({"ids":[circle],"radius":std::f64::consts::E})),

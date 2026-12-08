@@ -996,7 +996,7 @@ mod tests {
     fn pagesetup_paper_table() {
         let mut s = Session::new();
         let r = s.execute("plot.pageSetup", &json!({"layout": "Layout1", "paper": "A3", "landscape": true, "margins": [5, 5, 5, 5]})).unwrap();
-        assert_eq!(r["page"]["widthMm"], 297.0);
+        assert_eq!(r["page"]["width"], 297.0);
         let sheet = kition_cad_render::sheet(s.doc().unwrap(), "Layout1").unwrap();
         // Imperial drawing: paper units are inches.
         assert!((sheet.size.x - 420.0 / 25.4).abs() < 1e-9 && (sheet.size.y - 297.0 / 25.4).abs() < 1e-9);

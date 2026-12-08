@@ -229,14 +229,16 @@ Units. A drawing keeps its domain's units, not points and clockwise degrees (M29
 | Angles (rotations, obliquing angles, arc and ellipse ends, a linear dimension's `rotation`, a hatch's `angle`, a gradient's `angle`, a linetype element's `rotation`, an `onCircle` snap's `angle`) | degrees, counter-clockwise from the x axis (x+ toward y+), y up; the engine works in radians and converts where it stores and reads |
 | A hatch pattern line's `angle` (`patternLines`), the constraint settings' `angleTolerance`, angles in constraint expressions | degrees, counter-clockwise, as pattern files and the parametric commands state them |
 | Lineweight (`width`, a plot style's `lineweight`) | hundredths of a millimetre, the DXF code (group 370) kept as the file writes it |
-| A page setup's paper size and margins (`widthMm`, `heightMm`, `marginsMm`) | millimetres |
+| A page setup's paper size and margins (`width`, `height`, `margins`) | millimetres |
 | An opacity's `amount`, a layer's `opacity`, the constraint bars' `barOpacity` (1 opaque, 0.1 the most transparent), an image's `brightness`, `contrast` and `fade`, a plot style's `screening` | fractions, 1 being 100%; the drawing and its DXF hold whole percents (of transparency, for an opacity), so a fraction reads back rounded to one |
-| Integer settings that are DXF codes (an MText's `attach`, a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, the dimension style's `decimals`, `textAbove`, `linearUnit` and the other `DIM*` integer settings) | the code as DXF and the system variables give it |
-| A colour as text | `#rrggbb` |
+| Integer settings that are DXF codes (a hatch's `style`, an image's `display` and `resolutionUnits`, a block's `units`, the dimension style's `decimals`, `textAbove`, `linearUnit` and the other `DIM*` integer settings) | the code as DXF and the system variables give it |
+| A colour's `rgb` | `#RRGGBB` |
 
-Commands take and show what a person types at the command line: a lineweight in millimetres or
-by name (`0.25`, `ByLayer`), a transparency in percent, a colour by name or index. Those are the
-commands' parameters, not stored values.
+Commands take and readouts answer the stored forms: a lineweight as `{"kind": "byLayer"}` or
+`{"kind": "width", "width": 25}`, an opacity as `{"kind": "amount", "amount": 0.5}`, a colour as
+`{"index": 1}` or `{"rgb": "#FF8000"}`, a dimension style's settings by their field names. What a
+person types at the command line (`0.25`, `ByLayer`, `DIMASZ`) is the prompts' business, not a
+parameter.
 
 Links. An image's file is its `file`, a `media` link, and an external reference's drawing a
 block's `xref`, an `embed` link, both in KitLinks' stored form:

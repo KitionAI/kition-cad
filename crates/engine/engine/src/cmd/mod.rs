@@ -284,6 +284,26 @@ pub fn color_json(c: kition_cad_color::Color) -> Value {
     serde_json::to_value(c).unwrap_or(Value::Null)
 }
 
+/// The lineweight forms a command takes and a readout answers: the drawing's stored form.
+pub const LINEWEIGHT_FORMS: &str =
+    r#"{"kind": "byLayer"}, {"kind": "byBlock"}, {"kind": "default"} or {"kind": "width", "width": 25} (hundredths of a millimetre, 0 to 211)"#;
+
+/// A lineweight as commands take it and readouts answer it, the form the drawing stores.
+pub fn lineweight_json(w: kition_cad_doc::Lineweight) -> Value {
+    serde_json::to_value(w).unwrap_or(Value::Null)
+}
+
+/// The lineweight parameter `key` holds, in the stored form only; anything else is refused with
+/// the forms there are.
+pub(crate) fn lineweight_param(cmd: &str, key: &str, v: &Value) -> Result<kition_cad_doc::Lineweight> {
+    let refuse = || bad(cmd, format!("`{key}` is {v}: write {LINEWEIGHT_FORMS}"));
+    let w: kition_cad_doc::Lineweight = serde_json::from_value(v.clone()).map_err(|_| refuse())?;
+    match w {
+        kition_cad_doc::Lineweight::Mm100(width) if width > 211 => Err(refuse()),
+        w => Ok(w),
+    }
+}
+
 /// The entity kind parameter `key` names: one of the words the drawing stores an entity's kind
 /// under (`EntityKind::KIND_NAMES`); `None` when it is left out.
 pub(crate) fn kind_param(cmd: &str, p: &Value, key: &str) -> Result<Option<&'static str>> {

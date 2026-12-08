@@ -219,12 +219,10 @@ fn finite(v: f64) -> f64 {
     if v.is_finite() { v } else { 0.0 }
 }
 
-/// A lineweight as the choices hold it: "ByLayer", "ByBlock", "Default", or millimetres.
+/// A lineweight as the choices hold it: its stored form (`{"kind":"width","width":25}`), as the
+/// commands take it.
 fn lineweight_value(w: Lineweight) -> Value {
-    match w {
-        Lineweight::Mm100(v) => json!(f64::from(v) / 100.0),
-        other => json!(other.name()),
-    }
+    serde_json::to_value(w).unwrap_or(Value::Null)
 }
 
 /// A colour in its stored form (`{"index":1}`), as commands take it.
@@ -496,12 +494,9 @@ fn options(d: &Drawing, key: &str) -> Option<Value> {
             list
         }
         "lineweight" => {
-            let mut list = vec![
-                option(json!("ByLayer"), "ByLayer".into()),
-                option(json!("ByBlock"), "ByBlock".into()),
-                option(json!("Default"), "Default".into()),
-            ];
-            list.extend(Lineweight::STANDARD.iter().map(|v| option(json!(f64::from(*v) / 100.0), Lineweight::Mm100(*v).name())));
+            let mut list: Vec<Value> =
+                [Lineweight::ByLayer, Lineweight::ByBlock, Lineweight::Default].into_iter().map(|w| option(lineweight_value(w), w.name())).collect();
+            list.extend(Lineweight::STANDARD.iter().map(|v| option(lineweight_value(Lineweight::Mm100(*v)), Lineweight::Mm100(*v).name())));
             list
         }
         "dimStyle" => d.dim_styles.iter().map(|s| option(json!(s.name), s.name.clone())).collect(),

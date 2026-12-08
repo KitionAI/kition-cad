@@ -60,8 +60,8 @@ pub fn properties(d: &Drawing, e: &Entity) -> Vec<(String, Value)> {
     let mut out: Vec<(String, Value)> = Vec::new();
     let mut push = |k: &str, val: &Value| {
         let scalar = matches!(val, Value::String(_) | Value::Number(_) | Value::Bool(_));
-        // A colour is compared in its stored form (`{"index": 1}`).
-        if (scalar || k == "color") && !out.iter().any(|(n, _)| norm(n) == norm(k)) {
+        // A colour and a lineweight are compared in their stored forms (`{"index": 1}`).
+        if (scalar || k == "color" || k == "lineweight") && !out.iter().any(|(n, _)| norm(n) == norm(k)) {
             out.push((k.to_string(), val.clone()));
         }
     };

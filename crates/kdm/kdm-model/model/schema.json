@@ -909,9 +909,9 @@
           "members": {
             "device": { "kind": "string" },
             "paper": { "kind": "string", "description": "The paper's name." },
-            "widthMm": { "kind": "number" },
-            "heightMm": { "kind": "number" },
-            "marginsMm": { "tuple": [{ "kind": "number" }, { "kind": "number" }, { "kind": "number" }, { "kind": "number" }], "description": "`[left, bottom, right, top]`." },
+            "width": { "kind": "number", "unit": "mm", "description": "The paper's width, portrait (before `landscape` turns it)." },
+            "height": { "kind": "number", "unit": "mm", "description": "The paper's height, portrait." },
+            "margins": { "tuple": [{ "kind": "number", "unit": "mm" }, { "kind": "number", "unit": "mm" }, { "kind": "number", "unit": "mm" }, { "kind": "number", "unit": "mm" }], "description": "`[left, bottom, right, top]`." },
             "landscape": { "kind": "boolean" },
             "plotArea": { "values": ["layout", "extents", "display", "window", "limits"] },
             "scaleToFit": { "kind": "boolean" },

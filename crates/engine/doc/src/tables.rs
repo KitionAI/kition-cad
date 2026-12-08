@@ -554,9 +554,13 @@ impl Block {
 pub struct PageSetup {
     pub device: String,
     pub paper: String,
-    /// Paper size in millimetres (portrait width/height before rotation).
+    /// Paper size in millimetres (portrait width/height before rotation), stored as `width` and
+    /// `height`; the margins `[left, bottom, right, top]` as `margins`, in millimetres too.
+    #[serde(rename = "width")]
     pub width_mm: f64,
+    #[serde(rename = "height")]
     pub height_mm: f64,
+    #[serde(rename = "margins")]
     pub margins_mm: [f64; 4],
     pub landscape: bool,
     /// "layout" | "extents" | "display" | "window" | "limits".

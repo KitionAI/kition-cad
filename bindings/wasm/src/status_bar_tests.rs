@@ -63,7 +63,7 @@ fn lineweight_and_transparency_are_drawn_while_their_toggles_are_on() {
     let handle = line["id"].as_str().or_else(|| line["ids"][0].as_str()).unwrap().to_owned();
     doc.execute(
         "object.setProperties",
-        json!({ "ids": [handle], "color": {"index": 7}, "lineweight": 1.0, "opacity": { "kind": "amount", "amount": 0.3 } }),
+        json!({ "ids": [handle], "color": {"index": 7}, "lineweight": {"kind": "width", "width": 100}, "opacity": { "kind": "amount", "amount": 0.3 } }),
     )
     .unwrap();
     let (x, y) = doc.placement().to_doc(Vec2::new(200.0, 100.0));

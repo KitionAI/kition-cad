@@ -243,7 +243,7 @@ fn properties_palette_current_property_commands() {
     // The commands the Properties palette runs with nothing selected.
     let mut s = Session::new();
     s.execute("property.linetype", &json!({"current": "ByBlock"})).unwrap();
-    s.execute("property.lineweight", &json!({"lineweight": 0.5})).unwrap();
+    s.execute("property.lineweight", &json!({"lineweight": {"kind": "width", "width": 50}})).unwrap();
     s.execute("variable.set", &json!({"name": "THICKNESS", "value": 2.5})).unwrap();
     s.execute("dimensionStyle.open", &json!({"name": "Big", "current": false})).unwrap();
     s.execute("dimensionStyle.setCurrent", &json!({"name": "Big"})).unwrap();

@@ -138,12 +138,12 @@ fn nothing_selected_describes_the_current_properties_with_their_own_commands() {
     assert_eq!(row(&described, "lineweight")["write"]["command"], "property.lineweight");
     write(&mut doc, row(&described, "layer"), json!("Walls"));
     write(&mut doc, row(&described, "color"), json!({"index": 5}));
-    write(&mut doc, row(&described, "lineweight"), json!(0.5));
+    write(&mut doc, row(&described, "lineweight"), json!({"kind": "width", "width": 50}));
     write(&mut doc, row(&described, "ltscale"), json!(2.0));
     let described = describe(&mut doc);
     assert_eq!(row(&described, "layer")["value"], "Walls");
     assert_eq!(row(&described, "color")["value"], json!({"index": 5}));
-    assert_eq!(row(&described, "lineweight")["value"].as_f64(), Some(0.5));
+    assert_eq!(row(&described, "lineweight")["value"], json!({"kind": "width", "width": 50}));
     assert_eq!(row(&described, "ltscale")["display"], "2");
     // New objects get them.
     let circle = added(&mut doc, "circle.add", json!({ "center": [0, 0], "radius": 5 }));

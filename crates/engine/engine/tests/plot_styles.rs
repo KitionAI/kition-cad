@@ -59,7 +59,7 @@ fn stylesmanager_creates_edits_saves_and_loads_tables() {
     let r = s
         .execute(
             "plot.styleManager",
-            &json!({"action": "set", "name": "office.stb", "style": {"name": "Pen 5", "color": {"rgb": "#00FF00"}, "screening": 0.4, "lineweight": 0.35, "linetype": "HIDDEN", "end": "round"}}),
+            &json!({"action": "set", "name": "office.stb", "style": {"name": "Pen 5", "color": {"rgb": "#00FF00"}, "screening": 0.4, "lineweight": 35, "linetype": "HIDDEN", "end": "round"}}),
         )
         .unwrap();
     let pen = r["styles"].as_array().unwrap().iter().find(|v| v["name"] == "Pen 5").unwrap().clone();
@@ -71,7 +71,7 @@ fn stylesmanager_creates_edits_saves_and_loads_tables() {
     for bad in [
         json!({"name": "Pen 5", "screening": 1.01}),
         json!({"name": "Pen 5", "color": "green"}),
-        json!({"name": "Pen 5", "lineweight": 9}),
+        json!({"name": "Pen 5", "lineweight": 212}),
         json!({"name": "Pen 5", "join": "zigzag"}),
     ] {
         assert!(s.execute("plot.styleManager", &json!({"action": "set", "name": "office.stb", "style": bad})).is_err(), "{bad}");
