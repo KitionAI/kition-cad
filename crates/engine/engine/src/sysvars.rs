@@ -257,7 +257,10 @@ pub fn values(s: &Session) -> serde_json::Map<String, Value> {
         }
     }
     if let Ok(d) = s.doc() {
-        for (k, v) in d.header.vars.iter().filter(|(k, _)| !k.starts_with("KITION_CAD_") && !m.contains_key(k.as_str())) {
+        for (k, v) in d.header.vars.iter().filter(|(k, _)| !k.starts_with("KITION_CAD_")) {
+            if m.contains_key(k.as_str()) {
+                continue;
+            }
             // The value `variable.get` answers for the name, so a listed entry reads the same.
             let value = get(s, k).or_else(|| serde_json::to_value(v).ok()).unwrap_or(Value::Null);
             m.insert(k.clone(), value);
