@@ -32,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("object.lengthen", "Lengthen", run_lengthen)
             .menu(&["Modify", "Lengthen"])
             .alias(&["len"])
-            .params("{id, pick?: [x,y] (end), delta? | deltaAngle? (deg) | percent? | total? | totalAngle? (deg) | to?: [x,y]} ({id} alone measures)")
+            .params("{id, pick?: [x,y] (end), delta? | deltaAngle? (deg) | factor? (ratio) | total? | totalAngle? (deg) | to?: [x,y]} ({id} alone measures)")
             .interactive(|_| Ok(Box::new(LengthenM::default()))),
         CommandSpec::new("object.align", "Align", run_align)
             .menu(&["Modify", "3D Operations", "Align"])
@@ -830,7 +830,8 @@ impl Interactive for SplineditM {
 pub(crate) enum LenMode {
     Delta(f64),
     DeltaAngle(f64),
-    Percent(f64),
+    /// The new length as a ratio of the current one (1 keeps it).
+    Factor(f64),
     Total(f64),
     TotalAngle(f64),
     To(Vec2),
@@ -875,7 +876,7 @@ pub(crate) fn lengthen_kind(k: &EntityKind, pick: Option<Vec2>, mode: LenMode) -
             }
             let nl = match mode {
                 LenMode::Delta(d) => len + d,
-                LenMode::Percent(p) => len * p / 100.0,
+                LenMode::Factor(r) => len * r,
                 LenMode::Total(t) => t,
                 LenMode::To(q) => (q - fixed).dot(dir),
                 LenMode::DeltaAngle(_) | LenMode::TotalAngle(_) => return Err(other("Angle options apply to arcs.")),
@@ -898,7 +899,7 @@ pub(crate) fn lengthen_kind(k: &EntityKind, pick: Option<Vec2>, mode: LenMode) -
             let ns = match mode {
                 LenMode::Delta(d) => sw + d / r,
                 LenMode::DeltaAngle(a) => sw + a,
-                LenMode::Percent(p) => sw * p / 100.0,
+                LenMode::Factor(r) => sw * r,
                 LenMode::Total(t) => t / r,
                 LenMode::TotalAngle(a) => a,
                 LenMode::To(q) => {
@@ -932,7 +933,7 @@ pub(crate) fn lengthen_kind(k: &EntityKind, pick: Option<Vec2>, mode: LenMode) -
             }
             let delta = match mode {
                 LenMode::Delta(d) => d,
-                LenMode::Percent(pc) => total * pc / 100.0 - total,
+                LenMode::Factor(r) => total * r - total,
                 LenMode::Total(t) => t - total,
                 LenMode::To(q) => (q - seg_start.p).dot(dir) - seg_len,
                 LenMode::DeltaAngle(_) | LenMode::TotalAngle(_) => return Err(other("Angle options apply to arcs.")),
@@ -959,8 +960,8 @@ fn len_mode(p: &Value) -> Option<LenMode> {
         Some(LenMode::Delta(v))
     } else if let Some(v) = f("deltaAngle") {
         Some(LenMode::DeltaAngle(v.to_radians()))
-    } else if let Some(v) = f("percent") {
-        Some(LenMode::Percent(v))
+    } else if let Some(v) = f("factor") {
+        Some(LenMode::Factor(v))
     } else if let Some(v) = f("total") {
         Some(LenMode::Total(v))
     } else if let Some(v) = f("totalAngle") {
@@ -977,6 +978,11 @@ fn run_lengthen(s: &mut Session, p: &Value) -> Result<Value> {
         let (l, a) = measure_len(&e.kind).ok_or_else(|| other("Cannot measure that object."))?;
         return Ok(json!({ "length": l, "angle": a.map(f64::to_degrees) }));
     };
+    if let LenMode::Factor(r) = mode
+        && r <= 0.0
+    {
+        return Err(bad("object.lengthen", format!("`factor` is a ratio above 0 (1 keeps the length, 1.5 makes it half as long again); got {r}")));
+    }
     if curves::is_locked(s, h) {
         return Err(other("The object is on a locked layer."));
     }
@@ -1076,8 +1082,9 @@ impl Interactive for LengthenM {
                 Ok(Step::Continue)
             }
             (LPhase::Percent, _) => {
+                // A person types a percentage; the command takes the ratio.
                 let v = num(&i).filter(|v| *v > 0.0).ok_or_else(|| other("Requires a positive percentage."))?;
-                self.mode = Some(LenMode::Percent(v));
+                self.mode = Some(LenMode::Factor(v / 100.0));
                 self.phase = LPhase::Change;
                 Ok(Step::Continue)
             }

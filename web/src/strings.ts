@@ -430,7 +430,7 @@ export const PHRASES: Record<string, Record<string, string>> = {
     'Properties...': '属性…',
     'Replace...': '替换…',
     Units: '单位',
-    'Zoom to Percent': '按百分比缩放',
+    'Zoom to Ratio': '按比例缩放',
     Fix: '固定',
     'Flatten Objects': '展平对象',
     Freehand: '徒手画',

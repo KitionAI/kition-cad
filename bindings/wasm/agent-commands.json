@@ -5053,7 +5053,7 @@
   }
  },
  "object.lengthen": {
-  "description": "Changes an object's length at the picked end by a delta, percent, total or to a point, or alone measures its length.",
+  "description": "Changes an object's length at the picked end by a delta, a factor, a total or to a point, or alone measures its length.",
   "params": {
    "delta": {
     "type": "number"
@@ -5061,11 +5061,13 @@
    "deltaAngle": {
     "type": "number"
    },
+   "factor": {
+    "description": "The new length as a ratio of the current one, above 0 (1 keeps it, 0.5 halves it).",
+    "type": "number",
+    "unit": "ratio"
+   },
    "id": {
     "type": "string"
-   },
-   "percent": {
-    "type": "number"
    },
    "total": {
     "type": "number"

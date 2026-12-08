@@ -190,7 +190,7 @@ fn lengthen_json() {
     assert!(matches!(kind(&s, &l), EntityKind::Line(x) if (x.b.x - 12.0).abs() < 1e-9));
     s.execute("object.lengthen", &json!({"id": l, "delta": -2, "pick": [0, 0]})).unwrap();
     assert!(matches!(kind(&s, &l), EntityKind::Line(x) if (x.a.x - 2.0).abs() < 1e-9));
-    s.execute("object.lengthen", &json!({"id": l, "percent": 50})).unwrap();
+    s.execute("object.lengthen", &json!({"id": l, "factor": 0.5})).unwrap();
     assert!(matches!(kind(&s, &l), EntityKind::Line(x) if (x.b.x - 7.0).abs() < 1e-9));
     s.execute("object.lengthen", &json!({"id": l, "total": 3})).unwrap();
     assert!(matches!(kind(&s, &l), EntityKind::Line(x) if (x.b.x - 5.0).abs() < 1e-9));
@@ -206,7 +206,7 @@ fn lengthen_json() {
     assert!((g.sweep() - std::f64::consts::FRAC_PI_4).abs() < 1e-9 && near(g.end_point(), -1.0, 0.0));
     s.execute("object.lengthen", &json!({"id": a, "total": std::f64::consts::FRAC_PI_2})).unwrap();
     assert!((arc_of(&kind(&s, &a)).sweep() - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
-    assert!(s.execute("object.lengthen", &json!({"id": a, "percent": 1000})).is_err());
+    assert!(s.execute("object.lengthen", &json!({"id": a, "factor": 10})).is_err());
     let p = pline(&mut s, json!([[0, 10], [5, 10], [5, 15]]), false);
     s.execute("object.lengthen", &json!({"id": p, "delta": 5})).unwrap();
     assert!(near(poly(&kind(&s, &p)).vertices[2].p, 5.0, 20.0));
@@ -571,7 +571,7 @@ fn new_modify_commands_survive_garbage_input() {
         for p in [
             json!({"id": l, "option": "vertex", "action": "insert", "index": u64::MAX, "to": [1e308, 1e308]}),
             json!({"id": sp, "option": "move", "index": 1e10, "to": [0, 0]}),
-            json!({"id": l, "delta": 1e308, "percent": -1, "to": [1e308, -1e308]}),
+            json!({"id": l, "delta": 1e308, "factor": -1, "to": [1e308, -1e308]}),
             json!({"ids": [l, sp, e], "s1": [0, 0], "d1": [0, 0], "s2": [0, 0], "d2": [1e308, 0], "scale": true}),
             json!({"id1": l, "p1": [0, 0], "id2": l, "p2": [0, 0], "radius": 1e308}),
             json!({"id": e, "pick": [1e308, 0], "polyline": true}),

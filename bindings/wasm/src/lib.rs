@@ -1134,7 +1134,7 @@ impl KitDocument for CadDocument {
             commands.push(
                 KitCommand {
                     id: "view.zoom".into(),
-                    title: "Zoom to Percent".into(),
+                    title: "Zoom to Ratio".into(),
                     params: Some("{zoom: number}".into()),
                     mutates: false,
                     enabled: true,
