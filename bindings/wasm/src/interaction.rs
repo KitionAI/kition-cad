@@ -356,18 +356,18 @@ impl CadDocument {
         Ok(json!({}))
     }
 
-    /// `view.zoom {percent}` and `view.zoomToActual` (KitCommon CM-S2): the view keeps its centre
-    /// and shows the drawing at `percent` of its actual size, where 100% is one of the canvas's
-    /// document pixels to a pixel on screen, as the editor's zoom control reads it.
-    pub(super) fn zoom_to_percent(&mut self, command: &str, percent: f64) -> Result<Value, String> {
-        if !(percent.is_finite() && (MIN_ZOOM_PERCENT..=MAX_ZOOM_PERCENT).contains(&percent)) {
-            return Err(format!("{command}: `percent` is from {MIN_ZOOM_PERCENT} to {MAX_ZOOM_PERCENT}, not {percent}"));
+    /// `view.zoom {zoom}` and `view.zoomToActual` (KitCommon CM-S2): the view keeps its centre
+    /// and shows the drawing at `zoom` times its actual size, a ratio where 1 (100%) is one of the
+    /// canvas's document pixels to a pixel on screen, as the editor's zoom control reads it.
+    pub(super) fn zoom_to(&mut self, command: &str, zoom: f64) -> Result<Value, String> {
+        if !(zoom.is_finite() && (MIN_ZOOM..=MAX_ZOOM).contains(&zoom)) {
+            return Err(format!("{command}: `zoom` is a ratio from {MIN_ZOOM} to {MAX_ZOOM} (1 is 100%), not {zoom}"));
         }
         let k = self.placement().k;
         let (_, pixels) = self.session.viewport_px;
         let state = self.session.state_mut().map_err(engine_error)?;
         let center = state.view().center;
-        state.set_view(View { center, height: pixels / (k * percent / 100.0) });
+        state.set_view(View { center, height: pixels / (k * zoom) });
         Ok(Value::Null)
     }
 

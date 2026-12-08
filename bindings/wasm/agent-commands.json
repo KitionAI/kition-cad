@@ -6504,15 +6504,18 @@
   }
  },
  "view.zoom": {
-  "description": "Shows the drawing at `percent` of its actual size (100: one of the canvas's document pixels to a pixel on screen), about the view's centre.",
+  "description": "Shows the drawing at `zoom` times its actual size (a ratio; 1, which is 100%: one of the canvas's document pixels to a pixel on screen), about the view's centre.",
   "output": {
    "description": "nothing; the view changes",
    "type": "null"
   },
   "params": {
-   "percent": {
-    "description": "The zoom in percent, from 1 to 10000.",
-    "type": "number"
+   "zoom": {
+    "description": "The zoom, a ratio from 0.01 to 100 (1 is 100%).",
+    "maximum": 100,
+    "minimum": 0.01,
+    "type": "number",
+    "unit": "ratio"
    }
   }
  },

@@ -356,9 +356,9 @@ fn union(a: Bounds2, b: Bounds2) -> Bounds2 {
 /// out: the web build cannot write it.
 const EXPORTS: &[&str] = &["pdf", "svg", "png"];
 
-/// The zoom `view.zoom` takes, in percent of the drawing's actual size.
-const MIN_ZOOM_PERCENT: f64 = 1.0;
-const MAX_ZOOM_PERCENT: f64 = 10000.0;
+/// The zoom `view.zoom` takes, a ratio of the drawing's actual size (1 is 100%).
+const MIN_ZOOM: f64 = 0.01;
+const MAX_ZOOM: f64 = 100.0;
 
 /// A PNG's size at `scale` 1: the space's extents, with a small margin, in 1200 × 800 pixels.
 const PNG_BASE: (f64, f64) = (1200.0, 800.0);
@@ -1135,7 +1135,7 @@ impl KitDocument for CadDocument {
                 KitCommand {
                     id: "view.zoom".into(),
                     title: "Zoom to Percent".into(),
-                    params: Some("{percent: number}".into()),
+                    params: Some("{zoom: number}".into()),
                     mutates: false,
                     enabled: true,
                     ..Default::default()
@@ -1383,10 +1383,13 @@ impl CadDocument {
             // The person's entry: what it and the commands it runs write goes on the history.
             "command.runLine" => self.echoed(|doc| doc.command_line(params.get("text").and_then(Value::as_str).unwrap_or_default())),
             "file.export" => self.export_command(&params),
-            "view.zoomToActual" => self.zoom_to_percent(command, 100.0),
-            "view.zoom" => match params.get("percent").and_then(Value::as_f64) {
-                Some(percent) => self.zoom_to_percent(command, percent),
-                None => Err("view.zoom needs `percent`, a number".into()),
+            "view.zoomToActual" => self.zoom_to(command, 1.0),
+            "view.zoom" => match params.get("zoom").and_then(Value::as_f64) {
+                Some(zoom) => self.zoom_to(command, zoom),
+                None => Err(format!(
+                    "view.zoom needs `zoom`, a ratio from {MIN_ZOOM} to {MAX_ZOOM} (1 is 100%), not {}",
+                    params.get("zoom").unwrap_or(&Value::Null)
+                )),
             },
             selection::SIMILAR => self.select_similar(),
             render::RENDER => self.render_view(&params),
