@@ -5618,11 +5618,19 @@
    "lineweights": {
     "type": "boolean"
    },
+   "height": {
+    "description": "A custom paper's height in millimetres, with `width`.",
+    "maximum": 5080,
+    "type": "number",
+    "unit": "mm"
+   },
    "margins": {
+    "description": "[left, bottom, right, top] in millimetres, each 0 to 1000.",
     "items": {
      "type": "number"
     },
-    "type": "array"
+    "type": "array",
+    "unit": "mm"
    },
    "paper": {
     "type": "string"
@@ -5635,6 +5643,12 @@
    },
    "scaleToFit": {
     "type": "boolean"
+   },
+   "width": {
+    "description": "A custom paper's width in millimetres, with `height`.",
+    "maximum": 5080,
+    "type": "number",
+    "unit": "mm"
    }
   }
  },
