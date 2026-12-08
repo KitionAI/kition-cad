@@ -182,7 +182,7 @@ try {
     await mod.default()
     const {changes} = await connection.replica.exportChanges(new ArrayBuffer(0))
     const drawing = mod.CadDocument.openWithReplica('Sample.dxf', new Uint8Array(),new Uint8Array(changes), new Uint8Array())
-    const object = JSON.parse(drawing.collaborationScene()).objects.find(o => o.bounds)
+    const object = JSON.parse(drawing.collaborationScene()).objects.find(o => o.extents)
     await connection.historyAuthors.show([{author:peer,objects:[object.id]}])
     drawing.free()
   },peer)

@@ -7,6 +7,7 @@ import { KitRpcError, colourOf } from '@kition/sdk/protocol'
 import type { HostConnection, KitEngine, KitLeases, LeaseOutcome, Strings } from '@kition/sdk/editor'
 import type { TextBox } from './cad'
 
+export type Extents = { x: number; y: number; width: number; height: number }
 export type Subject = {
   id: string
   parent: string
@@ -14,7 +15,8 @@ export type Subject = {
   name?: string
   container?: boolean
   members?: string[]
-  bounds?: [number, number, number, number]
+  /** The object's extents on the canvas, in document pixels; absent when it does not draw. */
+  extents?: Extents
   edit?: { text: string; box: TextBox }
 }
 export type Scene = { objects: Subject[]; selection: string[]; running: string | null; grip: boolean }

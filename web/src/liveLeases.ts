@@ -4,7 +4,7 @@ import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type S
 import { describe, gripping } from './cad'
 import { children, confirmHeld, conflicts, object, page, parseScope, planScopes, refusal, sceneOf, subjectScopes, type Diff, type Scene, type Scope } from './leaseRules'
 
-export { parseScope, sceneOf, type Scene, type Subject } from './leaseRules'
+export { parseScope, sceneOf, type Extents, type Scene, type Subject } from './leaseRules'
 
 // Hold the SDK callback open for the lifetime of the gesture. All target grants
 // precede the first write. A refused later grant unwinds the earlier ones.

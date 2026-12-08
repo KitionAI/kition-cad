@@ -22,12 +22,12 @@ impl CadDocument {
         let mut store = |entities: &EntityStore, parent: &str, visible: bool| {
             for e in entities.iter() {
                 let Some(id) = ids.entity(e.handle) else { continue };
-                let bounds = if visible && doc.is_visible(e) {
+                let extents = if visible && doc.is_visible(e) {
                     let b = kition_cad_doc::entity_bounds(doc, e, 0);
                     (!b.is_empty()).then(|| {
                         let (left, bottom) = place.to_doc(b.min);
                         let (right, top) = place.to_doc(b.max);
-                        [left, top, right - left, bottom - top]
+                        json!({"x": left, "y": top, "width": right - left, "height": bottom - top})
                     })
                 } else {
                     None
@@ -39,7 +39,7 @@ impl CadDocument {
                     | kition_cad_doc::EntityKind::AttDef(_) => in_place::request(doc, e),
                     _ => None,
                 };
-                objects.push(json!({"id":id.as_str(),"handle":e.handle.hex(),"parent":parent,"bounds":bounds,"edit":edit}));
+                objects.push(json!({"id":id.as_str(),"handle":e.handle.hex(),"parent":parent,"extents":extents,"edit":edit}));
             }
         };
         store(&doc.model, "model", active == Space::Model);

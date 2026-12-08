@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitCanvasHandle, type KitEngine, type KitPresence, type RasterView } from '@kition/sdk/editor'
-import { parseScope, sceneOf, type Scene, type Subject } from './liveLeases'
+import { parseScope, sceneOf, type Extents, type Scene, type Subject } from './liveLeases'
 
 export function useScene(doc: KitEngine | null, tick: unknown, enabled: boolean) {
   const [scene, setScene] = useState<Scene | null>(null)
@@ -36,21 +36,21 @@ export function CadCollaboration({ scene, viewport, canvas, region, field }: {
     const surface = region.current?.querySelector('[data-testid="kit-canvas-surface"]')?.getBoundingClientRect()
     const layer = region.current?.getBoundingClientRect()
     if (!view || !surface || !layer) return []
-    const rect = (b: number[]) => ({
-      x:surface.left-layer.left+(b[0]!-view.x)*view.zoom, y:surface.top-layer.top+(b[1]!-view.y)*view.zoom,
-      width:Math.max(2,b[2]!*view.zoom), height:Math.max(2,b[3]!*view.zoom),
+    const rect = (b: Extents) => ({
+      x:surface.left-layer.left+(b.x-view.x)*view.zoom, y:surface.top-layer.top+(b.y-view.y)*view.zoom,
+      width:Math.max(2,b.width*view.zoom), height:Math.max(2,b.height*view.zoom),
     })
     if (typeof target === 'string') {
       const scope = parseScope(target)
       const id = scope ? scope.type === 'page' ? scope.page : scope.id : target
       const row = scene.objects.find(o => o.id === id)
-      const rows = row?.bounds ? [row] : scene.objects.filter(o => id === '*' || o.parent === id || row?.members?.includes(o.id))
-      return rows.flatMap(o => o.bounds ? [rect(o.bounds)] : [])
+      const rows = row?.extents ? [row] : scene.objects.filter(o => id === '*' || o.parent === id || row?.members?.includes(o.id))
+      return rows.flatMap(o => o.extents ? [rect(o.extents)] : [])
     }
     const a = 'anchor' in target ? target.anchor : target
     const b = 'focus' in target ? target.focus : target
     const row = scene.objects.find(o => o.id === a.object)
-    if (a.object !== b.object || !row?.bounds || !row.edit || a.field !== 'text' || b.field !== 'text') return []
+    if (a.object !== b.object || !row?.extents || !row.edit || a.field !== 'text' || b.field !== 'text') return []
     return textBoxes(row,Math.min(a.offset,b.offset),Math.max(a.offset,b.offset)).map(rect)
   }
   return <CollaborationOverlay locate={locate} />
@@ -59,14 +59,14 @@ export function CadCollaboration({ scene, viewport, canvas, region, field }: {
 // DXF labels have a baseline and paragraphs can occupy several lines. The
 // text offsets used by the host count Unicode scalars, including paragraph breaks.
 function textBoxes(row: Subject, first: number, last: number) {
-  const [x,y,width,height] = row.bounds!
+  const {x,y,width,height} = row.extents!
   const lines = row.edit!.text.split('\n').map(s => [...s].length)
   const lineHeight = height / lines.length, advance = width / Math.max(1,...lines)
-  const result: number[][] = []
+  const result: Extents[] = []
   let start = 0
   for (const [index,count] of lines.entries()) {
     const a = Math.max(first,start), b = Math.min(last,start+count)
-    if (b > a || (first === last && a === b)) result.push([x+(a-start)*advance,y+index*lineHeight,(b-a)*advance,lineHeight])
+    if (b > a || (first === last && a === b)) result.push({x:x+(a-start)*advance,y:y+index*lineHeight,width:(b-a)*advance,height:lineHeight})
     start += count+1
   }
   return result
