@@ -2,8 +2,8 @@
 //! command. It changes nothing and reads no editor state: entities are
 //! named by handle, a space by name.
 //!
-//! - `{bounds: [handles]}`: each entity's bounding box (`min`, `max`), as the drawing's extents
-//!   count it.
+//! - `{extents: [handles]}`: each entity's extents, the rectangle around it (`x`, `y` its lower
+//!   left corner, `width`, `height`), as the drawing's extents count it.
 //! - `{distance: [a, b]}`: the minimum distance between two entities or points (`[x, y]`), and the
 //!   two nearest points (`from` on `a`, `to` on `b`). Exact for lines and points; along circles,
 //!   arcs, ellipses and splines it is measured on the curve flattened to within a millionth of the
@@ -34,7 +34,7 @@ const MAX_OVERLAP_OBJECTS: usize = 200_000;
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("object.measure", "Measure Entities", run)
-            .params("{bounds?: [ids], distance?: [a, b] (an id or [x, y] each), intersections?: [a, b] (ids), overlaps?: {layout?: string}} → bounds | {distance, from, to} | {points} | {pairs}")
+            .params("{extents?: [ids], distance?: [a, b] (an id or [x, y] each), intersections?: [a, b] (ids), overlaps?: {layout?: string}} → extents | {distance, from, to} | {points} | {pairs}")
             .noundo(),
     ]
 }
@@ -42,13 +42,13 @@ pub fn specs() -> Vec<CommandSpec> {
 fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let d = s.doc()?;
     let asked: Vec<&str> =
-        ["bounds", "distance", "intersections", "overlaps"].into_iter().filter(|k| p.get(*k).is_some_and(|v| !v.is_null())).collect();
+        ["extents", "distance", "intersections", "overlaps"].into_iter().filter(|k| p.get(*k).is_some_and(|v| !v.is_null())).collect();
     match asked.as_slice() {
-        ["bounds"] => bounds(d, &p["bounds"]),
+        ["extents"] => extents(d, &p["extents"]),
         ["distance"] => distance(d, &p["distance"]),
         ["intersections"] => intersections(d, &p["intersections"]),
         ["overlaps"] => overlaps(d, &p["overlaps"]),
-        _ => Err(bad(CMD, "give one of `bounds` ([ids]), `distance` ([a, b]), `intersections` ([a, b]) or `overlaps` ({layout?})")),
+        _ => Err(bad(CMD, "give one of `extents` ([ids]), `distance` ([a, b]), `intersections` ([a, b]) or `overlaps` ({layout?})")),
     }
 }
 
@@ -78,18 +78,18 @@ fn pair(v: &Value, what: &str) -> Result<(Value, Value)> {
     }
 }
 
-fn bounds(d: &Drawing, v: &Value) -> Result<Value> {
-    let items = v.as_array().ok_or_else(|| bad(CMD, "`bounds` takes a list of ids"))?;
+fn extents(d: &Drawing, v: &Value) -> Result<Value> {
+    let items = v.as_array().ok_or_else(|| bad(CMD, "`extents` takes a list of ids"))?;
     let mut out = Vec::with_capacity(items.len());
     for item in items {
         let e = entity(d, item)?;
         let b = kition_cad_doc::entity_bounds(d, e, 0);
         if b.is_empty() {
-            return Err(bad(CMD, format!("{} draws nothing, so it has no bounds", e.handle.hex())));
+            return Err(bad(CMD, format!("{} draws nothing, so it has no extents", e.handle.hex())));
         }
-        out.push(json!({ "id": e.handle.hex(), "min": point_json(b.min), "max": point_json(b.max) }));
+        out.push(json!({ "id": e.handle.hex(), "x": b.min.x, "y": b.min.y, "width": b.width(), "height": b.height() }));
     }
-    Ok(json!({ "bounds": out }))
+    Ok(json!({ "extents": out }))
 }
 
 /// An entity's curves as segments (lines and arcs; ellipses and splines flattened), and its lone

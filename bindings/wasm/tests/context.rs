@@ -64,8 +64,8 @@ fn space(doc: &mut CadDocument, layout: &str) -> Vec<(String, String)> {
 
 fn start_x(doc: &mut CadDocument, h: &str) -> f64 {
     let listed = doc.execute("object.list", json!({ "ids": [h] })).unwrap().to_string();
-    let found = doc.execute("object.measure", json!({ "bounds": [h] })).unwrap();
-    found["bounds"][0]["min"][0].as_f64().unwrap_or_else(|| panic!("{listed}"))
+    let found = doc.execute("object.measure", json!({ "extents": [h] })).unwrap();
+    found["extents"][0]["x"].as_f64().unwrap_or_else(|| panic!("{listed}"))
 }
 
 #[test]
@@ -230,8 +230,8 @@ fn create_then_act_in_one_run() {
     d.doc.execute_as("select.set", json!({ "window": [[190, 190], [230, 230]] }), &agent()).unwrap();
     d.doc.execute_as("object.move", json!({ "delta": [0, 10] }), &agent()).unwrap();
     d.doc.restore_editor_state(&saved).unwrap();
-    let bounds = d.doc.execute("object.measure", json!({ "bounds": [made] })).unwrap();
-    assert_eq!(bounds["bounds"][0]["min"], json!([200.0, 210.0]));
+    let extents = d.doc.execute("object.measure", json!({ "extents": [made] })).unwrap();
+    assert_eq!(json!([extents["extents"][0]["x"], extents["extents"][0]["y"]]), json!([200.0, 210.0]));
 }
 
 #[test]

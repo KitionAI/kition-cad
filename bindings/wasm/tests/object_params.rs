@@ -38,7 +38,7 @@ fn id_parameters_are_marked_and_typed() {
                             | ("dimension.add" | "dimension.addLinear", "source")
                             | ("dimension.addAngular", "lines" | "arc")
                             | ("dimension.space", "base")
-                            | ("object.measure", "bounds" | "intersections")
+                            | ("object.measure", "extents" | "intersections")
                     ));
             if entity {
                 count += 1;

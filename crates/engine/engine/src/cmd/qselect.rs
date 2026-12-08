@@ -72,7 +72,7 @@ pub fn properties(d: &Drawing, e: &Entity) -> Vec<(String, Value)> {
             }
         }
         for (k, x) in o {
-            if k != "geometry" && k != "bounds" {
+            if k != "geometry" && k != "extents" {
                 push(k, x);
             }
         }

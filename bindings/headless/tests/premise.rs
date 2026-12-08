@@ -304,13 +304,16 @@ async fn entities_measure_through_the_run_tool() {
         .ok(
             "run",
             json!({ "save": false, "steps": [
-                { "command": "object.measure", "params": { "bounds": [f.d.r] } },
+                { "command": "object.measure", "params": { "extents": [f.d.r] } },
                 { "command": "object.measure", "params": { "distance": [f.d.a, f.d.b] } },
                 { "command": "object.measure", "params": { "overlaps": {} } },
             ] }),
         )
         .await;
-    assert_eq!(ran["completed"][0]["result"]["bounds"][0]["max"], json!([100.0, 50.0]), "{ran}");
+    let extents = &ran["completed"][0]["result"]["extents"][0];
+    let max =
+        [extents["x"].as_f64().unwrap() + extents["width"].as_f64().unwrap(), extents["y"].as_f64().unwrap() + extents["height"].as_f64().unwrap()];
+    assert_eq!(json!(max), json!([100.0, 50.0]), "{ran}");
     assert_eq!(ran["completed"][1]["result"]["distance"], json!(10.0), "{ran}");
     assert_eq!(ran["completed"][2]["result"]["pairs"], json!([]), "{ran}");
     assert!(ran.get("changes").is_none_or(|changes| ids(&changes["changed"]).is_empty()), "measuring changed nothing: {ran}");

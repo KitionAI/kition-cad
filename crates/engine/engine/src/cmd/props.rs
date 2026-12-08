@@ -77,7 +77,8 @@ pub(super) fn entity_props(d: &kition_cad_doc::Drawing, e: &kition_cad_doc::Enti
         o.insert("geometry".into(), Value::Object(g.clone()));
         let b = kition_cad_doc::entity_bounds(d, e, 0);
         if !b.is_empty() {
-            o.insert("bounds".into(), json!([[b.min.x, b.min.y], [b.max.x, b.max.y]]));
+            // The rectangle around the object, read only (`area` is an area).
+            o.insert("extents".into(), json!({ "x": b.min.x, "y": b.min.y, "width": b.width(), "height": b.height() }));
         }
         match &e.kind {
             EntityKind::Line(l) => {

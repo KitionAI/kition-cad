@@ -40,12 +40,12 @@ fn measure(s: &mut Session, params: Value) -> Value {
 }
 
 #[test]
-fn bounds_of_each_entity() {
+fn extents_of_each_entity() {
     let mut f = fixture();
-    let answer = measure(&mut f.s, json!({ "bounds": [f.bottom, f.circle] }));
-    let boxes = answer["bounds"].as_array().unwrap();
-    assert_eq!(boxes[0], json!({ "id": f.bottom, "min": [0.0, 0.0], "max": [10.0, 0.0] }));
-    assert_eq!(boxes[1], json!({ "id": f.circle, "min": [15.0, 0.0], "max": [25.0, 10.0] }));
+    let answer = measure(&mut f.s, json!({ "extents": [f.bottom, f.circle] }));
+    let boxes = answer["extents"].as_array().unwrap();
+    assert_eq!(boxes[0], json!({ "id": f.bottom, "x": 0.0, "y": 0.0, "width": 10.0, "height": 0.0 }));
+    assert_eq!(boxes[1], json!({ "id": f.circle, "x": 15.0, "y": 0.0, "width": 10.0, "height": 10.0 }));
 }
 
 #[test]
@@ -96,11 +96,11 @@ fn what_cannot_be_measured_is_refused_by_name() {
     let mut f = fixture();
     for (params, says) in [
         (json!({}), "one of"),
-        (json!({ "bounds": ["FFFFFF"] }), "FFFFFF"),
+        (json!({ "extents": ["FFFFFF"] }), "FFFFFF"),
         (json!({ "distance": [f.bottom] }), "two"),
         (json!({ "intersections": [[0, 0], f.circle] }), "entities"),
         (json!({ "overlaps": { "layout": "Nope" } }), "Nope"),
-        (json!({ "bounds": [f.bottom], "distance": [f.bottom, f.circle] }), "one of"),
+        (json!({ "extents": [f.bottom], "distance": [f.bottom, f.circle] }), "one of"),
     ] {
         let error = f.s.execute("object.measure", &params).unwrap_err().to_string();
         assert!(error.contains(says), "{params}: {error}");

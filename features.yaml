@@ -72,7 +72,7 @@ features:
     cases: [cad.agent.ids/guard-conflicts, cad.agent.ids/guard-others, cad.agent.ids/kdm-tool-ids, cad.agent.ids/new-server, cad.agent.ids/receipts, regressions/issue-session-entity-ids, regressions/issue-entity-param-types, regressions/issue-saved-values-reopen, regressions/issue-handleless-identity-loss]
     since: "2026-11-17"
   - id: cad.agent.measure
-    title: "Measurements in one read-only command (object.measure): bounds, minimum distance, intersections, duplicate objects"
+    title: "Measurements in one read-only command (object.measure): extents, minimum distance, intersections, duplicate objects"
     dimension: [ai, function]
     priority: P1
     status: has

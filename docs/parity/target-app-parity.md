@@ -21,7 +21,7 @@ The difference column is the feature's recorded gap.
 | `cad.layer.basics` New layers with a colour, the current layer and frozen layers | P0 | has | AutoCAD | — |
 | `cad.modify.transform-hatch` Move, rotate, scale, copy, mirror, polar array and hatch | P0 | has | AutoCAD | — |
 | `cad.agent.draft` An agent works in a draft over a conversation | P1 | has | — | — |
-| `cad.agent.measure` Measurements in one read-only command (object.measure): bounds, minimum distance, intersections, duplicate objects | P1 | has | — | — |
+| `cad.agent.measure` Measurements in one read-only command (object.measure): extents, minimum distance, intersections, duplicate objects | P1 | has | — | — |
 | `cad.block.manage` Blocks, attributes, insert, write block and purge | P1 | partial | AutoCAD | The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen. |
 | `cad.collab.constraint-lease` Solving constraints while the drawing is co-edited takes its constraint lease (collaboration.leases `constraints`): a constraint command someone else's lease covers is refused with who holds it; an agent's constraint step takes the same lease | P1 | has | — | — |
 | `cad.collab.drafts` Drafts merge in and earlier versions restore as one undo step | P1 | has | Kit UI protocol section 7 (replica/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe | — |

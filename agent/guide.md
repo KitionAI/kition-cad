@@ -264,7 +264,7 @@ selection or the view: name what each step acts on.
 [`object.measure`](/kits/cad/commands/object.measure/) measures without changing anything (give
 one question per step):
 
-- `{bounds: [ids]}` → each entity's box `{id, min: [x, y], max: [x, y]}`;
+- `{extents: [ids]}` → each entity's extents, the rectangle around it, `{id, x, y, width, height}` (`x`, `y` its lower left corner);
 - `{distance: [a, b]}` (each an id or `[x, y]`) → `{distance, from, to}`: the minimum distance and
   the two nearest points (0 for entities that cross);
 - `{intersections: [a, b]}` (two ids) → `{points}` where they cross;

@@ -25,7 +25,7 @@ fn extra_handles(id: &str) -> &'static [&'static str] {
         "dimension.add" | "dimension.addLinear" => &["source"],
         "dimension.addAngular" => &["lines", "arc"],
         "dimension.space" => &["base"],
-        "object.measure" => &["bounds", "intersections", "distance[]"],
+        "object.measure" => &["extents", "intersections", "distance[]"],
         _ => &[],
     }
 }

@@ -5104,11 +5104,11 @@
   }
  },
  "object.measure": {
-  "description": "Measures without changing anything: each entity's bounding box (`bounds`: ids), the minimum distance between two entities or points with the nearest points (`distance`: [a, b], each an id or [x, y]), the points where two entities cross (`intersections`: [a, b] handles), or the pairs of duplicate objects in a space (`overlaps`: {layout?}, Model unless named; OVERKILL's report, nothing deleted). Give exactly one.",
+  "description": "Measures without changing anything: each entity's extents, the rectangle around it (`extents`: ids), the minimum distance between two entities or points with the nearest points (`distance`: [a, b], each an id or [x, y]), the points where two entities cross (`intersections`: [a, b] handles), or the pairs of duplicate objects in a space (`overlaps`: {layout?}, Model unless named; OVERKILL's report, nothing deleted). Give exactly one.",
   "output": {
    "type": "object",
    "properties": {
-    "bounds": {
+    "extents": {
      "type": "array",
      "items": {
       "type": "object",
@@ -5116,17 +5116,17 @@
        "id": {
         "type": "string"
        },
-       "min": {
-        "type": "array",
-        "items": {
-         "type": "number"
-        }
+       "x": {
+        "type": "number"
        },
-       "max": {
-        "type": "array",
-        "items": {
-         "type": "number"
-        }
+       "y": {
+        "type": "number"
+       },
+       "width": {
+        "type": "number"
+       },
+       "height": {
+        "type": "number"
        }
       },
       "additionalProperties": false
@@ -5178,7 +5178,7 @@
    "additionalProperties": false
   },
   "params": {
-   "bounds": {
+   "extents": {
     "type": "array",
     "items": {
      "type": "string"
@@ -5276,7 +5276,7 @@
   }
  },
  "object.properties": {
-  "description": "Answers the properties of the given objects, or the selection: kind, id, layer, colour, linetype, bounds and geometry.",
+  "description": "Answers the properties of the given objects, or the selection: kind, id, layer, colour, linetype, extents and geometry.",
   "output": {
    "additionalProperties": true,
    "properties": {
@@ -5290,8 +5290,23 @@
        "angle": {
         "type": "number"
        },
-       "bounds": {
-        "type": "array"
+       "extents": {
+        "additionalProperties": false,
+        "properties": {
+         "height": {
+          "type": "number"
+         },
+         "width": {
+          "type": "number"
+         },
+         "x": {
+          "type": "number"
+         },
+         "y": {
+          "type": "number"
+         }
+        },
+        "type": "object"
        },
        "color": {
         "additionalProperties": false,
