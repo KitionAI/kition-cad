@@ -100,7 +100,7 @@ pub fn get(s: &Session, name: &str) -> Option<Value> {
             let d = s.doc().ok()?;
             // DIMSCALE reads the person's own scale when they have one (`Drawing::my_dim_var`).
             match d.my_dim_var(&n) {
-                Some(h) => serde_json::to_value(h).ok()?,
+                Some(h) => header_value(h),
                 // A dimension variable the header doesn't carry reads from the current style.
                 None => {
                     let field = kition_cad_doc::DIMVARS.iter().find(|(v, _)| *v == n)?.1;
@@ -119,6 +119,17 @@ pub fn get(s: &Session, name: &str) -> Option<Value> {
     Some(v)
 }
 
+/// A header variable's value as `variable.get` answers it: a point is `[x, y, z]`, as
+/// LASTPOINT and EXTMIN are.
+fn header_value(h: &kition_cad_doc::HVal) -> Value {
+    match h {
+        kition_cad_doc::HVal::Int(i) => json!(i),
+        kition_cad_doc::HVal::Real(r) => json!(r),
+        kition_cad_doc::HVal::Str(t) => json!(t),
+        kition_cad_doc::HVal::Point(p) => json!([p.x, p.y, p.z]),
+    }
+}
+
 fn as_bool(v: &Value) -> Option<bool> {
     v.as_bool().or_else(|| v.as_i64().map(|i| i != 0)).or_else(|| v.as_str().and_then(|s| s.trim().parse::<i64>().ok()).map(|i| i != 0))
 }
@@ -131,6 +142,14 @@ fn as_f64(v: &Value) -> Option<f64> {
 }
 fn as_pt(v: &Value) -> Option<kition_cad_geom::Vec2> {
     crate::cmd::point_value(v).or_else(|| as_f64(v).map(|f| kition_cad_geom::Vec2::new(f, f)))
+}
+/// A header point: `[x, y]` or `[x, y, z]` (z 0 when left out), or `x,y` typed.
+fn as_pt3(v: &Value) -> Option<kition_cad_geom::Vec3> {
+    let z = match v.as_array().and_then(|a| a.get(2)) {
+        Some(z) => z.as_f64().filter(|z| z.is_finite())?,
+        None => 0.0,
+    };
+    as_pt(v).map(|p| p.to3(z))
 }
 
 /// Variables `get` reports from session or drawing state that `set` can't change.
@@ -146,6 +165,12 @@ pub fn set(s: &mut Session, name: &str, v: &Value) -> Result<()> {
         return Err(EngineError::BadParams { cmd: "variable.set".into(), msg: format!("{n} is read-only") });
     }
     let bad = || EngineError::BadParams { cmd: "variable.set".into(), msg: format!("invalid value for {n}") };
+    // The value the variable reads already (what variable.get and variable.list answer) changes
+    // nothing: a readout written back leaves the drawing and the settings as they are, even where
+    // reading converts (degrees from radians, the person's own DIMSCALE).
+    if get(s, &n).as_ref() == Some(v) {
+        return Ok(());
+    }
     // SETVAR DIMSCALE sets the drawing's (shared) DIMSCALE, which the person then draws with
     // again: their own scale from making a style current gives way (`Drawing::my_dim_var`).
     if n == "DIMSCALE" {
@@ -215,7 +240,7 @@ pub fn set(s: &mut Session, name: &str, v: &Value) -> Result<()> {
                     },
                 },
                 Value::Bool(b) => kition_cad_doc::HVal::Int(i64::from(*b)),
-                Value::Array(_) => kition_cad_doc::HVal::Point(as_pt(v).ok_or_else(bad)?.to3(0.0)),
+                Value::Array(_) => kition_cad_doc::HVal::Point(as_pt3(v).ok_or_else(bad)?),
                 _ => return Err(bad()),
             };
             // Keep the header type stable for known numeric vars.
@@ -235,7 +260,12 @@ pub fn set(s: &mut Session, name: &str, v: &Value) -> Result<()> {
                 }
                 // A point variable takes `x,y` typed at the command line too.
                 Some(kition_cad_doc::HVal::Point(_)) => {
-                    d.header.set(&n, kition_cad_doc::HVal::Point(as_pt(v).ok_or_else(bad)?.to3(0.0)));
+                    d.header.set(&n, kition_cad_doc::HVal::Point(as_pt3(v).ok_or_else(bad)?));
+                    return Ok(());
+                }
+                // A text variable keeps text that reads as a number (layer `0`).
+                Some(kition_cad_doc::HVal::Str(_)) if v.is_string() => {
+                    d.header.set_str(&n, v.as_str().unwrap_or_default());
                     return Ok(());
                 }
                 _ => {}
@@ -268,7 +298,7 @@ pub fn values(s: &Session) -> serde_json::Map<String, Value> {
                 continue;
             }
             // The value `variable.get` answers for the name, so a listed entry reads the same.
-            let value = get(s, k).or_else(|| serde_json::to_value(v).ok()).unwrap_or(Value::Null);
+            let value = get(s, k).unwrap_or_else(|| header_value(v));
             m.insert(k.clone(), value);
         }
     }

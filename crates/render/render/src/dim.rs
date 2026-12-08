@@ -988,7 +988,7 @@ mod tests {
     #[test]
     fn overrides_apply_per_dimension() {
         let mut d = lin((0.0, 0.0), (10.0, 0.0), (0.0, 5.0), 0.0);
-        d.overrides.insert("DIMDEC".into(), serde_json::json!(1));
+        d.overrides.insert("decimals".into(), serde_json::json!(1));
         d.overrides.insert("textAbove".into(), serde_json::json!("above"));
         let g = dimension_geometry(&d, &DimStyle::default(), 1.0);
         assert_eq!(g.value, "10.0");
