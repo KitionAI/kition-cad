@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Version 0.2.0: Kition's vocabulary unification is an incompatible change, so every Kition
+  package moves from 0.1.x to 0.2.0 together. Protocol and format versions stay 1.
 - Raster images (K5): the replica and a `.kcad` keep only a workspace-relative image path; an
   absolute one stays only in the DXF it was read from. The development page's file picker takes
   `.kcad` and `.dxf`, no longer `.dwg`, which Kition does not open (K10).
