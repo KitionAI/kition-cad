@@ -12,7 +12,7 @@ async fn lock_conflicts_for_discarded_join_sources() {
                 (
                     command,
                     if command == "object.join" {
-                        json!({"ids":[f.line,f.joined]})
+                        json!({"ids":[typed(&f.line),typed(&f.joined)]})
                     } else {
                         json!({"id":f.line,"option":"join","joinIds":[f.joined]})
                     },
@@ -27,15 +27,15 @@ async fn lock_conflicts_for_discarded_join_sources() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn lock_conflicts_for_field_writes() {
-    for command in ["object.setProperties", "dimension.override", "attribute.edit"] {
+    for command in ["object.set", "dimension.override", "attribute.edit"] {
         check(
             |f| {
                 (
                     command,
                     match command {
-                        "object.setProperties" => json!({"ids":[f.line],"color":{"index":1}}),
+                        "object.set" => json!({"ids":[typed(&f.line)],"color":{"index":1}}),
                         "dimension.override" => json!({"ids":[f.dim],"arrowSize":8}),
-                        _ => json!({"id":f.insert,"values":{"CODE":"After"}}),
+                        _ => json!({"id":typed(&f.insert),"values":{"CODE":"After"}}),
                     },
                 )
             },
@@ -53,7 +53,8 @@ async fn locks_of_solver_neighbours_are_guarded() {
     let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
     f.colleague(&[("layer.set", json!({"name":"Secondary","locked":true}))]);
     let before = f.disk();
-    let error = f.call("run", json!({"basis":basis,"steps":[{"command":"object.move","params":{"ids":[f.line],"delta":[2,3]}}]})).await.unwrap_err();
+    let error =
+        f.call("run", json!({"basis":basis,"steps":[{"command":"object.move","params":{"ids":[typed(&f.line)],"delta":[2,3]}}]})).await.unwrap_err();
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     assert_eq!(f.disk(), before);
     f.kits.shutdown().await;

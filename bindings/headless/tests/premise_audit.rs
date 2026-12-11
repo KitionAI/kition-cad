@@ -23,7 +23,7 @@ async fn group_creation_and_rename_hold_the_destination_gap() {
                 if rename {
                     ("group.edit", json!({"name":"Group","rename":"Taken"}))
                 } else {
-                    ("arrange.group", json!({"name":"Taken","ids":[f.line]}))
+                    ("arrange.group", json!({"name":"Taken","ids":[typed(&f.line)]}))
                 }
             },
             |f| vec![("arrange.group", json!({"name":"Taken","ids":[f.circle]}))],
@@ -38,8 +38,10 @@ async fn record_renames_hold_destination_names_within_their_type() {
     for command in ["layer.set", "layout.rename", "textStyle.rename", "dimensionStyle.rename", "layerState.rename"] {
         check_with_setup(
             |_| match command {
-                "layer.set" => (command, json!({"name":"Editable","newName":"Taken"})),
-                "layout.rename" => (command, json!({"from":"Layout1","to":"Taken"})),
+                "layer.set" => (command, json!({"id":"layer:Editable","name":"Taken"})),
+                "layout.rename" => (command, json!({"id":"layout:Layout1","name":"Taken"})),
+                "textStyle.rename" => ("textStyle.set", json!({"id":"textStyle:Source","name":"Taken"})),
+                "dimensionStyle.rename" => ("dimensionStyle.set", json!({"id":"dimStyle:Source","name":"Taken"})),
                 _ => (command, json!({"from":"Source","to":"Taken"})),
             },
             |_| {
@@ -72,7 +74,7 @@ async fn implicit_names_hold_the_first_free_candidate() {
     )
     .await;
     check(
-        |f| ("arrange.group", json!({"ids":[f.line]})),
+        |f| ("arrange.group", json!({"ids":[typed(&f.line)]})),
         |f| vec![("arrange.group", json!({"ids":[f.circle]}))],
         |f| vec![("arrange.group", json!({"name":"Other","ids":[f.circle]}))],
     )
@@ -112,7 +114,7 @@ async fn radius_is_assigned_even_by_a_transform_with_unit_scale() {
                 (
                     command,
                     match command {
-                        "object.move" => json!({"ids":[f.circle],"delta":[1,0]}),
+                        "object.move" => json!({"ids":[typed(&f.circle)],"delta":[1,0]}),
                         "grip.move" => json!({"ids":[f.circle],"base":[100,100],"to":[101,100],"mode":"move"}),
                         "grip.rotate" => json!({"ids":[f.circle],"base":[0,0],"angle":30}),
                         _ => json!({"ids":[f.circle],"base":[0,0],"to":[0,10]}),
@@ -186,16 +188,7 @@ async fn find_then_first_recipient_edit_holds_match_order() {
             if outside {
                 f.colleague(&[("arrange.bringToFront", params)]);
             } else {
-                kition_kits::tools::call_as(
-                    &f.kits,
-                    "cad_run",
-                    &json!({"path":FILE,"steps":[{"command":"arrange.bringToFront","params":params}]}),
-                    kition_kits::tools::CallOptions::default(),
-                    "colleague",
-                )
-                .await
-                .unwrap()
-                .unwrap();
+                f.person_on_the_server(&[("arrange.bringToFront", params)]).await;
             }
             let before = f.disk();
             let answer = f

@@ -5,7 +5,14 @@ mod common;
 use common::*;
 use serde_json::json;
 
+#[allow(dead_code)]
 async fn following_write(geometry: bool) {
+    following_write_as(geometry, false).await;
+}
+
+/// [`following_write`]'s setup; with `refused`, the agent's find (a command kept for a person) is
+/// refused naming the kept way.
+async fn following_write_as(geometry: bool, refused: bool) {
     for outside in [false, true] {
         let f = Fixture::new();
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
@@ -17,17 +24,7 @@ async fn following_write(geometry: bool) {
         if outside {
             f.colleague(&[change]);
         } else {
-            let (command, params) = change;
-            kition_kits::tools::call_as(
-                &f.kits,
-                "cad_run",
-                &json!({"path":FILE,"steps":[{"command":command,"params":params}]}),
-                kition_kits::tools::CallOptions::default(),
-                "colleague",
-            )
-            .await
-            .unwrap()
-            .unwrap();
+            f.person_on_the_server(&[change]).await;
         }
         let before = f.disk();
         let step = if geometry {
@@ -35,6 +32,11 @@ async fn following_write(geometry: bool) {
         } else {
             json!({"command":"text.edit","params":{"text":"Mine"}})
         };
+        if refused {
+            f.refused(basis, json!([{"command":"edit.find","params":{"text":"Before"}},step]), "edit.find").await;
+            f.kits.shutdown().await;
+            continue;
+        }
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.find","params":{"text":"Before"}},step]})).await;
         if let Ok(out) = &answer {
             println!("unexpected applied follower, geometry={geometry}, outside={outside}: {}", out["completed"]);

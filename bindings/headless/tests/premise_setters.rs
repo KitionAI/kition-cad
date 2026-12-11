@@ -8,7 +8,7 @@ use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
 async fn setter_viewport_scale_preserves_frozen_layers() {
     check(
-        |f| ("viewport.set", json!({"id":f.viewport,"scale":0.1})),
+        |f| ("viewport.set", json!({"id":typed(&f.viewport),"scale":0.1})),
         |f| vec![("viewport.set", json!({"id":f.viewport,"scale":0.2}))],
         |f| vec![("viewport.set", json!({"id":f.viewport,"freeze":["Secondary"]}))],
     )
@@ -36,7 +36,7 @@ async fn setter_mleader_style_preserves_text_height() {
 #[tokio::test(flavor = "multi_thread")]
 async fn setter_rename_layer_preserves_color() {
     check(
-        |_| ("layer.set", json!({"name":"Editable","newName":"Mine"})),
+        |_| ("layer.set", json!({"id":"layer:Editable","name":"Mine"})),
         |_| vec![("layer.set", json!({"name":"Editable","newName":"Theirs"}))],
         |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
     )
@@ -45,7 +45,7 @@ async fn setter_rename_layer_preserves_color() {
 #[tokio::test(flavor = "multi_thread")]
 async fn setter_draw_order_preserves_color() {
     check(
-        |f| ("arrange.bringToFront", json!({"ids":[f.circle]})),
+        |f| ("arrange.bringToFront", json!({"ids":[typed(&f.circle)]})),
         |f| vec![("arrange.sendToBack", json!({"ids":[f.circle]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )

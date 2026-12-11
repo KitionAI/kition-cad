@@ -9,6 +9,9 @@ use kition_kits::{
 };
 use serde_json::{Value, json};
 use std::path::PathBuf;
+#[path = "premises/writers.rs"]
+mod shared;
+use shared::{assert_names_the_kept_way, run_as_agent};
 
 const FILE: &str = "Premises.dxf";
 struct Fixture {
@@ -83,6 +86,32 @@ impl Fixture {
         std::fs::File::options().write(true).open(self.path()).unwrap().set_modified(modified - std::time::Duration::from_secs(3600)).unwrap();
     }
 }
+/// `id`, a handle the person's editor answers, as an agent names it: `entity:<handle>`.
+fn t(id: &Value) -> Value {
+    json!(format!("entity:{}", id.as_str().unwrap()))
+}
+
+/// [`check`]'s setup for a write kept for a person: after either change, the agent's write is
+/// refused naming the kept way and the file stays as the colleague saved it.
+async fn refused_to_agent(
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    for refuse in [false, true] {
+        let f = Fixture::new();
+        let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
+        let colleague = if refuse { necessary(&f) } else { unrelated(&f) };
+        f.colleague(&colleague);
+        let before = f.disk();
+        let (command, params) = write(&f);
+        let error = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await.expect_err("kept for a person");
+        assert_names_the_kept_way(&error, command);
+        assert_eq!(before, f.disk(), "a refused call changes nothing");
+        f.kits.shutdown().await;
+    }
+}
+
 fn content(d: &kition_cad_doc::Drawing) -> Value {
     let mut entities: Vec<_> = d.model.iter().map(|e| json!([e.common, e.kind]).to_string()).collect();
     entities.sort();
@@ -107,7 +136,7 @@ async fn check(
             None
         } else {
             let mut oracle = CadDocument::open(FILE, &before).unwrap();
-            oracle.execute(command, params.clone()).unwrap_or_else(|e| panic!("oracle {command}: {e}"));
+            run_as_agent(&mut oracle, command, params.clone()).unwrap_or_else(|e| panic!("oracle {command}: {e}"));
             Some(kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap())
         };
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
@@ -126,7 +155,7 @@ async fn check(
 #[tokio::test(flavor = "multi_thread")]
 async fn assigning_text_does_not_hold_its_placement() {
     check(
-        |f| ("text.edit", json!({"id":f.text,"text":"After"})),
+        |f| ("object.set", json!({"ids":[t(&f.text)],"text":"After"})),
         |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
         |f| vec![("object.move", json!({"ids":[f.text],"delta":[1,0]}))],
     )
@@ -144,7 +173,7 @@ async fn assigning_plot_style_does_not_hold_geometry() {
 #[tokio::test(flavor = "multi_thread")]
 async fn grouping_does_not_hold_member_geometry() {
     check(
-        |f| ("arrange.group", json!({"name":"G","ids":[f.line]})),
+        |f| ("arrange.group", json!({"name":"G","ids":[t(&f.line)]})),
         |f| vec![("object.delete", json!({"ids":[f.line]}))],
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
     )
@@ -162,7 +191,7 @@ async fn a_dimension_text_angle_does_not_hold_its_color() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_dimension_text_override_does_not_hold_geometry() {
     check(
-        |f| ("dimension.override", json!({"ids":[f.dim],"text":"After"})),
+        |f| ("object.set", json!({"ids":[t(&f.dim)],"textOverride":"After"})),
         |f| vec![("object.delete", json!({"ids":[f.dim]}))],
         |f| vec![("object.move", json!({"ids":[f.dim],"delta":[1,0]}))],
     )
@@ -198,7 +227,7 @@ async fn flattening_a_line_does_not_hold_its_xy_placement() {
 #[tokio::test(flavor = "multi_thread")]
 async fn attribute_values_do_not_hold_insert_placement() {
     check(
-        |f| ("attribute.edit", json!({"id":f.insert,"values":{"CODE":"B"}})),
+        |f| ("attribute.edit", json!({"id":t(&f.insert),"values":{"CODE":"B"}})),
         |f| vec![("object.delete", json!({"ids":[f.insert]}))],
         |f| vec![("object.move", json!({"ids":[f.insert],"delta":[1,0]}))],
     )
@@ -230,7 +259,7 @@ async fn a_dimension_override_holds_the_assigned_keys_old_value() {
 #[tokio::test(flavor = "multi_thread")]
 async fn absolute_attribute_assignment_holds_written_text() {
     check(
-        |f| ("attribute.edit", json!({"id":f.insert,"values":{"CODE":"B"}})),
+        |f| ("attribute.edit", json!({"id":t(&f.insert),"values":{"CODE":"B"}})),
         |f| vec![("attribute.edit", json!({"id":f.insert,"values":{"CODE":"Colleague"}}))],
         |f| vec![("object.move", json!({"ids":[f.insert],"delta":[1,0]}))],
     )
@@ -277,7 +306,7 @@ async fn an_absent_attribute_tag_is_held_without_holding_other_tags() {
         f.add_attribute(if refuse { "MISSING" } else { "OTHER" });
         let before = f.disk();
         let answer =
-            f.call("run", json!({"basis":basis,"steps":[{"command":"attribute.edit","params":{"id":f.insert,"values":{"MISSING":"B"}}}]})).await;
+            f.call("run", json!({"basis":basis,"steps":[{"command":"attribute.edit","params":{"id":t(&f.insert),"values":{"MISSING":"B"}}}]})).await;
         if refuse {
             let error = answer.expect_err("a formerly ignored tag now names a new attribute");
             assert_eq!(error["error"]["code"], "conflict", "{error}");

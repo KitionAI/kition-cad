@@ -401,7 +401,7 @@ impl CadDocument {
     /// command's parameters do not change with the drawing.
     fn parameter_schemas(&self) -> &'static std::collections::HashMap<String, Value> {
         static SCHEMAS: std::sync::OnceLock<std::collections::HashMap<String, Value>> = std::sync::OnceLock::new();
-        SCHEMAS.get_or_init(|| self.commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect())
+        SCHEMAS.get_or_init(|| self.editor_commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect())
     }
 
     /// The drawing exported as `format`, one of [`EXPORTS`], with `file.export`'s parameters
@@ -972,7 +972,8 @@ impl KitDocument for CadDocument {
             return self.comment_command(command, &params);
         }
         // The agent's face (the headless kit): an offered command runs as one engine call in its
-        // one form; a person's command is not run for an agent.
+        // one form, for anyone the headless kit serves; a command the catalogue does not offer is
+        // refused to an agent (an allow-list) and runs as the editor's for the host.
         if agent_face::agent_face() && !kition_cad_engine::agent::catalog::PASSTHROUGH.contains(&command) {
             if let Some(kept) = kition_cad_engine::agent::catalog::find(command) {
                 kition_kit::schema::refuse_unknown(command, &kept.schema, &params)?;
@@ -1079,6 +1080,8 @@ impl KitDocument for CadDocument {
 
     fn commands(&self) -> Vec<KitCommand> {
         let mut commands = self.editor_commands();
+        // The headless kit serves agents: its kept commands are listed in the agent's form (a
+        // person edits in the editor page, which never serves the agent's face).
         if agent_face::agent_face() {
             agent_face::commands(&mut commands);
         }
@@ -1097,7 +1100,12 @@ impl KitDocument for CadDocument {
 
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
         if comments::is_comment(command) {
-            return Ok(self.comment_under(command, params));
+            let under = self.comment_under(command, params);
+            // The guard names an entity `entity:<handle>`: the anchors' premises by the same id.
+            return Ok(match (agent_face::agent_face(), self.session.doc()) {
+                (true, Ok(d)) => under.map(|u| agent_face::typed(d, u)),
+                _ => under,
+            });
         }
         if agent_face::agent_face() && kition_cad_engine::agent::catalog::is_kept(command) {
             return self.agent_under(command, params);
@@ -1160,12 +1168,12 @@ impl KitDocument for CadDocument {
         if !agent_face::agent_face() {
             return place::derived(d, ids, names);
         }
+        // Every answer typed, also when no ids are asked (every object: the server's cache of
+        // derived values is keyed by the ids change sets and premises name).
         let plain: Vec<Value> = ids.iter().map(agent_face::untyped).collect();
         let mut out = place::derived(d, &plain, names)?;
         for item in &mut out {
-            if let Some(at) = plain.iter().position(|p| *p == item.id) {
-                item.id = ids[at].clone();
-            }
+            agent_face::typed_id(d, &mut item.id);
         }
         Ok(out)
     }
@@ -1176,11 +1184,19 @@ impl KitDocument for CadDocument {
             return Ok(place::carried(d, ids, changes));
         }
         let plain: Vec<Value> = ids.iter().map(agent_face::untyped).collect();
-        let mut out = place::carried(d, &plain, changes);
+        let changes: Vec<Value> = changes
+            .iter()
+            .map(|c| {
+                let mut c = c.clone();
+                if let Some(id) = c.get_mut("id") {
+                    agent_face::untyped_id(id);
+                }
+                c
+            })
+            .collect();
+        let mut out = place::carried(d, &plain, &changes);
         for item in &mut out {
-            if let Some(at) = plain.iter().position(|p| *p == item.id) {
-                item.id = ids[at].clone();
-            }
+            agent_face::typed_id(d, &mut item.id);
         }
         Ok(out)
     }
@@ -1212,8 +1228,11 @@ impl KitDocument for CadDocument {
                 kdm_model::file::save_file(kdm.replica(), self.native.as_ref()).map_err(engine_error)
             }
             "dxf" => {
-                // Unchanged since another program wrote it: the same bytes, without the kit's identity.
+                // Unchanged since another program wrote it, saved by an agent's tools: the same
+                // bytes, without the kit's identity (decisions batch 4). The person's editor names
+                // the document on its first save, as before.
                 if let Some((bytes, opened)) = &self.foreign
+                    && agent_face::agent_face()
                     && !self.comments_unsaved
                     && *state.doc == *opened
                 {
@@ -1278,13 +1297,40 @@ impl KitDocument for CadDocument {
     }
 }
 
+/// Every typed id `params` names (`entity:…`, `layer:…`, …; not `layout:model`), each held for
+/// existence alone.
+fn named_objects_exist(params: &Value) -> kition_kit::Under {
+    const PREFIXES: &[&str] = &["entity:", "layer:", "linetype:", "textStyle:", "dimStyle:", "block:", "layout:", "group:"];
+    fn walk(v: &Value, out: &mut Vec<String>) {
+        match v {
+            Value::String(t) if t != kition_cad_engine::agent::ids::MODEL && PREFIXES.iter().any(|p| t.starts_with(p)) => out.push(t.clone()),
+            Value::Array(items) => items.iter().for_each(|item| walk(item, out)),
+            Value::Object(o) => o.values().for_each(|item| walk(item, out)),
+            _ => {}
+        }
+    }
+    let mut ids = Vec::new();
+    walk(params, &mut ids);
+    ids.sort();
+    ids.dedup();
+    let premises = ids.into_iter().filter_map(|id| serde_json::from_value(json!({ "id": id, "fields": [] })).ok()).collect();
+    kition_kit::Under { premises, ..Default::default() }
+}
+
 impl CadDocument {
     /// What an offered command rests on (the agent's face): the premises of the engine command it
     /// comes down to ([`kition_cad_engine::agent::engine_form`]), with what the call adds, every id
     /// typed as the schema names it ([`agent_face::typed`]).
     fn agent_under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
         let d = self.session.doc().map_err(engine_error)?;
-        let step = kition_cad_engine::agent::engine_form(d, command, params).map_err(engine_error)?;
+        let step = match kition_cad_engine::agent::engine_form(d, command, params) {
+            Ok(step) => step,
+            // The call names something the drawing no longer has (another writer deleted it since
+            // the agent read it), or is wrong: it rests on every object it names existing, so the
+            // guard refuses it as `deleted` when another writer removed one, and else the run
+            // refuses it with the reason.
+            Err(_) => return Ok(Some(named_objects_exist(params))),
+        };
         let mut engine = step.params.clone();
         let mut extra: Vec<kition_kit::Premise> = Vec::new();
         let premise = |id: String, fields: Option<Vec<String>>| -> Result<kition_kit::Premise, String> {

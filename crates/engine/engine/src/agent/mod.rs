@@ -59,5 +59,5 @@ pub fn call(s: &mut Session, command: &str, params: &Value) -> Result<Value> {
 /// it runs and its parameters (handles in hexadecimal, records by name), and where a create draws.
 /// `Err` when the call is refused before it runs.
 pub fn engine_form(d: &kition_cad_doc::Drawing, command: &str, params: &Value) -> Result<Step> {
-    run::main_step(d, command, params)
+    run::premise_step(d, command, params)
 }

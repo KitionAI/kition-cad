@@ -15,7 +15,13 @@ fn result_kind(bytes: &[u8], command: &str) -> Value {
     serde_json::to_value(&d.entity(h).unwrap().kind).unwrap()
 }
 
+#[allow(dead_code)]
 async fn boundary_tolerance(command: &'static str) {
+    boundary_tolerance_as(command, None).await;
+}
+
+/// [`boundary_tolerance`]'s setup; with `refused`, the agent's write is refused, the message holding it.
+async fn boundary_tolerance_as(command: &'static str, refused: Option<&str>) {
     for relevant in [false, true] {
         let f = Fixture::new();
         let observed = f.disk();
@@ -28,6 +34,11 @@ async fn boundary_tolerance(command: &'static str) {
         let before = f.disk();
         if relevant {
             assert_ne!(result_kind(&observed, command), result_kind(&before, command), "the changed extents must actually change the output loops");
+        }
+        if let Some(says) = refused {
+            f.refused_saying(basis, json!([{"command":command,"params":{"points":[[100,100]]}}]), says).await;
+            f.kits.shutdown().await;
+            continue;
         }
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"points":[[100,100]]}}]})).await;
         if relevant {
@@ -45,11 +56,21 @@ async fn boundary_tolerance(command: &'static str) {
         f.kits.shutdown().await;
     }
 }
+#[allow(unused_macros)]
 macro_rules! probe {
     ($name:ident, $command:literal) => {
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
             boundary_tolerance($command).await;
+        }
+    };
+}
+/// A command or form kept for a person: the agent's write is refused, the message holding `$says`.
+macro_rules! refused_probe {
+    ($name:ident, $command:literal, $says:expr) => {
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            boundary_tolerance_as($command, Some($says)).await;
         }
     };
 }
@@ -70,7 +91,7 @@ async fn layer_state_save_holds_its_destination_name() {
 #[tokio::test(flavor = "multi_thread")]
 async fn point_dimension_scans_follow_new_sources_and_allow_unrelated_properties() {
     check(
-        |_| ("dimension.addLinear", json!({"p1":[700,700],"p2":[710,700],"at":[705,690]})),
+        |_| ("dimension.add", json!({"type":"linear","p1":[700,700],"p2":[710,700],"at":[705,690]})),
         |_| vec![("line.add", json!({"points":[[700,700],[710,700]]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )

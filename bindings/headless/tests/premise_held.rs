@@ -25,7 +25,7 @@ async fn held_layer_deletion_discards_every_member_value() {
 #[tokio::test(flavor = "multi_thread")]
 async fn held_linetype_library_scale_uses_measurement() {
     check(
-        |_| ("property.linetype", json!({"load":"HIDDEN"})),
+        |_| ("linetype.add", json!({"name":"HIDDEN"})),
         |_| vec![("variable.set", json!({"name":"MEASUREMENT","value":0}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )
@@ -34,7 +34,7 @@ async fn held_linetype_library_scale_uses_measurement() {
 #[tokio::test(flavor = "multi_thread")]
 async fn held_setvar_refuses_the_assigned_setting_even_at_same_destination() {
     check(
-        |_| ("variable.set", json!({"name":"LTSCALE","value":2})),
+        |_| ("file.properties", json!({"set":{"linetypeScale":2}})),
         |_| vec![("variable.set", json!({"name":"LTSCALE","value":2}))],
         |_| vec![("file.setUnits", json!({"insunits":1}))],
     )

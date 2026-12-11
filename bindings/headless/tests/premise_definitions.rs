@@ -9,7 +9,20 @@ use kition_kits::tools::{self, CallOptions};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+/// The block Marker's id, as an agent names it.
+fn marker(f: &Fixture) -> Value {
+    let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
+    json!(format!("block:{}", d.record_id("block", "Marker", 0).unwrap()))
+}
+
+#[allow(dead_code)]
 async fn definition(write: impl Fn(&Fixture) -> (&'static str, Value)) {
+    definition_as(write, false).await;
+}
+
+/// [`definition`]'s setup; with `refused`, the agent's write (a command kept for a person) is
+/// refused naming the kept way.
+async fn definition_as(write: impl Fn(&Fixture) -> (&'static str, Value), refused: bool) {
     for outside in [false, true] {
         for refuse in [false, true] {
             let f = Fixture::new();
@@ -42,11 +55,16 @@ async fn definition(write: impl Fn(&Fixture) -> (&'static str, Value)) {
             let before = f.disk();
             assert!(observed != before, "the independent definition writer must save");
             let (command, params) = write(&f);
+            if refused {
+                f.refused(basis, json!([{"command":command,"params":params}]), command).await;
+                f.kits.shutdown().await;
+                continue;
+            }
             let expected = if refuse {
                 None
             } else {
                 let mut oracle = CadDocument::open(FILE, &before).unwrap();
-                oracle.execute(command, params.clone()).unwrap();
+                run_as_agent(&mut oracle, command, params.clone()).unwrap();
                 Some(kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap())
             };
             let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
@@ -64,7 +82,7 @@ async fn definition(write: impl Fn(&Fixture) -> (&'static str, Value)) {
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn definition_insert_preserves_description() {
-    definition(|_| ("block.insert", json!({"name":"Marker","at":[700,0]}))).await;
+    definition(|f| ("block.insert", json!({"block":marker(f),"at":[700,0]}))).await;
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn definition_sampling_preserves_description() {

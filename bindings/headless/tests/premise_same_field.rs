@@ -7,41 +7,52 @@ use kition_cad_kit::CadDocument;
 use kition_kit::KitDocument;
 use serde_json::json;
 
-async fn written_field(command: &'static str) {
-    check(
-        |f| match command {
-            "text.edit" => (command, json!({"id":f.text,"text":"Mine"})),
-            "attribute.edit" => (command, json!({"id":f.insert,"values":{"CODE":"Mine"}})),
-            "plot.style" => (command, json!({"ids":[f.circle],"name":"ByLayer"})),
-            "layer.changeToCurrent" => (command, json!({"ids":[f.circle]})),
-            "object.matchProperties" => (command, json!({"source":f.line,"ids":[f.circle]})),
-            "table.set" => (command, json!({"id":f.table,"row":1,"col":1,"text":"Mine"})),
-            _ => panic!("command"),
-        },
-        |f| match command {
-            "text.edit" => vec![(command, json!({"id":f.text,"text":"Colleague"}))],
-            "attribute.edit" => vec![(command, json!({"id":f.insert,"values":{"CODE":"Colleague"}}))],
-            "plot.style" => vec![(command, json!({"ids":[f.circle],"name":"Normal"}))],
-            "layer.changeToCurrent" => vec![("object.setProperties", json!({"ids":[f.circle],"layer":"Secondary"}))],
-            "object.matchProperties" => vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
-            "table.set" => vec![(command, json!({"id":f.table,"row":1,"col":1,"text":"Colleague"}))],
-            _ => panic!("command"),
-        },
-        |f| match command {
-            "text.edit" => vec![("object.setProperties", json!({"ids":[f.text],"height":6}))],
-            "attribute.edit" => vec![("object.move", json!({"ids":[f.insert],"delta":[1,0]}))],
-            "table.set" => vec![(command, json!({"id":f.table,"row":2,"col":2,"text":"Kept"}))],
-            _ => vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
-        },
-    )
-    .await;
+async fn written_field(command: &'static str, refused: bool) {
+    let write = |f: &Fixture| match command {
+        "text.edit" => (command, json!({"id":f.text,"text":"Mine"})),
+        "attribute.edit" => (command, json!({"id":typed(&f.insert),"values":{"CODE":"Mine"}})),
+        "plot.style" => (command, json!({"ids":[f.circle],"name":"ByLayer"})),
+        "layer.changeToCurrent" => (command, json!({"ids":[f.circle]})),
+        "object.matchProperties" => (command, json!({"source":f.line,"ids":[f.circle]})),
+        "table.set" => (command, json!({"id":typed(&f.table),"row":1,"col":1,"text":"Mine"})),
+        _ => panic!("command"),
+    };
+    let necessary = |f: &Fixture| match command {
+        "text.edit" => vec![(command, json!({"id":f.text,"text":"Colleague"}))],
+        "attribute.edit" => vec![(command, json!({"id":f.insert,"values":{"CODE":"Colleague"}}))],
+        "plot.style" => vec![(command, json!({"ids":[f.circle],"name":"Normal"}))],
+        "layer.changeToCurrent" => vec![("object.setProperties", json!({"ids":[f.circle],"layer":"Secondary"}))],
+        "object.matchProperties" => vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
+        "table.set" => vec![(command, json!({"id":f.table,"row":1,"col":1,"text":"Colleague"}))],
+        _ => panic!("command"),
+    };
+    let unrelated = |f: &Fixture| match command {
+        "text.edit" => vec![("object.setProperties", json!({"ids":[f.text],"height":6}))],
+        "attribute.edit" => vec![("object.move", json!({"ids":[f.insert],"delta":[1,0]}))],
+        "table.set" => vec![(command, json!({"id":f.table,"row":2,"col":2,"text":"Kept"}))],
+        _ => vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
+    };
+    if refused {
+        refused_to_agent(write, necessary, unrelated).await;
+    } else {
+        check(write, necessary, unrelated).await;
+    }
 }
 
 macro_rules! probe {
     ($name:ident, $command:literal) => {
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
-            written_field($command).await;
+            written_field($command, false).await;
+        }
+    };
+}
+/// A command kept for a person: the agent's write is refused naming the kept way.
+macro_rules! refused_probe {
+    ($name:ident, $command:literal) => {
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            written_field($command, true).await;
         }
     };
 }
@@ -52,26 +63,38 @@ probe!(layer_assignment_same_field, "layer.changeToCurrent");
 probe!(matchprop_same_field, "object.matchProperties");
 probe!(table_text_same_field, "table.set");
 
-async fn current_setting(command: &'static str) {
-    check(
-        |f| match command {
-            "attribute.display" => (command, json!({"mode":"on"})),
-            "layer.setCurrent" => (command, json!({"name":"Editable"})),
-            _ => (command, json!({"ids":[f.line]})),
-        },
-        |_| match command {
-            "attribute.display" => vec![("attribute.display", json!({"mode":"off"}))],
-            _ => vec![("layer.setCurrent", json!({"name":"Secondary"}))],
-        },
-        |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
-    )
-    .await;
+async fn current_setting(command: &'static str, refused: bool) {
+    let write = |f: &Fixture| match command {
+        "attribute.display" => (command, json!({"mode":"on"})),
+        "layer.setCurrent" => (command, json!({"name":"Editable"})),
+        _ => (command, json!({"ids":[f.line]})),
+    };
+    let necessary = |_: &Fixture| match command {
+        "attribute.display" => vec![("attribute.display", json!({"mode":"off"}))],
+        _ => vec![("layer.setCurrent", json!({"name":"Secondary"}))],
+    };
+    let unrelated = |f: &Fixture| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))];
+    if refused {
+        refused_to_agent(write, necessary, unrelated).await;
+    } else {
+        check(write, necessary, unrelated).await;
+    }
 }
+#[allow(unused_macros)]
 macro_rules! current_probe {
     ($name:ident,$command:literal) => {
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
-            current_setting($command).await;
+            current_setting($command, false).await;
+        }
+    };
+}
+/// A setting kept for a person: the agent's write is refused naming the kept way.
+macro_rules! refused_current_probe {
+    ($name:ident,$command:literal) => {
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            current_setting($command, true).await;
         }
     };
 }
@@ -80,7 +103,7 @@ current_probe!(attribute_display_same_setting, "attribute.display");
 /// The current layer is each person's own: after a colleague made Secondary their current layer
 /// (or made an unrelated change), my command setting my current layer applies, and the saved file
 /// is the colleague's with my command run on it (my current layer in it).
-async fn my_current_layer(command: &'static str) {
+async fn my_current_layer(command: &'static str, refused: bool) {
     for colleague_current in [true, false] {
         let f = Fixture::new();
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
@@ -95,6 +118,12 @@ async fn my_current_layer(command: &'static str) {
             "layer.setCurrent" => json!({"name":"Editable"}),
             _ => json!({"ids":[f.line]}),
         };
+        if refused {
+            // A command kept for a person: refused naming the kept way, the file as it was.
+            f.refused(basis, json!([{"command":command,"params":params}]), command).await;
+            f.kits.shutdown().await;
+            continue;
+        }
         let mut oracle = CadDocument::open(FILE, &before).unwrap();
         oracle.execute(command, params.clone()).unwrap_or_else(|e| panic!("oracle {command}: {e}"));
         let expected = kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap();
@@ -107,11 +136,22 @@ async fn my_current_layer(command: &'static str) {
         f.kits.shutdown().await;
     }
 }
+#[allow(unused_macros)]
 macro_rules! my_current_layer_probe {
     ($name:ident,$command:literal) => {
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
-            my_current_layer($command).await;
+            my_current_layer($command, false).await;
+        }
+    };
+}
+/// The current layer is the person's own (R5): an agent's command setting it is refused naming the
+/// kept way.
+macro_rules! refused_current_layer_probe {
+    ($name:ident,$command:literal) => {
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            my_current_layer($command, true).await;
         }
     };
 }
@@ -122,7 +162,14 @@ my_current_layer_probe!(isolation_current_layer_is_my_own_setting, "layer.isolat
 /// `own`: the variable is each person's own (kdm_model::is_current_var), so a colleague's value is
 /// theirs and my write applies; otherwise it is the drawing's, and replacing it holds the value I
 /// observed.
+#[allow(dead_code)]
 async fn injected_header(command: &str, variable: &str, code: &str, value: &str, params: serde_json::Value, own: bool) {
+    injected_header_as(command, variable, code, value, params, own, None).await;
+}
+
+/// [`injected_header`]'s setup; with `refused`, the agent's write is refused (the message holds
+/// `refused`) and the file stays as it was.
+async fn injected_header_as(command: &str, variable: &str, code: &str, value: &str, params: serde_json::Value, own: bool, refused: Option<&str>) {
     for relevant in [false, true] {
         let f = Fixture::new();
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
@@ -144,6 +191,13 @@ async fn injected_header(command: &str, variable: &str, code: &str, value: &str,
         }
         let before = f.disk();
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
+        if let Some(says) = refused {
+            let error = answer.expect_err("refused to an agent");
+            assert!(error.to_string().contains(says), "{command}: the refusal names the kept way: {error}");
+            assert_eq!(f.disk(), before, "a refused call changes nothing");
+            f.kits.shutdown().await;
+            continue;
+        }
         if relevant && !own {
             assert_eq!(answer.err().map(|e| e["error"]["code"].clone()), Some(json!("conflict")));
             assert_eq!(f.disk(), before);

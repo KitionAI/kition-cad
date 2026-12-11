@@ -56,7 +56,9 @@ fn drawing() -> Drawing {
     // The block's line: its handle inside the definition, as the file has it.
     let reopened = kition_cad_io::read(&bytes, FILE).unwrap();
     let door_line = reopened.blocks.get("Door").and_then(|b| b.entities.iter().next().map(|e| e.handle.hex())).unwrap_or(door_line);
-    Drawing { bytes, r, a, b, door_line, insert, p }
+    // As an agent names them: `entity:<handle>`.
+    let typed = |h: String| format!("entity:{h}");
+    Drawing { bytes, r: typed(r), a: typed(a), b: typed(b), door_line: typed(door_line), insert: typed(insert), p: typed(p) }
 }
 
 struct Fixture {
@@ -112,8 +114,9 @@ impl Fixture {
         }
     }
 
-    /// The handles of a space's entities, as `entities {layout}` lists them.
+    /// The ids of a space's entities, as `object.query {layout}` lists them (`layout` by name).
     async fn space(&self, layout: &str) -> Vec<String> {
+        let layout = if layout == "Model" { "layout:model".to_owned() } else { format!("layout:{layout}") };
         let ran = self.ok("run", json!({ "save": false, "steps": [{ "command": "object.query", "params": { "layout": layout } }] })).await;
         ran["completed"][0]["result"]["entities"].as_array().unwrap().iter().map(|e| e["id"].as_str().unwrap().to_owned()).collect()
     }
@@ -165,14 +168,14 @@ async fn receipts_name_entities_by_handle_with_before_and_after() {
     let f = Fixture::new();
     let d = &f.d;
     // A move: the entity's geometry (`kind`), before and after.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "object.move", "on": [d.a], "params": { "delta": [0, 5] } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [d.a], "delta": [0, 5] } }] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), vec![d.a.clone()], "{ran}");
     assert_eq!(entry(&ran["changes"]["changed"], &d.a)["fields"], json!(["kind.a.y", "kind.b.y"]));
     let moved = entry(&ran["changes"]["changed"], &d.a);
     assert_eq!(edit(&moved, "kind.a.y"), json!({"field":"kind.a.y","before":80,"after":85}));
     assert_eq!(edit(&moved, "kind.b.y"), json!({"field":"kind.b.y","before":80,"after":85}));
     // A property change: its `common`.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "object.setProperties", "params": { "ids": [d.b], "color": {"index": 1} } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "object.set", "params": { "ids": [d.b], "color": {"index": 1} } }] })).await;
     let common = entry(&ran["changes"]["changed"], &d.b);
     assert_eq!(edit(&common, "common.color.byLayer"), json!({"field":"common.color.byLayer","before":true,"after":null}));
     assert_eq!(edit(&common, "common.color.index"), json!({"field":"common.color.index","before":null,"after":1}));
@@ -198,7 +201,7 @@ async fn receipts_name_entities_by_handle_with_before_and_after() {
     assert!(!ids(&ran["changes"]["changed"]).contains(&d.insert));
     assert!(!ids(&ran["changes"]["changed"]).contains(&"block:Door".to_owned()));
     // An erase: deleted, by handle.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "object.delete", "on": [d.b] }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "edit.delete", "params": { "ids": [d.b] } }] })).await;
     assert_eq!(ids(&ran["changes"]["deleted"]), vec![d.b.clone()], "{ran}");
     f.shutdown().await;
 }
@@ -211,15 +214,15 @@ async fn a_run_acts_in_two_layouts_and_the_file_keeps_no_navigation() {
     let ran = f
         .ok(
             "run",
-            json!({ "target": { "layout": "Layout1" }, "steps": [
-                // On the run's layout.
-                { "command": "circle.add", "params": { "center": [50, 50], "radius": 5 } },
-                // Another layout as the step's part.
-                { "command": "circle.add", "params": { "center": [20, 20], "radius": 5 }, "at": { "part": { "layout": "Layout2" } } },
-                // `on` an entity of Model space, whose handle names its space.
-                { "command": "object.move", "on": [f.d.a], "params": { "delta": [1, 0] } },
+            json!({ "steps": [
+                // In one layout, by the command's own `layout`.
+                { "command": "circle.add", "params": { "center": [50, 50], "radius": 5, "layout": "layout:Layout1" } },
+                // In another.
+                { "command": "circle.add", "params": { "center": [20, 20], "radius": 5, "layout": "layout:Layout2" } },
+                // An entity of Model space, by its id.
+                { "command": "object.move", "params": { "ids": [f.d.a], "delta": [1, 0] } },
                 // An explicit layer and layout on a drawing command.
-                { "command": "line.add", "params": { "points": [[0, 0], [5, 5]], "layer": "Walls", "layout": "Model" } },
+                { "command": "line.add", "params": { "start": [0, 0], "end": [5, 5], "layer": "layer:Walls", "layout": "layout:model" } },
             ] }),
         )
         .await;
@@ -268,11 +271,11 @@ async fn inspect_lists_every_space_and_previews_a_layout_by_name() {
     let f = Fixture::new();
     let seen = f.ok("inspect", json!({})).await;
     let layouts = seen["details"]["layouts"].clone();
-    assert_eq!(layouts[0]["part"], json!({ "layout": "Model" }), "{seen}");
+    assert_eq!(layouts[0]["id"], json!("layout:model"), "{seen}");
     assert_eq!((layouts[1]["id"].clone(), layouts[1]["entities"].clone()), (json!("layout:Layout1"), json!(1)), "{seen}");
     assert!(seen["details"].get("space").is_none() && seen["details"].get("selection").is_none(), "editor state is not what an agent reads");
     // A layout's preview by name, through the render command, without going there.
-    let seen = f.ok("inspect", json!({ "target": { "layout": "Layout1" }, "preview": true })).await;
+    let seen = f.ok("inspect", json!({ "target": { "layout": "layout:Layout1" }, "preview": true })).await;
     assert_eq!(seen["preview"]["layout"], "Layout1", "{}", seen["preview"]);
     // A window of Model space.
     let seen = f.ok("inspect", json!({ "target": { "window": [-5, -5, 105, 55] }, "preview": true })).await;
@@ -292,12 +295,17 @@ async fn handles_from_an_earlier_call_name_the_same_entities_after_a_new_server_
     f.kits.shutdown().await;
     let again = Fixture { kits: Fixture::server(f.workspace.path()), workspace: f.workspace, d: f.d };
     assert!(again.space("Model").await.contains(&made), "the circle made in the earlier call keeps its handle");
-    let ran = again.ok("run", json!({ "steps": [{ "command": "object.move", "on": [made], "params": { "delta": [1, 1] } }] })).await;
+    let ran = again.ok("run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [made], "delta": [1, 1] } }] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), vec![made.clone()]);
     // The object model takes and answers the same ids.
     let read = again.ok("query", json!({ "objects": [made], "fields": ["id", "kind"] })).await;
     assert_eq!(read["objects"][0]["fields"]["kind"]["center"], json!({"x":6,"y":6,"z":0}));
-    assert_eq!((read["objects"][0]["id"].clone(), read["objects"][0]["fields"]["id"].clone()), (json!(made), json!(made)), "{read}");
+    // The object's id is the typed id; its stored `id` field is the handle the file keeps.
+    assert_eq!(
+        (read["objects"][0]["id"].clone(), read["objects"][0]["fields"]["id"].clone()),
+        (json!(made), json!(made.trim_start_matches("entity:"))),
+        "{read}"
+    );
     let read = again.ok("query", json!({ "objects": ["layer:Walls", "layout:Layout1"], "fields": ["name"] })).await;
     assert_eq!(ids(&read["objects"]), ["layer:Walls", "layout:Layout1"], "{read}");
     again.shutdown().await;
@@ -332,9 +340,9 @@ async fn entities_measure_through_the_run_tool() {
 async fn another_agents_edit_of_an_unrelated_entity_is_reported_and_my_write_applies() {
     let f = Fixture::new();
     let basis = f.revision().await;
-    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.move", "on": [f.d.b], "params": { "delta": [0, 1] } }] })).await;
-    let ran = f.ok("run", json!({ "basis": basis, "steps": [{ "command": "object.move", "on": [f.d.a], "params": { "delta": [0, 2] } }] })).await;
-    assert_eq!(ids(&ran["others"]["changed"]), vec![f.d.b.clone(), "drawing".into()], "{ran}");
+    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [f.d.b], "delta": [0, 1] } }] })).await;
+    let ran = f.ok("run", json!({ "basis": basis, "steps": [{ "command": "object.move", "params": { "ids": [f.d.a], "delta": [0, 2] } }] })).await;
+    assert_eq!(ids(&ran["others"]["changed"]), vec!["drawing".to_owned(), f.d.b.clone()], "{ran}");
     assert_eq!(entry(&ran["others"]["changed"], "drawing")["fields"], json!(["~modelBounds"]), "{ran}");
     assert_eq!(ran["others"]["by"], json!([OTHER]), "{ran}");
     assert_eq!(ids(&ran["changes"]["changed"]), vec![f.d.a.clone()], "{ran}");
@@ -345,7 +353,7 @@ async fn another_agents_edit_of_an_unrelated_entity_is_reported_and_my_write_app
 #[tokio::test(flavor = "multi_thread")]
 async fn another_agents_edit_or_erase_of_my_target_refuses_my_write() {
     let f = Fixture::new();
-    let mine = |h: &str| json!([{ "command": "object.move", "on": [h], "params": { "delta": [3, 0] } }]);
+    let mine = |h: &str| json!([{ "command": "object.move", "params": { "ids": [h], "delta": [3, 0] } }]);
     // Geometry edited by the other agent: changed. A color edit alone permits the move
     // (outside.rs covers that unrelated-field case).
     let basis = f.revision().await;
@@ -356,7 +364,7 @@ async fn another_agents_edit_or_erase_of_my_target_refuses_my_write() {
     assert_eq!(f.file(), before, "nothing changed in the file");
     // Erased by the other agent: deleted.
     let basis = revision(&refused);
-    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.delete", "on": [f.d.b] }] })).await;
+    f.by(OTHER, "run", json!({ "steps": [{ "command": "edit.delete", "params": { "ids": [f.d.b] } }] })).await;
     let gone = f.file();
     let refused = f.refused("run", json!({ "basis": basis, "steps": mine(&f.d.b) })).await;
     assert_conflict(&refused, &f.d.b, "deleted");

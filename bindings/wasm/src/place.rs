@@ -496,6 +496,8 @@ fn property_fields(e: &Entity, p: &Value) -> Vec<String> {
             (EntityKind::LwPolyline(_), "width") => "constWidth",
             (EntityKind::MText(_), "width") => "width",
             (EntityKind::Insert(_), "scale") => "scale",
+            // A dimension's override text replaces its `text` alone (as dimension.override's).
+            (EntityKind::Dimension(_), "textOverride") => "text",
             _ => {
                 return {
                     fields.push("kind".into());
@@ -1061,6 +1063,10 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
             for name in values.into_iter().filter_map(Value::as_str) {
                 let key = crate::scan::key(name.trim());
                 premises.push(need("drawing", vec![format!("~layerMembers.{key}")]));
+                // The merged or deleted layer itself is discarded whole: every field it has.
+                if let Some((id, _)) = named(d, "Layer", name.trim()) {
+                    premises.push(Premise::on(json!(id)));
+                }
                 if let Some(m) = members.get(&key) {
                     for id in m.get("entities").and_then(Value::as_array).into_iter().flatten() {
                         premises.push(if command == "layer.deleteWithObjects" {

@@ -850,11 +850,12 @@ async fn a_kept_write_with_basis_holds_what_it_reads_by_its_typed_id() {
                 assert_eq!(w.read("Guard.dxf"), theirs, "{command}: a refused write leaves the file as the other writer saved it");
             } else {
                 answer.unwrap_or_else(|e| panic!("{command} {params}: an unrelated change must merge: {}", e.structured()));
+                assert_ne!(w.read("Guard.dxf"), theirs, "{command}: the write applied");
+                // The other writer's recolour stays on the entity it recoloured.
                 let all = entities(&w, "Guard.dxf").await;
-                let line = all.iter().find(|e| e["id"] == f["line"]);
-                let kept_theirs =
-                    line.is_some_and(|l| l["color"] == json!({ "index": 5 })) || *command == "object.set" && params.get("radius").is_none();
-                assert!(kept_theirs || case.unrelated[0].1["ids"][0] != bare(&f["line"]), "{command}: the other writer's change stays");
+                let theirs_id = json!(format!("entity:{}", case.unrelated[0].1["ids"][0].as_str().unwrap()));
+                let recoloured = all.iter().find(|e| e["id"] == theirs_id).unwrap_or_else(|| panic!("{command}: {theirs_id} is gone"));
+                assert_eq!(recoloured["color"], json!({ "index": 5 }), "{command}: the other writer's change stays");
             }
             w.stop().await;
         }

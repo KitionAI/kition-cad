@@ -9,15 +9,10 @@ use serde_json::json;
 async fn named_creations_hold_the_case_folded_record_type() {
     for command in ["block.addDialog", "textStyle.open", "dimensionStyle.open"] {
         check(
-            |f| {
-                (
-                    command,
-                    match command {
-                        "block.addDialog" => json!({"name":"free","base":[0,0],"ids":[f.line],"keep":"retain"}),
-                        "textStyle.open" => json!({"name":"free","height":2,"current":false}),
-                        _ => json!({"name":"free","textHeight":2,"current":false}),
-                    },
-                )
+            |f| match command {
+                "block.addDialog" => ("block.add", json!({"name":"free","base":[0,0],"ids":[typed(&f.line)],"keep":"retain"})),
+                "textStyle.open" => ("textStyle.add", json!({"name":"free","height":2})),
+                _ => ("dimensionStyle.add", json!({"name":"free","textHeight":2})),
             },
             |f| {
                 vec![(
@@ -52,7 +47,7 @@ async fn named_creations_hold_the_case_folded_record_type() {
 #[tokio::test(flavor = "multi_thread")]
 async fn block_name_replay_preserves_significant_whitespace() {
     check(
-        |f| ("block.addDialog", json!({"name":" free ","base":[0,0],"ids":[f.line],"keep":"retain"})),
+        |f| ("block.add", json!({"name":" free ","base":[0,0],"ids":[typed(&f.line)],"keep":"retain"})),
         |f| vec![("block.addDialog", json!({"name":" free ","base":[100,100],"ids":[f.circle],"keep":"retain"}))],
         |f| vec![("block.addDialog", json!({"name":"free","base":[100,100],"ids":[f.circle],"keep":"retain"}))],
     )

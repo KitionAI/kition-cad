@@ -114,7 +114,7 @@
     "tools": "document",
     "drafts": true,
     "objectModel": true,
-    "on": "ranges",
+    "on": "none",
     "layout": false,
     "render": "file.render",
     "export": {

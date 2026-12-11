@@ -7,7 +7,7 @@ use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
 async fn copy_preserves_unrelated_source_group_membership() {
     check(
-        |f| ("object.copy", json!({"ids":[f.line],"delta":[0,20]})),
+        |f| ("edit.duplicate", json!({"ids":[typed(&f.line)],"delta":[0,20]})),
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
         |f| vec![("group.edit", json!({"name":"Group","add":[f.circle]}))],
     )
@@ -16,7 +16,7 @@ async fn copy_preserves_unrelated_source_group_membership() {
 #[tokio::test(flavor = "multi_thread")]
 async fn array_preserves_unrelated_source_layer_lock() {
     check(
-        |f| ("object.arrayRectangular", json!({"ids":[f.line],"rows":2,"cols":2,"rowSpacing":20,"colSpacing":20})),
+        |f| ("object.array", json!({"ids":[typed(&f.line)],"kind":"rectangular","rows":2,"cols":2,"rowSpacing":20,"colSpacing":20})),
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
         |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
     )

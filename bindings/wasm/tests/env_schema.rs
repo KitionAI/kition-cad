@@ -44,7 +44,11 @@ fn json_member_and_command_numeric_limits_are_validated() {
     let h = doc.execute("line.add", serde_json::json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
     let before = doc.save(Some("Limits.dxf")).unwrap();
     let error = Exchange::new()
-        .batch(&mut doc, &serde_json::json!({"ops":[{"op":"set","target":format!("entity:{}", h.as_str().unwrap()),"field":"common.ltscale","value":-1}]}), false)
+        .batch(
+            &mut doc,
+            &serde_json::json!({"ops":[{"op":"set","target":format!("entity:{}", h.as_str().unwrap()),"field":"common.ltscale","value":-1}]}),
+            false,
+        )
         .unwrap_err();
     assert_eq!(error.code, kition_kit::session::model::ModelErrorCode::InvalidValue);
     assert_eq!(doc.save(Some("Limits.dxf")).unwrap(), before);

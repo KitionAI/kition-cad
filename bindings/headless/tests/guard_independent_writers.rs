@@ -53,6 +53,15 @@ impl Fixture {
         assert_ne!(before, after);
         std::fs::write(self.dir.path().join(FILE), after).unwrap();
     }
+    /// The agent's run of `steps`, refused for its form (a command kept for a person, or a
+    /// parameter the kept command does not take): the refusal holds `says`, the file stays.
+    async fn refused(&self, basis: Value, steps: Value, says: &str) {
+        let before = self.disk();
+        let e = self.call("run", json!({"basis":basis,"steps":steps})).await.expect_err("refused to an agent");
+        assert_ne!(e["error"]["code"], "conflict", "refused for its form, not a premise: {e}");
+        assert!(e.to_string().contains(says), "the refusal names the kept way ({says}): {e}");
+        assert_eq!(self.disk(), before, "refusal must not write");
+    }
     async fn steps(&self, basis: Value, steps: Value, conflict: bool) -> Option<Value> {
         let before = self.disk();
         let r = self.call("run", json!({"basis":basis,"steps":steps,"changes":"all"})).await;
@@ -66,6 +75,12 @@ impl Fixture {
         }
     }
 }
+/// `id`, a handle the person's editor answers, as an agent names it: `entity:<handle>`.
+fn t(id: &Value) -> Value {
+    json!(format!("entity:{}", id.as_str().unwrap()))
+}
+/// What the SDK says of a command kept for a person.
+const CLOSED: &str = "is the editor's, not an agent's command";
 fn drawing() -> CadDocument {
     CadDocument::create(FILE, 420, 297).unwrap()
 }
@@ -104,7 +119,7 @@ async fn handleless_name_swaps_refuse_unknown() {
     let colleague = handleless_layers(true);
     assert_ne!(before, colleague, "independent writer swaps records without handles or identity metadata");
     std::fs::write(f.dir.path().join(FILE), &colleague).unwrap();
-    let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.set","params":{"name":"A","color":{"index":1}}}]})).await;
+    let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"layer.set","params":{"id":"layer:A","color":{"index":1}}}]})).await;
     let error = answer.unwrap_err();
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     assert!(error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == "unknown"), "{error}");
@@ -122,7 +137,7 @@ async fn propagation_dimension_target_holds_its_sources() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {source} else {far}],"delta":[1,0]}))]);
-        f.steps(basis, json!([{"command":"object.setProperties","params":{"ids":[dim],"color":{"index":1}}}]), relevant).await;
+        f.steps(basis, json!([{"command":"object.set","params":{"ids":[t(&dim)],"color":{"index":1}}}]), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -164,7 +179,7 @@ async fn propagation_unpropagated_source_edit_refuses_every_dimension_write_form
                 .unwrap();
             });
             let steps = match form {
-                "ids" => json!([{"command":"object.setProperties","params":{"ids":[dim],"color":{"index":1}}}]),
+                "ids" => json!([{"command":"object.set","params":{"ids":[t(&dim)],"color":{"index":1}}}]),
                 "select.quick" => json!([
                     {"command":"select.quick","params":{"kind":"dimension"}},
                     {"command":"object.setProperties","params":{"color":{"index":1}}}
@@ -195,11 +210,11 @@ async fn propagation_source_receipt_names_dimension_and_constraint_consequences(
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[far],"delta":[1,0]}))]);
-        let result = f.steps(basis, json!([{"command":"object.move","params":{"ids":[a],"delta":[2,0]}}]), false).await.unwrap();
+        let result = f.steps(basis, json!([{"command":"object.move","params":{"ids":[t(&a)],"delta":[2,0]}}]), false).await.unwrap();
         let changed = result["changes"]["changed"].as_array().unwrap();
-        assert!(changed.iter().any(|c| c["id"] == dim), "propagated dimension must be named: {result}");
+        assert!(changed.iter().any(|c| c["id"] == t(&dim)), "propagated dimension must be named: {result}");
         if constrained {
-            assert!(changed.iter().any(|c| c["id"] == b), "solved geometry must be named: {result}");
+            assert!(changed.iter().any(|c| c["id"] == t(&b)), "solved geometry must be named: {result}");
         }
         f.kits.shutdown().await;
     }
@@ -372,7 +387,7 @@ async fn history_reload_never_reverts_the_independent_writer() {
         let b = line(&mut d, "0", 20.0);
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        let own = f.steps(basis, json!([{"command":"object.move","params":{"ids":[a],"delta":[1,0]}}]), false).await.unwrap();
+        let own = f.steps(basis, json!([{"command":"object.move","params":{"ids":[t(&a)],"delta":[1,0]}}]), false).await.unwrap();
         if command.contains("redo") {
             f.call("run", json!({"steps":[{"command":"edit.undo","params":{}}]})).await.unwrap();
         }
@@ -408,7 +423,7 @@ async fn scan_layer_merge_delete_and_purge_hold_membership() {
                 f.colleague(&[("object.move", json!({"ids":[far],"delta":[1,0]}))]);
             }
             let params = match command {
-                "layer.merge" => json!({"from":["Walls"],"to":"0"}),
+                "layer.merge" => json!({"ids":["layer:Walls"],"into":"layer:0"}),
                 "layer.deleteWithObjects" => json!({"names":["Walls"]}),
                 "file.purge" => json!({"kind":"layers"}),
                 _ => json!({}),

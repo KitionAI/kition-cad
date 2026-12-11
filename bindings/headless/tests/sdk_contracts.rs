@@ -115,7 +115,9 @@ impl KitDocument for Probe {
 }
 
 fn mapped(command: &str, params: Value) -> (&str, Value) {
-    if command == "review.position" { ("object.move", json!({"ids":[params["id"]],"delta":params["delta"]})) } else { (command, params) }
+    // The call names the entity as the schema's tool id does (`entity:<handle>`); the engine by its handle.
+    let handle = |id: &Value| json!(id.as_str().unwrap_or_default().trim_start_matches("entity:"));
+    if command == "review.position" { ("object.move", json!({"ids":[handle(&params["id"])],"delta":params["delta"]})) } else { (command, params) }
 }
 
 impl ReplicaPort for Probe {
@@ -171,7 +173,7 @@ async fn position_parent_premises_hold_changed_leaves() {
         "cad_run",
         &json!({
             "path":FILE,"basis":before["revision"],
-            "steps":[{"command":"review.position","params":{"id":handle,"delta":[1,0]}}]
+            "steps":[{"command":"review.position","params":{"id":format!("entity:{}", handle.as_str().unwrap()),"delta":[1,0]}}]
         }),
     )
     .await
@@ -183,11 +185,8 @@ async fn position_parent_premises_hold_changed_leaves() {
     assert_eq!(std::fs::read(&path).unwrap(), after);
     assert!(answer.get("guardUnavailable").is_none(), "{answer}");
     assert!(
-        answer["others"]["changed"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|e| e["id"] == handle && e["edits"].as_array().unwrap().iter().any(|edit| edit["field"] == "kind.a.x")),
+        answer["others"]["changed"].as_array().unwrap().iter().any(|e| e["id"] == format!("entity:{}", handle.as_str().unwrap())
+            && e["edits"].as_array().unwrap().iter().any(|edit| edit["field"] == "kind.a.x")),
         "the guard must have seen the colleague's held positional leaf: {answer}"
     );
     let mut reread = CadDocument::open(FILE, &std::fs::read(&path).unwrap()).unwrap();

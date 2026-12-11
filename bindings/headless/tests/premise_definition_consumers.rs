@@ -9,7 +9,13 @@ use kition_kit::KitDocument;
 use kition_kits::tools::{self, CallOptions};
 use serde_json::json;
 
+#[allow(dead_code)]
 async fn definition_input(command: &str) {
+    definition_input_as(command, None).await;
+}
+
+/// [`definition_input`]'s setup; with `refused`, the agent's write is refused, the message holding it.
+async fn definition_input_as(command: &str, refused: Option<&str>) {
     for outside in [false, true] {
         for refuse in [false, true] {
             let f = Fixture::new();
@@ -49,7 +55,7 @@ async fn definition_input(command: &str) {
                 tools::call_as_environment(
                     &f.kits,
                     "cad_batch",
-                    &json!({"path":FILE,"ops":[{"op":"set","target":member.handle.hex(),"field":field,"value":value}]}),
+                    &json!({"path":FILE,"ops":[{"op":"set","target":format!("entity:{}", member.handle.hex()),"field":field,"value":value}]}),
                     CallOptions::default(),
                     "colleague",
                 )
@@ -60,6 +66,12 @@ async fn definition_input(command: &str) {
             let before = f.disk();
             assert_ne!(observed, before, "the colleague must save the change");
             let params = if command == "attribute.sync" { json!({"name":"Marker"}) } else { json!({"points":[[0,0],[10,10]],"block":"Marker"}) };
+            if let Some(says) = refused {
+                // A command or form kept for a person: refused, naming the kept way.
+                f.refused_saying(basis, json!([{"command":command,"params":params}]), says).await;
+                f.kits.shutdown().await;
+                continue;
+            }
             let mut oracle = CadDocument::open(FILE, &before).unwrap();
             oracle.execute(command, params.clone()).unwrap();
             let expected = kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap();

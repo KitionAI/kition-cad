@@ -2,7 +2,8 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 #[path = "writers.rs"]
 mod writers;
-pub use writers::FILE;
+#[allow(unused_imports)]
+pub use writers::{FILE, assert_names_the_kept_way, in_served_form, kept_way, run_as_agent, typed};
 
 pub fn content(d: &kition_cad_doc::Drawing) -> Value {
     writers::content(d)
@@ -22,6 +23,10 @@ impl std::ops::Deref for Fixture {
     }
 }
 impl Fixture {
+    /// The id of the record of `kind` named `name` in the file as saved now.
+    pub fn record_id(&self, kind: kition_cad_kit::engine::agent::ids::Record, name: &str) -> Value {
+        writers::record_id(&self.core, kind, name)
+    }
     pub fn new() -> Self {
         let core = writers::Fixture::new();
         core.colleague(&[("rectangle.add", json!({"p1":[500,0],"p2":[510,10]}))]);
@@ -60,7 +65,6 @@ impl Fixture {
 }
 use kition_cad_kit::CadDocument;
 use kition_kit::KitDocument;
-use kition_kits::tools::{self, CallOptions};
 use serde_json::{Value, json};
 
 pub async fn check(
@@ -107,8 +111,7 @@ async fn check_program_with_setup(
             if outside {
                 f.colleague(&steps);
             } else {
-                let steps: Vec<_> = steps.iter().map(|(command, params)| json!({"command":command,"params":params})).collect();
-                tools::call_as(&f.kits, "cad_run", &json!({"path":FILE,"steps":steps}), CallOptions::default(), "colleague").await.unwrap().unwrap();
+                f.person_on_the_server(&steps).await;
             }
             let before = f.disk();
             assert!(observed != before, "the independent writer must really save a changed file");
@@ -130,7 +133,7 @@ async fn check_program_with_setup(
                 };
                 let mut oracle = CadDocument::open(FILE, &oracle_bytes).unwrap();
                 for (command, params) in &writes {
-                    oracle.execute(command, params.clone()).unwrap_or_else(|e| panic!("oracle {command}: {e}"));
+                    run_as_agent(&mut oracle, command, params.clone()).unwrap_or_else(|e| panic!("oracle {command}: {e}"));
                 }
                 Some(kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap())
             };
@@ -149,5 +152,118 @@ async fn check_program_with_setup(
             }
             f.kits.shutdown().await;
         }
+    }
+}
+
+/// [`check_program_with_setup`]'s setup for a program an agent can no longer run (its first
+/// command kept for a person is named): after the setup and either writer's change (same server
+/// and outside), the agent's run is refused naming the kept way and the file stays as it was.
+pub async fn program_refused_to_agent_with_setup(
+    program: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    setup: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    refused_with_setup(program, necessary, unrelated, setup, None).await;
+}
+
+/// [`program_refused_to_agent_with_setup`], the refusal holding `says` when given.
+pub async fn refused_with_setup(
+    program: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    setup: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    says: Option<&str>,
+) {
+    for outside in [false, true] {
+        for refuse in [false, true] {
+            let f = Fixture::new();
+            let initial = setup(&f);
+            if !initial.is_empty() {
+                f.colleague(&initial);
+            }
+            let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
+            let steps = if refuse { necessary(&f) } else { unrelated(&f) };
+            if outside {
+                f.colleague(&steps);
+            } else {
+                f.person_on_the_server(&steps).await;
+            }
+            let writes = program(&f);
+            let closed = writes.iter().map(|(command, _)| *command).find(|command| !kition_cad_kit::engine::agent::catalog::is_kept(command));
+            let writes: Vec<_> = writes.into_iter().map(|(command, params)| json!({"command":command,"params":params})).collect();
+            match (says, closed) {
+                (Some(says), _) => f.refused_saying(basis, json!(writes), says).await,
+                (None, Some(closed)) => f.refused(basis, json!(writes), closed).await,
+                (None, None) => panic!("no command kept for a person and no refused form named"),
+            }
+            f.kits.shutdown().await;
+        }
+    }
+}
+
+pub async fn refused_to_agent(
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    program_refused_to_agent_with_setup(|f| vec![write(f)], necessary, unrelated, |_| vec![]).await;
+}
+
+pub async fn program_refused_to_agent(
+    program: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    program_refused_to_agent_with_setup(program, necessary, unrelated, |_| vec![]).await;
+}
+
+pub async fn refused_to_agent_with_setup(
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    setup: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    program_refused_to_agent_with_setup(|f| vec![write(f)], necessary, unrelated, setup).await;
+}
+
+/// An agent's write in a form it no longer has (a parameter or address of a kept command): after
+/// either writer's change, refused with a message holding `says`, the file unchanged.
+pub async fn refused_to_agent_as(
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    says: &str,
+) {
+    refused_with_setup(|f| vec![write(f)], necessary, unrelated, |_| vec![], Some(says)).await;
+}
+
+/// [`check`] for a write an agent still makes, [`refused_to_agent`] for one kept for a person.
+pub async fn check_or_refused(
+    refused: bool,
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    if refused {
+        refused_to_agent(write, necessary, unrelated).await;
+    } else {
+        check(write, necessary, unrelated).await;
+    }
+}
+
+/// [`check_with_setup`] for a write an agent still makes, [`refused_to_agent_with_setup`] for one
+/// kept for a person.
+pub async fn check_or_refused_with_setup(
+    refused: bool,
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    setup: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    if refused {
+        refused_to_agent_with_setup(write, necessary, unrelated, setup).await;
+    } else {
+        check_with_setup(write, necessary, unrelated, setup).await;
     }
 }

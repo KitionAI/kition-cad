@@ -83,6 +83,38 @@ impl Fixture {
         assert_ne!(before, after);
         std::fs::write(self.path(), after).unwrap();
     }
+    /// The agent's run of `steps` on `basis`, refused because `command` is kept for a person:
+    /// the refusal names the kept way and the file stays as it was.
+    pub async fn refused(&self, basis: Value, steps: Value, command: &str) {
+        let before = self.disk();
+        let error = self.call("run", json!({"basis":basis,"steps":steps})).await.expect_err("a command kept for a person is refused to an agent");
+        assert_names_the_kept_way(&error, command);
+        assert_eq!(self.disk(), before, "a refused call changes nothing");
+    }
+    /// The agent's run of `steps` on `basis`, refused because it writes a form an agent no longer
+    /// has (a parameter or address of a kept command): the refusal holds `says`, the file stays.
+    pub async fn refused_saying(&self, basis: Value, steps: Value, says: &str) {
+        let before = self.disk();
+        let error = self.call("run", json!({"basis":basis,"steps":steps})).await.expect_err("a form an agent no longer has is refused");
+        assert!(error.to_string().contains(says), "the refusal names the one form ({says}): {error}");
+        assert_eq!(self.disk(), before, "a refused call changes nothing");
+    }
+    /// The person, in their editor on the same server, runs `steps` (the editor's own commands)
+    /// and saves: another writer the server sees, not through the file.
+    pub async fn person_on_the_server(&self, steps: &[(&str, Value)]) {
+        use kition_kits::Caller;
+        let view = self.kits.open(Caller::User, FILE).await.unwrap();
+        for (command, params) in steps {
+            let drawing = kition_cad_io::read(&self.disk(), FILE).unwrap();
+            let params = in_served_form(&drawing, command, params);
+            let params = params.as_object().cloned().unwrap_or_default();
+            self.kits
+                .execute(Caller::User, view.kit_id, &view.document_id, command, params)
+                .await
+                .unwrap_or_else(|e| panic!("the person's {command}: {e}"));
+        }
+        self.kits.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
+    }
     pub fn colleague(&self, steps: &[(&str, Value)]) {
         let bytes = self.disk();
         let modified = std::fs::metadata(self.path()).unwrap().modified().unwrap();
@@ -96,6 +128,125 @@ impl Fixture {
         std::fs::File::options().write(true).open(self.path()).unwrap().set_modified(modified - std::time::Duration::from_secs(3600)).unwrap();
     }
 }
+/// `id`, a handle the person's editor answers, as an agent names it: `entity:<handle>`.
+pub fn typed(id: &Value) -> Value {
+    json!(format!("entity:{}", id.as_str().unwrap()))
+}
+
+/// Runs `command` as the agent's call runs it: an offered command in its one form (the kit's
+/// agent face), any other as the person's editor runs it.
+pub fn run_as_agent(d: &mut CadDocument, command: &str, params: Value) -> Result<Value, String> {
+    use kition_cad_kit::engine::agent;
+    if agent::catalog::is_kept(command) && !agent::catalog::PASSTHROUGH.contains(&command) {
+        d.execute(agent::CALL, agent::wrap(command, params))
+    } else {
+        d.execute(command, params)
+    }
+}
+
+/// `params` of the editor's `command` in the form the headless kit serves it: an offered command
+/// (the agent's face lists it in its one form: ids typed, records by id) respelled, any other as it is.
+pub fn in_served_form(d: &kition_cad_doc::Drawing, command: &str, params: &Value) -> Value {
+    use kition_cad_kit::engine::agent::ids::{self, Record};
+    let id = |kind: Record, name: &Value| json!(ids::record(d, kind, name.as_str().unwrap()));
+    if !kition_cad_kit::engine::agent::catalog::is_kept(command) || kition_cad_kit::engine::agent::catalog::PASSTHROUGH.contains(&command) {
+        return params.clone();
+    }
+    let mut p = params.clone();
+    let typed_list = |v: &Value| json!(v.as_array().map(|a| a.iter().map(typed).collect::<Vec<_>>()).unwrap_or_default());
+    if let Some(ids) = params.get("ids") {
+        p["ids"] = typed_list(ids);
+    }
+    if params.get("id").is_some_and(Value::is_string) && !matches!(command, "layer.set" | "layout.rename" | "layout.delete") {
+        p["id"] = typed(&params["id"]);
+    }
+    let o = p.as_object_mut().unwrap();
+    match command {
+        "layer.set" => {
+            let name = o.remove("name").unwrap();
+            o.insert("id".into(), id(Record::Layer, &name));
+            if let Some(to) = o.remove("newName") {
+                o.insert("name".into(), to);
+            }
+        }
+        "layout.rename" => {
+            let from = o.remove("from").unwrap();
+            let to = o.remove("to").unwrap();
+            o.insert("id".into(), id(Record::Layout, &from));
+            o.insert("name".into(), to);
+        }
+        "layout.delete" => {
+            let name = o.remove("name").unwrap();
+            o.insert("id".into(), id(Record::Layout, &name));
+        }
+        "layout.add" => {
+            o.remove("viewport");
+        }
+        "arrange.ungroup" => {
+            if let Some(name) = o.remove("name") {
+                o.insert("ids".into(), json!([id(Record::Group, &name)]));
+            }
+        }
+        "viewport.set" => {
+            for key in ["freeze", "thaw"] {
+                if let Some(names) = o.get_mut(key).and_then(Value::as_array_mut) {
+                    names.iter_mut().for_each(|n| *n = id(Record::Layer, n));
+                }
+            }
+        }
+        "object.move" => {
+            if let (Some(from), Some(to)) = (o.remove("from"), o.remove("to")) {
+                let d = |i: usize| to[i].as_f64().unwrap() - from[i].as_f64().unwrap();
+                o.insert("delta".into(), json!([d(0), d(1)]));
+            }
+        }
+        "line.add" => {
+            let points = o.remove("points").unwrap();
+            o.insert("start".into(), points[0].clone());
+            o.insert("end".into(), points[1].clone());
+        }
+        "file.setUnits" => {
+            if let Some(n) = o.remove("insunits") {
+                let code = n.as_u64().unwrap();
+                let word = kition_cad_doc::INSERT_UNIT_WORDS.iter().find(|(c, _)| u64::from(*c) == code).map(|(_, w)| *w).unwrap();
+                o.insert("insertUnits".into(), json!(word));
+            }
+        }
+        "block.insert" => {
+            if let Some(name) = o.remove("name") {
+                o.insert("block".into(), id(Record::Block, &name));
+            }
+        }
+        _ => {}
+    }
+    if let Some(layer) = o.get("layer").filter(|l| l.as_str().is_some_and(|l| !l.starts_with("layer:"))).cloned() {
+        o.insert("layer".into(), id(Record::Layer, &layer));
+    }
+    if let Some(layout) = o.get("layout").filter(|l| l.as_str().is_some_and(|l| !l.starts_with("layout:"))).cloned() {
+        o.insert("layout".into(), if layout == "Model" { json!(ids::MODEL) } else { id(Record::Layout, &layout) });
+    }
+    p
+}
+
+/// The id of the record of `kind` named `name` in the file as saved now.
+pub fn record_id(f: &Fixture, kind: kition_cad_kit::engine::agent::ids::Record, name: &str) -> Value {
+    let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
+    json!(kition_cad_kit::engine::agent::ids::record(&d, kind, name))
+}
+
+/// What `agent.editorOnly` says an agent uses instead of `command`.
+pub fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not kept for a person")).to_owned()
+}
+
+/// An agent's refused call: a command kept for a person, refused naming the kept way.
+pub fn assert_names_the_kept_way(error: &Value, command: &str) {
+    assert_eq!(error["error"]["code"], "unknown-command", "{command}: {error}");
+    let message = error["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains(&kept_way(command)), "{command}: the refusal names the kept way: {error}");
+}
+
 pub fn content(d: &kition_cad_doc::Drawing) -> Value {
     let entities: Vec<_> = d.model.iter().map(|e| json!([e.common, e.kind]).to_string()).collect();
     let header: std::collections::BTreeMap<_, _> =
@@ -142,7 +293,7 @@ pub async fn check(
                 before.clone()
             };
             let mut oracle = CadDocument::open(FILE, &oracle_bytes).unwrap();
-            oracle.execute(command, params.clone()).unwrap_or_else(|e| panic!("oracle {command}: {e}"));
+            run_as_agent(&mut oracle, command, params.clone()).unwrap_or_else(|e| panic!("oracle {command}: {e}"));
             Some(kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap())
         };
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await;
@@ -156,5 +307,38 @@ pub async fn check(
             assert_eq!(content(&actual), content(expected.as_ref().unwrap()), "{command}: saved result");
         }
         f.kits.shutdown().await;
+    }
+}
+
+/// [`check`]'s setup for a write an agent can no longer make (a command kept for a person): after
+/// either colleague's change, the agent's write is refused naming the kept way and the file stays
+/// as the colleague saved it.
+pub async fn refused_to_agent(
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    for refuse in [false, true] {
+        let f = Fixture::new();
+        let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
+        let colleague = if refuse { necessary(&f) } else { unrelated(&f) };
+        f.colleague(&colleague);
+        let (command, params) = write(&f);
+        f.refused(basis, json!([{"command":command,"params":params}]), command).await;
+        f.kits.shutdown().await;
+    }
+}
+
+/// [`check`] for a write an agent still makes, [`refused_to_agent`] for one kept for a person.
+pub async fn check_or_refused(
+    refused: bool,
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    if refused {
+        refused_to_agent(write, necessary, unrelated).await;
+    } else {
+        check(write, necessary, unrelated).await;
     }
 }

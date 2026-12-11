@@ -17,7 +17,7 @@ async fn style_reference_uses_only_font_geometry_fields() {
 #[tokio::test(flavor = "multi_thread")]
 async fn style_copy_preserves_font_data() {
     check(
-        |_| ("dimensionStyle.open", json!({"name":"Fresh","current":false})),
+        |_| ("dimensionStyle.add", json!({"name":"Fresh","from":"dimStyle:ISO-25"})),
         |_| vec![("dimensionStyle.open", json!({"name":"ISO-25","arrowSize":8,"current":false}))],
         |_| vec![("textStyle.open", json!({"name":"Standard","height":8,"current":false}))],
     )
@@ -26,7 +26,7 @@ async fn style_copy_preserves_font_data() {
 #[tokio::test(flavor = "multi_thread")]
 async fn style_record_rename_preserves_data() {
     check(
-        |_| ("namedObject.rename", json!({"table":"layer","from":"Editable","to":"Mine"})),
+        |_| ("layer.set", json!({"id":"layer:Editable","name":"Mine"})),
         |_| vec![("layer.set", json!({"name":"Editable","newName":"Theirs"}))],
         |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
     )
@@ -36,7 +36,7 @@ async fn style_record_rename_preserves_data() {
 #[tokio::test(flavor = "multi_thread")]
 async fn style_rename_with_constraints_preserves_display_settings() {
     check_with_setup(
-        |_| ("namedObject.rename", json!({"table":"layer","from":"Editable","to":"Mine"})),
+        |_| ("layer.set", json!({"id":"layer:Editable","name":"Mine"})),
         |_| vec![("layer.set", json!({"name":"Editable","newName":"Theirs"}))],
         |_| vec![("constraint.settings", json!({"barOpacity":0.6}))],
         |f| vec![("constraint.perpendicular", json!({"id1":f.line,"id2":f.joined}))],
@@ -46,7 +46,7 @@ async fn style_rename_with_constraints_preserves_display_settings() {
 #[tokio::test(flavor = "multi_thread")]
 async fn style_explosion_uses_font_geometry_fields() {
     check(
-        |f| ("object.explode", json!({"ids":[f.attached_dim]})),
+        |f| ("object.explode", json!({"ids":[typed(&f.attached_dim)]})),
         |_| vec![("textStyle.open", json!({"name":"Standard","height":8,"current":false}))],
         |_| vec![("textStyle.open", json!({"name":"Standard","annotative":true,"current":false}))],
     )

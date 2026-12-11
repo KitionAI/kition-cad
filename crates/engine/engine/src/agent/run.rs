@@ -161,6 +161,16 @@ pub(crate) fn engine(s: &mut Session, id: &str, params: &Value) -> Result<Value>
 
 /// The engine step `cmd` comes down to, from the drawing `d` (no change).
 pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
+    step_of(d, cmd, p, true)
+}
+
+/// [`main_step`] for the premises a write rests on: a new record's name taken already is not
+/// refused here (the premise guard holds the name's gap, and the run refuses the name).
+pub fn premise_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
+    step_of(d, cmd, p, false)
+}
+
+fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
     let s = |command: &'static str, params: Value| Ok(Step::of(command, params));
     match cmd {
         "line.add" => place(d, cmd, p, Step::of("line.add", json!({ "points": [p2(pt(cmd, p, "start")?), p2(pt(cmd, p, "end")?)] }))),
@@ -519,7 +529,7 @@ pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
         "arrange.group" => {
             let mut e = json!({ "ids": hexes(&entities(d, cmd, p, "ids")?) });
             if let Some(name) = opt_str(cmd, p, "name")? {
-                if d.groups.iter().any(|g| g.name.eq_ignore_ascii_case(name)) {
+                if names && d.groups.iter().any(|g| g.name.eq_ignore_ascii_case(name)) {
                     return Err(bad(cmd, format!("`name`: the drawing has a group {name:?} already")));
                 }
                 e["name"] = json!(name);
@@ -529,7 +539,7 @@ pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
         "arrange.ungroup" => s("arrange.ungroup", json!({ "name": records(d, cmd, p, "ids", Record::Group)? })),
         "layer.add" => {
             let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
-            if d.layer(name).is_some() {
+            if names && d.layer(name).is_some() {
                 return Err(bad(cmd, format!("`name`: the drawing has a layer {name:?} already ({})", ids::record(d, Record::Layer, name))));
             }
             let mut e = json!({ "name": name, "current": false });
@@ -581,7 +591,7 @@ pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
         }
         "linetype.add" => {
             let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required: a linetype of the kit's library, as \"DASHED\""))?;
-            if d.linetype(name).is_some() {
+            if names && d.linetype(name).is_some() {
                 return Err(bad(cmd, format!("`name`: the drawing has the linetype {name:?} already ({})", ids::record(d, Record::Linetype, name))));
             }
             s("property.linetype", json!({ "load": name }))
@@ -589,7 +599,7 @@ pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
         "textStyle.add" | "textStyle.set" => {
             let (name, rename) = if cmd == "textStyle.add" {
                 let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
-                if d.text_style(name).is_some() {
+                if names && d.text_style(name).is_some() {
                     return Err(bad(
                         cmd,
                         format!("`name`: the drawing has a text style {name:?} already ({})", ids::record(d, Record::TextStyle, name)),
@@ -617,7 +627,7 @@ pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
         "dimensionStyle.add" | "dimensionStyle.set" => {
             let (name, rename) = if cmd == "dimensionStyle.add" {
                 let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
-                if d.dim_style(name).is_some() {
+                if names && d.dim_style(name).is_some() {
                     return Err(bad(
                         cmd,
                         format!("`name`: the drawing has a dimension style {name:?} already ({})", ids::record(d, Record::DimStyle, name)),
@@ -650,7 +660,7 @@ pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
         "dimensionStyle.delete" => s("dimensionStyle.delete", json!({ "name": record(d, cmd, p, "id", Record::DimStyle)? })),
         "block.add" => {
             let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
-            if d.block(name).is_some() {
+            if names && d.block(name).is_some() {
                 return Err(bad(cmd, format!("`name`: the drawing has a block {name:?} already ({})", ids::record(d, Record::Block, name))));
             }
             let keep = word(cmd, p, "keep", &["delete", "retain", "convert"])?.unwrap_or("delete");
@@ -658,7 +668,7 @@ pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
         }
         "layout.add" => {
             let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
-            if name.eq_ignore_ascii_case("model") || d.layout(name).is_some() {
+            if names && (name.eq_ignore_ascii_case("model") || d.layout(name).is_some()) {
                 return Err(bad(cmd, format!("`name`: the drawing has a space named {name:?} already")));
             }
             s("layout.add", json!({ "name": name, "viewport": false }))
@@ -982,6 +992,7 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
         return create(s, cmd, &p, step);
     }
     let before = handles(s.doc()?);
+    let layouts_before: Vec<String> = s.doc()?.layouts.iter().map(|l| l.name.clone()).collect();
     let mut params = step.params.clone();
     let rename = params.as_object_mut().and_then(|o| o.remove("$rename"));
     let from = params.as_object_mut().and_then(|o| o.remove("$from"));
@@ -1016,6 +1027,10 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
         }
         _ => {
             let answer = engine(s, step.command, &params)?;
+            if cmd == "object.measure" {
+                // A read: its answer is what was measured, the entities by their typed ids.
+                return Ok(typed_ids(answer));
+            }
             if cmd == "viewport.add" {
                 let h = answer["viewports"].get(0).and_then(Value::as_str).and_then(Handle::parse_hex);
                 return h.map(|h| json!({ "id": ids::entity(h) })).ok_or_else(|| bad(cmd, "made no viewport"));
@@ -1056,7 +1071,7 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
             let added = d.layouts.iter().find(|l| {
                 !d.layouts.is_empty()
                     && ids::record(d, Record::Layout, &l.name) != ids::record(d, Record::Layout, &name("from"))
-                    && !before_layouts(&params).contains(&l.name)
+                    && !layouts_before.contains(&l.name)
             });
             json!({ "id": added.map(|l| ids::record(d, Record::Layout, &l.name)) })
         }
@@ -1085,8 +1100,33 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
     })
 }
 
-fn before_layouts(_params: &Value) -> Vec<String> {
-    Vec::new()
+/// `v` with every entity handle under an `id` or `ids` key as an agent names it (`entity:<hex>`).
+fn typed_ids(mut v: Value) -> Value {
+    fn typed(h: &mut Value) {
+        let text = h.as_str().filter(|t| !t.contains(':') && Handle::parse_hex(t).is_some()).map(|t| format!("entity:{t}"));
+        if let Some(t) = text {
+            *h = json!(t);
+        }
+    }
+    fn walk(v: &mut Value) {
+        match v {
+            Value::Object(o) => {
+                for (k, item) in o.iter_mut() {
+                    if k == "id" {
+                        typed(item);
+                    } else if k == "ids" && item.is_array() {
+                        item.as_array_mut().into_iter().flatten().for_each(typed);
+                    } else {
+                        walk(item);
+                    }
+                }
+            }
+            Value::Array(list) => list.iter_mut().for_each(walk),
+            _ => {}
+        }
+    }
+    walk(&mut v);
+    v
 }
 
 fn answer_typed(_d: &Drawing, v: Value) -> Value {

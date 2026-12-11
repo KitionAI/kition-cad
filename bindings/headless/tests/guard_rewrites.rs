@@ -86,7 +86,7 @@ async fn stored_variable_writes_hold_the_value_they_replace() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if relevant { ("variable.set", json!({"name":"DIMSCALE","value":3})) } else { ("layer.add", json!({"name":"Unrelated"})) }]);
-        f.write(basis, "variable.set", json!({"name":"DIMSCALE","value":2}), relevant).await;
+        f.write(basis, "file.properties", json!({"set":{"dimensionScale":2}}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -187,6 +187,16 @@ impl Fixture {
         assert_ne!(before, after, "independent writer must change the file");
         std::fs::write(path, after).unwrap();
     }
+    /// The agent's write of a form it no longer has: refused (the refusal holds `says`), the file
+    /// as it was.
+    async fn refused(&self, basis: Value, id: &str, p: Value, says: &str) {
+        let path = self.dir.path().join(FILE);
+        let before = std::fs::read(&path).unwrap();
+        let error = self.call("run", json!({"basis":basis,"steps":[{"command":id,"params":p}]})).await.expect_err("refused to an agent");
+        assert_ne!(error["error"]["code"], "conflict", "refused for its form, not a premise: {error}");
+        assert!(error.to_string().contains(says), "the refusal names the kept way ({says}): {error}");
+        assert_eq!(std::fs::read(path).unwrap(), before);
+    }
     async fn write(&self, basis: Value, id: &str, p: Value, conflict: bool) {
         self.steps(basis, json!([{"command":id,"params":p}]), conflict).await;
     }
@@ -249,7 +259,7 @@ async fn moving_text_holds_geometry_but_not_its_words() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if geometry { ("object.move", json!({"ids":[h],"delta":[1,0]})) } else { ("text.edit", json!({"id":h,"text":"colleague"})) }]);
-        f.write(basis, "object.move", json!({"ids":[h],"delta":[0,5]}), geometry).await;
+        f.write(basis, "object.move", json!({"ids":[t(&h)],"delta":[0,5]}), geometry).await;
         if !geometry {
             let mut reread = CadDocument::open(FILE, &std::fs::read(f.dir.path().join(FILE)).unwrap()).unwrap();
             assert!(reread.execute("object.query", json!({})).unwrap().to_string().contains("colleague"));
@@ -267,7 +277,7 @@ async fn mirror_default_copy_holds_the_words_it_copies() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("text.edit", json!({"id":if relevant {&a}else{&b},"text":"Colleague"}))]);
-        f.write(basis, "object.mirror", json!({"ids":[a],"p1":[0,0],"p2":[0,10]}), relevant).await;
+        f.write(basis, "object.mirror", json!({"ids":[t(&a)],"p1":[0,0],"p2":[0,10]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -285,7 +295,7 @@ async fn a_constraint_conflicts_only_in_the_edited_component() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[hs[usize::from(!connected)]],"delta":[1,0]}))]);
-        f.write(basis, "object.move", json!({"ids":[hs[0]],"delta":[0,5]}), connected).await;
+        f.write(basis, "object.move", json!({"ids":[t(&hs[0])],"delta":[0,5]}), connected).await;
         f.kits.shutdown().await;
     }
 }
@@ -301,7 +311,7 @@ async fn a_new_constraint_holds_only_its_connected_component() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("constraint.horizontal", json!({"id1":hs[usize::from(!relevant)]}))]);
-        f.write(basis, "object.move", json!({"ids":[hs[0]],"delta":[0,5]}), relevant).await;
+        f.write(basis, "object.move", json!({"ids":[t(&hs[0])],"delta":[0,5]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -316,18 +326,16 @@ async fn hosted_constraint_membership_is_refreshed_without_entity_motion() {
         let basis = f.basis().await;
         let path = f.dir.path().join(FILE);
         let before = std::fs::read(&path).unwrap();
-        tools::call_as(
-            &f.kits,
-            "cad_run",
-            &json!({"path":FILE,"steps":[{"command":"constraint.horizontal","params":{"id1":if relevant {&a}else{&b}}}]}),
-            CallOptions::default(),
-            "colleague",
-        )
-        .await
-        .unwrap()
-        .unwrap();
+        // The person on the same server constrains a line (constraints are not an agent's this round).
+        {
+            use kition_kits::Caller;
+            let view = f.kits.open(Caller::User, FILE).await.unwrap();
+            let params = json!({"id1":if relevant {&a}else{&b}}).as_object().cloned().unwrap();
+            f.kits.execute(Caller::User, view.kit_id, &view.document_id, "constraint.horizontal", params).await.unwrap();
+            f.kits.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
+        }
         assert_ne!(std::fs::read(path).unwrap(), before);
-        f.write(basis, "object.move", json!({"ids":[a],"delta":[0,5]}), relevant).await;
+        f.write(basis, "object.move", json!({"ids":[t(&a)],"delta":[0,5]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -341,7 +349,7 @@ async fn point_or_handle_measurements_hold_handles_without_treating_coordinates_
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {&a}else{&b}],"delta":[1,0]}))]);
-        f.steps(basis,json!([{"command":"object.measure","params":{"distance":[a,[0,5]]}},{"command":"object.setProperties","params":{"ids":[b],"color":{"index":1}}}]),relevant).await;
+        f.steps(basis,json!([{"command":"object.measure","params":{"distance":[t(&a),[0,5]]}},{"command":"object.set","params":{"ids":[t(&b)],"color":{"index":1}}}]),relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -383,10 +391,16 @@ async fn implicit_dimension_associations_are_premises() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {a}else{b}],"delta":[1,0]}))]);
-        f.write(basis, "dimension.addLinear", json!({"p1":[0,0],"p2":[10,0],"at":[0,5]}), relevant).await;
+        f.write(basis, "dimension.add", json!({"type":"linear","p1":[0,0],"p2":[10,0],"at":[0,5]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
+/// `id`, a handle the person's editor answers, as an agent names it: `entity:<handle>`.
+fn t(id: &Value) -> Value {
+    json!(format!("entity:{}", id.as_str().unwrap()))
+}
+/// What the SDK says of a command kept for a person.
+const CLOSED: &str = "is the editor's, not an agent's command";
 fn drawing() -> CadDocument {
     CadDocument::create(FILE, 420, 297).unwrap()
 }
@@ -407,12 +421,18 @@ async fn chspace_holds_the_destination_projection() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("viewport.set", json!({"id":vps[usize::from(!relevant)],"viewHeight":500}))]);
-        f.write(basis, "object.changeSpace", json!({"ids":[h],"to":"Layout1"}), relevant).await;
+        f.write(basis, "object.changeSpace", json!({"ids":[t(&h)],"layout":"layout:Layout1"}), relevant).await;
         f.kits.shutdown().await;
     }
 }
 
+#[allow(dead_code)]
 async fn definition_copying(family: &str) {
+    definition_copying_as(family, false).await;
+}
+
+/// [`definition_copying`]'s setup; the agent's write in its one form, or refused when `refused`.
+async fn definition_copying_as(family: &str, refused: bool) {
     for relevant in [false, true] {
         let mut d = drawing();
         let dm = d.execute("dimension.addLinear", json!({"p1":[0,0],"p2":[10,0],"at":[0,5]})).unwrap()["id"].clone();
@@ -430,7 +450,15 @@ async fn definition_copying(family: &str) {
             "dimensionStyle.open" | "dimensionStyle.openManager" => json!({"name":"Copy","current":false}),
             _ => json!({"ids":[dm]}),
         };
-        f.write(basis, family, params, relevant).await;
+        if refused {
+            f.refused(basis, family, params, CLOSED).await;
+        } else {
+            // The one form: a new style copied from the one named, an entity by its id.
+            match family {
+                "dimensionStyle.open" => f.write(basis, "dimensionStyle.add", json!({"name":"Copy","from":"dimStyle:ISO-25"}), relevant).await,
+                _ => f.write(basis, family, json!({"ids":[t(&dm)]}), relevant).await,
+            }
+        }
         f.kits.shutdown().await;
     }
 }
@@ -470,7 +498,14 @@ async fn dimension_explosion_holds_the_style() {
 /// The defaults these commands take (FILLETRAD, CHAMFERA, CMLSCALE, REVCLOUDARCLEN, CENTEREXE)
 /// are each person's own (kdm_model::CURRENT_VARS): a colleague's is theirs, so my command applies
 /// with mine, and the file never carries the colleague's.
+#[allow(dead_code)]
 async fn stored_default(family: &str) {
+    stored_default_as(family, false).await;
+}
+
+/// [`stored_default`]'s setup; with `refused`, the agent's write (a command kept for a person) is
+/// refused naming the kept way.
+async fn stored_default_as(family: &str, refused: bool) {
     for colleague_set in [false, true] {
         let mut d = drawing();
         let a = d.execute("line.add", json!({"points":[[0,0],[20,0]]})).unwrap()["ids"][0].clone();
@@ -490,6 +525,11 @@ async fn stored_default(family: &str) {
         } else {
             ("layer.add", json!({"name":"Other"}))
         }]);
+        if refused {
+            f.refused(basis, family, params, CLOSED).await;
+            f.kits.shutdown().await;
+            continue;
+        }
         f.write(basis, family, params, false).await;
         let saved = f.saved().header.get(var).and_then(kition_cad_doc::HVal::as_f64);
         assert_ne!(saved, value.as_f64(), "{family}: the file carries my {var}, not the colleague's");
@@ -497,11 +537,21 @@ async fn stored_default(family: &str) {
     }
 }
 
+#[allow(unused_macros)]
 macro_rules! default_test {
     ($test:ident,$command:literal) => {
         #[tokio::test(flavor = "multi_thread")]
         async fn $test() {
             stored_default($command).await;
+        }
+    };
+}
+/// A command kept for a person: the agent's write is refused naming the kept way.
+macro_rules! refused_default_test {
+    ($test:ident,$command:literal) => {
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $test() {
+            stored_default_as($command, true).await;
         }
     };
 }
@@ -519,7 +569,7 @@ async fn viewport_creation_holds_model_extents() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if relevant { ("object.move", json!({"ids":[h],"delta":[10,0]})) } else { ("layer.add", json!({"name":"Other"})) }]);
-        f.write(basis, "viewport.add", json!({"layout":"Layout1","p1":[0,0],"p2":[100,100]}), relevant).await;
+        f.write(basis, "viewport.add", json!({"layout":"layout:Layout1","p1":[0,0],"p2":[100,100]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -580,7 +630,14 @@ async fn current_dimension_style_is_a_premise() {
     }
 }
 
+#[allow(dead_code)]
 async fn dimension_override_swap(block: bool) {
+    dimension_override_swap_as(block, false).await;
+}
+
+/// [`dimension_override_swap`]'s setup; with `refused`, the agent's linear dimension by the
+/// current overrides (`dimension.addLinear`, kept for a person) is refused naming the kept way.
+async fn dimension_override_swap_as(block: bool, refused: bool) {
     for relevant in [false, true] {
         let mut d = drawing();
         for name in ["A", "B"] {
@@ -604,7 +661,11 @@ async fn dimension_override_swap(block: bool) {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "dimension.addLinear", json!({"p1":[20,0],"p2":[30,0],"at":[20,5]}), relevant).await;
+        if refused {
+            f.refused(basis, "dimension.addLinear", json!({"p1":[20,0],"p2":[30,0],"at":[20,5]}), CLOSED).await;
+        } else {
+            f.write(basis, "dimension.addLinear", json!({"p1":[20,0],"p2":[30,0],"at":[20,5]}), relevant).await;
+        }
         f.kits.shutdown().await;
     }
 }
@@ -625,7 +686,7 @@ async fn table_append_is_unrelated_but_inserting_before_the_cell_refuses() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("table.insertRow", json!({"id":table,"row":row}))]);
-        f.write(basis, "table.set", json!({"id":table,"row":1,"col":0,"text":"mine"}), row == 0).await;
+        f.write(basis, "table.set", json!({"id":t(&table),"row":1,"col":0,"text":"mine"}), row == 0).await;
         f.kits.shutdown().await;
     }
 }
@@ -669,7 +730,7 @@ async fn nonrotating_polar_array_holds_definition_extents() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "object.arrayPolar", json!({"ids":[insert],"center":[0,0],"count":3,"rotate":false}), relevant).await;
+        f.write(basis, "object.array", json!({"ids":[t(&insert)],"kind":"polar","center":[0,0],"count":3,"rotate":false}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -834,7 +895,11 @@ async fn default_named_records_hold_identity_when_header_names_do_not_change() {
             f.write(
                 basis,
                 if ty == "textstyle" { "text.add" } else { "line.add" },
-                if ty == "textstyle" { json!({"at":[0,0],"text":"Door"}) } else { json!({"points":[[0,0],[10,0]]}) },
+                match ty {
+                    "textstyle" => json!({"at":[0,0],"text":"Door","style":"textStyle:A"}),
+                    "layer" => json!({"start":[0,0],"end":[10,0],"layer":"layer:A"}),
+                    _ => json!({"start":[0,0],"end":[10,0],"linetype":"linetype:DASHED"}),
+                },
                 relevant,
             )
             .await;
@@ -861,7 +926,7 @@ async fn xref_insert_holds_the_definition_path() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "block.insert", json!({"name":"Site","at":[0,0]}), relevant).await;
+        f.write(basis, "block.insert", json!({"block":"block:Site","at":[0,0]}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -875,7 +940,7 @@ async fn layout_copy_holds_the_entities_it_copies() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("text.edit", json!({"id":if relevant {&paper}else{&model},"text":"Colleague"}))]);
-        f.write(basis, "layout.duplicate", json!({"from":"Layout1","to":"Copy"}), relevant).await;
+        f.write(basis, "layout.duplicate", json!({"id":"layout:Layout1","name":"Copy"}), relevant).await;
         f.kits.shutdown().await;
     }
 }

@@ -16,7 +16,7 @@ async fn dimension_disassociation_preserves_remeasured_coordinates() {
 #[tokio::test(flavor = "multi_thread")]
 async fn dimension_text_override_holds_its_assigned_text() {
     check(
-        |f| ("dimension.override", json!({"ids":[f.attached_dim],"text":"Agent"})),
+        |f| ("object.set", json!({"ids":[typed(&f.attached_dim)],"textOverride":"Agent"})),
         |f| vec![("text.edit", json!({"id":f.attached_dim,"text":"Colleague"}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )

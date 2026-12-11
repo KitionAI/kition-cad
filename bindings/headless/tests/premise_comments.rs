@@ -13,6 +13,9 @@ use kition_kits::tools::{self, CallOptions};
 use kition_kits::{KitDefinition, KitManager};
 use serde_json::{Value, json};
 
+#[path = "premises/writers.rs"]
+mod shared;
+
 const FILE: &str = "Review.kcad";
 
 struct Fixture {
@@ -73,7 +76,17 @@ async fn after(
 ) -> (Fixture, Result<Value, Value>) {
     let f = Fixture::new();
     let basis = f.call("agent-me", "inspect", json!({})).await.unwrap()["revision"].clone();
-    f.run("colleague", None, &between(&f)).await.unwrap();
+    // The colleague is the person in their editor on the same server.
+    {
+        use kition_kits::Caller;
+        let view = f.kits.open(Caller::User, FILE).await.unwrap();
+        for (command, params) in between(&f) {
+            let drawing = kition_cad_io::read(&CadDocument::open(FILE, &f.disk()).unwrap().save(Some("Review.dxf")).unwrap(), "Review.dxf").unwrap();
+            let params = shared::in_served_form(&drawing, command, &params);
+            f.kits.execute(Caller::User, view.kit_id, &view.document_id, command, params.as_object().cloned().unwrap_or_default()).await.unwrap();
+        }
+        f.kits.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
+    }
     let answer = f.run("agent-me", Some(&basis), &[write(&f)]).await;
     (f, answer)
 }

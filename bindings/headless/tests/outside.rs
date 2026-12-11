@@ -8,6 +8,9 @@ use kition_kits::{
 };
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
+#[path = "premises/writers.rs"]
+mod shared;
+use shared::assert_names_the_kept_way;
 
 const FILE: &str = "Plan.dxf";
 struct Fixture {
@@ -81,6 +84,11 @@ fn colleague(path: &Path, steps: &[(&str, Value)]) {
     std::fs::File::options().write(true).open(path).unwrap().set_modified(modified - std::time::Duration::from_secs(3600)).unwrap();
 }
 
+/// `id`, a handle the person's editor answers, as an agent names it: `entity:<handle>`.
+fn t(id: &Value) -> Value {
+    json!(format!("entity:{}", id.as_str().unwrap()))
+}
+
 fn reason(error: &Value, reason: &str) {
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     assert!(error["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == reason), "{error}");
@@ -91,10 +99,10 @@ async fn unrelated_change_applies_and_others_names_only_the_changed_entity() {
     let f = Fixture::new();
     let basis = f.basis().await;
     f.colleague(&[("object.setProperties", json!({"ids":[f.b],"color":{"index":5}}))]);
-    let answer = f.write(basis, "premise", "object.setProperties", json!({"ids":[f.a],"color":{"index":1}})).await.unwrap();
+    let answer = f.write(basis, "premise", "object.set", json!({"ids":[t(&f.a)],"color":{"index":1}})).await.unwrap();
     let ids: Vec<_> = answer["others"]["changed"].as_array().unwrap().iter().map(|e| e["id"].clone()).collect();
-    assert_eq!(ids, vec![f.b.clone()], "{answer}");
-    let entity = answer["others"]["changed"].as_array().unwrap().iter().find(|e| e["id"] == f.b).unwrap();
+    assert_eq!(ids, vec![t(&f.b)], "{answer}");
+    let entity = answer["others"]["changed"].as_array().unwrap().iter().find(|e| e["id"] == t(&f.b)).unwrap();
     assert_eq!(entity["fields"], json!(["common.color.byLayer", "common.color.index"]), "public receipts contain only the proven stored edits");
     f.stop().await;
 }
@@ -109,7 +117,7 @@ async fn same_field_is_changed_and_a_deleted_target_is_deleted() {
             if deleted { json!({"ids":[f.a]}) } else { json!({"ids":[f.a],"color":{"index":5}}) },
         )]);
         let before = f.disk();
-        let refused = f.write(basis, "premise", "object.setProperties", json!({"ids":[f.a],"color":{"index":1}})).await.unwrap_err();
+        let refused = f.write(basis, "premise", "object.set", json!({"ids":[t(&f.a)],"color":{"index":1}})).await.unwrap_err();
         reason(&refused, if deleted { "deleted" } else { "changed" });
         assert_eq!(before, f.disk());
         f.stop().await;
@@ -143,7 +151,7 @@ async fn unrelated_fields_on_the_same_object_apply_and_moves_hold_the_lock() {
         } else {
             f.colleague(&[("object.setProperties", json!({"ids":[f.a],"color":{"index":5}}))]);
         }
-        let answer = f.write(basis, "premise", "object.move", json!({"ids":[f.a],"delta":[2,0]})).await;
+        let answer = f.write(basis, "premise", "object.move", json!({"ids":[t(&f.a)],"delta":[2,0]})).await;
         if lock {
             reason(&answer.unwrap_err(), "changed");
         } else {
@@ -212,7 +220,7 @@ async fn swapping_named_layers_with_different_values_is_refused() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_empty_insertion_gap_holds_its_ordinal() {
     let f = Fixture::new();
-    let read = f.call("query", json!({"objects":[f.a],"fields":["common","kind"]})).await.unwrap();
+    let read = f.call("query", json!({"objects":[t(&f.a)],"fields":["common","kind"]})).await.unwrap();
     let fields = &read["objects"][0]["fields"];
     let basis = f.basis().await;
     f.colleague(&[("line.add", json!({"points":[[0,100],[100,100]]})), ("arrange.sendToBack", json!({"ids":[f.b]}))]);
@@ -242,12 +250,12 @@ async fn creation_holds_my_current_layer_not_a_colleagues_and_respects_explicit_
         let f = Fixture::new();
         let basis = f.basis().await;
         f.colleague(&[("layer.setCurrent", json!({"name":"Walls"}))]);
-        let mut p = json!({"points":[[0,100],[100,100]]});
+        let mut p = json!({"start":[0,100],"end":[100,100]});
         if explicit {
-            p["layer"] = json!("Walls");
+            p["layer"] = json!("layer:Walls");
         }
         let result = f.write(basis, "premise", "line.add", p).await.unwrap();
-        let h = result["completed"][0]["result"]["ids"][0].as_str().unwrap().to_owned();
+        let h = result["completed"][0]["result"]["id"].as_str().unwrap().trim_start_matches("entity:").to_owned();
         let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
         let line = saved.entity(kition_cad_doc::Handle::parse_hex(&h).unwrap()).unwrap();
         assert_eq!(line.common.layer, if explicit { "Walls" } else { "0" });
@@ -262,7 +270,7 @@ async fn inserting_before_a_table_cell_refuses_but_appending_applies() {
         let f = Fixture::new();
         let basis = f.basis().await;
         f.colleague(&[("table.insertRow", json!({"id":f.table,"row":row}))]);
-        let result = f.write(basis, "premise", "table.set", json!({"id":f.table,"row":1,"col":0,"text":"mine"})).await;
+        let result = f.write(basis, "premise", "table.set", json!({"id":t(&f.table),"row":1,"col":0,"text":"mine"})).await;
         if row == 0 {
             reason(&result.unwrap_err(), "changed");
         } else {
@@ -278,7 +286,7 @@ async fn epoch_premise_and_off_have_distinct_behavior() {
         let f = Fixture::new();
         let basis = f.basis().await;
         f.colleague(&[("object.setProperties", json!({"ids":[f.a],"color":{"index":5}}))]);
-        let result = f.write(basis, guard, "object.setProperties", json!({"ids":[f.a],"color":{"index":1}})).await;
+        let result = f.write(basis, guard, "object.set", json!({"ids":[t(&f.a)],"color":{"index":1}})).await;
         if guard == "off" {
             result.unwrap();
         } else {
@@ -297,7 +305,7 @@ async fn fifty_unrelated_rounds() {
             let basis = f.basis().await;
             f.colleague(&[("object.move", json!({"ids":[f.b],"delta":[1,0]}))]);
             let r = f
-                .write(basis, guard, "object.setProperties", json!({"ids":[f.a],"color":if round%2==0 {json!({"index":1})}else{json!({"index":3})}}))
+                .write(basis, guard, "object.set", json!({"ids":[t(&f.a)],"color":if round%2==0 {json!({"index":1})}else{json!({"index":3})}}))
                 .await;
             refused += usize::from(r.is_err());
         }
@@ -350,10 +358,10 @@ async fn mixed_fifty_rounds_fixed_seed() {
                 _ => matches!(kind, 0 | 1 | 2 | 3 | 4 | 8 | 9),
             };
             let (command, params) = match form {
-                0 => ("object.setProperties", json!({"ids":[f.a],"color":{"index":1}})),
+                0 => ("object.set", json!({"ids":[t(&f.a)],"color":{"index":1}})),
                 1 => ("layer.set", json!({"name":"Walls","color":{"index":1}})),
                 2 => ("object.setProperties", json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}})),
-                _ => ("object.delete", json!({"ids":[f.a]})),
+                _ => ("edit.delete", json!({"ids":[t(&f.a)]})),
             };
             let before = f.disk();
             let result = if form == 4 {

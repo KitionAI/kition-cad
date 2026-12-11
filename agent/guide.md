@@ -48,10 +48,10 @@ To change entities, read them with `object.query` and write the members you chan
 
 | You see | Do |
 |---|---|
-| `unknown-command` / `is a command of the person's editor` | use the command the message names |
+| `is the editor's, not an agent's command` (or `is a command of the person's editor`) | use the command the message names |
 | `` a … is named by its id `` | write the typed id as `cad_inspect` or `object.query` reads it |
 | `a point is an array [x, y]` | write points as arrays, never `{x, y}` or `"10,20"` |
-| `is not a member` | write only the members the message lists |
+| `has no parameter` / `is not a member` | write only the parameters the message lists |
 | `conflict` | others changed the drawing: read again and write from what you read |
 <!-- /agent-start -->
 

@@ -17,7 +17,7 @@ async fn source_xline_uses_line_geometry() {
 #[tokio::test(flavor = "multi_thread")]
 async fn source_hatch_uses_closed_geometry() {
     check(
-        |f| ("hatch.add", json!({"ids":[f.rect],"pattern":"SOLID"})),
+        |f| ("hatch.add", json!({"boundary":[typed(&f.rect)],"pattern":"SOLID"})),
         |f| vec![("object.move", json!({"ids":[f.rect],"delta":[0,2]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.rect],"color":{"index":5}}))],
     )

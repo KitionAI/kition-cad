@@ -11,6 +11,9 @@ use kition_kits::{
 };
 use serde_json::{Value, json};
 use std::path::PathBuf;
+#[path = "premises/writers.rs"]
+mod shared;
+use shared::{assert_names_the_kept_way, typed};
 
 const FILE: &str = "Plan.dxf";
 
@@ -76,6 +79,22 @@ impl Fixture {
         std::fs::File::options().write(true).open(&path).unwrap().set_modified(modified - std::time::Duration::from_secs(3600)).unwrap();
     }
 
+    /// The agent's run of `steps`, refused: the refusal holds `says`, the file stays as it was.
+    async fn refused_saying(&self, basis: Value, steps: Value, says: &str) {
+        let before = self.disk();
+        let error = self.call("run", json!({"basis":basis,"steps":steps})).await.expect_err("refused to an agent");
+        assert!(error.to_string().contains(says), "the refusal names the kept way ({says}): {error}");
+        assert_eq!(self.disk(), before, "a refused call changes nothing");
+    }
+
+    /// The agent's write of a command kept for a person: refused naming the kept way.
+    async fn refused(&self, basis: Value, command: &str, params: Value) {
+        let before = self.disk();
+        let error = self.write(basis, command, params).await.expect_err("a command kept for a person is refused to an agent");
+        assert_names_the_kept_way(&error, command);
+        assert_eq!(self.disk(), before, "a refused call changes nothing");
+    }
+
     async fn write(&self, basis: Value, command: &str, params: Value) -> Result<Value, Value> {
         self.call("run", json!({"basis":basis,"steps":[{"command":command,"params":params}]})).await
     }
@@ -92,6 +111,23 @@ async fn check(
     unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
 ) {
     check_selected(false, write, necessary, unrelated).await;
+}
+
+/// [`check`]'s setup for a write kept for a person: after either change the agent's write is
+/// refused naming the kept way.
+async fn refused_to_agent(
+    write: impl Fn(&Fixture) -> (&'static str, Value),
+    necessary: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+    unrelated: impl Fn(&Fixture) -> Vec<(&'static str, Value)>,
+) {
+    for refuse in [true, false] {
+        let f = Fixture::new();
+        let basis = f.basis().await;
+        f.colleague(&if refuse { necessary(&f) } else { unrelated(&f) });
+        let (command, params) = write(&f);
+        f.refused(basis, command, params).await;
+        f.stop().await;
+    }
 }
 
 async fn check_selected(
@@ -190,7 +226,7 @@ async fn an_offset_onto_the_current_layer_takes_mine_not_a_colleagues() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_block_rests_on_its_name_being_free() {
     check(
-        |f| ("block.addDialog", json!({"name":"B1","base":[0,0],"ids":[f.line],"keep":"retain"})),
+        |f| ("block.add", json!({"name":"B1","base":[0,0],"ids":[typed(&f.line)],"keep":"retain"})),
         |f| vec![("block.addDialog", json!({"name":"B1","base":[0,50],"ids":[f.other],"keep":"retain"}))],
         |f| vec![("block.addDialog", json!({"name":"B2","base":[0,50],"ids":[f.other],"keep":"retain"}))],
     )
@@ -238,7 +274,7 @@ async fn an_array_path_also_holds_its_implicit_source_selection() {
 #[tokio::test(flavor = "multi_thread")]
 async fn page_setup_holds_the_page_it_copies() {
     check(
-        |_| ("plot.pageSetup", json!({"layout":"Layout1","paper":"A3"})),
+        |_| ("plot.pageSetup", json!({"layout":"layout:Layout1","paper":"A3"})),
         |_| vec![("plot.pageSetup", json!({"layout":"Layout1","margins":[9,8,7,6]}))],
         |f| vec![("object.move", json!({"ids":[f.other],"delta":[0,5]}))],
     )
@@ -266,7 +302,7 @@ async fn hosted_plot_style_commands_are_disabled_without_writing() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_geometry_edit_holds_the_dimensions_it_remeasures() {
     check(
-        |f| ("object.move", json!({"ids":[f.line],"delta":[1,0]})),
+        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":[1,0]})),
         |f| vec![("text.edit", json!({"id":f.dim,"text":"Custom"}))],
         |f| vec![("object.move", json!({"ids":[f.other],"delta":[0,5]}))],
     )
@@ -286,8 +322,8 @@ async fn a_new_line_does_not_hold_unrelated_constraint_geometry() {
         } else {
             vec![("object.move", json!({"ids":[f.cross],"delta":[10,0]}))]
         });
-        let answer = f.write(basis, "line.add", json!({"points":[[0,150],[10,150]]})).await.unwrap();
-        let h = kition_cad_doc::Handle::parse_hex(answer["completed"][0]["result"]["ids"][0].as_str().unwrap()).unwrap();
+        let answer = f.write(basis, "line.add", json!({"start":[0,150],"end":[10,150]})).await.unwrap();
+        let h = kition_cad_doc::Handle::parse_hex(answer["completed"][0]["result"]["id"].as_str().unwrap().trim_start_matches("entity:")).unwrap();
         let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
         assert_eq!(saved.entity(h).unwrap().common.color.to_aci(), 256, "the new line takes my current colour, ByLayer");
         f.stop().await;
@@ -326,9 +362,9 @@ async fn kit_defect_deletion_holds_current_style_and_remaining_layout_checks() {
         let (command, params) = match kind {
             "usedtextstyle" => {
                 f.colleague(&[("textStyle.open", json!({"name":"S","current":false}))]);
-                ("textStyle.delete", json!({"name":"S"}))
+                ("textStyle.delete", json!({"id":"textStyle:S"}))
             }
-            _ => ("layout.delete", json!({"name":"Layout2"})),
+            _ => ("layout.delete", json!({"id":"layout:Layout2"})),
         };
         let basis = f.basis().await;
         let colleague = match kind {
@@ -369,13 +405,13 @@ async fn eligibility_ignores_a_colleagues_current_style_or_layer() {
         let basis = f.basis().await;
         if kind == "textstyle" {
             f.colleague(&[("textStyle.setCurrent", json!({"name":"S"}))]);
-            f.write(basis, "textStyle.delete", json!({"name":"S"})).await.unwrap();
+            f.write(basis, "textStyle.delete", json!({"id":"textStyle:S"})).await.unwrap();
         } else if kind == "dimstyle" {
             f.colleague(&[("dimensionStyle.setCurrent", json!({"name":"D2"}))]);
-            f.write(basis, "dimensionStyle.delete", json!({"name":"D2"})).await.unwrap();
+            f.write(basis, "dimensionStyle.delete", json!({"id":"dimStyle:D2"})).await.unwrap();
         } else {
             f.colleague(&[("layer.setCurrent", json!({"name":"Walls"}))]);
-            f.write(basis, "layer.set", json!({"name":"Walls","frozen":true})).await.unwrap();
+            f.write(basis, "layer.set", json!({"id":"layer:Walls","frozen":true})).await.unwrap();
         }
         let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
         if kind == "textstyle" {
@@ -399,7 +435,7 @@ async fn deletion_eligibility_ignores_unrelated_records_and_geometry() {
     f.colleague(&[("textStyle.open", json!({"name":"S","current":false}))]);
     let basis = f.basis().await;
     f.colleague(&[("layer.add", json!({"name":"Colleague","color":{"index":3}})), ("object.move", json!({"ids":[f.circle],"delta":[10,0]}))]);
-    f.write(basis, "textStyle.delete", json!({"name":"S"})).await.unwrap();
+    f.write(basis, "textStyle.delete", json!({"id":"textStyle:S"})).await.unwrap();
     let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
     assert!(d.text_style("S").is_none());
     assert!(d.layer("Colleague").is_some());
@@ -415,7 +451,7 @@ async fn deletion_eligibility_does_not_hold_another_styles_eligibility() {
     f.colleague(&[("textStyle.open", json!({"name":"S","current":false})), ("textStyle.open", json!({"name":"Other","current":false}))]);
     let basis = f.basis().await;
     f.colleague(&[("textStyle.setCurrent", json!({"name":"Other"}))]);
-    f.write(basis, "textStyle.delete", json!({"name":"S"})).await.unwrap();
+    f.write(basis, "textStyle.delete", json!({"id":"textStyle:S"})).await.unwrap();
     let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
     assert!(d.text_style("S").is_none());
     assert!(d.text_style("Other").is_some());
@@ -432,19 +468,17 @@ async fn incremental_style_eligibility_is_a_conflict() {
     f.colleague(&[("textStyle.open", json!({"name":"S","current":false}))]);
     let basis = f.basis().await;
     let before = f.disk();
-    tools::call_as(
-        &f.kits,
-        "cad_run",
-        &json!({"path":FILE,"steps":[{"command":"textStyle.setCurrent","params":{"name":"S"}}]}),
-        CallOptions::default(),
-        "colleague-kit",
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    // The person on the same server makes S their current style (an agent has no current style).
+    {
+        use kition_kits::Caller;
+        let view = f.kits.open(Caller::User, FILE).await.unwrap();
+        let params = json!({"name":"S"}).as_object().cloned().unwrap();
+        f.kits.execute(Caller::User, view.kit_id, &view.document_id, "textStyle.setCurrent", params).await.unwrap();
+        f.kits.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
+    }
     assert_ne!(f.disk(), before, "the colleague must save an independent change");
     let saved = f.disk();
-    let error = f.write(basis, "textStyle.delete", json!({"name":"S"})).await.unwrap_err();
+    let error = f.write(basis, "textStyle.delete", json!({"id":"textStyle:S"})).await.unwrap_err();
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     assert_eq!(f.disk(), saved);
     f.stop().await;
@@ -458,7 +492,7 @@ async fn incremental_layer_lock_is_a_conflict() {
     tools::call_as(
         &f.kits,
         "cad_run",
-        &json!({"path":FILE,"steps":[{"command":"layer.set","params":{"name":"0","locked":true}}]}),
+        &json!({"path":FILE,"steps":[{"command":"layer.set","params":{"id":"layer:0","locked":true}}]}),
         CallOptions::default(),
         "colleague-kit",
     )
@@ -467,7 +501,7 @@ async fn incremental_layer_lock_is_a_conflict() {
     .unwrap();
     assert_ne!(f.disk(), before, "the colleague must save an independent change");
     let saved = f.disk();
-    let error = f.write(basis, "object.setProperties", json!({"ids":[f.line],"color":{"index":1}})).await.unwrap_err();
+    let error = f.write(basis, "object.set", json!({"ids":[typed(&f.line)],"color":{"index":1}})).await.unwrap_err();
     assert_eq!(f.disk(), saved);
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     f.stop().await;
