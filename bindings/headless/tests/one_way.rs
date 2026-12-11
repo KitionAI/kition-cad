@@ -662,7 +662,7 @@ async fn a_comment_anchor_is_written_and_read_by_typed_ids() {
     for (anchor, says) in [
         (json!({ "ids": [handle] }), "entity:"),
         (json!({ "page": "Model", "point": [0, 0] }), "layout:model"),
-        (json!({ "page": "layout:model", "point": { "x": 0, "y": 0 } }), "[x, y]"),
+        (json!({ "page": "layout:model", "point": { "x": 0, "y": 0 } }), "`anchor.point`"),
         (json!({ "space": "layout:model" }), "anchor.space"),
     ] {
         let error = w
