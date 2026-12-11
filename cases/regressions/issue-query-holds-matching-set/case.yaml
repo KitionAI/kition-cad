@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-query-holds-matching-set
 feature: cad.agent.premises
-intent: A query followed by a write holds the observed matching set; added, removed or newly matching objects refuse while unrelated objects may change.
+intent: An agent's selection by query, window or select-all followed by a write is refused naming ids (the selection is the person's); the file stays as it was.
 layer: gate
 source:
   kind: synthetic
@@ -9,7 +9,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-cad, test: guard_independent_writers, filter: query_ }
+  - cargo-test: { package: kition-cad, test: guard_independent_writers, filter: an_agents_selection_ }
 expected:
   - actual: out:cargo-test
     compare: exit

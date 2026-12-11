@@ -5,8 +5,8 @@ mod common;
 use common::*;
 use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
-async fn held_layer_current_copies_other_layer_data_into_previous_snapshot() {
-    check(
+async fn an_agents_set_current_layer_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("layer.setCurrent", json!({"name":"Secondary"})),
         |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
@@ -14,8 +14,8 @@ async fn held_layer_current_copies_other_layer_data_into_previous_snapshot() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn held_layer_deletion_discards_every_member_value() {
-    check(
+async fn an_agents_layer_delete_with_objects_is_refused_naming_edit_delete() {
+    refused_to_agent(
         |_| ("layer.deleteWithObjects", json!({"names":["Secondary"]})),
         |f| vec![("object.setProperties", json!({"ids":[f.joined],"color":{"index":5}}))],
         |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],
@@ -41,8 +41,8 @@ async fn held_setvar_refuses_the_assigned_setting_even_at_same_destination() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn held_region_cannot_discard_a_new_constraint() {
-    check(
+async fn an_agents_region_is_refused_naming_polyline_add() {
+    refused_to_agent(
         |f| ("region.add", json!({"ids":[f.circle]})),
         |f| vec![("constraint.fix", json!({"id1":f.circle}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],

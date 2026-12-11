@@ -16,9 +16,10 @@ async fn new_layers_hold_the_observed_name_gap() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn group_creation_and_rename_hold_the_destination_gap() {
+async fn group_creation_holds_the_destination_gap_and_an_agents_group_rename_is_refused() {
     for rename in [false, true] {
-        check(
+        check_or_refused(
+            rename,
             |f| {
                 if rename {
                     ("group.edit", json!({"name":"Group","rename":"Taken"}))
@@ -34,9 +35,10 @@ async fn group_creation_and_rename_hold_the_destination_gap() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn record_renames_hold_destination_names_within_their_type() {
+async fn record_renames_hold_destination_names_within_their_type_and_an_agents_layer_state_rename_is_refused() {
     for command in ["layer.set", "layout.rename", "textStyle.rename", "dimensionStyle.rename", "layerState.rename"] {
-        check_with_setup(
+        check_or_refused_with_setup(
+            command == "layerState.rename",
             |_| match command {
                 "layer.set" => (command, json!({"id":"layer:Editable","name":"Taken"})),
                 "layout.rename" => (command, json!({"id":"layout:Layout1","name":"Taken"})),
@@ -66,11 +68,12 @@ async fn record_renames_hold_destination_names_within_their_type() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_names_hold_the_first_free_candidate() {
-    check(
+async fn an_agents_layout_without_a_name_is_refused_and_an_implicit_group_name_holds_the_first_free_candidate() {
+    refused_to_agent_as(
         |_| ("layout.add", json!({})),
         |_| vec![("layout.rename", json!({"from":"Layout1","to":"Renamed"}))],
         |_| vec![("group.edit", json!({"name":"Group","rename":"Other"}))],
+        "`name` is required",
     )
     .await;
     check(
@@ -82,9 +85,9 @@ async fn implicit_names_hold_the_first_free_candidate() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn command_line_assignments_hold_the_same_field() {
+async fn an_agents_command_line_assignment_is_refused_naming_the_kept_way() {
     for text in ["ltscale {\"scale\":2}", "LTS {\"scale\":2}"] {
-        check(
+        refused_to_agent(
             |_| ("command.runLine", json!({"text":text})),
             |_| vec![("property.linetypeScale", json!({"scale":3}))],
             |_| vec![("file.setUnits", json!({"insunits":1}))],
@@ -94,22 +97,19 @@ async fn command_line_assignments_hold_the_same_field() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_empty_clipboard_does_not_consume_drawing_defaults() {
+async fn an_agents_paste_as_block_is_refused_naming_edit_duplicate() {
     let f = Fixture::new();
     let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
     f.colleague(&[("property.color", json!({"color":{"index":1}}))]);
-    let saved = f.disk();
-    let error = f.call("run", json!({"basis":basis,"steps":[{"command":"edit.pasteAsBlock","params":{"at":[0,0]}}]})).await.unwrap_err();
-    assert_eq!(error["error"]["code"], "command-failed", "{error}");
-    assert!(error["error"]["message"].as_str().unwrap().contains("clipboard is empty"), "{error}");
-    assert_eq!(saved, f.disk());
+    f.refused(basis, json!([{"command":"edit.pasteAsBlock","params":{"at":[0,0]}}]), "edit.pasteAsBlock").await;
     f.kits.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn radius_is_assigned_even_by_a_transform_with_unit_scale() {
+async fn radius_is_assigned_even_by_a_move_and_an_agents_grip_edit_is_refused() {
     for command in ["object.move", "grip.move", "grip.rotate", "grip.mirror"] {
-        check(
+        check_or_refused(
+            command != "object.move",
             |f| {
                 (
                     command,
@@ -129,7 +129,7 @@ async fn radius_is_assigned_even_by_a_transform_with_unit_scale() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn unavailable_layer_histories_do_not_consume_layer_values() {
+async fn an_agents_layer_history_command_is_refused_naming_layer_set() {
     for command in ["layer.previous", "layer.unisolate"] {
         let f = Fixture::new();
         let mut native = kition_cad_kit::CadDocument::open(FILE, &f.disk()).unwrap();
@@ -137,17 +137,14 @@ async fn unavailable_layer_histories_do_not_consume_layer_values() {
         assert!(native.execute(command, json!({})).is_err(), "fixture must lack the saved layer history");
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
         f.colleague(&[("layer.set", json!({"name":"Editable","color":{"index":1}}))]);
-        let before = f.disk();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command}]})).await.unwrap_err();
-        assert_eq!(answer["error"]["code"], "command-failed", "{answer}");
-        assert_eq!(before, f.disk());
+        f.refused(basis, json!([{"command":command}]), command).await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_single_circle_cannot_infer_a_constraint() {
-    check(
+async fn an_agents_auto_constraint_is_refused_as_not_in_this_round() {
+    refused_to_agent(
         |f| ("constraint.auto", json!({"ids":[f.circle]})),
         |f| vec![("object.delete", json!({"ids":[f.circle]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":8}))],
@@ -156,9 +153,9 @@ async fn a_single_circle_cannot_infer_a_constraint() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn display_exception_handles_are_opaque_membership_ids() {
+async fn an_agents_constraint_display_exception_is_refused_as_not_in_this_round() {
     for command in ["constraint.bars", "constraint.dynamicDimensions"] {
-        check(
+        refused_to_agent(
             |f| (command, json!({"mode":"show","ids":[f.circle]})),
             |f| vec![(command, json!({"mode":"hide","ids":[f.circle]}))],
             |f| vec![("object.delete", json!({"ids":[f.circle]}))],
@@ -168,8 +165,8 @@ async fn display_exception_handles_are_opaque_membership_ids() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_command_line_without_parameters_holds_its_native_snapshot() {
-    check(
+async fn an_agents_command_line_without_parameters_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("command.runLine", json!({"text":"layon"})),
         |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
         |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],
@@ -178,7 +175,7 @@ async fn a_command_line_without_parameters_holds_its_native_snapshot() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn find_then_first_recipient_edit_holds_match_order() {
+async fn an_agents_find_then_edit_of_the_first_match_is_refused_naming_the_kept_way() {
     for outside in [false, true] {
         for relevant in [false, true] {
             let f = Fixture::new();
@@ -190,32 +187,19 @@ async fn find_then_first_recipient_edit_holds_match_order() {
             } else {
                 f.person_on_the_server(&[("arrange.bringToFront", params)]).await;
             }
-            let before = f.disk();
-            let answer = f
-                .call(
-                    "run",
-                    json!({"basis":basis,"steps":[{"command":"edit.find","params":{"text":"Before"}},{"command":"text.edit","params":{"text":"Mine"}}]}),
-                )
-                .await;
-            if relevant {
-                let e = answer.expect_err("reordering matching texts changes the first recipient");
-                assert_eq!(e["error"]["code"], "conflict", "{e}");
-                assert!(e["conflicts"].as_array().unwrap().iter().any(|c| c["reason"] == "relocated"), "{e}");
-                assert_eq!(before, f.disk());
-            } else {
-                answer.unwrap();
-                use kition_kit::KitDocument;
-                let mut actual = kition_cad_kit::CadDocument::open(FILE, &f.disk()).unwrap();
-                let p = actual.execute("object.properties", json!({"ids":[f.text]})).unwrap();
-                assert_eq!(p["objects"][0]["geometry"]["value"], "Mine", "{p}");
-            }
+            f.refused(
+                basis,
+                json!([{"command":"edit.find","params":{"text":"Before"}},{"command":"text.edit","params":{"text":"Mine"}}]),
+                "edit.find",
+            )
+            .await;
             f.kits.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn terminal_close_has_no_document_or_save_and_stops_the_run() {
+async fn an_agents_close_is_refused_with_or_without_the_guard() {
     for command in ["file.close", "file.closeAll"] {
         for guard in ["premise", "off"] {
             let f = Fixture::new();
@@ -237,14 +221,9 @@ async fn terminal_close_has_no_document_or_save_and_stops_the_run() {
             .await
             .unwrap()
             .map(|r| r.output)
-            .unwrap_or_else(|e| panic!("{command}, guard={guard}: {e:?}"));
-            assert_eq!(result["closed"], true, "{result}");
-            assert_eq!(result["saved"], false, "{result}");
-            assert!(result.get("document").is_none(), "{result}");
-            assert_eq!(result["completed"].as_array().unwrap().len(), 1, "{result}");
-            if guard == "off" {
-                assert_eq!(result["notRun"], 1, "{result}");
-            }
+            .map_err(|e| e.structured())
+            .expect_err("a close is the person's");
+            assert_names_the_kept_way(&result, command);
             assert_eq!(before, f.disk());
             f.kits.shutdown().await;
         }
@@ -252,30 +231,21 @@ async fn terminal_close_has_no_document_or_save_and_stops_the_run() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn guarded_planning_stops_after_terminal_close() {
+async fn an_agents_close_before_another_step_is_refused_naming_the_kept_way() {
     for command in ["file.close", "file.closeAll"] {
         let f = Fixture::new();
         let before = f.disk();
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
-        let result = f
-            .call("run", json!({"basis":basis,"steps":[{"command":command,"params":{}},{"command":"property.color","params":{"color":{"index":1}}}]}))
-            .await
-            .unwrap();
-        assert_eq!(result["closed"], true, "{result}");
-        assert_eq!(result["saved"], false, "{result}");
-        assert!(result.get("document").is_none(), "{result}");
-        assert_eq!(result["completed"].as_array().unwrap().len(), 1, "{result}");
-        assert_eq!(result["completed"][0]["command"], command, "{result}");
-        assert_eq!(result["notRun"], 1, "{result}");
+        f.refused(basis, json!([{"command":command,"params":{}},{"command":"property.color","params":{"color":{"index":1}}}]), command).await;
         assert_eq!(before, f.disk());
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_new_display_exception_holds_its_live_recipient() {
+async fn an_agents_new_constraint_display_exception_is_refused_as_not_in_this_round() {
     for command in ["constraint.bars", "constraint.dynamicDimensions"] {
-        check(
+        refused_to_agent(
             |f| (command, json!({"mode":"hide","ids":[f.circle]})),
             |f| vec![("object.delete", json!({"ids":[f.circle]}))],
             |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],

@@ -164,7 +164,7 @@ fn assert_conflict(refused: &Value, id: &str, reason: &str) {
 // ---- Receipts name what a call changed by handle ----
 
 #[tokio::test(flavor = "multi_thread")]
-async fn receipts_name_entities_by_handle_with_before_and_after() {
+async fn receipts_name_entities_by_id_with_before_and_after_and_an_agents_grip_stretch_is_refused() {
     let f = Fixture::new();
     let d = &f.d;
     // A move: the entity's geometry (`kind`), before and after.
@@ -180,10 +180,8 @@ async fn receipts_name_entities_by_handle_with_before_and_after() {
     assert_eq!(edit(&common, "common.color.byLayer"), json!({"field":"common.color.byLayer","before":true,"after":null}));
     assert_eq!(edit(&common, "common.color.index"), json!({"field":"common.color.index","before":null,"after":1}));
     // A vertex edit: the polyline itself, its `kind` holding the vertices.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "grip.stretch", "params": { "id": d.r, "index": 2, "to": [120, 60] } }] })).await;
-    let vertex = entry(&ran["changes"]["changed"], &d.r);
-    assert_eq!(edit(&vertex, "kind.vertices.1.p.x"), json!({"field":"kind.vertices.1.p.x","before":100,"after":120}));
-    assert_eq!(edit(&vertex, "kind.vertices.1.p.y"), json!({"field":"kind.vertices.1.p.y","before":0,"after":60}));
+    let refused = f.refused("run", json!({ "steps": [{ "command": "grip.stretch", "params": { "id": d.r, "index": 2, "to": [120, 60] } }] })).await;
+    assert!(refused.to_string().contains("is the editor's, not an agent's command"), "{refused}");
     // The raw common replacement (its colour index 0 is no colour) leaves this child unreadable
     // to the native view. The SDK refreshes indirect guard facts for references and their block privately;
     // public changes contain only stored edits and proven public bounds.
@@ -209,7 +207,7 @@ async fn receipts_name_entities_by_handle_with_before_and_after() {
 // ---- Nothing carries over between calls ----
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_run_acts_in_two_layouts_and_the_file_keeps_no_navigation() {
+async fn a_run_acts_in_two_layouts_and_an_agents_navigation_is_refused() {
     let f = Fixture::new();
     let ran = f
         .ok(
@@ -230,17 +228,19 @@ async fn a_run_acts_in_two_layouts_and_the_file_keeps_no_navigation() {
     assert_eq!((f.space("Layout1").await.len(), f.space("Layout2").await.len(), f.space("Model").await.len()), (2, 1, 6));
     let opened = CadDocument::open(FILE, &f.file()).unwrap().inspect().unwrap();
     assert_eq!((opened["space"].clone(), opened["currentLayer"].clone()), (json!("Model"), json!("0")), "the file keeps the person's");
-    // A run that only navigates changes nothing in the file.
+    // Navigating is the person's: an agent's run of it is refused and changes nothing.
     let before = f.file();
-    f.ok(
-        "run",
-        json!({ "steps": [
-            { "command": "layout.set", "params": { "name": "Layout1" } },
-            { "command": "view.zoomRealtime", "params": { "mode": "extents" } },
-            { "command": "select.set", "params": { "window": [[0, 0], [100, 100]] } },
-        ] }),
-    )
-    .await;
+    let refused = f
+        .refused(
+            "run",
+            json!({ "steps": [
+                { "command": "layout.set", "params": { "name": "Layout1" } },
+                { "command": "view.zoomRealtime", "params": { "mode": "extents" } },
+                { "command": "select.set", "params": { "window": [[0, 0], [100, 100]] } },
+            ] }),
+        )
+        .await;
+    assert!(refused.to_string().contains("is the editor's, not an agent's command"), "{refused}");
     assert_eq!(f.file(), before, "the saved drawing is the person's");
     // The next call starts where the person is: a circle without a part goes in Model space.
     f.ok("run", json!({ "steps": [{ "command": "circle.add", "params": { "center": [0, 0], "radius": 1 } }] })).await;
@@ -312,7 +312,7 @@ async fn handles_from_an_earlier_call_name_the_same_entities_after_a_new_server_
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn entities_measure_through_the_run_tool() {
+async fn entities_measure_through_the_run_tool_and_an_agents_overlap_scan_is_refused() {
     let f = Fixture::new();
     let ran = f
         .ok(
@@ -320,16 +320,17 @@ async fn entities_measure_through_the_run_tool() {
             json!({ "save": false, "steps": [
                 { "command": "object.measure", "params": { "extents": [f.d.r] } },
                 { "command": "object.measure", "params": { "distance": [f.d.a, f.d.b] } },
-                { "command": "object.measure", "params": { "overlaps": {} } },
             ] }),
         )
         .await;
+    // The overlap scan is the person's (object.measure offers extents, distance, intersections).
+    let refused = f.refused("run", json!({ "save": false, "steps": [{ "command": "object.measure", "params": { "overlaps": {} } }] })).await;
+    assert!(refused.to_string().contains("has no parameter `overlaps`"), "{refused}");
     let extents = &ran["completed"][0]["result"]["extents"][0];
     let max =
         [extents["x"].as_f64().unwrap() + extents["width"].as_f64().unwrap(), extents["y"].as_f64().unwrap() + extents["height"].as_f64().unwrap()];
     assert_eq!(json!(max), json!([100.0, 50.0]), "{ran}");
     assert_eq!(ran["completed"][1]["result"]["distance"], json!(10.0), "{ran}");
-    assert_eq!(ran["completed"][2]["result"]["pairs"], json!([]), "{ran}");
     assert!(ran.get("changes").is_none_or(|changes| ids(&changes["changed"]).is_empty()), "measuring changed nothing: {ran}");
     f.shutdown().await;
 }

@@ -5,8 +5,8 @@ mod common;
 use common::*;
 use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
-async fn layout_set_wrapper_preserves_independent_page_settings() {
-    check(
+async fn an_agents_layout_manage_set_is_refused_after_a_page_setup() {
+    refused_to_agent(
         |_| ("layout.manage", json!({"option":"set","name":"Layout1"})),
         |_| vec![("layout.delete", json!({"name":"Layout1"}))],
         |_| vec![("plot.pageSetup", json!({"layout":"Layout1","width":300,"height":200}))],
@@ -15,8 +15,8 @@ async fn layout_set_wrapper_preserves_independent_page_settings() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn layout_set_wrapper_preserves_another_layouts_rename() {
-    check(
+async fn an_agents_layout_manage_set_is_refused_after_another_layouts_rename() {
+    refused_to_agent(
         |_| ("layout.manage", json!({"option":"set","name":"Layout1"})),
         |_| vec![("layout.delete", json!({"name":"Layout1"}))],
         |_| vec![("layout.rename", json!({"from":"Layout2","to":"Other"}))],
@@ -24,8 +24,8 @@ async fn layout_set_wrapper_preserves_another_layouts_rename() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn layout_set_wrapper_uses_case_insensitive_address_identity() {
-    check(
+async fn an_agents_layout_manage_set_is_refused_after_a_case_rename() {
+    refused_to_agent(
         |_| ("layout.manage", json!({"option":"set","name":"Layout1"})),
         |_| vec![("layout.delete", json!({"name":"Layout1"}))],
         |_| vec![("layout.rename", json!({"from":"Layout1","to":"LAYOUT1"}))],
@@ -33,9 +33,9 @@ async fn layout_set_wrapper_uses_case_insensitive_address_identity() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn layout_set_model_forms_do_not_query_paper_names() {
+async fn an_agents_layout_manage_set_to_model_space_is_refused_naming_the_kept_way() {
     for params in [json!({"option":"set"}), json!({"option":"set","name":"Model"})] {
-        check_program(
+        program_refused_to_agent(
             |f| vec![("layout.manage", params.clone()), ("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
             |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":1}}))],
             |_| vec![("layout.delete", json!({"name":"Layout2"}))],

@@ -6,9 +6,9 @@ use common::*;
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn repeated_block_inserts_hold_copied_attribute_definitions_only() {
+async fn an_agents_divide_or_measure_by_blocks_is_refused_naming_the_kept_way() {
     for command in ["point.divide", "point.measure"] {
-        check_with_setup(
+        refused_to_agent_with_setup(
             |f| {
                 (
                     command,
@@ -38,9 +38,9 @@ async fn repeated_block_inserts_hold_copied_attribute_definitions_only() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn multileader_style_reads_follow_the_content_branch() {
+async fn an_agents_multileader_with_a_block_or_no_leader_is_refused_as_not_a_parameter() {
     for block in [false, true] {
-        check(
+        refused_to_agent_as(
             |_| {
                 (
                     "multileader.add",
@@ -63,14 +63,15 @@ async fn multileader_style_reads_follow_the_content_branch() {
                     if block { json!({"name":"Standard","textHeight":9}) } else { json!({"name":"Standard","dogleg":99}) },
                 )]
             },
+            "has no parameter",
         )
         .await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn attribute_sync_preserves_reference_appearance() {
-    check(
+async fn an_agents_attribute_sync_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("attribute.sync", json!({"name":"Marker"})),
         |f| vec![("attribute.edit", json!({"id":f.insert,"values":{"CODE":"colleague"}}))],
         |f| vec![("object.setProperties", json!({"ids":[f.insert],"color":{"index":5}}))],

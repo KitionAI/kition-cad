@@ -52,17 +52,17 @@ async fn following_write_as(geometry: bool, refused: bool) {
     }
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn search_find_followed_by_text_edit_holds_written_text() {
-    following_write(false).await;
+async fn an_agents_find_then_text_edit_is_refused_naming_the_kept_way() {
+    following_write_as(false, true).await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn search_find_followed_by_move_holds_geometry() {
-    following_write(true).await;
+async fn an_agents_find_then_move_of_the_found_is_refused_naming_the_kept_way() {
+    following_write_as(true, true).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn search_find_then_move_merges_an_unrelated_entity_edit() {
-    check_program(
+async fn an_agents_find_then_move_after_an_unrelated_edit_is_refused_naming_the_kept_way() {
+    program_refused_to_agent(
         |_| vec![("edit.find", json!({"text":"Before"})), ("object.move", json!({"delta":[0,5]}))],
         |f| vec![("object.move", json!({"ids":[f.text],"delta":[1,0]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],

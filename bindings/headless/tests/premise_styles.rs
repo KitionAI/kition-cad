@@ -5,8 +5,8 @@ mod common;
 use common::*;
 use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
-async fn style_reference_uses_only_font_geometry_fields() {
-    check_with_setup(
+async fn an_agents_linear_dimension_by_the_current_text_style_is_refused_naming_dimension_add() {
+    refused_to_agent_with_setup(
         |_| ("dimension.addLinear", json!({"p1":[700,0],"p2":[710,0],"at":[705,-10]})),
         |_| vec![("textStyle.open", json!({"name":"S","height":8,"current":false}))],
         |_| vec![("textStyle.open", json!({"name":"S","annotative":true,"current":false}))],

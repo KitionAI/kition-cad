@@ -90,29 +90,30 @@ async fn definition_input_as(command: &str, refused: Option<&str>) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn attribute_sync_ignores_ordinary_block_geometry() {
-    definition_input("attribute.sync").await;
+async fn an_agents_attribute_sync_is_refused_whatever_block_input_changed() {
+    definition_input_as("attribute.sync", Some(&kept_way("attribute.sync"))).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn centered_multileader_ignores_member_appearance() {
-    definition_input("multileader.add").await;
+async fn an_agents_multileader_with_a_block_is_refused_whatever_block_input_changed() {
+    definition_input_as("multileader.add", Some("has no parameter")).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn centered_multileader_holds_member_layer_visibility() {
-    check_with_setup(
-        |_| ("multileader.add", json!({"points":[[0,0],[10,10]],"block":"Marker"})),
+async fn an_agents_multileader_with_a_block_is_refused_as_not_a_parameter() {
+    refused_with_setup(
+        |_| vec![("multileader.add", json!({"points":[[0,0],[10,10]],"block":"Marker"}))],
         |_| vec![("layer.set", json!({"name":"Secondary","on":false}))],
         |_| vec![("layer.set", json!({"name":"Secondary","locked":true}))],
         |f| vec![("block.addDialog", json!({"name":"Marker","ids":[f.joined],"base":[0,0],"keep":"retain"}))],
+        Some("has no parameter"),
     )
     .await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn attribute_sync_holds_reference_layer_lock() {
-    check(
+async fn an_agents_attribute_sync_after_a_lock_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("attribute.sync", json!({"name":"Marker"})),
         |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
         |f| vec![("object.setProperties", json!({"ids":[f.insert],"color":{"index":5}}))],
@@ -121,8 +122,8 @@ async fn attribute_sync_holds_reference_layer_lock() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn gradient_ignores_pattern_default_used_only_by_hatch() {
-    check(
+async fn an_agents_gradient_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("hatch.addGradient", json!({"ids":[f.rect],"angle":0})),
         |f| vec![("object.move", json!({"ids":[f.rect],"delta":[1,0]}))],
         |f| vec![("variable.set", json!({"name":"HPNAME","value":"SOLID"})), ("object.setProperties", json!({"ids":[f.text],"color":{"index":5}}))],

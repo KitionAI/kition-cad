@@ -2,7 +2,7 @@ format: 1
 id: cad.agent.ids/receipts
 feature: cad.agent.ids
 intent: >-
-  receipts name entities by handle with before and after: a move and a vertex edit (the polyline's `kind`), a property change (`common`), an edit of a block's entity (that entity, not its inserts), an erase (deleted).
+  receipts name entities by their typed id with before and after: a move (`kind`), a property change (`common`), an edit of a block's entity (that entity, not its inserts), an erase (deleted); an agent's grip vertex edit is refused (the person's).
 layer: gate
 source:
   kind: synthetic
@@ -10,7 +10,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-cad, test: premise, filter: receipts_name_entities_by_handle_with_before_and_after }
+  - cargo-test: { package: kition-cad, test: premise, filter: receipts_name_entities_by_id_with_before_and_after_and_an_agents_grip_stretch_is_refused }
 expected:
   - actual: out:cargo-test
     compare: exit

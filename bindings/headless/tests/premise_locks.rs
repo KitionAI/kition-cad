@@ -5,9 +5,10 @@ mod common;
 use common::*;
 use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
-async fn lock_conflicts_for_discarded_join_sources() {
+async fn lock_conflicts_for_discarded_join_sources_and_an_agents_polyline_edit_is_refused() {
     for command in ["object.join", "polyline.edit"] {
-        check(
+        check_or_refused(
+            command == "polyline.edit",
             |f| {
                 (
                     command,
@@ -26,9 +27,10 @@ async fn lock_conflicts_for_discarded_join_sources() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn lock_conflicts_for_field_writes() {
+async fn lock_conflicts_for_field_writes_and_an_agents_dimension_override_is_refused() {
     for command in ["object.set", "dimension.override", "attribute.edit"] {
-        check(
+        check_or_refused(
+            command == "dimension.override",
             |f| {
                 (
                     command,
@@ -61,8 +63,8 @@ async fn locks_of_solver_neighbours_are_guarded() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn find_holds_both_matching_words_and_lock_eligibility() {
-    check(
+async fn an_agents_find_and_replace_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("edit.replace", json!({"text":"Before","replacement":"After","all":true})),
         |f| vec![("text.edit", json!({"id":f.text,"text":"Before colleague"}))],
         |f| vec![("object.move", json!({"ids":[f.circle],"delta":[1,0]}))],

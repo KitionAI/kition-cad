@@ -7,7 +7,7 @@ use kition_cad_doc::{EntityKind, Handle, Space};
 use serde_json::json;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_explicit_edge_relocated_without_geometry_changes_conflicts() {
+async fn an_agents_trim_by_a_pick_is_refused_naming_the_kept_way() {
     for relevant in [true, false] {
         let f = Fixture::new();
         let edge = Handle::parse_hex(f.joined.as_str().unwrap()).unwrap();
@@ -28,19 +28,8 @@ async fn an_explicit_edge_relocated_without_geometry_changes_conflicts() {
             let e = d.remove_entity(moved).unwrap();
             d.space_mut(&Space::Paper("Layout1".into())).unwrap().push(e.as_ref().clone());
         });
-        let before = f.disk();
         let params = json!({"id":f.line,"pick":[75,0],"edges":[f.joined],"mode":"quick"});
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"object.trim","params":params}]})).await;
-        if relevant {
-            let error = answer.expect_err("the cutting edge left the scan space");
-            assert_eq!(error["error"]["code"], "conflict", "{error}");
-            assert_eq!(f.disk(), before);
-        } else {
-            answer.unwrap();
-            let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
-            assert_eq!(d.space_of(moved), Some(Space::Paper("Layout1".into())));
-            assert!(d.model.iter().any(|e| matches!(&e.kind, EntityKind::Line(l) if l.a.x == 0.0 && l.b.x == 50.0)), "trim result survives");
-        }
+        f.refused(basis, json!([{"command":"object.trim","params":params}]), "object.trim").await;
         f.kits.shutdown().await;
     }
 }

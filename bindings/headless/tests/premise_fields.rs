@@ -5,8 +5,8 @@ mod common;
 use common::*;
 use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
-async fn dimension_override_replaces_only_the_named_override() {
-    check(
+async fn an_agents_dimension_override_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("dimension.override", json!({"ids":[f.dim],"arrowSize":4})),
         |f| vec![("dimension.override", json!({"ids":[f.dim],"arrowSize":8}))],
         |f| vec![("dimension.override", json!({"ids":[f.dim],"textHeight":8}))],
@@ -14,8 +14,8 @@ async fn dimension_override_replaces_only_the_named_override() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn dimension_justification_replaces_only_text_justification() {
-    check(
+async fn an_agents_dimension_text_justification_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("dimension.textLeft", json!({"ids":[f.dim]})),
         |f| vec![("dimension.textRight", json!({"ids":[f.dim]}))],
         |f| vec![("dimension.override", json!({"ids":[f.dim],"arrowSize":8}))],
@@ -24,7 +24,7 @@ async fn dimension_justification_replaces_only_text_justification() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn flatten_holds_replaced_elevation_but_allows_planar_geometry() {
+async fn an_agents_flatten_is_refused_naming_the_kept_way() {
     for relevant in [false, true] {
         let f = Fixture::new();
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
@@ -41,17 +41,7 @@ async fn flatten_holds_replaced_elevation_but_allows_planar_geometry() {
             })
             .unwrap();
         });
-        let before = f.disk();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"object.flatten","params":{"ids":[f.circle]}}]})).await;
-        if relevant {
-            assert_eq!(answer.err().map(|e| e["error"]["code"].clone()), Some(json!("conflict")));
-            assert_eq!(f.disk(), before);
-        } else {
-            answer.unwrap();
-            let d = kition_cad_io::read(&f.disk(), FILE).unwrap();
-            let kition_cad_doc::EntityKind::Circle(c) = &d.entity(h).unwrap().kind else { panic!("circle") };
-            assert_eq!((c.center.x, c.center.z), (101.0, 0.0));
-        }
+        f.refused(basis, json!([{"command":"object.flatten","params":{"ids":[f.circle]}}]), "object.flatten").await;
         f.kits.shutdown().await;
     }
 }

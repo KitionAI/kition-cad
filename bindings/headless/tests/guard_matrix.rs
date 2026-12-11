@@ -305,8 +305,58 @@ fn edit_address(d: &mut CadDocument, row: &str, change: &str, ids: &DrawingIds) 
     }
 }
 
+/// `v`, a handle the person's editor answers, as an agent names it: `entity:<handle>`.
+fn typed(v: &Value) -> Value {
+    json!(format!("entity:{}", v.as_str().unwrap()))
+}
+
+/// The steps of a cell in the one form an agent writes them (decisions batch 4: ids typed,
+/// `object.set`, `dimension.add {type}`, `hatch.add {boundary}`, `file.properties {set}`,
+/// `linetype.add`), or `None` when a step is a form an agent no longer has (a command kept for a
+/// person, a pick point, a name, the selection, the current properties).
+fn agent_form(steps: &Value) -> Option<Value> {
+    let mut out = Vec::new();
+    for step in steps.as_array()? {
+        let p = &step["params"];
+        let ids = |p: &Value| -> Option<Value> { Some(json!(p.get("ids")?.as_array()?.iter().map(typed).collect::<Vec<_>>())) };
+        let (command, params) = match step["command"].as_str()? {
+            "object.setProperties" => {
+                let mut q = p.clone();
+                q["ids"] = ids(p)?;
+                ("object.set", q)
+            }
+            "object.move" => ("object.move", json!({"ids":ids(p)?,"delta":p["delta"]})),
+            "table.set" => {
+                let mut q = p.clone();
+                q["id"] = typed(&p["id"]);
+                ("table.set", q)
+            }
+            "dimension.addLinear" if p.get("source").is_none() => ("dimension.add", json!({"type":"linear","p1":p["p1"],"p2":p["p2"],"at":p["at"]})),
+            "object.offset" => ("object.offset", json!({"id":typed(&p["id"]),"distance":p["distance"],"side":p["side"]})),
+            "hatch.add" => ("hatch.add", json!({"boundary":ids(p)?,"pattern":p["pattern"]})),
+            "object.join" => ("object.join", json!({"ids":ids(p)?})),
+            "property.linetypeScale" => ("file.properties", json!({"set":{"linetypeScale":p["scale"]}})),
+            "point.style" => ("file.properties", json!({"set":{"pointMode":p["pdmode"]}})),
+            "file.setUnits" => ("file.setUnits", json!({"lengthPrecision":p["luprec"]})),
+            "file.setLimits" => ("file.setLimits", p.clone()),
+            "property.linetype" if p.get("load").is_some() => ("linetype.add", json!({"name":p["load"]})),
+            _ => return None,
+        };
+        out.push(json!({"command":command,"params":params}));
+    }
+    Some(json!(out))
+}
+
+/// Runs `command` as the agent's call runs it (the kit's agent face), in the person's editor.
+fn run_as_agent(d: &mut CadDocument, command: &str, params: Value) {
+    use kition_cad_kit::engine::agent;
+    d.execute(agent::CALL, agent::wrap(command, params)).unwrap_or_else(|e| panic!("{command}: {e}"));
+}
+
 #[derive(Default, Debug)]
 struct Counts {
+    /// Cells whose write is a form an agent no longer has: refused for it, the file unchanged.
+    refused_forms: usize,
     cells: usize,
     wrong: usize,
     false_refusal: usize,
@@ -317,6 +367,14 @@ impl Counts {
     async fn cell(&mut self, f: &Fixture, row: &str, change: &str, steps: Value, want: char, basis: Value) {
         self.cells += 1;
         let before = f.disk();
+        let Some(steps) = agent_form(&steps) else {
+            // A form an agent no longer has: refused for its form (not as a conflict), nothing written.
+            let error = f.call("run", json!({"basis":basis,"steps":steps})).await.expect_err("refused to an agent");
+            assert_ne!(error["error"]["code"], "conflict", "{row}/{change}: refused for its form: {error}");
+            assert_eq!(f.disk(), before, "refusal wrote {row}/{change}");
+            self.refused_forms += 1;
+            return;
+        };
         let result = f.call("run", json!({"basis":basis,"steps":steps,"changes":"all"})).await;
         match (&result, want) {
             (Ok(_), 'A') => {
@@ -334,7 +392,7 @@ impl Counts {
                 };
                 let mut oracle = CadDocument::open(FILE, &oracle_bytes).unwrap();
                 for step in steps.as_array().unwrap() {
-                    run(&mut oracle, step["command"].as_str().unwrap(), step["params"].clone());
+                    run_as_agent(&mut oracle, step["command"].as_str().unwrap(), step["params"].clone());
                 }
                 let expected = kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap();
                 let actual = kition_cad_io::read(&f.disk(), FILE).unwrap();
@@ -413,13 +471,13 @@ async fn address_cells(selection_consumers: bool) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn address_matrix() {
+async fn address_matrix_by_id_and_refused_by_point_name_or_selection() {
     address_cells(false).await;
 }
 
 // Each consumer is planned after its selector; the frozen apply cells remain mandatory.
 #[tokio::test(flavor = "multi_thread")]
-async fn address_matrix_selection_consumers() {
+async fn address_matrix_selection_consumers_are_refused() {
     address_cells(true).await;
 }
 
@@ -472,7 +530,7 @@ fn derived(row: &str) -> (CadDocument, Value, Value, Value) {
     (d, json!([{"command":command,"params":params}]), source, far)
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn derived_geometry_matrix() {
+async fn derived_geometry_matrix_of_kept_writes_and_refused_constructions() {
     let mut counts = Counts::default();
     for &(row, expected) in DERIVED {
         for (index, change) in ["move", "delete", "geometry", "off", "locked", "unrelated"].into_iter().enumerate() {
@@ -509,7 +567,7 @@ async fn derived_geometry_matrix() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn stored_settings_family_matrix() {
+async fn stored_settings_matrix_of_drawing_settings_and_refused_current_properties() {
     // The last field: the setting is each person's own (the current colour, lineweight, text
     // style and linetype: kdm_model::CURRENT_VARS), so a colleague's is theirs and mine applies
     // (the saved file carries mine); the others are the drawing's, shared, and replacing one
@@ -555,7 +613,7 @@ async fn stored_settings_family_matrix() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn current_style_family_matrix() {
+async fn current_style_matrix_is_refused_to_an_agent() {
     // The last field: the colleague changed their own current text or dimension style or their
     // own dimension settings (TEXTSTYLE, DIMSTYLE, the DIM* variables but DIMSCALE: each person's
     // own, kdm_model::is_current_var): my STYLE or DIMSTYLE, which makes the style my current one
@@ -598,7 +656,7 @@ async fn current_style_family_matrix() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn library_and_base_family_matrix() {
+async fn library_matrix_of_linetype_loads_and_refused_base_or_current() {
     let mut counts = Counts::default();
     for row in ["base", "linetype-units", "linetype-loaded", "linetype-current"] {
         for relevant in [true, false] {

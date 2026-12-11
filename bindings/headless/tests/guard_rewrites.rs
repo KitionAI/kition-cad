@@ -12,7 +12,7 @@ use std::path::PathBuf;
 const FILE: &str = "Review.dxf";
 
 #[tokio::test(flavor = "multi_thread")]
-async fn named_style_writes_hold_the_record_the_engine_resolves() {
+async fn an_agents_style_write_by_name_is_refused_naming_the_kept_way() {
     for family in ["multileaderStyle.open", "textStyle.open"] {
         for relevant in [false, true] {
             let mut d = drawing();
@@ -24,11 +24,11 @@ async fn named_style_writes_hold_the_record_the_engine_resolves() {
             } else {
                 ("layer.add", json!({"name":"Unrelated"}))
             }]);
-            f.write(
+            f.refused(
                 basis,
                 family,
                 if family == "textStyle.open" { json!({"name":" A ","height":4}) } else { json!({"name":"A","textHeight":4}) },
-                relevant,
+                CLOSED,
             )
             .await;
             f.kits.shutdown().await;
@@ -37,7 +37,7 @@ async fn named_style_writes_hold_the_record_the_engine_resolves() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn selected_layer_tools_hold_the_snapshot_they_capture() {
+async fn an_agents_layer_off_by_entity_is_refused_naming_layer_set() {
     for relevant in [false, true] {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Walls"})).unwrap();
@@ -50,7 +50,7 @@ async fn selected_layer_tools_hold_the_snapshot_they_capture() {
         } else {
             ("object.move", json!({"ids":[other],"delta":[1,0]}))
         }]);
-        f.write(basis, "layer.off", json!({"ids":[h]}), relevant).await;
+        f.refused(basis, "layer.off", json!({"ids":[h]}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -59,7 +59,7 @@ async fn selected_layer_tools_hold_the_snapshot_they_capture() {
 /// colleague who made another layer theirs changes nothing of mine, so the write applies, the
 /// line lands on my current layer, and the saved file carries my current layer.
 #[tokio::test(flavor = "multi_thread")]
-async fn laycur_assigns_my_current_layer_not_a_colleagues() {
+async fn an_agents_change_to_the_current_layer_is_refused_naming_the_kept_way() {
     for colleague_current in [false, true] {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Walls"})).unwrap();
@@ -68,11 +68,7 @@ async fn laycur_assigns_my_current_layer_not_a_colleagues() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if colleague_current { ("layer.setCurrent", json!({"name":"Doors"})) } else { ("layer.add", json!({"name":"Unrelated"})) }]);
-        f.write(basis, "layer.changeToCurrent", json!({"ids":[h]}), false).await;
-        let saved = kition_cad_io::read(&std::fs::read(f.dir.path().join(FILE)).unwrap(), FILE).unwrap();
-        let line = saved.entity(kition_cad_doc::Handle::parse_hex(h.as_str().unwrap()).unwrap()).unwrap();
-        assert_eq!(line.common.layer, "0", "the line is on my current layer");
-        assert_eq!(saved.header.str("CLAYER", "?"), "0", "the file carries the saving session's current layer");
+        f.refused(basis, "layer.changeToCurrent", json!({"ids":[h]}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -94,14 +90,13 @@ async fn stored_variable_writes_hold_the_value_they_replace() {
 /// The other DIM* variables are each person's own (kdm_model::is_current_var): a colleague's DIMDEC
 /// is theirs, my SETVAR DIMDEC applies over it, and the saved file carries mine.
 #[tokio::test(flavor = "multi_thread")]
-async fn my_dimension_variable_applies_over_a_colleagues() {
+async fn an_agents_dimension_variable_is_refused_naming_the_kept_way() {
     for colleague_set in [false, true] {
         let mut d = drawing();
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if colleague_set { ("variable.set", json!({"name":"DIMDEC","value":3})) } else { ("layer.add", json!({"name":"Unrelated"})) }]);
-        f.write(basis, "variable.set", json!({"name":"DIMDEC","value":1}), false).await;
-        assert_eq!(f.saved().header.i64("DIMDEC", -1), 1, "the file carries my DIMDEC");
+        f.refused(basis, "variable.set", json!({"name":"DIMDEC","value":1}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -110,7 +105,7 @@ async fn my_dimension_variable_applies_over_a_colleagues() {
 /// colleague's SPLINESEGS is theirs, so my PEDIT applies with mine and the file carries mine (the
 /// drawing had none: 8).
 #[tokio::test(flavor = "multi_thread")]
-async fn pedit_uses_my_spline_segment_default_not_a_colleagues() {
+async fn an_agents_polyline_spline_edit_is_refused_naming_object_set() {
     for colleague_set in [false, true] {
         let mut d = drawing();
         let h = d.execute("polyline.add", json!({"points":[[0,0],[10,10],[20,0],[30,10]]})).unwrap()["id"].clone();
@@ -121,14 +116,13 @@ async fn pedit_uses_my_spline_segment_default_not_a_colleagues() {
         } else {
             ("layer.add", json!({"name":"Unrelated"}))
         }]);
-        f.write(basis, "polyline.edit", json!({"ids":[h],"option":"spline"}), false).await;
-        assert_eq!(f.saved().header.i64("SPLINESEGS", 8), 8, "the file carries my SPLINESEGS");
+        f.refused(basis, "polyline.edit", json!({"ids":[h],"option":"spline"}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn layout_dispatch_copy_holds_the_source() {
+async fn an_agents_layout_manage_copy_is_refused_naming_the_kept_way() {
     for relevant in [false, true] {
         let mut d = drawing();
         let a = d.execute("text.add", json!({"at":[0,0],"text":"Door","layout":"Layout1"})).unwrap()["id"].clone();
@@ -136,7 +130,7 @@ async fn layout_dispatch_copy_holds_the_source() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("text.edit", json!({"id":if relevant {a}else{b},"text":"Colleague"}))]);
-        f.write(basis, "layout.manage", json!({"option":"copy","name":"Layout1","to":"Copy"}), relevant).await;
+        f.refused(basis, "layout.manage", json!({"option":"copy","name":"Layout1","to":"Copy"}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -215,7 +209,7 @@ impl Fixture {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn styles_and_blocks_keep_identity_through_identical_swaps() {
+async fn an_agents_style_or_block_write_by_name_is_refused_after_identical_swaps() {
     for block in [false, true] {
         for swap in [false, true] {
             let mut d = drawing();
@@ -239,11 +233,11 @@ async fn styles_and_blocks_keep_identity_through_identical_swaps() {
             } else {
                 f.colleague(&[("layer.add", json!({"name":"Unrelated"}))]);
             }
-            f.write(
+            f.refused(
                 basis,
                 if block { "block.insert" } else { "textStyle.open" },
                 if block { json!({"name":"A","at":[20,0]}) } else { json!({"name":"A","height":7}) },
-                swap,
+                if block { "has no parameter `name`" } else { CLOSED },
             )
             .await;
             f.kits.shutdown().await;
@@ -355,7 +349,7 @@ async fn point_or_handle_measurements_hold_handles_without_treating_coordinates_
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_hatch_boundaries_are_premises() {
+async fn an_agents_hatch_by_a_pick_point_is_refused_as_not_a_parameter() {
     for relevant in [false, true] {
         let mut d = drawing();
         let boundary = d.execute("rectangle.add", json!({"p1":[0,0],"p2":[10,10]})).unwrap()["id"].clone();
@@ -363,13 +357,13 @@ async fn implicit_hatch_boundaries_are_premises() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {boundary}else{far}],"delta":[1,0]}))]);
-        f.write(basis, "hatch.add", json!({"points":[[5,5]],"pattern":"SOLID"}), relevant).await;
+        f.refused(basis, "hatch.add", json!({"points":[[5,5]],"pattern":"SOLID"}), "has no parameter `points`").await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn stretch_holds_its_crossing_window() {
+async fn an_agents_stretch_by_a_window_is_refused_naming_the_kept_way() {
     for relevant in [false, true] {
         let mut d = drawing();
         let a = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
@@ -377,7 +371,7 @@ async fn stretch_holds_its_crossing_window() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {a}else{b}],"delta":[0,10]}))]);
-        f.write(basis, "object.stretch", json!({"window":[[-1,-1],[1,1]],"delta":[0,5]}), relevant).await;
+        f.refused(basis, "object.stretch", json!({"window":[[-1,-1],[1,1]],"delta":[0,5]}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -487,8 +481,8 @@ async fn dimension_style_copying_holds_the_source() {
     definition_copying("dimensionStyle.open").await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn dimension_menu_style_copying_holds_the_source() {
-    definition_copying("dimensionStyle.openManager").await;
+async fn an_agents_dimension_style_manager_copy_is_refused_naming_the_kept_way() {
+    definition_copying_as("dimensionStyle.openManager", true).await;
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn dimension_explosion_holds_the_style() {
@@ -555,11 +549,11 @@ macro_rules! refused_default_test {
         }
     };
 }
-default_test!(fillet_takes_my_radius_not_a_colleagues, "object.fillet");
-default_test!(chamfer_takes_my_distance_not_a_colleagues, "object.chamfer");
-default_test!(mline_takes_my_scale_not_a_colleagues, "multiline.add");
-default_test!(revcloud_takes_my_arc_length_not_a_colleagues, "revisionCloud.add");
-default_test!(center_mark_takes_my_extension_not_a_colleagues, "centerMark.add");
+refused_default_test!(an_agents_fillet_is_refused_naming_the_kept_way, "object.fillet");
+refused_default_test!(an_agents_chamfer_is_refused_naming_the_kept_way, "object.chamfer");
+refused_default_test!(an_agents_multiline_is_refused_naming_polyline_add, "multiline.add");
+refused_default_test!(an_agents_revision_cloud_is_refused_naming_polyline_add, "revisionCloud.add");
+refused_default_test!(an_agents_centre_mark_by_default_is_refused_naming_polyline_add, "centerMark.add");
 
 #[tokio::test(flavor = "multi_thread")]
 async fn viewport_creation_holds_model_extents() {
@@ -575,7 +569,7 @@ async fn viewport_creation_holds_model_extents() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn find_replacement_holds_the_words_it_scans() {
+async fn an_agents_replace_all_is_refused_naming_the_kept_way() {
     for relevant in [false, true] {
         let mut d = drawing();
         let h = d.execute("text.add", json!({"at":[0,0],"text":"Door"})).unwrap()["id"].clone();
@@ -586,13 +580,13 @@ async fn find_replacement_holds_the_words_it_scans() {
         } else {
             ("object.move", json!({"ids":[h],"delta":[10,0]}))
         }]);
-        f.write(basis, "edit.replace", json!({"text":"Door","replacement":"Window","all":true}), relevant).await;
+        f.refused(basis, "edit.replace", json!({"text":"Door","replacement":"Window","all":true}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn identical_named_layer_swap_refuses_but_unrelated_layer_applies() {
+async fn an_agents_layer_write_by_name_is_refused_after_a_swap_or_an_unrelated_change() {
     for swap in [true, false] {
         let mut d = drawing();
         for name in ["A", "B"] {
@@ -609,13 +603,13 @@ async fn identical_named_layer_swap_refuses_but_unrelated_layer_applies() {
         } else {
             f.colleague(&[("layer.set", json!({"name":"B","color":{"index":5}}))]);
         }
-        f.write(basis, "layer.set", json!({"name":"A","color":{"index":1}}), swap).await;
+        f.refused(basis, "layer.set", json!({"name":"A","color":{"index":1}}), "layer:").await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn current_dimension_style_is_a_premise() {
+async fn an_agents_linear_dimension_by_the_current_style_is_refused_naming_dimension_add() {
     for relevant in [true, false] {
         let mut d = drawing();
         let f = Fixture::new(&mut d);
@@ -625,7 +619,7 @@ async fn current_dimension_style_is_a_premise() {
         } else {
             ("layer.add", json!({"name":"Unrelated"}))
         }]);
-        f.write(basis, "dimension.addLinear", json!({"p1":[0,0],"p2":[100,0],"at":[0,10]}), relevant).await;
+        f.refused(basis, "dimension.addLinear", json!({"p1":[0,0],"p2":[100,0],"at":[0,10]}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -670,12 +664,12 @@ async fn dimension_override_swap_as(block: bool, refused: bool) {
     }
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn dimension_default_text_style_override_holds_identity() {
-    dimension_override_swap(false).await;
+async fn an_agents_linear_dimension_by_the_current_text_style_override_is_refused() {
+    dimension_override_swap_as(false, true).await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn dimension_default_arrow_override_holds_identity() {
-    dimension_override_swap(true).await;
+async fn an_agents_linear_dimension_by_the_current_arrow_override_is_refused() {
+    dimension_override_swap_as(true, true).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -692,7 +686,7 @@ async fn table_append_is_unrelated_but_inserting_before_the_cell_refuses() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn viewport_color_keys_hold_layer_identity() {
+async fn an_agents_viewport_layer_colours_are_refused_as_not_a_parameter() {
     for relevant in [false, true] {
         let mut d = drawing();
         for name in ["A", "B"] {
@@ -710,7 +704,7 @@ async fn viewport_color_keys_hold_layer_identity() {
         } else {
             f.colleague(&[("layer.set", json!({"name":"B","color":{"index":5}}))]);
         }
-        f.write(basis, "viewport.set", json!({"id":vp,"colors":{"A":{"index":1}}}), relevant).await;
+        f.refused(basis, "viewport.set", json!({"id":vp,"colors":{"A":{"index":1}}}), "has no parameter `colors`").await;
         f.kits.shutdown().await;
     }
 }
@@ -736,7 +730,7 @@ async fn nonrotating_polar_array_holds_definition_extents() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn implicit_trim_edges_are_premises() {
+async fn an_agents_trim_with_implicit_edges_is_refused_naming_the_kept_way() {
     for relevant in [false, true] {
         let mut d = drawing();
         let target = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
@@ -748,13 +742,13 @@ async fn implicit_trim_edges_are_premises() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "object.trim", json!({"id":target,"pick":[2,0]}), relevant).await;
+        f.refused(basis, "object.trim", json!({"id":target,"pick":[2,0]}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_constraint_write_holds_its_referenced_geometry() {
+async fn an_agents_constraint_is_refused_as_not_in_this_round() {
     for relevant in [false, true] {
         let mut d = drawing();
         let a = d.execute("line.add", json!({"points":[[0,0],[10,1]]})).unwrap()["ids"][0].clone();
@@ -762,13 +756,13 @@ async fn a_constraint_write_holds_its_referenced_geometry() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {&a}else{&b}],"delta":[2,0]}))]);
-        f.write(basis, "constraint.horizontal", json!({"id1":a}), relevant).await;
+        f.refused(basis, "constraint.horizontal", json!({"id1":a}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn setting_a_layer_linetype_holds_the_resolved_record() {
+async fn an_agents_layer_linetype_by_names_is_refused_naming_the_ids() {
     for relevant in [false, true] {
         let mut d = drawing();
         d.execute("property.linetype", json!({"load":"*"})).unwrap();
@@ -784,13 +778,13 @@ async fn setting_a_layer_linetype_holds_the_resolved_record() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "layer.set", json!({"name":"Walls","linetype":"DASHED"}), relevant).await;
+        f.refused(basis, "layer.set", json!({"name":"Walls","linetype":"DASHED"}), "layer:").await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn layer_bulk_write_holds_the_layer_values_it_captures() {
+async fn an_agents_all_layers_on_is_refused_naming_layer_set() {
     for relevant in [false, true] {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Walls"})).unwrap();
@@ -802,7 +796,7 @@ async fn layer_bulk_write_holds_the_layer_values_it_captures() {
         } else {
             f.colleague(&[("object.move", json!({"ids":[line],"delta":[1,0]}))]);
         }
-        f.write(basis, "layer.allOn", json!({}), relevant).await;
+        f.refused(basis, "layer.allOn", json!({}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -946,7 +940,7 @@ async fn layout_copy_holds_the_entities_it_copies() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn attribute_sync_holds_every_reference_it_updates() {
+async fn an_agents_attribute_sync_is_refused_naming_the_kept_way() {
     for relevant in [false, true] {
         let mut d = drawing();
         let ad = d.execute("attribute.define", json!({"tag":"ID","at":[0,0],"default":"Door"})).unwrap()["id"].clone();
@@ -956,7 +950,7 @@ async fn attribute_sync_holds_every_reference_it_updates() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {&ins}else{&far}],"delta":[2,0]}))]);
-        f.write(basis, "attribute.sync", json!({"name":"Door"}), relevant).await;
+        f.refused(basis, "attribute.sync", json!({"name":"Door"}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -965,7 +959,7 @@ async fn attribute_sync_holds_every_reference_it_updates() {
 /// each person's own: a colleague who made Other theirs changes nothing of mine, so the write
 /// applies, the dimension takes my current style (ISO-25), and the saved file carries mine.
 #[tokio::test(flavor = "multi_thread")]
-async fn dimension_style_update_assigns_my_current_style_not_a_colleagues() {
+async fn an_agents_dimension_style_update_is_refused_naming_object_set() {
     for colleague_current in [false, true] {
         let mut d = drawing();
         d.execute("dimensionStyle.open", json!({"name":"Other"})).unwrap();
@@ -978,15 +972,7 @@ async fn dimension_style_update_assigns_my_current_style_not_a_colleagues() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Far"}))]);
         }
-        f.write(basis, "dimension.updateStyle", json!({"ids":[dim]}), false).await;
-        let saved = kition_cad_io::read(&std::fs::read(f.dir.path().join(FILE)).unwrap(), FILE).unwrap();
-        let style = match &saved.entity(kition_cad_doc::Handle::parse_hex(dim.as_str().unwrap()).unwrap()).unwrap().kind {
-            kition_cad_doc::EntityKind::Dimension(d) => d.style.clone(),
-            other => panic!("not a dimension: {other:?}"),
-        };
-        assert_eq!(style, "ISO-25", "the dimension takes my current dimension style");
-        assert_eq!(saved.header.str("DIMSTYLE", "?"), "ISO-25", "the file carries the saving session's current dimension style");
-        assert!(saved.dim_style("Other").is_some(), "the colleague's style stays in the drawing");
+        f.refused(basis, "dimension.updateStyle", json!({"ids":[dim]}), CLOSED).await;
         f.kits.shutdown().await;
     }
 }

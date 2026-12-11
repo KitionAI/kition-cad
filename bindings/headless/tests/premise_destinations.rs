@@ -23,8 +23,8 @@ async fn destination_layout_copy_holds_the_empty_name_slot() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn destination_layout_dispatch_new_holds_the_empty_name_slot() {
-    check(
+async fn an_agents_layout_manage_new_is_refused_naming_layout_add() {
+    refused_to_agent(
         |_| ("layout.manage", json!({"option":"new","name":"Sheet"})),
         |_| vec![("layout.rename", json!({"from":"Layout2","to":"Sheet"}))],
         |_| vec![("layout.rename", json!({"from":"Layout2","to":"Other"}))],
@@ -32,8 +32,8 @@ async fn destination_layout_dispatch_new_holds_the_empty_name_slot() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn destination_layout_dispatch_copy_holds_the_empty_name_slot() {
-    check(
+async fn an_agents_layout_manage_copy_is_refused_naming_layout_add() {
+    refused_to_agent(
         |_| ("layout.manage", json!({"option":"copy","name":"Layout1","to":"Sheet"})),
         |_| vec![("layout.rename", json!({"from":"Layout2","to":"Sheet"}))],
         |_| vec![("layout.rename", json!({"from":"Layout2","to":"Other"}))],

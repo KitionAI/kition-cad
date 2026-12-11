@@ -24,7 +24,7 @@ fn null_content_regions_reach_the_cad_callback() {
 }
 
 #[test]
-fn replacement_plans_advance_without_changing_the_live_drawing() {
+fn an_agents_replacement_plan_is_refused_and_the_live_drawing_stays() {
     let root = tempfile::tempdir().unwrap();
     let mut doc = CadDocument::create("Plan.dxf", 420, 297).unwrap();
     for x in [0, 20] {
@@ -38,7 +38,7 @@ fn replacement_plans_advance_without_changing_the_live_drawing() {
     kit.set_host(folder.host());
     let opened = kit.open(OpenRequest { file: &folder.file("Plan.dxf").unwrap(), read_only: false, create: None }).unwrap();
     let token = kit.context_plan(&opened.id, &json!({"action":"begin","steps":[]}).as_object().unwrap().clone()).unwrap()["token"].clone();
-    let advanced = kit
+    let refused = kit
         .context_plan(
             &opened.id,
             &json!({"action":"advance","token":token,"steps":[
@@ -48,13 +48,8 @@ fn replacement_plans_advance_without_changing_the_live_drawing() {
             .unwrap()
             .clone(),
         )
-        .unwrap();
-    assert!(!advanced["changes"]["created"].as_array().unwrap().is_empty(), "{advanced}");
-    let request = json!({"ops":[],"load":[{"target":"root","fields":["model"]}]});
-    let planned = kit
-        .context_plan(&opened.id, &json!({"action":"read","token":token,"method":"model.batch","params":request}).as_object().unwrap().clone())
-        .unwrap();
-    assert_eq!(planned["loaded"][0]["fields"]["model"].as_array().unwrap().len(), 1);
+        .unwrap_err();
+    assert!(format!("{refused:?}").contains("use nothing: the tools open, save and export files"), "{refused:?}");
     let live = kit.model("model.batch", json!({"documentId":opened.id,"ops":[],"load":[{"target":"root","fields":["model"]}]})).unwrap();
     assert_eq!(live["loaded"][0]["fields"]["model"].as_array().unwrap().len(), 2);
 }

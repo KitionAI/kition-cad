@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-header-eligibility-conflict
 feature: cad.agent.premises
-intent: An SDK writer changing a style's eligibility through the header must report a premise conflict to another writer; the active probe waits for incremental SDK dependency refresh.
+intent: Another agent cannot change a style's eligibility through the header (the current style is the person's), so its call is refused naming the kept way, and the style stays deletable for this agent.
 layer: gate
 source:
   kind: synthetic
@@ -9,7 +9,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-cad, test: premise_classes, filter: incremental_style_eligibility_is_a_conflict }
+  - cargo-test: { package: kition-cad, test: premise_classes, filter: an_agents_current_style_change_is_refused_so_it_cannot_make_a_style_ineligible }
 expected:
   - actual: out:cargo-test
     compare: exit

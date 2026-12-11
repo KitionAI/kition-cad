@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-stored-settings-writes
 feature: cad.agent.premises
-intent: Stored setting commands refuse overwriting a colleague's replacement of the same shared variable and allow independent geometry edits; the current colour, lineweight, linetype, text style, dimension style and dimension settings are each person's own, so setting mine applies over a colleague's.
+intent: Stored drawing settings (file.properties, file.setUnits, file.setLimits) refuse overwriting a colleague's replacement of the same shared variable and allow independent geometry edits; an agent's write of the current colour, lineweight, linetype, text style, dimension style or dimension settings (each person's own) is refused for its form.
 layer: gate
 source:
   kind: synthetic
@@ -9,8 +9,8 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-cad, test: guard_matrix, filter: stored_settings_family_matrix }
-  - cargo-test: { package: kition-cad, test: guard_matrix, filter: current_style_family_matrix }
+  - cargo-test: { package: kition-cad, test: guard_matrix, filter: stored_settings_matrix_of_drawing_settings_and_refused_current_properties }
+  - cargo-test: { package: kition-cad, test: guard_matrix, filter: current_style_matrix_is_refused_to_an_agent }
 expected:
   - actual: out:cargo-test
     compare: exit

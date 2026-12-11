@@ -16,8 +16,8 @@ async fn setter_viewport_scale_preserves_frozen_layers() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn setter_table_style_preserves_margin() {
-    check(
+async fn an_agents_table_style_change_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("tableStyle.open", json!({"name":"Standard","textHeight":3,"current":false})),
         |_| vec![("tableStyle.open", json!({"name":"Standard","textHeight":9,"current":false}))],
         |_| vec![("tableStyle.open", json!({"name":"Standard","margin":9,"current":false}))],
@@ -25,8 +25,8 @@ async fn setter_table_style_preserves_margin() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn setter_mleader_style_preserves_text_height() {
-    check(
+async fn an_agents_multileader_style_change_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("multileaderStyle.open", json!({"name":"Standard","arrowSize":3,"current":false})),
         |_| vec![("multileaderStyle.open", json!({"name":"Standard","arrowSize":9,"current":false}))],
         |_| vec![("multileaderStyle.open", json!({"name":"Standard","textHeight":9,"current":false}))],
@@ -53,8 +53,8 @@ async fn setter_draw_order_preserves_color() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn setter_hatch_pattern_preserves_color() {
-    check(
+async fn an_agents_hatch_edit_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("hatch.edit", json!({"ids":[f.hatch],"pattern":"ANSI31"})),
         |f| vec![("hatch.edit", json!({"ids":[f.hatch],"pattern":"ANSI37"}))],
         |f| vec![("object.setProperties", json!({"ids":[f.hatch],"color":{"index":5}}))],
@@ -62,8 +62,8 @@ async fn setter_hatch_pattern_preserves_color() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn setter_group_rename_preserves_members() {
-    check(
+async fn an_agents_group_edit_is_refused_naming_arrange_group() {
+    refused_to_agent(
         |_| ("group.edit", json!({"name":"Group","rename":"Mine"})),
         |_| vec![("group.edit", json!({"name":"Group","rename":"Theirs"}))],
         |f| vec![("group.edit", json!({"name":"Group","add":[f.circle]}))],

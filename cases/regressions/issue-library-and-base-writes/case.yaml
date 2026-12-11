@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-library-and-base-writes
 feature: cad.agent.premises
-intent: Insertion-base replacements and built-in linetype loads hold consumed headers and name availability; current-linetype assignment permits independent description changes and a colleague's own current linetype (each person's own).
+intent: Built-in linetype loads (linetype.add) hold consumed headers and name availability; an agent's insertion-base or current-linetype write (the person's) is refused for its form.
 layer: gate
 source:
   kind: synthetic
@@ -9,7 +9,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-cad, test: guard_matrix, filter: library_and_base_family_matrix }
+  - cargo-test: { package: kition-cad, test: guard_matrix, filter: library_matrix_of_linetype_loads_and_refused_base_or_current }
 expected:
   - actual: out:cargo-test
     compare: exit

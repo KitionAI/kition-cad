@@ -46,11 +46,12 @@ async fn defaults_retained_block_uses_source_properties() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn defaults_spline_conversion_uses_source_properties() {
-    check(
+async fn an_agents_spline_conversion_is_refused_as_not_a_member() {
+    refused_to_agent_as(
         |f| ("spline.add", json!({"convert":true,"ids":[f.rect]})),
         |f| vec![("object.move", json!({"ids":[f.rect],"delta":[1,0]}))],
         |_| vec![("property.color", json!({"color":{"index":1}}))],
+        "convert",
     )
     .await;
 }

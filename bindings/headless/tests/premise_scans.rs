@@ -74,13 +74,13 @@ macro_rules! refused_probe {
         }
     };
 }
-probe!(boundary_tolerance_dependency, "boundary.add");
-probe!(hatch_tolerance_dependency, "hatch.add");
-probe!(gradient_tolerance_dependency, "hatch.addGradient");
+refused_probe!(an_agents_boundary_by_a_pick_is_refused_naming_polyline_add, "boundary.add", &kept_way("boundary.add"));
+refused_probe!(an_agents_hatch_by_a_pick_is_refused_as_not_a_parameter, "hatch.add", "has no parameter `points`");
+refused_probe!(an_agents_gradient_by_a_pick_is_refused_naming_object_set, "hatch.addGradient", &kept_way("hatch.addGradient"));
 
 #[tokio::test(flavor = "multi_thread")]
-async fn layer_state_save_holds_its_destination_name() {
-    check(
+async fn an_agents_layer_state_save_is_refused_naming_layer_set() {
+    refused_to_agent(
         |_| ("layerState.save", json!({"name":"Mine"})),
         |_| vec![("layerState.save", json!({"name":"Mine"}))],
         |_| vec![("layerState.save", json!({"name":"Other"}))],
@@ -99,8 +99,8 @@ async fn point_dimension_scans_follow_new_sources_and_allow_unrelated_properties
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn find_holds_matching_words_and_allows_nonmatching_words() {
-    check(
+async fn an_agents_replace_all_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("edit.replace", json!({"text":"Before","replacement":"Mine","all":true})),
         |f| vec![("text.edit", json!({"id":f.text,"text":"Before colleague"}))],
         |f| vec![("attribute.edit", json!({"id":f.insert,"values":{"CODE":"Kept"}}))],

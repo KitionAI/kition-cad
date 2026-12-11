@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-computed-guard-facts
 feature: cad.agent.premises
-intent: Computed guard facts are described so same-server receipts include assigned dimension overrides, boundary outlines and viewport choices.
+intent: Computed guard facts are described so same-server receipts include assigned dimension overrides, boundary outlines and viewport choices; an agent's dimension override (the person's) is refused naming object.set.
 layer: gate
 source:
   kind: synthetic
@@ -10,7 +10,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-cad-kit, test: premise_derived }
-  - cargo-test: { package: kition-cad, test: premise_dimension_fields, filter: assigned_arrow_override }
+  - cargo-test: { package: kition-cad, test: premise_dimension_fields, filter: an_agents_dimension_arrow_override }
 expected:
   - actual: out:cargo-test
     compare: exit

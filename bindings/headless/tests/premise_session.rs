@@ -3,11 +3,9 @@
 #[path = "premises/merge.rs"]
 mod common;
 use common::*;
-use kition_cad_kit::CadDocument;
-use kition_kit::KitDocument;
 use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
-async fn session_orthomode_does_not_assign_the_imported_header() {
+async fn an_agents_session_variable_is_refused_naming_the_kept_way() {
     for outside in [false, true] {
         let f = Fixture::new();
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
@@ -21,14 +19,9 @@ async fn session_orthomode_does_not_assign_the_imported_header() {
         }
         let before = f.disk();
         assert!(before != observed);
-        let mut oracle = CadDocument::open(FILE, &before).unwrap();
-        oracle.execute("variable.set", json!({"name":"ORTHOMODE","value":0})).unwrap();
-        let expected = kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap();
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"variable.set","params":{"name":"ORTHOMODE","value":0}}]})).await;
-        answer.unwrap_or_else(|e| panic!("unused imported header must apply, outside={outside}: {e}"));
+        f.refused(basis, json!([{"command":"variable.set","params":{"name":"ORTHOMODE","value":0}}]), "variable.set").await;
         let actual = kition_cad_io::read(&f.disk(), FILE).unwrap();
         assert_eq!(actual.header.i64("ORTHOMODE", 0), 1, "the colleague's header is preserved");
-        assert_eq!(content(&actual), content(&expected));
         f.kits.shutdown().await;
     }
 }

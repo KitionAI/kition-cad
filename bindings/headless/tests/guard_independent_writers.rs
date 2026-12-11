@@ -143,7 +143,7 @@ async fn propagation_dimension_target_holds_its_sources() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn propagation_find_dimension_target_holds_its_sources() {
+async fn an_agents_replace_in_a_dimension_text_is_refused_naming_the_kept_way() {
     for relevant in [true, false] {
         let mut d = drawing();
         let source = line(&mut d, "0", 0.0);
@@ -152,7 +152,7 @@ async fn propagation_find_dimension_target_holds_its_sources() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {source} else {far}],"delta":[1,0]}))]);
-        f.steps(basis, json!([{"command":"edit.replace","params":{"text":"Old","replacement":"New","all":true}}]), relevant).await;
+        f.refused(basis, json!([{"command":"edit.replace","params":{"text":"Old","replacement":"New","all":true}}]), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
@@ -160,7 +160,7 @@ async fn propagation_find_dimension_target_holds_its_sources() {
 // An external writer that moves the source without re-measuring the dimension leaves the
 // dimension's stored values equal: only its held sources can refuse.
 #[tokio::test(flavor = "multi_thread")]
-async fn propagation_unpropagated_source_edit_refuses_every_dimension_write_form() {
+async fn propagation_unpropagated_source_edit_refuses_a_dimension_write_by_id_and_other_forms_are_refused() {
     for form in ["ids", "select.quick", "select.set", "edit.replace"] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -190,7 +190,11 @@ async fn propagation_unpropagated_source_edit_refuses_every_dimension_write_form
                 ]),
                 _ => json!([{"command":"edit.replace","params":{"text":"Old","replacement":"New","all":true}}]),
             };
-            f.steps(basis, steps, relevant).await;
+            if form == "ids" {
+                f.steps(basis, steps, relevant).await;
+            } else {
+                f.refused(basis, steps, CLOSED).await;
+            }
             f.kits.shutdown().await;
         }
     }
@@ -221,7 +225,7 @@ async fn propagation_source_receipt_names_dimension_and_constraint_consequences(
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn curves_continuation_holds_the_engine_last_curve() {
+async fn an_agents_continued_arc_is_refused_naming_arc_add() {
     for relevant in [true, false] {
         let mut d = drawing();
         line(&mut d, "0", 0.0);
@@ -232,26 +236,26 @@ async fn curves_continuation_holds_the_engine_last_curve() {
         } else {
             ("circle.add", json!({"center":[40,40],"radius":2}))
         }]);
-        f.steps(basis, json!([{"command":"arc.addContinue","params":{"end":[20,10]}}]), relevant).await;
+        f.refused(basis, json!([{"command":"arc.addContinue","params":{"end":[20,10]}}]), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn curves_continuation_holds_source_identity_in_only_its_space() {
+async fn an_agents_continued_arc_after_a_line_in_either_space_is_refused() {
     for same_space in [true, false] {
         let mut d = drawing();
         line(&mut d, "0", 0.0);
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("line.add", json!({"points":[[0,0],[10,0]],"layout":if same_space {"Model"} else {"Layout1"}}))]);
-        f.steps(basis, json!([{"command":"arc.addContinue","params":{"end":[20,10]}}]), same_space).await;
+        f.refused(basis, json!([{"command":"arc.addContinue","params":{"end":[20,10]}}]), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn curves_nested_copy_holds_recursive_members_and_tangent_tools_hold_sources() {
+async fn an_agents_nested_copy_divide_or_tangent_circle_is_refused_naming_the_kept_way() {
     for family in ["object.copyNested", "point.divide", "circle.addTanTanRadius"] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -279,14 +283,14 @@ async fn curves_nested_copy_holds_recursive_members_and_tangent_tools_hold_sourc
             } else {
                 ("object.move", json!({"ids":[a],"delta":[1,0]}))
             }]);
-            f.steps(basis, json!([{"command":command,"params":params}]), relevant).await;
+            f.refused(basis, json!([{"command":command,"params":params}]), CLOSED).await;
             f.kits.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn curves_trim_extend_fence_and_crossing_hold_membership() {
+async fn an_agents_trim_or_extend_by_fence_or_crossing_is_refused() {
     for command in ["object.trim", "object.extend"] {
         for form in ["fence", "crossing"] {
             for relevant in [true, false] {
@@ -303,7 +307,7 @@ async fn curves_trim_extend_fence_and_crossing_hold_membership() {
                 }]);
                 let mut p = json!({"edges":[edge]});
                 p[form] = if form == "fence" { json!([[2.8, -1], [2.8, 1]]) } else { json!([[2.7, -1], [2.9, 1]]) };
-                f.steps(basis, json!([{"command":command,"params":p}]), relevant).await;
+                f.refused(basis, json!([{"command":command,"params":p}]), CLOSED).await;
                 f.kits.shutdown().await;
             }
         }
@@ -311,7 +315,7 @@ async fn curves_trim_extend_fence_and_crossing_hold_membership() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn query_find_holds_only_matching_words_and_membership() {
+async fn an_agents_replace_all_after_any_text_change_is_refused() {
     for mutation in ["add", "enter", "change", "unrelated"] {
         let mut d = drawing();
         let a = d.execute("text.add", json!({"at":[0,0],"text":"Door"})).unwrap()["id"].clone();
@@ -324,13 +328,13 @@ async fn query_find_holds_only_matching_words_and_membership() {
             "change" => ("text.edit", json!({"id":a,"text":"Door colleague"})),
             _ => ("text.edit", json!({"id":b,"text":"Ceiling"})),
         }]);
-        f.steps(basis, json!([{"command":"edit.replace","params":{"text":"Door","replacement":"Window","all":true}}]), mutation != "unrelated").await;
+        f.refused(basis, json!([{"command":"edit.replace","params":{"text":"Door","replacement":"Window","all":true}}]), CLOSED).await;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn clipboard_capture_holds_nested_definitions() {
+async fn an_agents_copy_and_paste_of_a_reference_is_refused_naming_edit_duplicate() {
     for copy in ["edit.copy", "edit.copyWithBasePoint", "edit.cut"] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -346,13 +350,13 @@ async fn clipboard_capture_holds_nested_definitions() {
                 f.colleague(&[("layer.add", json!({"name":"Other"}))]);
             }
             let params = if copy == "edit.copyWithBasePoint" { json!({"ids":[insert],"base":[0,0]}) } else { json!({"ids":[insert]}) };
-            f.steps(
+            f.refused(
                 basis,
                 json!([
                     {"command":copy,"params":params},
                     {"command":"edit.paste","params":{"at":[40,0]}}
                 ]),
-                relevant,
+                CLOSED,
             )
             .await;
             f.kits.shutdown().await;
@@ -361,7 +365,7 @@ async fn clipboard_capture_holds_nested_definitions() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn clipboard_capture_holds_layer_and_text_style_values() {
+async fn an_agents_copy_and_paste_after_a_style_change_is_refused_naming_edit_duplicate() {
     for family in ["layer.set", "textStyle.open"] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -373,14 +377,14 @@ async fn clipboard_capture_holds_layer_and_text_style_values() {
             } else {
                 ("layer.add", json!({"name":"Other"}))
             }]);
-            f.steps(basis, json!([{"command":"edit.copy","params":{"ids":[a]}},{"command":"edit.paste","params":{"at":[40,0]}}]), relevant).await;
+            f.refused(basis, json!([{"command":"edit.copy","params":{"ids":[a]}},{"command":"edit.paste","params":{"at":[40,0]}}]), CLOSED).await;
             f.kits.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn history_reload_never_reverts_the_independent_writer() {
+async fn history_reload_never_reverts_the_independent_writer_and_step_undo_is_refused() {
     for command in ["edit.undo", "edit.redo", "edit.undoStep", "edit.undoMany", "edit.redoStep"] {
         let mut d = drawing();
         let a = line(&mut d, "0", 0.0);
@@ -394,6 +398,11 @@ async fn history_reload_never_reverts_the_independent_writer() {
         let basis = if command.contains("redo") { f.basis().await } else { own["revision"].clone() };
         f.colleague(&[("object.move", json!({"ids":[b],"delta":[3,0]}))]);
         let before = f.disk();
+        if !matches!(command, "edit.undo" | "edit.redo") {
+            f.refused(basis, json!([{"command":command,"params":{}}]), CLOSED).await;
+            f.kits.shutdown().await;
+            continue;
+        }
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{}}]})).await;
         assert_eq!(f.disk(), before, "reload discarded history; undo must never replace the colleague's drawing");
         assert_eq!(answer.unwrap_err()["error"]["code"], "conflict");
@@ -402,7 +411,7 @@ async fn history_reload_never_reverts_the_independent_writer() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn scan_layer_merge_delete_and_purge_hold_membership() {
+async fn scan_layer_merge_and_purge_hold_membership_and_delete_with_objects_or_duplicates_is_refused() {
     for command in ["layer.merge", "layer.deleteWithObjects", "file.purge", "object.deleteDuplicates"] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -428,14 +437,18 @@ async fn scan_layer_merge_delete_and_purge_hold_membership() {
                 "file.purge" => json!({"kind":"layers"}),
                 _ => json!({}),
             };
-            f.steps(basis, json!([{"command":command,"params":params}]), relevant).await;
+            if matches!(command, "layer.deleteWithObjects" | "object.deleteDuplicates") {
+                f.refused(basis, json!([{"command":command,"params":params}]), CLOSED).await;
+            } else {
+                f.steps(basis, json!([{"command":command,"params":params}]), relevant).await;
+            }
             f.kits.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn scan_purge_holds_victim_content_and_degenerate_membership() {
+async fn scan_purge_of_layers_holds_victim_content_and_degenerate_purges_are_refused() {
     for kind in ["layers", "emptyText", "zeroLength"] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -464,14 +477,19 @@ async fn scan_purge_holds_victim_content_and_degenerate_membership() {
                     }
                 }]);
             }
-            f.steps(basis, json!([{"command":"file.purge","params":{"kind":kind}}]), relevant).await;
+            if kind == "layers" {
+                f.steps(basis, json!([{"command":"file.purge","params":{"kind":kind}}]), relevant).await;
+            } else {
+                // Empty texts and zero-length lines are the person's purge: an agent deletes them by id.
+                f.refused(basis, json!([{"command":"file.purge","params":{"kind":kind}}]), "kind").await;
+            }
             f.kits.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn scan_purge_type_does_not_hold_other_types() {
+async fn scan_purge_of_layers_does_not_hold_text_and_a_purge_of_empty_text_is_refused() {
     for ty in ["layers", "emptyText"] {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Unused"})).unwrap();
@@ -479,13 +497,17 @@ async fn scan_purge_type_does_not_hold_other_types() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if ty == "layers" { ("text.edit", json!({"id":text,"text":""})) } else { ("layer.add", json!({"name":"AnotherUnused"})) }]);
-        f.steps(basis, json!([{"command":"file.purge","params":{"kind":ty}}]), false).await;
+        if ty == "layers" {
+            f.steps(basis, json!([{"command":"file.purge","params":{"kind":ty}}]), false).await;
+        } else {
+            f.refused(basis, json!([{"command":"file.purge","params":{"kind":ty}}]), "kind").await;
+        }
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn scan_ungroup_holds_named_and_discovered_groups() {
+async fn scan_ungroup_by_group_ids_holds_its_groups_and_by_names_or_members_is_refused() {
     for form in 0..3 {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -501,17 +523,26 @@ async fn scan_ungroup_holds_named_and_discovered_groups() {
             f.colleague(&[("group.edit", json!({"name":if relevant {"G1"} else {"Other"},"add":[extra]}))]);
             let params = match form {
                 0 => json!({"name":"G1,G2"}),
-                1 => json!({"name":["G1","G2"]}),
+                1 => json!({"ids":["group:G1","group:G2"]}),
                 _ => json!({"ids":[a]}),
             };
-            f.steps(basis, json!([{"command":"arrange.ungroup","params":params}]), relevant).await;
+            if form == 1 {
+                f.steps(basis, json!([{"command":"arrange.ungroup","params":params}]), relevant).await;
+            } else {
+                f.refused(
+                    basis,
+                    json!([{"command":"arrange.ungroup","params":params}]),
+                    if form == 0 { "has no parameter `name`" } else { "group:" },
+                )
+                .await;
+            }
             f.kits.shutdown().await;
         }
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn scan_ungroup_holds_newly_discovered_groups_and_replaced_names() {
+async fn scan_ungroup_by_group_ids_holds_replaced_groups_and_by_members_is_refused() {
     for by_handle in [true, false] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -529,9 +560,13 @@ async fn scan_ungroup_holds_newly_discovered_groups_and_replaced_names() {
             } else {
                 let name = if relevant { "G1" } else { "Other" };
                 f.colleague(&[("arrange.ungroup", json!({"name":name})), ("arrange.group", json!({"name":name,"ids":[b]}))]);
-                json!({"name":"G1,G2"})
+                json!({"ids":["group:G1","group:G2"]})
             };
-            f.steps(basis, json!([{"command":"arrange.ungroup","params":params}]), relevant).await;
+            if by_handle {
+                f.refused(basis, json!([{"command":"arrange.ungroup","params":params}]), "group:").await;
+            } else {
+                f.steps(basis, json!([{"command":"arrange.ungroup","params":params}]), relevant).await;
+            }
             f.kits.shutdown().await;
         }
     }
@@ -563,7 +598,7 @@ async fn scan_audit_holds_new_invalid_geometry_but_allows_healthy_edits() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn query_matching_set_is_held_across_independent_rewrites() {
+async fn an_agents_selection_by_quick_select_then_set_is_refused_naming_ids() {
     for mutation in ["add", "remove", "enter", "unrelated"] {
         let mut d = drawing();
         d.execute("layer.add", json!({"name":"Walls"})).unwrap();
@@ -577,26 +612,22 @@ async fn query_matching_set_is_held_across_independent_rewrites() {
             "enter" => ("object.setProperties", json!({"ids":[b],"layer":"Walls"})),
             _ => ("object.move", json!({"ids":[b],"delta":[1,0]})),
         }]);
-        let result = f
-            .steps(
-                basis,
-                json!([
-                    {"command":"select.quick","params":{"layer":"Walls"}},
-                    {"command":"object.setProperties","params":{"color":{"index":1}}}
-                ]),
-                mutation != "unrelated",
-            )
-            .await;
-        if result.is_some() {
-            let mut saved = CadDocument::open(FILE, &f.disk()).unwrap();
-            assert_eq!(saved.execute("object.properties", json!({"ids":[a]})).unwrap()["objects"][0]["color"], json!({"index":1}));
-        }
+        f.refused(
+            basis,
+            json!([
+                {"command":"select.quick","params":{"layer":"Walls"}},
+                {"command":"object.setProperties","params":{"color":{"index":1}}}
+            ]),
+            CLOSED,
+        )
+        .await;
+        let _ = &a;
         f.kits.shutdown().await;
     }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn query_chained_selection_holds_values_consumed_by_later_filters() {
+async fn an_agents_selection_chained_is_refused_naming_ids() {
     for by_window in [false, true] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -605,14 +636,14 @@ async fn query_chained_selection_holds_values_consumed_by_later_filters() {
             let f = Fixture::new(&mut d);
             let basis = f.basis().await;
             f.colleague(&[("object.setProperties", json!({"ids":[if relevant {a.clone()} else {b}],"color":{"index":1}}))]);
-            f.steps(
+            f.refused(
                 basis,
                 json!([
                     {"command":"select.set","params":if by_window { json!({"window":[[-1,-1],[11,1]]}) } else { json!({"ids":[a]}) }},
                     {"command":"select.quick","params":{"color":{"index":1},"applyTo":"selection","mode":"append"}},
                     {"command":"object.setProperties","params":{"color":{"index":2}}}
                 ]),
-                relevant,
+                CLOSED,
             )
             .await;
             f.kits.shutdown().await;
@@ -621,7 +652,7 @@ async fn query_chained_selection_holds_values_consumed_by_later_filters() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn query_type_color_numeric_wildcard_and_exclusion_use_engine_membership() {
+async fn an_agents_selection_by_any_quick_filter_is_refused_naming_ids() {
     for (query, change) in [
         (json!({"kind":"circle"}), json!({"radius":4})),
         (json!({"color":{"index":1}}), json!({"color":{"index":1}})),
@@ -647,13 +678,13 @@ async fn query_type_color_numeric_wildcard_and_exclusion_use_engine_membership()
             } else {
                 f.colleague(&[("layer.add", json!({"name":"Other"}))]);
             }
-            f.steps(
+            f.refused(
                 basis,
                 json!([
                     {"command":"select.quick","params":query},
                     {"command":"object.setProperties","params":{"ids":[far],"color":{"index":3}}}
                 ]),
-                relevant,
+                CLOSED,
             )
             .await;
             f.kits.shutdown().await;
@@ -662,7 +693,7 @@ async fn query_type_color_numeric_wildcard_and_exclusion_use_engine_membership()
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn query_selectall_replays_layer_flags_in_only_its_space() {
+async fn an_agents_selection_of_all_in_a_space_is_refused_naming_ids() {
     for (space, used, other) in [("Model", "Used", "Other"), ("Layout1", "Other", "Used")] {
         for relevant in [true, false] {
             let mut d = drawing();
@@ -674,13 +705,15 @@ async fn query_selectall_replays_layer_flags_in_only_its_space() {
             let f = Fixture::new(&mut d);
             let basis = f.basis().await;
             f.colleague(&[("layer.set", json!({"name":if relevant {used} else {other},"locked":true}))]);
-            f.steps(
+            // The person's selection was in `space`; an agent's is refused wherever it is.
+            let _ = space;
+            f.refused(
                 basis,
                 json!([
-                    {"command":"edit.selectAll","at":{"part":{"layout":space}}},
-                    {"command":"object.setProperties","at":{"part":{"layout":space}},"params":{"color":{"index":2}}}
+                    {"command":"edit.selectAll"},
+                    {"command":"object.setProperties","params":{"color":{"index":2}}}
                 ]),
-                relevant,
+                CLOSED,
             )
             .await;
             f.kits.shutdown().await;
@@ -689,7 +722,7 @@ async fn query_selectall_replays_layer_flags_in_only_its_space() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn query_unfiltered_selection_holds_added_members() {
+async fn an_agents_selection_unfiltered_is_refused_naming_ids() {
     for command in ["edit.selectAll", "select.quick"] {
         for relevant in [false, true] {
             let mut d = drawing();
@@ -697,7 +730,7 @@ async fn query_unfiltered_selection_holds_added_members() {
             let f = Fixture::new(&mut d);
             let basis = f.basis().await;
             f.colleague(&[if relevant { ("line.add", json!({"points":[[0,20],[10,20]]})) } else { ("layer.add", json!({"name":"Other"})) }]);
-            f.steps(basis, json!([{"command":command,"params":{}},{"command":"object.scale","params":{"base":[0,0],"factor":2}}]), relevant).await;
+            f.refused(basis, json!([{"command":command,"params":{}},{"command":"object.scale","params":{"base":[0,0],"factor":2}}]), CLOSED).await;
             f.kits.shutdown().await;
         }
     }

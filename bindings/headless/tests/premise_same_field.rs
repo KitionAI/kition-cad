@@ -56,11 +56,11 @@ macro_rules! refused_probe {
         }
     };
 }
-probe!(textedit_same_field, "text.edit");
+refused_probe!(an_agents_text_edit_is_refused_naming_object_set, "text.edit");
 probe!(attribute_same_field, "attribute.edit");
-probe!(plotstyle_same_field, "plot.style");
-probe!(layer_assignment_same_field, "layer.changeToCurrent");
-probe!(matchprop_same_field, "object.matchProperties");
+refused_probe!(an_agents_plot_style_is_refused_naming_the_kept_way, "plot.style");
+refused_probe!(an_agents_change_to_the_current_layer_is_refused_naming_the_kept_way, "layer.changeToCurrent");
+refused_probe!(an_agents_match_properties_is_refused_naming_object_set, "object.matchProperties");
 probe!(table_text_same_field, "table.set");
 
 async fn current_setting(command: &'static str, refused: bool) {
@@ -98,7 +98,7 @@ macro_rules! refused_current_probe {
         }
     };
 }
-current_probe!(attribute_display_same_setting, "attribute.display");
+refused_current_probe!(an_agents_attribute_display_is_refused_naming_the_kept_way, "attribute.display");
 
 /// The current layer is each person's own: after a colleague made Secondary their current layer
 /// (or made an unrelated change), my command setting my current layer applies, and the saved file
@@ -155,9 +155,9 @@ macro_rules! refused_current_layer_probe {
         }
     };
 }
-my_current_layer_probe!(current_layer_is_my_own_setting, "layer.setCurrent");
-my_current_layer_probe!(make_layer_current_is_my_own_setting, "layer.makeObjectCurrent");
-my_current_layer_probe!(isolation_current_layer_is_my_own_setting, "layer.isolate");
+refused_current_layer_probe!(an_agents_set_current_layer_is_refused_naming_the_kept_way, "layer.setCurrent");
+refused_current_layer_probe!(an_agents_make_object_layer_current_is_refused_naming_the_kept_way, "layer.makeObjectCurrent");
+refused_current_layer_probe!(an_agents_layer_isolate_is_refused_naming_layer_set, "layer.isolate");
 
 /// `own`: the variable is each person's own (kdm_model::is_current_var), so a colleague's value is
 /// theirs and my write applies; otherwise it is the drawing's, and replacing it holds the value I
@@ -217,10 +217,19 @@ async fn injected_header_as(command: &str, variable: &str, code: &str, value: &s
     }
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn injected_circle_radius_is_my_own_setting() {
-    injected_header("circle.addCenterDiameter", "CIRCLERAD", "40", "6", json!({"center":[750,0],"diameter":10}), true).await;
+async fn an_agents_circle_by_diameter_is_refused_naming_circle_add() {
+    injected_header_as(
+        "circle.addCenterDiameter",
+        "CIRCLERAD",
+        "40",
+        "6",
+        json!({"center":[750,0],"diameter":10}),
+        true,
+        Some(&kept_way("circle.addCenterDiameter")),
+    )
+    .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn injected_wipeout_frame_same_setting() {
-    injected_header("wipeout.add", "WIPEOUTFRAME", "70", "1", json!({"frames":"off"}), false).await;
+async fn an_agents_wipeout_frame_setting_is_refused_as_not_a_member() {
+    injected_header_as("wipeout.add", "WIPEOUTFRAME", "70", "1", json!({"frames":"off"}), false, Some("frames")).await;
 }

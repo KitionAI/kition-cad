@@ -7,8 +7,8 @@ use serde_json::json;
 
 // Removal IDs are opaque membership data; referenced additions still hold existence.
 #[tokio::test(flavor = "multi_thread")]
-async fn group_nonmember_handle_is_an_opaque_membership_id() {
-    check(
+async fn an_agents_group_member_removal_is_refused_naming_arrange_group() {
+    refused_to_agent(
         |f| ("group.edit", json!({"name":"Group","remove":[f.circle]})),
         |f| vec![("group.edit", json!({"name":"Group","add":[f.circle]}))],
         |f| vec![("object.delete", json!({"ids":[f.circle]}))],
@@ -18,8 +18,8 @@ async fn group_nonmember_handle_is_an_opaque_membership_id() {
 
 // FIND holds matching membership; planned following consumers hold their actual inputs.
 #[tokio::test(flavor = "multi_thread")]
-async fn find_without_followup_does_not_hold_matching_word_values() {
-    check(
+async fn an_agents_find_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |_| ("edit.find", json!({"text":"Before"})),
         |f| vec![("text.edit", json!({"id":f.text,"text":"Other"}))],
         |f| vec![("text.edit", json!({"id":f.text,"text":"Before colleague"}))],
@@ -29,8 +29,8 @@ async fn find_without_followup_does_not_hold_matching_word_values() {
 
 // Layer changes refresh the line's indirectly derived visibility before the stale write.
 #[tokio::test(flavor = "multi_thread")]
-async fn boundary_visibility_is_refreshed_from_layer_changes() {
-    check_with_setup(
+async fn an_agents_boundary_after_a_layer_change_is_refused_naming_polyline_add() {
+    refused_to_agent_with_setup(
         |_| ("boundary.add", json!({"points":[[50,25]]})),
         |_| vec![("layer.set", json!({"name":"Editable","on":false}))],
         |_| vec![("layer.set", json!({"name":"Editable","color":{"index":5}}))],
@@ -41,8 +41,8 @@ async fn boundary_visibility_is_refreshed_from_layer_changes() {
 
 // Extents change a stationary curve's tessellation, requiring an indirect outline refresh.
 #[tokio::test(flavor = "multi_thread")]
-async fn boundary_outline_is_refreshed_from_extents_changes() {
-    check(
+async fn an_agents_hatch_by_a_pick_after_an_extents_change_is_refused_as_not_a_parameter() {
+    refused_to_agent_as(
         |_| ("hatch.add", json!({"points":[[100,100]],"pattern":"SOLID"})),
         |f| {
             let observed = f.disk();
@@ -57,6 +57,7 @@ async fn boundary_outline_is_refreshed_from_extents_changes() {
             vec![("line.add", json!({"points":[[10000,10000],[20000,20000]]}))]
         },
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
+        "has no parameter `points`",
     )
     .await;
 }
@@ -74,8 +75,8 @@ fn sampled_hatch_kind(bytes: &[u8]) -> serde_json::Value {
 // constraints.rs::run_delconstraint compares these handles only with saved refs;
 // an unconstrained deleted object is not dereferenced by the native command.
 #[tokio::test(flavor = "multi_thread")]
-async fn delconstraint_nonmember_handle_is_an_opaque_membership_id() {
-    check(
+async fn an_agents_constraint_delete_by_entity_is_refused_as_not_in_this_round() {
+    refused_to_agent(
         |f| ("constraint.delete", json!({"entityIds":[f.circle]})),
         |f| vec![("constraint.fix", json!({"id1":f.circle}))],
         |f| vec![("object.delete", json!({"ids":[f.circle]}))],

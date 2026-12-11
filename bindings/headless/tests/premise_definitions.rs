@@ -85,16 +85,16 @@ async fn definition_insert_preserves_description() {
     definition(|f| ("block.insert", json!({"block":marker(f),"at":[700,0]}))).await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn definition_sampling_preserves_description() {
-    definition(|f| ("point.divide", json!({"id":f.line,"segments":3,"block":"Marker"}))).await;
+async fn an_agents_divide_by_blocks_is_refused_naming_the_kept_way() {
+    definition_as(|f| ("point.divide", json!({"id":f.line,"segments":3,"block":"Marker"})), true).await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn definition_ncopy_preserves_description() {
-    definition(|f| ("object.copyNested", json!({"id":f.insert,"delta":[0,20]}))).await;
+async fn an_agents_nested_copy_is_refused_naming_edit_duplicate() {
+    definition_as(|f| ("object.copyNested", json!({"id":f.insert,"delta":[0,20]})), true).await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn definition_ncopy_preserves_insert_attributes() {
-    check(
+async fn an_agents_nested_copy_of_a_reference_is_refused_naming_edit_duplicate() {
+    refused_to_agent(
         |f| ("object.copyNested", json!({"id":f.insert,"delta":[0,20]})),
         |f| vec![("object.move", json!({"ids":[f.insert],"delta":[1,0]}))],
         |f| vec![("attribute.edit", json!({"id":f.insert,"values":{"CODE":"Colleague"}}))],

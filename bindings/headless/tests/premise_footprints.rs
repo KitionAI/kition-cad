@@ -12,8 +12,8 @@ use kition_kits::{
 use serde_json::json;
 use std::path::PathBuf;
 #[tokio::test(flavor = "multi_thread")]
-async fn finite_line_boundary_still_holds_endpoints() {
-    check_with_setup(
+async fn an_agents_boundary_by_a_pick_is_refused_naming_polyline_add() {
+    refused_to_agent_with_setup(
         |_| ("boundary.add", json!({"points":[[50,25]]})),
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[0,5]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],

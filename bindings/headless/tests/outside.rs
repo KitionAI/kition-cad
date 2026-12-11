@@ -125,15 +125,18 @@ async fn same_field_is_changed_and_a_deleted_target_is_deleted() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn geometry_changes_do_not_refuse_a_color_by_id_but_do_relocate_a_pick() {
+async fn geometry_changes_do_not_refuse_a_color_by_id_and_an_agents_pick_is_refused() {
     for pick in [false, true] {
         let f = Fixture::new();
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[f.a],"delta":[0,20]}))]);
-        let params = if pick { json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}}) } else { json!({"ids":[f.a],"color":{"index":1}}) };
-        let answer = f.write(basis, "premise", "object.setProperties", params).await;
+        let params = if pick { json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}}) } else { json!({"ids":[t(&f.a)],"color":{"index":1}}) };
+        let before = f.disk();
+        let answer = f.write(basis, "premise", "object.set", params).await;
         if pick {
-            reason(&answer.unwrap_err(), "relocated");
+            let error = answer.unwrap_err();
+            assert!(error.to_string().contains("has no parameter"), "{error}");
+            assert_eq!(f.disk(), before);
         } else {
             answer.unwrap();
         }
@@ -162,32 +165,32 @@ async fn unrelated_fields_on_the_same_object_apply_and_moves_hold_the_lock() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn another_object_moving_into_the_pick_is_refused() {
+async fn an_agents_pick_after_another_object_moved_into_it_is_refused() {
     let f = Fixture::new();
     let basis = f.basis().await;
     f.colleague(&[("object.move", json!({"ids":[f.b],"delta":[0,-50]}))]);
-    reason(
-        &f.write(basis, "premise", "object.setProperties", json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}})).await.unwrap_err(),
-        "relocated",
-    );
+    let before = f.disk();
+    let error = f.write(basis, "premise", "object.setProperties", json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}})).await.unwrap_err();
+    assert_names_the_kept_way(&error, "object.setProperties");
+    assert_eq!(f.disk(), before, "a refused call changes nothing");
     f.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn overlapping_draw_order_changes_relocate_a_pick() {
+async fn an_agents_pick_after_a_draw_order_change_is_refused() {
     let f = Fixture::new();
     f.colleague(&[("object.move", json!({"ids":[f.b],"delta":[0,-50]}))]);
     let basis = f.basis().await;
     f.colleague(&[("arrange.bringToFront", json!({"ids":[f.a]}))]);
-    reason(
-        &f.write(basis, "premise", "object.setProperties", json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}})).await.unwrap_err(),
-        "relocated",
-    );
+    let before = f.disk();
+    let error = f.write(basis, "premise", "object.setProperties", json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}})).await.unwrap_err();
+    assert_names_the_kept_way(&error, "object.setProperties");
+    assert_eq!(f.disk(), before, "a refused call changes nothing");
     f.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_parent_move_relocates_a_pick_of_its_children() {
+async fn an_agents_pick_after_a_parent_move_is_refused() {
     let f = Fixture::new();
     let mut d = CadDocument::open(FILE, &f.disk()).unwrap();
     d.execute("block.addDialog", json!({"name":"Parent","base":[0,0],"ids":[f.a],"keep":"delete"})).unwrap();
@@ -195,15 +198,15 @@ async fn a_parent_move_relocates_a_pick_of_its_children() {
     std::fs::write(f.path(), d.save(Some(FILE)).unwrap()).unwrap();
     let basis = f.basis().await;
     f.colleague(&[("object.move", json!({"ids":[parent],"delta":[0,20]}))]);
-    reason(
-        &f.write(basis, "premise", "object.setProperties", json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}})).await.unwrap_err(),
-        "relocated",
-    );
+    let before = f.disk();
+    let error = f.write(basis, "premise", "object.setProperties", json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}})).await.unwrap_err();
+    assert_names_the_kept_way(&error, "object.setProperties");
+    assert_eq!(f.disk(), before, "a refused call changes nothing");
     f.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn swapping_named_layers_with_different_values_is_refused() {
+async fn an_agents_layer_write_by_a_swapped_name_is_refused_naming_the_id() {
     let f = Fixture::new();
     f.colleague(&[("layer.add", json!({"name":"Other","color":{"index":5}}))]);
     let basis = f.basis().await;
@@ -212,7 +215,10 @@ async fn swapping_named_layers_with_different_values_is_refused() {
         ("layer.set", json!({"name":"Other","newName":"Walls"})),
         ("layer.set", json!({"name":"Temporary","newName":"Other"})),
     ]);
-    reason(&f.write(basis, "premise", "layer.set", json!({"name":"Walls","color":{"index":1}})).await.unwrap_err(), "relocated");
+    let before = f.disk();
+    let error = f.write(basis, "premise", "layer.set", json!({"name":"Walls","color":{"index":1}})).await.unwrap_err();
+    assert!(error.to_string().contains("layer:"), "the refusal names the id form: {error}");
+    assert_eq!(f.disk(), before);
     f.stop().await;
 }
 
@@ -232,12 +238,12 @@ async fn an_empty_insertion_gap_holds_its_ordinal() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_rename_away_is_refused_before_the_name_resolver_runs() {
+async fn an_agents_layer_write_by_a_name_renamed_away_is_refused_naming_the_id() {
     let f = Fixture::new();
     let basis = f.basis().await;
     f.colleague(&[("layer.set", json!({"name":"Walls","newName":"Away"}))]);
     let error = f.write(basis, "premise", "layer.set", json!({"name":"Walls","color":{"index":1}})).await.unwrap_err();
-    assert_eq!(error["error"]["code"], "conflict", "{error}");
+    assert!(error.to_string().contains("layer:"), "the refusal names the id form: {error}");
     f.stop().await;
 }
 
@@ -324,7 +330,7 @@ async fn fifty_unrelated_rounds() {
 const KINDS: [&str; 10] =
     ["B-color", "A-color", "A-move", "B-into-pick", "A-delete", "Walls-rename", "Walls-color", "new-layer", "A-hidden", "B-move"];
 #[tokio::test(flavor = "multi_thread")]
-async fn mixed_fifty_rounds_fixed_seed() {
+async fn mixed_fifty_rounds_fixed_seed_by_id_and_refused_by_name_point_or_query() {
     let mut seed = 0x9e3779b97f4a7c15u64;
     // Query rule: qselect holds its observed matching IDs and their whole values because a
     // following step consumes the selection. Both lines match; unused layer edits do not.
@@ -364,6 +370,20 @@ async fn mixed_fifty_rounds_fixed_seed() {
                 _ => ("edit.delete", json!({"ids":[t(&f.a)]})),
             };
             let before = f.disk();
+            // By name, by a point and by a query of the selection: forms an agent no longer has.
+            if matches!(form, 1 | 2 | 4) {
+                let steps = if form == 4 {
+                    json!([{"command":"select.quick","params":{"kind":"line"}},{"command":"object.setProperties","params":{"color":{"index":1}}}])
+                } else {
+                    json!([{"command":command,"params":params}])
+                };
+                let error = f.call("run", json!({"basis":basis,"steps":steps})).await.unwrap_err();
+                assert_ne!(error["error"]["code"], "conflict", "refused for its form, not its premise: {error}");
+                assert!(error.to_string().contains(if form == 1 { "layer:" } else { "is the editor" }), "{error}");
+                assert_eq!(f.disk(), before, "a refused write changes nothing");
+                f.stop().await;
+                continue;
+            }
             let result = if form == 4 {
                 f.call(
                     "run",

@@ -162,8 +162,8 @@ async fn assigning_text_does_not_hold_its_placement() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn assigning_plot_style_does_not_hold_geometry() {
-    check(
+async fn an_agents_plot_style_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |f| ("plot.style", json!({"ids":[f.line],"name":"ByLayer"})),
         |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
@@ -180,8 +180,8 @@ async fn grouping_does_not_hold_member_geometry() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn a_dimension_text_angle_does_not_hold_its_color() {
-    check(
+async fn an_agents_dimension_text_angle_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("dimension.textAngle", json!({"ids":[f.dim],"angle":30})),
         |f| vec![("object.delete", json!({"ids":[f.dim]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.dim],"color":{"index":5}}))],
@@ -198,8 +198,8 @@ async fn a_dimension_text_override_does_not_hold_geometry() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn reversing_a_line_does_not_hold_its_color() {
-    check(
+async fn an_agents_reverse_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |f| ("object.reverse", json!({"ids":[f.line]})),
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
@@ -207,8 +207,8 @@ async fn reversing_a_line_does_not_hold_its_color() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn lengthening_a_line_does_not_hold_its_color() {
-    check(
+async fn an_agents_lengthen_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |f| ("object.lengthen", json!({"id":f.line,"delta":5,"pick":[100,0]})),
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
@@ -216,8 +216,8 @@ async fn lengthening_a_line_does_not_hold_its_color() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn flattening_a_line_does_not_hold_its_xy_placement() {
-    check(
+async fn an_agents_flatten_after_a_lock_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |f| ("object.flatten", json!({"ids":[f.line]})),
         |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
@@ -235,8 +235,8 @@ async fn attribute_values_do_not_hold_insert_placement() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_dimension_override_does_not_hold_other_override_keys() {
-    check(
+async fn an_agents_dimension_override_after_a_delete_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("dimension.override", json!({"ids":[f.dim],"arrowSize":4})),
         |f| vec![("object.delete", json!({"ids":[f.dim]}))],
         |f| vec![("dimension.override", json!({"ids":[f.dim],"textHeight":8}))],
@@ -246,8 +246,8 @@ async fn a_dimension_override_does_not_hold_other_override_keys() {
 
 /// same-field decision: the replaced override is an observed value.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_dimension_override_holds_the_assigned_keys_old_value() {
-    check(
+async fn an_agents_dimension_override_of_the_same_key_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("dimension.override", json!({"ids":[f.dim],"arrowSize":4})),
         |f| vec![("dimension.override", json!({"ids":[f.dim],"arrowSize":8}))],
         |f| vec![("dimension.override", json!({"ids":[f.dim],"textHeight":8}))],
@@ -267,8 +267,8 @@ async fn absolute_attribute_assignment_holds_written_text() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_center_mark_does_not_copy_source_common_properties() {
-    check(
+async fn an_agents_centre_mark_of_a_circle_is_refused_naming_polyline_add() {
+    refused_to_agent(
         |f| ("centerMark.add", json!({"ids":[f.circle]})),
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
@@ -277,8 +277,8 @@ async fn a_center_mark_does_not_copy_source_common_properties() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn selecting_a_layer_through_an_object_does_not_hold_geometry() {
-    check(
+async fn an_agents_layer_off_through_an_object_is_refused_naming_layer_set() {
+    refused_to_agent(
         |f| ("layer.off", json!({"ids":[f.line]})),
         |f| vec![("object.setProperties", json!({"ids":[f.line],"layer":"0"}))],
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],
@@ -286,8 +286,8 @@ async fn selecting_a_layer_through_an_object_does_not_hold_geometry() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn copying_properties_does_not_hold_source_geometry() {
-    check(
+async fn an_agents_match_properties_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("object.matchProperties", json!({"source":f.line,"ids":[f.text]})),
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
         |f| vec![("object.move", json!({"ids":[f.line],"delta":[1,0]}))],

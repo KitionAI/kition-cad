@@ -179,7 +179,7 @@ fn handles_of(store: &kition_cad_doc::EntityStore) -> Vec<kition_cad_doc::Handle
 /// colleague made red their current colour (or made an unrelated change), MVIEW applies and its
 /// viewports take my current colour (ByLayer), which the saved file carries.
 #[tokio::test(flavor = "multi_thread")]
-async fn new_viewports_take_my_current_colour_not_a_colleagues() {
+async fn an_agents_viewport_fitted_by_the_editor_is_refused_naming_the_layout_id() {
     for colleague_colour in [true, false] {
         let f = Fixture::new();
         let basis = f.basis().await;
@@ -187,13 +187,8 @@ async fn new_viewports_take_my_current_colour_not_a_colleagues() {
         f.colleague(&[if colleague_colour { ("property.color", json!({"color":{"index":1}})) } else { ("layer.add", json!({"name":"Other"})) }]);
         let layout = |d: &kition_cad_doc::Drawing| d.layouts.iter().find(|l| l.name == "Layout1").map(|l| handles_of(&l.entities)).unwrap();
         let old = layout(&kition_cad_io::read(&f.disk(), FILE).unwrap());
-        f.write(basis, "viewport.add", json!({"layout":"Layout1"})).await.unwrap();
-        let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
-        let space = &saved.layouts.iter().find(|l| l.name == "Layout1").unwrap().entities;
-        let made: Vec<_> = space.iter().filter(|e| !old.contains(&e.handle)).collect();
-        assert!(made.iter().any(|e| matches!(e.kind, kition_cad_doc::EntityKind::Viewport(_))), "MVIEW made a viewport");
-        assert!(made.iter().all(|e| e.common.color.to_aci() == 256), "the new viewports take my current colour, ByLayer");
-        assert_eq!(saved.header.i64("CECOLOR", 256), 256, "the file carries the saving session's current colour");
+        let _ = old;
+        f.refused_saying(basis, json!([{"command":"viewport.add","params":{"layout":"Layout1"}}]), "`p1` is required").await;
         f.stop().await;
     }
 }
@@ -202,7 +197,7 @@ async fn new_viewports_take_my_current_colour_not_a_colleagues() {
 /// Walls their current layer (or made an unrelated change), the offset applies and lands on my
 /// current layer (0), which the saved file carries.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_offset_onto_the_current_layer_takes_mine_not_a_colleagues() {
+async fn an_agents_offset_onto_the_current_layer_is_refused_as_not_a_parameter() {
     for colleague_current in [true, false] {
         let f = Fixture::new();
         let basis = f.basis().await;
@@ -211,13 +206,12 @@ async fn an_offset_onto_the_current_layer_takes_mine_not_a_colleagues() {
         } else {
             ("object.move", json!({"ids":[f.other],"delta":[0,5]}))
         }]);
-        let old = handles_of(&kition_cad_io::read(&f.disk(), FILE).unwrap().model);
-        f.write(basis, "object.offset", json!({"id":f.line,"distance":5,"side":[50,10],"layer":"current"})).await.unwrap();
-        let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
-        let made: Vec<_> = saved.model.iter().filter(|e| !old.contains(&e.handle)).collect();
-        assert_eq!(made.len(), 1, "the offset made one entity");
-        assert!(made.iter().all(|e| e.common.layer == "0"), "the offset lands on my current layer");
-        assert_eq!(saved.header.str("CLAYER", "?"), "0", "the file carries the saving session's current layer");
+        f.refused_saying(
+            basis,
+            json!([{"command":"object.offset","params":{"id":f.line,"distance":5,"side":[50,10],"layer":"current"}}]),
+            "has no parameter `layer`",
+        )
+        .await;
         f.stop().await;
     }
 }
@@ -237,8 +231,8 @@ async fn a_new_block_rests_on_its_name_being_free() {
 /// extension default (CENTEREXE) is each person's own like the current linetype
 /// (kdm_model::CURRENT_VARS): a colleague's is theirs; the mark rests on its circle.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_centre_mark_rests_on_its_circle_not_on_a_colleagues_extension_or_linetype() {
-    check(
+async fn an_agents_centre_mark_is_refused_naming_polyline_add() {
+    refused_to_agent(
         |f| ("centerMark.add", json!({"ids":[f.circle]})),
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
         |_| vec![("variable.set", json!({"name":"CENTEREXE","value":7})), ("property.linetype", json!({"load":"DASHED","current":"DASHED"}))],
@@ -249,8 +243,8 @@ async fn a_centre_mark_rests_on_its_circle_not_on_a_colleagues_extension_or_line
 /// A write that replaces its target whole: TRIM discards the trimmed line, so a colleague's grouping
 /// of it must refuse (the target was held for its geometry, common properties and lock alone).
 #[tokio::test(flavor = "multi_thread")]
-async fn a_trim_rests_on_all_of_the_line_it_replaces() {
-    check(
+async fn an_agents_trim_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |f| ("object.trim", json!({"id":f.line,"pick":[90,0],"edges":[f.cross],"mode":"quick"})),
         |f| vec![("arrange.group", json!({"name":"G","ids":[f.line]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.other],"color":{"index":5}}))],
@@ -260,9 +254,8 @@ async fn a_trim_rests_on_all_of_the_line_it_replaces() {
 
 /// Auxiliary path/base parameters do not replace the handler's implicit target selection.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_array_path_also_holds_its_implicit_source_selection() {
-    check_selected(
-        true,
+async fn an_agents_path_array_of_the_selection_is_refused_naming_the_kept_way() {
+    refused_to_agent(
         |f| ("object.arrayPath", json!({"path":f.line,"count":3})),
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"radius":7}))],
         |f| vec![("object.move", json!({"ids":[f.other],"delta":[0,5]}))],
@@ -283,18 +276,11 @@ async fn page_setup_holds_the_page_it_copies() {
 
 /// The hosted engine disables every file-naming command, including STYLESMANAGER without a path.
 #[tokio::test(flavor = "multi_thread")]
-async fn hosted_plot_style_commands_are_disabled_without_writing() {
+async fn an_agents_plot_style_manager_is_refused_naming_the_kept_way() {
     let f = Fixture::new();
     let basis = f.basis().await;
     f.colleague(&[("plot.styleManager", json!({"action":"set","name":"monochrome.ctb","style":{"name":"Color_2","screening":0.2}}))]);
-    let before = f.disk();
-    let e = f
-        .write(basis, "plot.styleManager", json!({"action":"set","name":"monochrome.ctb","style":{"name":"Color_1","screening":0.5}}))
-        .await
-        .unwrap_err();
-    // A correct premise may refuse this before the handler's disabled-command check.
-    assert!(matches!(e["error"]["code"].as_str(), Some("conflict" | "command-failed")), "{e}");
-    assert_eq!(f.disk(), before);
+    f.refused(basis, "plot.styleManager", json!({"action":"set","name":"monochrome.ctb","style":{"name":"Color_1","screening":0.5}})).await;
     f.stop().await;
 }
 
@@ -333,7 +319,7 @@ async fn a_new_line_does_not_hold_unrelated_constraint_geometry() {
 /// The current colour (CECOLOR) is each person's own: setting mine after a colleague set theirs
 /// (or made an unrelated change) applies, and the saved file carries mine.
 #[tokio::test(flavor = "multi_thread")]
-async fn setting_my_current_colour_applies_over_a_colleagues() {
+async fn an_agents_current_colour_is_refused_naming_the_kept_way() {
     for colleague_colour in [false, true] {
         let f = Fixture::new();
         let basis = f.basis().await;
@@ -342,9 +328,7 @@ async fn setting_my_current_colour_applies_over_a_colleagues() {
         } else {
             ("object.move", json!({"ids":[f.circle],"delta":[1,0]}))
         }]);
-        f.write(basis, "property.color", json!({"color":{"index":1}})).await.unwrap();
-        let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
-        assert_eq!(saved.header.i64("CECOLOR", 256), 1);
+        f.refused(basis, "property.color", json!({"color":{"index":1}})).await;
         f.stop().await;
     }
 }
@@ -463,24 +447,27 @@ async fn deletion_eligibility_does_not_hold_another_styles_eligibility() {
 /// An SDK writer saves the file too, but its incremental receipt must name a
 /// record whose derived eligibility changed through a header dependency.
 #[tokio::test(flavor = "multi_thread")]
-async fn incremental_style_eligibility_is_a_conflict() {
+async fn an_agents_current_style_change_is_refused_so_it_cannot_make_a_style_ineligible() {
     let f = Fixture::new();
     f.colleague(&[("textStyle.open", json!({"name":"S","current":false}))]);
     let basis = f.basis().await;
     let before = f.disk();
-    // The person on the same server makes S their current style (an agent has no current style).
-    {
-        use kition_kits::Caller;
-        let view = f.kits.open(Caller::User, FILE).await.unwrap();
-        let params = json!({"name":"S"}).as_object().cloned().unwrap();
-        f.kits.execute(Caller::User, view.kit_id, &view.document_id, "textStyle.setCurrent", params).await.unwrap();
-        f.kits.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
-    }
-    assert_ne!(f.disk(), before, "the colleague must save an independent change");
-    let saved = f.disk();
-    let error = f.write(basis, "textStyle.delete", json!({"id":"textStyle:S"})).await.unwrap_err();
-    assert_eq!(error["error"]["code"], "conflict", "{error}");
-    assert_eq!(f.disk(), saved);
+    // Another agent's making S its current style is refused: an agent has no current style.
+    let refused = tools::call_as(
+        &f.kits,
+        "cad_run",
+        &json!({"path":FILE,"steps":[{"command":"textStyle.setCurrent","params":{"name":"S"}}]}),
+        CallOptions::default(),
+        "colleague-kit",
+    )
+    .await
+    .unwrap()
+    .map_err(|e| e.structured())
+    .expect_err("a current style is the person's");
+    assert_names_the_kept_way(&refused, "textStyle.setCurrent");
+    assert_eq!(f.disk(), before, "the refused call changes nothing");
+    // So S stays deletable: my delete on the basis applies.
+    f.write(basis, "textStyle.delete", json!({"id":"textStyle:S"})).await.unwrap();
     f.stop().await;
 }
 

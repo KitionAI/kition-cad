@@ -14,8 +14,8 @@ async fn propagation_move_holds_rendered_dimension_text() {
     .await;
 }
 #[tokio::test(flavor = "multi_thread")]
-async fn propagation_override_preserves_source_line_color() {
-    check(
+async fn an_agents_dimension_override_after_a_disassociation_is_refused_naming_object_set() {
+    refused_to_agent(
         |f| ("dimension.override", json!({"ids":[f.attached_dim],"arrowSize":3})),
         |f| vec![("dimension.disassociate", json!({"ids":[f.attached_dim]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
