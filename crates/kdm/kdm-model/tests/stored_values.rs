@@ -191,7 +191,7 @@ fn drawing() -> (Drawing, Handle) {
 /// A saved drawing's `content.json`, with a comment on `on`.
 fn content(d: &Drawing, on: Handle) -> Value {
     let mut session = CadSession::create(d).unwrap();
-    let caller = Caller { principal: "user:ann", local: true, now: "2026-12-05T00:00:00Z" };
+    let caller = Caller { principal: "user:ann".into(), person: true, now: "2026-12-05T00:00:00Z".into(), name: None };
     session
         .write_comments("user:ann", |model, tx| {
             comments::write(model, tx, "comment.add", &json!({"anchor": {"ids": [on.hex()]}, "body": "Check the wall"}), &caller)
@@ -516,7 +516,7 @@ fn every_feature() -> (Drawing, Handle) {
 /// A session holding `d` with a comment thread on `on` and a reply.
 fn with_comment(d: &Drawing, on: Handle) -> CadSession {
     let mut session = CadSession::create(d).unwrap();
-    let caller = Caller { principal: "user:ann", local: true, now: "2026-12-05T00:00:00Z" };
+    let caller = Caller { principal: "user:ann".into(), person: true, now: "2026-12-05T00:00:00Z".into(), name: None };
     session
         .write_comments("user:ann", |model, tx| {
             let added = comments::write(
@@ -526,7 +526,7 @@ fn with_comment(d: &Drawing, on: Handle) -> CadSession {
                 &json!({"anchor": {"ids": [on.hex()], "point": {"x": 1.0, "y": 2.0}, "label": "Wall"}, "body": "Check"}),
                 &caller,
             )?;
-            comments::write(model, tx, "comment.reply", &json!({"id": added["thread"], "body": "Done", "name": "Ann"}), &caller)?;
+            comments::write(model, tx, "comment.reply", &json!({"id": added["id"], "body": "Done", "name": "Ann"}), &caller)?;
             comments::write(model, tx, "comment.add", &json!({"anchor": {"page": "model", "point": {"x": 5.0, "y": 5.0}}, "body": "Here"}), &caller)
         })
         .unwrap();

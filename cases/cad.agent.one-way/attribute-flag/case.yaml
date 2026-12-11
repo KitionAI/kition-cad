@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/attribute-flag
+feature: cad.agent.one-way
+intent: >-
+  An attribute definition's flag not drawn in references reads and writes as invisible (attribute.define, object.set, object.query) and its visibility as hidden, as every entity's; changing one leaves the other.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: an_attribute_definitions_flag_and_its_visibility_have_one_name_each }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

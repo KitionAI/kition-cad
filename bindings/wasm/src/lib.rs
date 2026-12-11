@@ -20,7 +20,6 @@ pub mod acts;
 pub mod agent_face;
 pub mod agent_text;
 pub mod check;
-mod clock;
 mod collab;
 mod command_line;
 #[cfg(test)]

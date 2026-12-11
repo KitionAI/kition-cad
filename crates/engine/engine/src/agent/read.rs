@@ -2,7 +2,8 @@
 //! points as arrays, "by layer" in one form, and its members by the names `object.set`,
 //! `viewport.set` and the creates take (`start`/`end` of a line, `at` of a text or a reference,
 //! `startAngle`/`endAngle` of an arc, a paragraph's `text` with `\n` between its lines, an
-//! attribute definition's text members beside its tag). The drawing still stores some of these
+//! attribute definition's text members beside its tag, its flag "not drawn in references" as
+//! `invisible` beside the `hidden` every entity has). The drawing still stores some of these
 //! under the file format's names; this is where the two are put into one, the stored form
 //! untouched.
 
@@ -87,6 +88,9 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
                 text_members(d, &mut inner, &a.text);
                 o.extend(inner);
             }
+            // Its flag "not drawn in references" is `invisible`, as attribute.define and object.set
+            // write it; `hidden` is the entity's visibility, as for every kind.
+            rename(&mut o, "hidden", "invisible");
         }
         EntityKind::MText(t) => {
             rename(&mut o, "insert", "at");
@@ -97,6 +101,12 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
         EntityKind::Insert(_) => {
             rename(&mut o, "insert", "at");
             record_ref(d, &mut o, "block", Record::Block);
+            // Each attribute's flag "not drawn" by the definition's name, `invisible`.
+            for attrib in o.get_mut("attribs").and_then(Value::as_array_mut).into_iter().flatten() {
+                if let Some(fields) = attrib.as_object_mut() {
+                    rename(fields, "hidden", "invisible");
+                }
+            }
         }
         EntityKind::Dimension(_) => {
             const POINTS: [(&str, &str); 6] =

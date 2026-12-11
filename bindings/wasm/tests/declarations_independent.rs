@@ -87,7 +87,8 @@ pub fn fixture() -> (CadDocument, Vec<(&'static str, String)>) {
     run(&mut d, "arrange.group", json!({"name":"G1","ids":[l1, l2]}));
     run(&mut d, "layerState.save", json!({"name":"LS1"}));
     // A comment thread on $Rect, `$TH`, with its first comment `$TC`.
-    let thread = run(&mut d, "comment.add", json!({"anchor":{"ids":[rect]},"body":"Why?"}));
+    let thread = run(&mut d, "comment.add", json!({"anchor":{"ids":[rect]},"body":"Why?"}))["id"].clone();
+    let first = run(&mut d, "comment.list", json!({}))["threads"][0]["comments"][0]["id"].clone();
     run(&mut d, "select.set", json!({"ids":[circ]}));
     let saved = kition_cad_io::read(&d.save(Some(FILE)).unwrap(), FILE).unwrap();
     let door_line = saved.block("Door").unwrap().entities.iter().next().unwrap().handle.hex();
@@ -106,8 +107,8 @@ pub fn fixture() -> (CadDocument, Vec<(&'static str, String)>) {
         ("$Hatch", hex(&hatch)),
         ("$Vp", hex(&vp)),
         ("$DoorLine", door_line),
-        ("$TH", hex(&thread["thread"])),
-        ("$TC", hex(&thread["comment"])),
+        ("$TH", hex(&thread)),
+        ("$TC", hex(&first)),
     ];
     // A table cell's text is its own object's: `cell:<table handle>-<cell id>`.
     let tab_cell = |row: usize, col: usize| {
@@ -3765,13 +3766,13 @@ const ROWS: &[Row] = &[
     // comment.reply: the thread is there (a reply goes at the end of its list, whatever it holds).
     r("comment.reply", r##"{"id":"$TH","body":"Because."}"##, "", &[("$TH", "-", "-")]),
     // comment.edit: the comment is the thread's (its list) and the caller's (its author); its text replaced.
-    r("comment.edit", r##"{"id":"$TH","comment":"$TC","body":"Why so?"}"##, "", &[("$TH", "comments", "-"), ("$TC", "author,body", "-")]),
+    r("comment.edit", r##"{"id":"$TC","body":"Why so?"}"##, "", &[("$TH", "comments", "-"), ("$TC", "author,body", "-")]),
     // comment.resolve: the thread's `resolved` written.
     r("comment.resolve", r##"{"id":"$TH"}"##, "", &[("$TH", "resolved", "-")]),
     // comment.move: the thread's `anchor` written; the new anchor's entity is there.
     r("comment.move", r##"{"id":"$TH","anchor":{"ids":["$Circ"]}}"##, "", &[("$TH", "anchor", "-"), ("$Circ", "-", "-")]),
     // comment.delete: one comment goes from the list (the last one takes the thread with it); or the whole thread.
-    r("comment.delete", r##"{"id":"$TH","comment":"$TC"}"##, "", &[("$TH", "comments", "-"), ("$TC", "*", "-")]),
+    r("comment.delete", r##"{"id":"$TC"}"##, "", &[("$TH", "comments", "-"), ("$TC", "*", "-")]),
     r("comment.delete", r##"{"id":"$TH"}"##, "", &[("$TH", "*", "-")]),
     // edit.redo: restores the drawing from the top redo step of the scope
     // UNSURE: on the fixture the redo stack may be empty (then the call returns null and writes nothing)

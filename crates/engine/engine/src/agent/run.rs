@@ -387,7 +387,9 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             if let Some(h) = opt_num(cmd, p, "height")? {
                 e["height"] = json!(h);
             }
-            if let Some(h) = opt_bool(cmd, p, "hidden")? {
+            // Not drawn in references: the definition's own flag, `invisible`, beside the
+            // entity's `hidden` (its visibility) that every kind has.
+            if let Some(h) = opt_bool(cmd, p, "invisible")? {
                 e["hidden"] = json!(h);
             }
             place(d, cmd, p, Step::of("attribute.define", e))
@@ -972,6 +974,47 @@ fn layer_lineweight(cmd: &str, v: &Value) -> Result<kition_cad_doc::Lineweight> 
     }
 }
 
+/// The members `object.set` writes of every kind: its look.
+pub const SET_LOOK: &[&str] = &["layer", "color", "linetype", "lineweight", "ltscale", "opacity", "hidden"];
+
+/// The members `object.set` writes of an entity of `kind` besides its look, by the names
+/// object.query reads them.
+pub fn set_members_of(kind: &EntityKind) -> &'static [&'static str] {
+    match kind {
+        EntityKind::Line(_) => &["start", "end"],
+        EntityKind::Circle(_) => &["center", "radius"],
+        EntityKind::Arc(_) => &["center", "radius", "startAngle", "endAngle"],
+        EntityKind::Ellipse(_) => &["center"],
+        EntityKind::Text(_) => &["at", "text", "height", "rotation", "widthFactor", "style"],
+        EntityKind::MText(_) => &["at", "text", "height", "rotation", "width", "style"],
+        EntityKind::AttDef(_) => &["at", "text", "height", "rotation", "widthFactor", "style", "invisible"],
+        EntityKind::Insert(_) => &["at", "rotation"],
+        EntityKind::Point(_) => &["at"],
+        EntityKind::LwPolyline(_) => &["closed", "width"],
+        EntityKind::Hatch(_) => &["pattern", "patternScale", "patternAngle"],
+        EntityKind::Dimension(_) => &["style", "textOverride"],
+        _ => &[],
+    }
+}
+
+/// A value of `member` an agent can copy into object.set for an entity of `kind`.
+fn set_example(kind: &EntityKind, member: &str) -> &'static str {
+    match member {
+        "start" | "end" | "center" | "at" => "[0, 0]",
+        "radius" => "10",
+        "text" => "\"Text\"",
+        "height" => "2.5",
+        "widthFactor" | "patternScale" => "1",
+        "closed" => "true",
+        "invisible" => "false",
+        "pattern" => "\"ANSI31\"",
+        "style" if matches!(kind, EntityKind::Dimension(_)) => "\"dimStyle:Standard\"",
+        "style" => "\"textStyle:Standard\"",
+        "textOverride" => "\"\"",
+        _ => "0",
+    }
+}
+
 /// `object.set`: the engine's property command for the members it has; `style` of texts and the
 /// geometry members the engine has no member for are written by [`run`] itself.
 fn set_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
@@ -983,29 +1026,27 @@ fn set_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
     if o.len() == 1 {
         return Err(bad(cmd, format!("nothing to change: give one or more of {}", SET_MEMBERS.join(", "))));
     }
-    let kinds: Vec<&EntityKind> = list.iter().filter_map(|h| d.entity(*h).map(|e| &e.kind)).collect();
-    let all = |test: fn(&EntityKind) -> bool, key: &str, what: &str| -> Result<()> {
-        if get(p, key).is_some() && !kinds.iter().all(|k| test(k)) {
-            return Err(bad(cmd, format!("`{key}` is {what}'s: every entity in `ids` must be one")));
+    // A member that does not apply to an entity's kind is refused, naming it and what the kind
+    // takes, rather than left unwritten.
+    for h in &list {
+        let Some(entity) = d.entity(*h) else { continue };
+        let takes = set_members_of(&entity.kind);
+        if let Some(k) = o.keys().find(|k| k.as_str() != "ids" && !SET_LOOK.contains(&k.as_str()) && !takes.contains(&k.as_str())) {
+            let kind = entity.kind.kind_name();
+            let id = ids::entity(*h);
+            let example = match takes.first() {
+                Some(first) => format!("{{\"ids\": [\"{id}\"], \"{first}\": {}}}", set_example(&entity.kind, first)),
+                None => format!("{{\"ids\": [\"{id}\"], \"color\": {{\"index\": 1}}}}"),
+            };
+            let members = if takes.is_empty() {
+                format!("a `{kind}` takes only the look ({})", SET_LOOK.join(", "))
+            } else {
+                format!("a `{kind}` takes {} and the look ({})", takes.join(", "), SET_LOOK.join(", "))
+            };
+            return Err(bad(cmd, format!("`{k}` does not apply to {id}, a `{kind}`: {members}; for example {example}")));
         }
-        Ok(())
-    };
-    all(|k| matches!(k, EntityKind::Line(_)), "start", "a line")?;
-    all(|k| matches!(k, EntityKind::Line(_)), "end", "a line")?;
-    all(|k| matches!(k, EntityKind::Circle(_) | EntityKind::Arc(_) | EntityKind::Ellipse(_)), "center", "a circle's, an arc's or an ellipse")?;
-    all(|k| matches!(k, EntityKind::Circle(_) | EntityKind::Arc(_)), "radius", "a circle or an arc")?;
-    all(|k| matches!(k, EntityKind::Arc(_)), "startAngle", "an arc")?;
-    all(|k| matches!(k, EntityKind::Arc(_)), "endAngle", "an arc")?;
-    all(|k| matches!(k, EntityKind::Hatch(_)), "pattern", "a hatch")?;
-    all(|k| matches!(k, EntityKind::Hatch(_)), "patternScale", "a hatch")?;
-    all(|k| matches!(k, EntityKind::Hatch(_)), "patternAngle", "a hatch")?;
-    all(|k| matches!(k, EntityKind::LwPolyline(_)), "closed", "a polyline")?;
-    all(|k| matches!(k, EntityKind::Dimension(_)), "textOverride", "a dimension")?;
-    all(
-        |k| matches!(k, EntityKind::Text(_) | EntityKind::MText(_) | EntityKind::AttDef(_) | EntityKind::Dimension(_)),
-        "style",
-        "a text, paragraph, attribute or dimension",
-    )?;
+    }
+    let kinds: Vec<&EntityKind> = list.iter().filter_map(|h| d.entity(*h).map(|e| &e.kind)).collect();
     let mut e = Map::new();
     e.insert("ids".into(), hexes(&list));
     if let Some(l) = opt_record(d, cmd, p, "layer", Record::Layer)? {
@@ -1111,12 +1152,16 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
             let at = opt_pt(cmd, &p, "at")?;
             let value = opt_str(cmd, &p, "text")?.map(str::to_owned);
             let (height, rotation, width_factor) = (opt_num(cmd, &p, "height")?, opt_num(cmd, &p, "rotation")?, opt_num(cmd, &p, "widthFactor")?);
-            if at.is_some() || value.is_some() || height.is_some() || rotation.is_some() || width_factor.is_some() {
+            let invisible = opt_bool(cmd, &p, "invisible")?;
+            if at.is_some() || value.is_some() || height.is_some() || rotation.is_some() || width_factor.is_some() || invisible.is_some() {
                 let list = entities(s.doc()?, cmd, &p, "ids")?;
                 let d = s.doc_mut()?;
                 for h in list {
                     d.modify_entity(h, |e| {
                         if let EntityKind::AttDef(a) = &mut e.kind {
+                            if let Some(flag) = invisible {
+                                a.hidden = flag;
+                            }
                             let t = &mut a.text;
                             if let Some(v) = &value {
                                 t.value.clone_from(v);

@@ -12,23 +12,28 @@
 //!
 //! An entity is named by its object id or by its handle; the anchor keeps the object id.
 //!
+//! The seven commands are kition-sdk's (`kition_kit::comments`): their ids (`thread:…`,
+//! `comment:…`), parameters, answers (`{id}` for a new thread or comment, `{}` for the other
+//! writes), author and time are the SDK's, the same in every kit; the drawing gives only its anchor
+//! ([`DrawingAnchors`]) and, in `comment.list`, where each thread shows ([`list`]).
+//!
 //! Comments are not part of undo (owner, 2026-12-03): every write is one transaction whose origin
 //! is a `system` one of the caller's principal ([`CadSession::write_comments`](crate::CadSession)),
 //! never a step of anyone's undo history, so Undo takes back drawing changes only. A comment is
 //! written as its caller ([`Caller`]); only its author changes its text.
 
 use kition_cad_doc::{Drawing, Entity, Handle, Space};
-use kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor, NewComment};
+use kition_kit::comments::Anchors;
+use kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor};
 use kition_kit::kdm::{ObjectId, Replica, Tx};
+use kition_kit::session::KitError;
 use serde_json::{Value, json};
 
 use crate::CadModel;
 
-/// The comment commands that write (kit.json `collaboration.comments.commands`).
-pub const WRITES: [&str; 6] = ["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"];
-/// The longest comment, in characters.
-pub const MAX_BODY: usize = 10_000;
-/// The longest anchor label and display name, in characters.
+pub use kition_kit::comments::{Caller, WRITES};
+
+/// The longest anchor label, in characters.
 pub const MAX_LABEL: usize = 200;
 /// The most entities one anchor names.
 pub const MAX_ANCHOR_IDS: usize = 100;
@@ -45,141 +50,46 @@ fn not_found(message: impl std::fmt::Display) -> String {
     format!("not-found: {message}")
 }
 
-/// Who runs a comment command and when.
-pub struct Caller<'a> {
-    /// The caller's principal: a comment is written as them.
-    pub principal: &'a str,
-    /// The page's own person, whose principal the host knows and passes as `author`.
-    pub local: bool,
-    /// Now, ISO 8601 UTC, for a comment written without `created`.
-    pub now: &'a str,
+/// The anchor as the drawing's editor writes it, which [`anchor`] reads.
+pub const NOTATION: &str = "{ ids?: string[], page?: string, point?: [x, y], label?: string }";
+
+/// Where a thread may sit on a drawing (see the module): what the comment commands take as their
+/// `anchor`. `model` is the drawing the anchor is checked against; the catalogue's has none.
+#[derive(Clone, Copy, Default)]
+pub struct DrawingAnchors<'a> {
+    pub model: Option<&'a CadModel>,
 }
 
-/// Runs comment command `id` (one of [`WRITES`]) in the transaction.
-pub fn write(model: &CadModel, tx: &mut Tx<'_>, id: &str, params: &Value, caller: &Caller<'_>) -> Result<Value> {
-    if !params.is_object() {
-        return Err(invalid("params must be an object"));
-    }
-    let kdm = |error: kition_kit::kdm::KdmError| invalid(error);
-    match id {
-        "comment.add" => {
-            let anchor = anchor(model, params.get("anchor"))?;
-            let comment = new_comment(params, caller)?;
-            let (thread, first) = comment::add_thread(tx, &anchor, &comment).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "comment": first.as_str() }))
-        }
-        "comment.reply" => {
-            let thread = thread(tx, params)?;
-            let comment = new_comment(params, caller)?;
-            let id = comment::reply(tx, &thread, &comment).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "comment": id.as_str() }))
-        }
-        "comment.edit" => {
-            let thread = thread(tx, params)?;
-            let comment = own_comment(tx, &thread, params)?;
-            let body = body(params)?;
-            let who = author(params, caller)?;
-            let written = tx.get(&comment, "author").ok().and_then(|value| value.as_str().map(str::to_owned)).unwrap_or_default();
-            if written != who {
-                return Err(invalid(format!("the comment is {written:?}'s; only its author changes it")));
+impl Anchors for DrawingAnchors<'_> {
+    fn schema(&self) -> Value {
+        json!({
+            "type": "object",
+            "x-khp-type": "kdm.CommentAnchor",
+            "additionalProperties": false,
+            "description": "Where the thread is: entities of one space (`ids`, pinned at their extents' upper-right corner, or at `point` from their lower-left corner), or a point of a space (`page` and `point`)",
+            "properties": {
+                "ids": { "type": "array", "items": { "type": "string" }, "description": "the entities it is about, all in one space" },
+                "page": { "type": "string", "description": "its space: `model` or a layout" },
+                "point": { "type": "array", "items": { "type": "number" }, "description": "[x, y] in drawing units: in the space, or from the entities' lower-left corner" },
+                "label": { "type": "string", "description": "a short name of the place" }
             }
-            let length = tx.text_len(&comment, "body").map_err(kdm)?;
-            if length > 0 {
-                tx.text_delete(&comment, "body", 0, length).map_err(kdm)?;
-            }
-            tx.text_insert(&comment, "body", 0, &body).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "comment": comment.as_str() }))
-        }
-        "comment.resolve" => {
-            let thread = thread(tx, params)?;
-            let resolved = match params.get("resolved") {
-                None | Some(Value::Null) => true,
-                Some(Value::Bool(flag)) => *flag,
-                Some(_) => return Err(invalid("`resolved` must be true or false")),
-            };
-            comment::set_resolved(tx, &thread, resolved).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str(), "resolved": resolved }))
-        }
-        "comment.move" => {
-            let thread = thread(tx, params)?;
-            let anchor = anchor(model, params.get("anchor"))?;
-            tx.set(&thread, "anchor", serde_json::to_value(&anchor).map_err(invalid)?).map_err(kdm)?;
-            Ok(json!({ "thread": thread.as_str() }))
-        }
-        "comment.delete" => {
-            let thread = thread(tx, params)?;
-            match params.get("comment") {
-                None | Some(Value::Null) => comment::delete_thread(tx, &thread).map_err(kdm)?,
-                Some(_) => {
-                    let comment = own_comment(tx, &thread, params)?;
-                    comment::delete_comment(tx, &thread, &comment).map_err(kdm)?;
-                }
-            }
-            Ok(json!({ "thread": thread.as_str() }))
-        }
-        other => Err(invalid(format!("{other} is not a comment command"))),
+        })
+    }
+
+    fn notation(&self) -> String {
+        NOTATION.to_owned()
+    }
+
+    fn check(&self, _tx: &Tx<'_>, value: &Value) -> kition_kit::session::Result<CommentAnchor> {
+        let model = self.model.ok_or_else(|| KitError::new("invalid-params: no drawing to anchor the thread on"))?;
+        anchor(model, Some(value).filter(|value| !value.is_null())).map_err(KitError::new)
     }
 }
 
-/// The thread `id` names: a `CommentThread` of the drawing.
-fn thread(tx: &Tx<'_>, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(params.get("id").and_then(Value::as_str).ok_or_else(|| invalid("`id` must be a comment thread's id"))?);
-    if !tx.exists(&id) || tx.object_type(&id).ok().as_deref() != Some(comment::COMMENT_THREAD_TYPE) {
-        return Err(not_found(format!("no comment thread {}", id.as_str())));
-    }
-    Ok(id)
-}
-
-/// The comment `comment` names, one of `thread`'s.
-fn own_comment(tx: &Tx<'_>, thread: &ObjectId, params: &Value) -> Result<ObjectId> {
-    let id = ObjectId::from_string(params.get("comment").and_then(Value::as_str).ok_or_else(|| invalid("`comment` must be a comment's id"))?);
-    if !tx.exists(&id) || !tx.list_items(thread, "comments").map_err(invalid)?.contains(&id) {
-        return Err(not_found(format!("no comment {} in thread {}", id.as_str(), thread.as_str())));
-    }
-    Ok(id)
-}
-
-/// A comment's text: not blank, at most [`MAX_BODY`] characters.
-fn body(params: &Value) -> Result<String> {
-    let body = params.get("body").and_then(Value::as_str).ok_or_else(|| invalid("`body` must be the comment's text"))?;
-    if body.trim().is_empty() {
-        return Err(invalid("`body` is empty"));
-    }
-    if body.chars().count() > MAX_BODY {
-        return Err(invalid(format!("`body` is longer than {MAX_BODY} characters")));
-    }
-    Ok(body.to_owned())
-}
-
-fn opt_string<'a>(params: &'a Value, key: &str) -> Result<Option<&'a str>> {
-    match params.get(key) {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(text)) => Ok(Some(text)),
-        Some(_) => Err(invalid(format!("`{key}` must be a string"))),
-    }
-}
-
-/// Whom a comment is written as: the caller. The page's own person names themselves (`author`,
-/// the principal the host knows them by); any other caller has a principal of its own and cannot
-/// write as someone else.
-fn author(params: &Value, caller: &Caller<'_>) -> Result<String> {
-    match opt_string(params, "author")? {
-        Some(author) if caller.local || author == caller.principal => Ok(author.to_owned()),
-        Some(author) => Err(invalid(format!("author {author:?} is not the caller ({}); a comment is written as its caller", caller.principal))),
-        None => Ok(caller.principal.to_owned()),
-    }
-}
-
-fn new_comment(params: &Value, caller: &Caller<'_>) -> Result<NewComment> {
-    let body = body(params)?;
-    let author = author(params, caller)?;
-    let name = match opt_string(params, "name")? {
-        Some(name) if name.chars().count() > MAX_LABEL => return Err(invalid(format!("`name` is longer than {MAX_LABEL} characters"))),
-        Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
-        _ => None,
-    };
-    let created = opt_string(params, "created")?.unwrap_or(caller.now).to_owned();
-    Ok(NewComment { author, name, body, created: Some(created) })
+/// Runs comment write `command` (one of [`WRITES`]) in the transaction, as `caller`: kition-sdk's
+/// comment commands with the drawing's anchor.
+pub fn write(model: &CadModel, tx: &mut Tx<'_>, command: &str, params: &Value, caller: &Caller) -> Result<Value> {
+    kition_kit::comments::write(tx, command, params, caller, &DrawingAnchors { model: Some(model) }).map_err(|error| error.to_string())
 }
 
 /// The entity `text` names: an entity's object id, or its handle.
@@ -325,44 +235,26 @@ pub fn placed(model: &CadModel, anchor: &CommentAnchor) -> Option<(String, [f64;
     Some((space_name(&space), [p.x, p.y]))
 }
 
-/// `comment.list { resolved?, author?, space? }` → `{ threads }`: each thread with its anchor as
-/// written, its comments in order, and where it shows now (`space`, `at`), or `orphaned` when its
-/// entities or its space are gone.
+/// `comment.list { resolved?, author?, space? }` → `{ threads }`: kition-sdk's list (each thread's
+/// `thread:…` id, its anchor as written, its comments in order with their `comment:…` ids), each
+/// thread with where it shows now (`space`, `at`), or `orphaned` when its entities or its space are
+/// gone; `space` keeps only the threads shown in that space.
 pub fn list(model: &CadModel, replica: &Replica, params: &Value) -> Result<Value> {
-    let resolved = match params.get("resolved") {
+    let mut params = params.clone();
+    let space = match params.as_object_mut().and_then(|fields| fields.remove("space")) {
         None | Some(Value::Null) => None,
-        Some(Value::Bool(flag)) => Some(*flag),
-        Some(_) => return Err(invalid("`resolved` must be true or false")),
+        Some(Value::String(space)) => Some(space),
+        Some(_) => return Err(invalid("`space` must be a string")),
     };
-    let (author, space) = (opt_string(params, "author")?, opt_string(params, "space")?);
-    let threads = comment::threads(replica).map_err(invalid)?;
-    let listed: Vec<Value> = threads
-        .iter()
-        .filter(|thread| resolved.is_none_or(|wanted| thread.resolved == wanted))
-        .filter(|thread| author.is_none_or(|author| thread.comments.iter().any(|comment| comment.author == author)))
-        .filter_map(|thread| {
-            let shown = thread.anchor().and_then(|anchor| placed(model, &anchor));
-            if space.is_some_and(|space| shown.as_ref().is_none_or(|(name, _)| !name.eq_ignore_ascii_case(space))) {
-                return None;
+    let mut listed = kition_kit::comments::list(replica, &params).map_err(|error| error.to_string())?;
+    if let Some(threads) = listed.get_mut("threads").and_then(Value::as_array_mut) {
+        threads.retain_mut(|thread| {
+            let anchor = serde_json::from_value::<CommentAnchor>(thread["anchor"].clone()).ok().filter(CommentAnchor::names_a_place);
+            let shown = anchor.and_then(|anchor| placed(model, &anchor));
+            if space.as_deref().is_some_and(|space| shown.as_ref().is_none_or(|(name, _)| !name.eq_ignore_ascii_case(space))) {
+                return false;
             }
-            let comments: Vec<Value> = thread
-                .comments
-                .iter()
-                .map(|comment| {
-                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
-                    if let Some(fields) = out.as_object_mut() {
-                        if let Some(name) = &comment.name {
-                            fields.insert("name".into(), json!(name));
-                        }
-                        if let Some(created) = &comment.created {
-                            fields.insert("created".into(), json!(created));
-                        }
-                    }
-                    out
-                })
-                .collect();
-            let mut out = json!({ "id": thread.id.as_str(), "anchor": thread.anchor, "resolved": thread.resolved, "comments": comments });
-            if let Some(fields) = out.as_object_mut() {
+            if let Some(fields) = thread.as_object_mut() {
                 match &shown {
                     Some((space, at)) => {
                         fields.insert("space".into(), json!(space));
@@ -373,10 +265,10 @@ pub fn list(model: &CadModel, replica: &Replica, params: &Value) -> Result<Value
                     }
                 }
             }
-            Some(out)
-        })
-        .collect();
-    Ok(json!({ "threads": listed }))
+            true
+        });
+    }
+    Ok(listed)
 }
 
 /// Whether every object of `changed` is a comment thread or a comment (a comment transaction,

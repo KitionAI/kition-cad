@@ -1,0 +1,19 @@
+format: 1
+id: cad.review.comments/guard-typed-thread
+feature: cad.review.comments
+intent: >-
+  A resolve holds the thread's resolved by its typed id (thread:…): another writer's resolve between the agent's observation and its write refuses it as a conflict naming that id, the other writer's resolve kept; an unrelated edit of the drawing does not refuse it.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/premise_comments.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: premise_comments, filter: a_resolve_holds_the_threads_resolved_by_its_typed_id }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

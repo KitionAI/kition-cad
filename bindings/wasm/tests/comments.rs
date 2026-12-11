@@ -1,4 +1,5 @@
-//! Comment threads on a drawing (feature cad.review.comments, `kdm_model::comments`): threads on
+//! Comment threads on a drawing (feature cad.review.comments, kition-sdk's comment commands with
+//! the drawing's anchor, `kdm_model::comments`; `thread:…` and `comment:…` ids): threads on
 //! entities (by handle or object id) or at a point of a space; replies, edits by their author only,
 //! resolving, moving and deleting; where each shows (`space`, `at`), following its entity, and
 //! orphaned when the entity is gone. Comments are not part of undo (owner, 2026-12-03): Undo after
@@ -34,8 +35,9 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
     let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
     let added =
         run(&mut doc, "comment.add", json!({ "anchor": { "ids": [wall], "label": "Wall" }, "body": "Too thin?", "author": "ann", "name": "Ann" }));
-    let (thread, first) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+    let thread = added["id"].as_str().unwrap().to_owned();
     let listed = threads(&mut doc);
+    let first = listed[0]["comments"][0]["id"].as_str().unwrap().to_owned();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["space"], "Model");
     assert_eq!(listed[0]["at"], json!([100.0, 0.0]), "on an entity without a point: its extents' upper-right corner");
@@ -45,8 +47,8 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
 
     // A reply, an edit by the author, none by someone else.
     run(&mut doc, "comment.reply", json!({ "id": thread, "body": "No, 200 is fine.", "author": "bob" }));
-    run(&mut doc, "comment.edit", json!({ "id": thread, "comment": first, "body": "Too thin at 100?", "author": "ann" }));
-    let agent = doc.execute_as("comment.edit", json!({ "id": thread, "comment": first, "body": "x" }), &Origin::agent("helper")).unwrap_err();
+    run(&mut doc, "comment.edit", json!({ "id": first, "body": "Too thin at 100?", "author": "ann" }));
+    let agent = doc.execute_as("comment.edit", json!({ "id": first, "body": "x" }), &Origin::agent("helper")).unwrap_err();
     assert!(agent.contains("only its author"), "{agent}");
     let listed = threads(&mut doc);
     assert_eq!(listed[0]["comments"].as_array().unwrap().len(), 2);
@@ -58,7 +60,7 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
 
     // A point in a space, a move there, resolving, and the entity's deletion orphaning a thread.
     let at_point = run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": [50, 50] }, "body": "A door here" }));
-    let point_thread = at_point["thread"].as_str().unwrap().to_owned();
+    let point_thread = at_point["id"].as_str().unwrap().to_owned();
     run(&mut doc, "comment.move", json!({ "id": point_thread, "anchor": { "page": "model", "point": [60, 40] } }));
     run(&mut doc, "comment.resolve", json!({ "id": point_thread }));
     let listed = threads(&mut doc);
@@ -70,7 +72,7 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
     assert_eq!(listed.iter().find(|t| t["id"] == thread).unwrap()["orphaned"], true);
 
     // Deleting a comment, then the whole thread.
-    run(&mut doc, "comment.delete", json!({ "id": thread, "comment": first }));
+    run(&mut doc, "comment.delete", json!({ "id": first }));
     assert_eq!(threads(&mut doc).iter().find(|t| t["id"] == thread).unwrap()["comments"].as_array().unwrap().len(), 1);
     run(&mut doc, "comment.delete", json!({ "id": point_thread }));
     assert_eq!(threads(&mut doc).len(), 1);
@@ -86,7 +88,7 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
         let error = doc.execute("comment.add", params.clone()).unwrap_err();
         assert!(error.contains(says), "{params}: {error}");
     }
-    assert!(doc.execute("comment.reply", json!({ "id": "nothing", "body": "x" })).unwrap_err().starts_with("not-found"));
+    assert!(doc.execute("comment.reply", json!({ "id": "thread:nothing", "body": "x" })).unwrap_err().starts_with("not-found"));
 }
 
 #[test]

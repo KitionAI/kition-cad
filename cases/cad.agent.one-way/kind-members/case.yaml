@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/kind-members
+feature: cad.agent.one-way
+intent: >-
+  object.set takes, of each entity in ids, only the members its kind has besides the look; a member its kind lacks (text on a line) is refused naming the member, the entity and its kind, what that kind takes and an example that runs as written, the file unchanged.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: a_member_an_entitys_kind_lacks_is_refused_naming_what_the_kind_takes }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

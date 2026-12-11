@@ -1,9 +1,12 @@
-//! The drawing's comment commands (`kdm_model::comments`, KitCommon CM-C): `comment.list` and the
-//! six that write threads. They run on the replica, beside the drawing: a write is a transaction of
-//! the caller's principal that is no undo step (comments are not part of undo, owner 2026-12-03),
-//! so Undo and Redo never take a comment back and the drawing's undo is as it was. A `.kcad` keeps
-//! the threads (they are in its content); a DXF has none.
+//! The drawing's comment commands: kition-sdk's (`kition_kit::comments`, KitCommon CM-C), with the
+//! drawing's anchor (`kdm_model::comments::DrawingAnchors`): `comment.list` and the six that
+//! write threads, with the SDK's ids (`thread:…`, `comment:…`), answers, author and time. They run
+//! on the replica, beside the drawing: a write is a transaction of the caller's principal that is
+//! no undo step (comments are not part of undo, owner 2026-12-03), so Undo and Redo never take a
+//! comment back and the drawing's undo is as it was. A `.kcad` keeps the threads (they are in its
+//! content); a DXF has none.
 
+use kition_kit::comments::{Anchors, Caller};
 use kition_kit::{KitCommand, Premise, Under};
 use serde_json::{Value, json};
 
@@ -16,62 +19,71 @@ const AGENT: &str = "agent";
 /// layout id, a point as `[x, y]`.
 const AGENT_ANCHOR: &str = r#"{"ids": ["entity:…"], "label"?} on entities (pinned at their upper-right corner; "point": [x, y] from their lower-left corner), or {"page": "layout:model" or a layout's id, "point": [x, y], "label"?} in a space"#;
 
-/// The anchor parameter's schema for an agent.
-fn agent_anchor_schema() -> Value {
-    json!({
-        "type": "object",
-        "x-khp-type": "kdm.CommentAnchor",
-        "additionalProperties": false,
-        "description": format!("where the thread is: {AGENT_ANCHOR}"),
-        "properties": {
-            "ids": { "type": "array", "items": { "type": "string" }, "description": "the entities it is about: `entity:…` ids, as object.query reads them, all in one space" },
-            "page": { "type": "string", "description": "its space: \"layout:model\" or a layout's `layout:…` id, as cad_inspect reads it" },
-            "point": { "type": "array", "items": { "type": "number" }, "description": "[x, y] in drawing units: in the space, or from the entities' lower-left corner" },
-            "label": { "type": "string", "description": "a short name of the place" }
-        }
-    })
+/// The anchor as the agent's face lists it (the drawing's own anchor checks it, once the bindings
+/// put the agent's ids into the drawing's).
+struct AgentAnchors;
+
+impl Anchors for AgentAnchors {
+    fn schema(&self) -> Value {
+        json!({
+            "type": "object",
+            "x-khp-type": "kdm.CommentAnchor",
+            "additionalProperties": false,
+            "description": format!("where the thread is: {AGENT_ANCHOR}"),
+            "properties": {
+                "ids": { "type": "array", "items": { "type": "string" }, "description": "the entities it is about: `entity:…` ids, as object.query reads them, all in one space" },
+                "page": { "type": "string", "description": "its space: \"layout:model\" or a layout's `layout:…` id, as cad_inspect reads it" },
+                "point": { "type": "array", "items": { "type": "number" }, "description": "[x, y] in drawing units: in the space, or from the entities' lower-left corner" },
+                "label": { "type": "string", "description": "a short name of the place" }
+            }
+        })
+    }
+
+    fn notation(&self) -> String {
+        "kdm.CommentAnchor".to_owned()
+    }
+
+    fn check(&self, tx: &kition_kit::kdm::Tx<'_>, value: &Value) -> kition_kit::session::Result<kition_kit::kdm::comment::CommentAnchor> {
+        kdm_model::comments::DrawingAnchors::default().check(tx, value)
+    }
 }
 
-/// The comment commands, as the kit offers them.
+/// The comment commands, as the kit offers them: kition-sdk's, with the drawing's anchor (in the
+/// agent's form on the agent's face), and `comment.list` taking `space` and saying where each
+/// thread shows (`space`, `at`) or that it is `orphaned`.
 pub fn commands() -> Vec<KitCommand> {
-    let mut commands = editor_commands();
-    if crate::agent_face::agent_face() {
-        // The headless kit serves agents: the anchor in the agent's one form.
-        for command in &mut commands {
-            if let Some(properties) = command.schema.as_mut().and_then(|s| s.get_mut("properties")).and_then(Value::as_object_mut)
-                && properties.contains_key("anchor")
-            {
-                properties.insert("anchor".into(), agent_anchor_schema());
-                command.params = command.params.as_ref().map(|p| p.replace("anchor: json", "anchor: kdm.CommentAnchor"));
-            }
-            if command.id == "comment.list"
-                && let Some(space) = command.schema.as_mut().and_then(|s| s.pointer_mut("/properties/space"))
-            {
-                space["description"] = json!("only the threads shown in this space: \"layout:model\" or a layout's `layout:…` id");
-            }
+    let agent = crate::agent_face::agent_face();
+    let mut commands = if agent {
+        kition_kit::comments::commands(&AgentAnchors)
+    } else {
+        kition_kit::comments::commands(&kdm_model::comments::DrawingAnchors::default())
+    };
+    let space = if agent {
+        "only the threads shown in this space: \"layout:model\" or a layout's `layout:…` id"
+    } else {
+        "only the threads shown in this space: `Model` or a layout's name"
+    };
+    for command in commands.iter_mut().filter(|command| command.id == "comment.list") {
+        if let Some(schema) = command.schema.as_mut().and_then(Value::as_object_mut) {
+            schema.insert("space".into(), json!({ "type": "string", "description": space }));
         }
+        command.params = Some("{ resolved?: boolean, author?: string, space?: string }".to_owned());
+        if let Some(members) = command
+            .output_schema
+            .as_mut()
+            .and_then(|schema| schema.pointer_mut("/properties/threads/items/properties"))
+            .and_then(Value::as_object_mut)
+        {
+            members.insert("space".into(), json!({ "type": "string", "description": "the space it shows in; absent when orphaned" }));
+            members.insert(
+                "at".into(),
+                json!({ "type": "array", "items": { "type": "number" }, "description": "[x, y] where it shows, in drawing units" }),
+            );
+            members.insert("orphaned".into(), json!({ "type": "boolean", "description": "true when its entities or its space are gone" }));
+        }
+        command.description.push_str(" Each thread says the space it shows in (`space`) and where (`at`); a thread whose entities or space are gone is `orphaned`. `space` lists only the threads shown there.");
     }
     commands
-}
-
-/// The comment commands as the person's editor takes them.
-fn editor_commands() -> Vec<KitCommand> {
-    let anchor = "anchor: json";
-    let who = "author?: string, name?: string, created?: string";
-    [
-        ("comment.list", "List Comments", "{resolved?: boolean, author?: string, space?: string}".to_owned(), false),
-        ("comment.add", "Add Comment", format!("{{{anchor}, body: string, {who}}}"), true),
-        ("comment.reply", "Reply to Comment", format!("{{id: string, body: string, {who}}}"), true),
-        ("comment.edit", "Edit Comment", "{id: string, comment: string, body: string, author?: string}".to_owned(), true),
-        ("comment.resolve", "Resolve Comment", "{id: string, resolved?: boolean}".to_owned(), true),
-        ("comment.move", "Move Comment", format!("{{id: string, {anchor}}}"), true),
-        ("comment.delete", "Delete Comment", "{id: string, comment?: string}".to_owned(), true),
-    ]
-    .into_iter()
-    .map(|(id, title, params, mutates)| {
-        KitCommand { id: id.into(), title: title.into(), params: Some(params), mutates, enabled: true, ..Default::default() }.with_kit_schema()
-    })
-    .collect()
 }
 
 /// The name of a space as the drawing's comments keep it: `model` or the layout's name.
@@ -118,14 +130,18 @@ impl CadDocument {
             }
             _ => params,
         };
-        let now = crate::clock::now();
         // An agent run by a host that names no origin of its own writes as `agent`; it never
-        // writes as the page's person.
+        // writes as the page's person. An agent's own name (the host's label of its origin) is
+        // the comment's `name`.
         let origin = self.session.origin();
         let person = origin == kition_cad_engine::kdm_bridge::local_person();
         let agent = self.is_agent();
-        let principal = if agent && person { AGENT.to_owned() } else { origin.principal };
-        let caller = kdm_model::comments::Caller { principal: &principal, local: person && !agent, now: &now };
+        let mut caller = Caller::of(&origin);
+        caller.person = person && !agent;
+        if agent && person {
+            caller.principal = AGENT.to_owned();
+        }
+        let principal = caller.principal.clone();
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // A `.kcad` keeps the threads: it has something to save now.
         if self.kcad || self.native.is_some() {
@@ -134,11 +150,15 @@ impl CadDocument {
         Ok(written)
     }
 
-    /// What a comment command holds for an agent's write with `basis`: the anchor's entities are
-    /// there; a reply the thread being there, a resolve its `resolved`, a move its `anchor`, an
-    /// edit the thread's list and the comment's author and text, a delete of one comment the list
-    /// and the comment whole, a delete of the thread the thread whole. No position is read.
+    /// What a comment command holds for an agent's write with `basis`, by the typed ids the
+    /// comment commands take (`thread:…`, `comment:…`, the schema's tool ids): the anchor's
+    /// entities are there; a reply the thread being there, a resolve its `resolved`, a move its
+    /// `anchor`, an edit the thread's list and the comment's author and text, a delete of one
+    /// comment the list and the comment whole, a delete of the thread the thread whole. No
+    /// position is read. Kition adds its own premise of a shared comment write
+    /// (`kition_kit::comments::premise`) only where the kit states none on the same object.
     pub(crate) fn comment_under(&self, command: &str, params: &Value) -> Option<Under> {
+        use kition_kit::comments::{COMMENT, THREAD};
         if command == "comment.list" || !is_comment(command) {
             return None;
         }
@@ -152,26 +172,38 @@ impl CadDocument {
                 }
             }
         }
-        let thread = params.get("id").and_then(Value::as_str);
-        let comment = params.get("comment").and_then(Value::as_str);
-        if let Some(thread) = thread {
-            match (command, comment) {
-                ("comment.reply", _) => premises.push(on(thread).fields(none())),
-                ("comment.resolve", _) => premises.push(on(thread).fields(["resolved"])),
-                ("comment.move", _) => premises.push(on(thread).fields(["anchor"])),
-                ("comment.edit", Some(comment)) => {
-                    premises.push(on(thread).fields(["comments"]));
-                    premises.push(on(comment).fields(["author", "body"]));
-                }
-                ("comment.delete", Some(comment)) => {
-                    premises.push(on(thread).fields(["comments"]));
-                    premises.push(on(comment));
-                }
-                ("comment.delete", None) => premises.push(on(thread)),
-                _ => {}
+        let id = params.get("id").and_then(Value::as_str).unwrap_or_default();
+        let (thread, comment) = if id.starts_with(THREAD) {
+            (Some(id.to_owned()), None)
+        } else if let Some(identity) = id.strip_prefix(COMMENT) {
+            (self.thread_of(identity), Some(id))
+        } else {
+            (None, None)
+        };
+        match (command, thread, comment) {
+            ("comment.reply", Some(thread), _) => premises.push(on(&thread).fields(none())),
+            ("comment.resolve", Some(thread), _) => premises.push(on(&thread).fields(["resolved"])),
+            ("comment.move", Some(thread), _) => premises.push(on(&thread).fields(["anchor"])),
+            ("comment.edit", Some(thread), Some(comment)) => {
+                premises.push(on(&thread).fields(["comments"]));
+                premises.push(on(comment).fields(["author", "body"]));
             }
+            ("comment.delete", Some(thread), Some(comment)) => {
+                premises.push(on(&thread).fields(["comments"]));
+                premises.push(on(comment));
+            }
+            ("comment.delete", Some(thread), None) => premises.push(on(&thread)),
+            _ => {}
         }
         Some(Under { premises, ..Under::default() })
+    }
+
+    /// The `thread:…` id of the thread holding the comment whose object id is `identity`.
+    fn thread_of(&self, identity: &str) -> Option<String> {
+        let kdm = self.session.kdm()?;
+        let threads = kition_kit::kdm::comment::threads(kdm.replica()).ok()?;
+        let thread = threads.iter().find(|thread| thread.comments.iter().any(|comment| comment.id.as_str() == identity))?;
+        Some(kition_kit::comments::thread_id(&thread.id))
     }
 
     /// An agent's anchor in the form the drawing stores: each `entity:…` id as its handle, the
@@ -254,5 +286,16 @@ impl CadDocument {
         }
         let kdm = self.session.kdm()?;
         kdm.model().ids().entities.local(&kition_kit::kdm::ObjectId::from_string(text)).map(kition_cad_doc::Handle::hex)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A comment's time is kition-sdk's (`kition_kit::comments::iso`): UTC to the second.
+    #[test]
+    fn writes_utc_to_the_second() {
+        assert_eq!(kition_kit::comments::iso(0), "1970-01-01T00:00:00Z");
+        assert_eq!(kition_kit::comments::iso(1_764_720_000_000), "2025-12-03T00:00:00Z");
+        assert_eq!(kition_kit::comments::iso(951_782_400_000 + 3_723_000), "2000-02-29T01:02:03Z");
     }
 }

@@ -413,7 +413,8 @@
       "model.liveStart",
       "model.liveExport",
       "model.liveReceive",
-      "model.liveAccept"
+      "model.liveAccept",
+      "command.agentLabel"
     ],
     "capabilities": [
       "document-text"
@@ -439,7 +440,8 @@
         "comment.resolve",
         "comment.move",
         "comment.delete"
-      ]
+      ],
+      "shared": true
     }
   },
   "objectModel": {

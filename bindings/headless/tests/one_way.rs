@@ -6,12 +6,14 @@
 //! - Written forms: each command offered lists exactly the members it takes; each listed member
 //!   is taken, an unlisted one is refused naming it; a second spelling of a value (a point as
 //!   `{x, y}` or a string, a bare number or a name for an object, a colour by name) is refused
-//!   naming the one form.
+//!   naming the one form; object.set refuses a member the kind of an entity lacks, naming what
+//!   that kind takes, with an example that runs as written.
 //! - Each command `kit.json` keeps for a person (`agent.editorOnly`) is refused, naming the kept
 //!   way, and is not listed; every command the kit has is offered, passed through or kept for a
 //!   person (an allow-list: nothing else reaches an agent).
 //! - Read and write use one name: each entity object.query reads, written back through object.set,
-//!   reads the same.
+//!   reads the same; an attribute definition's flag (`invisible`) and its visibility (`hidden`)
+//!   each read and write in their own name.
 //! - On the kit's DXF corpus (`conformance/`, `examples/`): a run of two steps with `basis` and `as`
 //!   is not refused, and a drawing another program made saves unchanged.
 //! - The premise guard holds every kept write: another writer's change of what the write reads
@@ -262,6 +264,7 @@ async fn fixture(w: &Workspace, path: &str) -> Value {
         "t2",
         "t3",
         "t4",
+        "attdef",
     ];
     let run = w
         .run(
@@ -286,6 +289,7 @@ async fn fixture(w: &Workspace, path: &str) -> Value {
                 { "command": "line.add", "params": { "start": [550, -150], "end": [550, -50] } },
                 { "command": "line.add", "params": { "start": [700, -100], "end": [800, -100] } },
                 { "command": "line.add", "params": { "start": [650, -150], "end": [650, -50] } },
+                { "command": "attribute.define", "params": { "tag": "ROOM", "at": [900, 0] } },
             ]),
         )
         .await;
@@ -331,7 +335,7 @@ fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
         ("multileader.add", json!({ "points": [[0, 0], [10, 10]], "text": "M" })),
         ("hatch.add", json!({ "boundary": [f["circle"]], "pattern": "SOLID", "patternScale": 1, "patternAngle": 0 })),
         ("block.insert", json!({ "block": "block:Mark", "at": [0, 0], "scale": [2, 2], "rotation": 30, "attribs": {} })),
-        ("attribute.define", json!({ "tag": "T", "at": [0, 0], "prompt": "P", "default": "D", "height": 2, "hidden": false })),
+        ("attribute.define", json!({ "tag": "T", "at": [0, 0], "prompt": "P", "default": "D", "height": 2, "invisible": false })),
         (
             "table.add",
             json!({ "at": [0, 0], "rows": 1, "cols": 2, "rowHeight": 10, "colWidth": 20, "textHeight": 2, "cells": [["a", "b"]], "title": "T", "header": ["h1", "h2"] }),
@@ -354,6 +358,7 @@ fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
         ("object.set", json!({ "ids": [f["polyline"]], "closed": false, "width": 1 })),
         ("object.set", json!({ "ids": [f["hatch"]], "pattern": "ANSI37", "patternScale": 2, "patternAngle": 45 })),
         ("object.set", json!({ "ids": [f["dimension"]], "textOverride": "", "style": "dimStyle:Standard" })),
+        ("object.set", json!({ "ids": [f["attdef"]], "invisible": true, "hidden": false })),
         ("table.set", json!({ "id": f["table"], "row": 0, "col": 0, "text": "x" })),
         ("table.insertRow", json!({ "id": f["table"], "row": 0, "height": 8 })),
         ("table.insertColumn", json!({ "id": f["table"], "col": 0, "width": 8 })),
@@ -519,6 +524,86 @@ async fn a_second_spelling_of_a_value_is_refused_naming_the_one_form() {
     w.stop().await;
 }
 
+/// object.set takes, of each entity in `ids`, only the members its kind has (besides the look every
+/// kind has): any other is refused, naming the member, the entity and its kind, what that kind
+/// takes, and an example to copy, which runs as written. Nothing is written.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_an_entitys_kind_lacks_is_refused_naming_what_the_kind_takes() {
+    let w = Workspace::new();
+    let f = fixture(&w, "Kinds.dxf").await;
+    let cases = [
+        (json!({ "ids": [f["line"]], "text": "x" }), "line", "start, end"),
+        (json!({ "ids": [f["circle"]], "start": [0, 0] }), "circle", "center, radius"),
+        (json!({ "ids": [f["hatch"]], "text": "x" }), "hatch", "pattern, patternScale, patternAngle"),
+        (json!({ "ids": [f["text"]], "radius": 3 }), "text", "at, text, height, rotation, widthFactor, style"),
+        (json!({ "ids": [f["polyline"]], "invisible": true }), "lwPolyline", "closed, width"),
+        (json!({ "ids": [f["table"]], "at": [0, 0] }), "table", "only the look"),
+        (json!({ "ids": [f["circle"], f["line"]], "radius": 3 }), "line", "start, end"),
+    ];
+    for (params, kind, takes) in cases {
+        let before = w.read("Kinds.dxf");
+        let error = w.refused("cad_run", json!({ "path": "Kinds.dxf", "steps": [{ "command": "object.set", "params": params }] })).await;
+        assert_eq!(w.read("Kinds.dxf"), before, "{params}: a refused call changes nothing");
+        let said = error["error"]["message"].as_str().unwrap_or_else(|| panic!("no message: {error}")).to_owned();
+        let member = params.as_object().unwrap().keys().find(|k| *k != "ids").unwrap().clone();
+        assert!(said.contains(&format!("`{member}` does not apply")), "{params}: {said}");
+        assert!(said.contains(&format!("a `{kind}`")) && said.contains(takes), "{params}: {said}");
+        assert!(said.contains("layer, color, linetype, lineweight, ltscale, opacity, hidden"), "the look is named: {said}");
+        // The example is copyable: it runs as written.
+        let example = said.split("for example ").nth(1).unwrap_or_else(|| panic!("no example: {said}"));
+        let (example, _) = json_prefix(example);
+        assert!(example["ids"].is_array(), "{said}");
+        let ran = w.call("cad_run", &json!({ "path": "Kinds.dxf", "steps": [{ "command": "object.set", "params": example }] })).await;
+        assert!(ran.is_ok(), "{example}: {:?}", ran.err().map(|e| e.structured()));
+    }
+    w.stop().await;
+}
+
+/// An attribute definition's flag "not drawn in references" reads and writes as `invisible`, and
+/// its visibility as `hidden`, as every entity's: each is read as written and written as read, and
+/// changing one leaves the other.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_attribute_definitions_flag_and_its_visibility_have_one_name_each() {
+    let w = Workspace::new();
+    w.new_drawing("Flags.dxf").await;
+    let run = w
+        .run(
+            "Flags.dxf",
+            json!([
+                { "command": "attribute.define", "params": { "tag": "ROOM", "at": [0, 0], "invisible": true }, "as": "room" },
+                { "command": "object.set", "params": { "ids": ["$room"], "hidden": true } },
+                { "command": "object.query", "params": { "kind": "attDef" } },
+            ]),
+        )
+        .await;
+    let read = result(&run, 2)["entities"][0].clone();
+    assert_eq!((read["invisible"].clone(), read["hidden"].clone()), (json!(true), json!(true)), "{read}");
+    let id = read["id"].clone();
+    let run = w
+        .run(
+            "Flags.dxf",
+            json!([
+                { "command": "object.set", "params": { "ids": [id], "invisible": false } },
+                { "command": "object.query", "params": { "kind": "attDef" } },
+            ]),
+        )
+        .await;
+    let read = result(&run, 1)["entities"][0].clone();
+    assert_eq!((read["invisible"].clone(), read["hidden"].clone()), (json!(false), json!(true)), "the flag changed, not the visibility: {read}");
+    let run = w
+        .run(
+            "Flags.dxf",
+            json!([
+                { "command": "object.set", "params": { "ids": [id], "hidden": false } },
+                { "command": "object.query", "params": { "kind": "attDef" } },
+            ]),
+        )
+        .await;
+    let read = result(&run, 1)["entities"][0].clone();
+    assert_eq!((read["invisible"].clone(), read["hidden"].clone()), (json!(false), json!(false)), "the visibility changed, not the flag: {read}");
+    w.stop().await;
+}
+
 // ---- closed commands ----
 
 #[tokio::test(flavor = "multi_thread")]
@@ -674,6 +759,60 @@ async fn a_comment_anchor_is_written_and_read_by_typed_ids() {
     w.stop().await;
 }
 
+/// The comment commands are kition-sdk's shared ones: comment.add answers the thread's
+/// `{id: "thread:…"}`, comment.reply the comment's `{id: "comment:…"}`; an agent's comment carries
+/// the agent's own name (`name`, kit.json `command.agentLabel`); comment.edit takes the comment's
+/// id alone (`{id, body}`) and a second id (`comment`) is refused; resolving answers `{}`.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agents_comment_carries_its_name_and_follows_the_shared_contract() {
+    let w = Workspace::new();
+    let f = fixture(&w, "Shared.kcad").await;
+    let run = w
+        .run(
+            "Shared.kcad",
+            json!([
+                { "command": "comment.add", "params": { "anchor": { "ids": [f["line"]] }, "body": "Thicker?" }, "as": "t" },
+                { "command": "comment.reply", "params": { "id": "$t", "body": "Yes, 200." } },
+            ]),
+        )
+        .await;
+    let (added, replied) = (result(&run, 0), result(&run, 1));
+    assert_eq!(added.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()), Some(vec!["id".to_owned()]), "{added}");
+    assert_eq!(replied.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()), Some(vec!["id".to_owned()]), "{replied}");
+    let thread = added["id"].as_str().unwrap().to_owned();
+    let reply = replied["id"].as_str().unwrap().to_owned();
+    assert!(thread.starts_with("thread:") && reply.starts_with("comment:"), "{thread} {reply}");
+    let listed = result(&w.run("Shared.kcad", json!([{ "command": "comment.list", "params": {} }])).await, 0);
+    let comments = listed["threads"][0]["comments"].as_array().cloned().unwrap();
+    assert_eq!(listed["threads"][0]["id"], json!(thread));
+    assert_eq!(comments[1]["id"], json!(reply));
+    assert!(comments.iter().all(|c| c["name"] == json!(AGENT)), "an agent's comments carry its name: {comments:?}");
+    let run = w
+        .run(
+            "Shared.kcad",
+            json!([
+                { "command": "comment.edit", "params": { "id": reply, "body": "Yes, 250." } },
+                { "command": "comment.resolve", "params": { "id": thread } },
+                { "command": "comment.list", "params": {} },
+            ]),
+        )
+        .await;
+    assert_eq!((result(&run, 0), result(&run, 1)), (json!({}), json!({})));
+    let listed = result(&run, 2);
+    assert_eq!(listed["threads"][0]["comments"][1]["body"], "Yes, 250.");
+    assert_eq!(listed["threads"][0]["resolved"], true);
+    let before = w.read("Shared.kcad");
+    let error = w
+        .refused(
+            "cad_run",
+            json!({ "path": "Shared.kcad", "steps": [{ "command": "comment.edit", "params": { "id": thread, "comment": reply, "body": "x" } }] }),
+        )
+        .await;
+    assert!(message(&error).contains("comment"), "{error}");
+    assert_eq!(w.read("Shared.kcad"), before, "a refused call changes nothing");
+    w.stop().await;
+}
+
 /// The members object.set writes, by the kind object.query reads (besides the look every kind has).
 const SET_BY_KIND: &[(&str, &[&str])] = &[
     ("line", &["start", "end"]),
@@ -682,7 +821,7 @@ const SET_BY_KIND: &[(&str, &[&str])] = &[
     ("ellipse", &["center"]),
     ("text", &["at", "text", "height", "rotation", "widthFactor", "style"]),
     ("mText", &["at", "text", "height", "rotation", "width", "style"]),
-    ("attDef", &["at", "text", "height", "rotation", "widthFactor", "style"]),
+    ("attDef", &["at", "text", "height", "rotation", "widthFactor", "style", "invisible"]),
     ("insert", &["at", "rotation"]),
     ("point", &["at"]),
     ("lwPolyline", &["closed", "width"]),

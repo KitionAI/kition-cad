@@ -154,6 +154,7 @@ pub const SET_MEMBERS: &[&str] = &[
     "patternAngle",
     "style",
     "textOverride",
+    "invisible",
 ];
 
 pub const DIMENSION_TYPES: &[&str] = &["linear", "aligned", "angular", "radius", "diameter", "arcLength", "ordinate"];
@@ -344,7 +345,7 @@ pub fn kept() -> Vec<Kept> {
                 ("prompt", text("what is asked for it (left out: the tag)")),
                 ("default", text("its default value (left out: empty)")),
                 ("height", number("its text height (left out: 2.5)")),
-                ("hidden", boolean("not shown in references (left out: false)")),
+                ("invisible", boolean("not drawn in its block's references, as object.query reads it (left out: false)")),
             ],
         ),
         create(
@@ -374,7 +375,7 @@ pub fn kept() -> Vec<Kept> {
             "object.set",
             "Set",
             format!(
-                "Changes members of the entities `ids`, by the names object.query reads them; a member left out keeps its value. Look: layer, color, linetype, lineweight, ltscale, opacity, hidden. Geometry, where the kind has it: start, end (line); center, radius (circle, arc); startAngle, endAngle (arc, degrees); at, text, height, rotation, widthFactor (text, paragraph, attribute; at, rotation also a block reference or a point); width (paragraph wrap, polyline width); closed (polyline); pattern, patternScale, patternAngle (hatch); style (text: a `textStyle:` id; dimension: a `dimStyle:` id); textOverride (dimension, \"\" for measured). {UNITS}"
+                "Changes members of the entities `ids`, by the names object.query reads them; a member left out keeps its value. Look: layer, color, linetype, lineweight, ltscale, opacity, hidden. Geometry, where the kind has it: start, end (line); center, radius (circle, arc); startAngle, endAngle (arc, degrees); at, text, height, rotation, widthFactor (text, paragraph, attribute; at, rotation also a block reference or a point); width (paragraph wrap, polyline width); closed (polyline); pattern, patternScale, patternAngle (hatch); style (text: a `textStyle:` id; dimension: a `dimStyle:` id); textOverride (dimension, \"\" for measured); invisible (attribute: not drawn in references). A member the kind of an entity in `ids` does not have is refused, naming what that kind takes. {UNITS}"
             ),
             {
                 let mut v = vec![ids_of("the entities")];
@@ -398,6 +399,7 @@ pub fn kept() -> Vec<Kept> {
                     ("pattern", text("a hatch's pattern name")),
                     ("patternScale", number("a hatch's pattern scale")),
                     ("patternAngle", number("a hatch's pattern angle, degrees")),
+                    ("invisible", boolean("an attribute definition not drawn in its block's references")),
                     ("style", text("a text's `textStyle:` id or a dimension's `dimStyle:` id")),
                     ("textOverride", text("a dimension's text (\"\" for the measurement)")),
                 ]);

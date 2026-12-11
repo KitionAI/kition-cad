@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/shared-comments
+feature: cad.agent.one-way
+intent: >-
+  The comment commands are kition-sdk's shared ones: comment.add answers {id: thread:…}, comment.reply {id: comment:…}; an agent's comment carries the agent's own name; comment.edit takes {id, body} with the comment's id and a second id is refused, the file unchanged; resolving answers {}.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: an_agents_comment_carries_its_name_and_follows_the_shared_contract }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

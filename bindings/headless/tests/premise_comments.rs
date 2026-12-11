@@ -31,10 +31,8 @@ impl Fixture {
         let mut d = CadDocument::create(FILE, 420, 297).unwrap();
         let wall = d.execute("line.add", json!({"points":[[0,0],[100,0]]})).unwrap()["ids"][0].as_str().unwrap().to_owned();
         let door = d.execute("line.add", json!({"points":[[0,50],[10,50]]})).unwrap()["ids"][0].as_str().unwrap().to_owned();
-        let thread = d.execute("comment.add", json!({"anchor":{"ids":[wall]},"body":"Why here?","author":"ann"})).unwrap()["thread"]
-            .as_str()
-            .unwrap()
-            .to_owned();
+        let thread =
+            d.execute("comment.add", json!({"anchor":{"ids":[wall]},"body":"Why here?","author":"ann"})).unwrap()["id"].as_str().unwrap().to_owned();
         let workspace = tempfile::tempdir().unwrap();
         std::fs::write(workspace.path().join(FILE), d.save(Some(FILE)).unwrap()).unwrap();
         let definition = KitDefinition::from_manifest_text(include_str!("../../../kit.json")).unwrap();
@@ -132,5 +130,25 @@ async fn a_new_thread_holds_the_entities_it_is_on() {
     .await;
     answer.unwrap_or_else(|e| panic!("an unrelated edit must not refuse a new thread: {e}"));
     assert_eq!(f.threads().len(), 2);
+    f.kits.shutdown().await;
+}
+
+/// A resolve holds the thread's `resolved` by the thread's typed id (`thread:…`, the schema's tool
+/// id, as the comment commands name it): another writer's resolve between the observation and the
+/// agent's write refuses it as a conflict naming that id; an unrelated edit of the drawing does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_resolve_holds_the_threads_resolved_by_its_typed_id() {
+    let (f, answer) =
+        after(|f| vec![("comment.resolve", json!({"id":f.thread}))], |f| ("comment.resolve", json!({"id":f.thread,"resolved":false}))).await;
+    let error = answer.expect_err("another writer resolved the thread: the agent's write is refused");
+    assert_eq!(error["error"]["code"], "conflict", "{error}");
+    assert!(error.to_string().contains(&f.thread), "the conflict names {}: {error}", f.thread);
+    assert_eq!(f.threads()[0]["resolved"], true, "the other writer's resolve stays");
+    f.kits.shutdown().await;
+
+    let (f, answer) =
+        after(|f| vec![("object.move", json!({"ids":[f.door],"from":[0,0],"to":[5,5]}))], |f| ("comment.resolve", json!({"id":f.thread}))).await;
+    answer.unwrap_or_else(|e| panic!("an unrelated edit must not refuse a resolve: {e}"));
+    assert_eq!(f.threads()[0]["resolved"], true);
     f.kits.shutdown().await;
 }
