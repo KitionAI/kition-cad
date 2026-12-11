@@ -84,7 +84,13 @@ impl Fixture {
 
     async fn call_as(&self, agent: &str, action: &str, mut input: Value) -> Result<Value, Value> {
         input["path"] = json!(FILE);
-        match tools::call_as(&self.kits, &format!("cad_{action}"), &input, CallOptions::default(), agent).await {
+        // The object model's batch is the environment's (an independent writer's), not an agent's.
+        let called = if action == "batch" {
+            tools::call_as_environment(&self.kits, &format!("cad_{action}"), &input, CallOptions::default(), agent).await
+        } else {
+            tools::call_as(&self.kits, &format!("cad_{action}"), &input, CallOptions::default(), agent).await
+        };
+        match called {
             Some(Ok(output)) => Ok(output.output),
             Some(Err(error)) => Err(error.structured()),
             None => panic!("cad_{action} is no tool"),

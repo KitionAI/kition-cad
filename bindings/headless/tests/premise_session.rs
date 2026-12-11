@@ -17,7 +17,7 @@ async fn session_orthomode_does_not_assign_the_imported_header() {
         if outside {
             f.rewrite(|d| d.header.set_i64("ORTHOMODE", 1));
         } else {
-            kition_kits::tools::call_as(&f.kits, "cad_batch", &json!({"path":FILE,"ops":[{"op":"map.set","target":"drawing","field":"header","key":"ORTHOMODE","value":d.header.get("ORTHOMODE")}]}),kition_kits::tools::CallOptions::default(),"colleague").await.unwrap().unwrap();
+            kition_kits::tools::call_as_environment(&f.kits, "cad_batch", &json!({"path":FILE,"ops":[{"op":"map.set","target":"drawing","field":"header","key":"ORTHOMODE","value":d.header.get("ORTHOMODE")}]}),kition_kits::tools::CallOptions::default(),"colleague").await.unwrap().unwrap();
         }
         let before = f.disk();
         assert!(before != observed);

@@ -46,7 +46,7 @@ async fn definition_input(command: &str) {
                     std::sync::Arc::make_mut(d.blocks.get_mut("Marker").unwrap()).entities.modify(member.handle, |e| *e = changed.clone());
                 });
             } else {
-                tools::call_as(
+                tools::call_as_environment(
                     &f.kits,
                     "cad_batch",
                     &json!({"path":FILE,"ops":[{"op":"set","target":member.handle.hex(),"field":field,"value":value}]}),

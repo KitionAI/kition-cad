@@ -42,7 +42,13 @@ impl Fixture {
         if let Some(map) = p.as_object_mut() {
             map.remove("guard");
         }
-        match tools::call_as(&self.kits, &format!("cad_{action}"), &p, CallOptions { guard, ..Default::default() }, "agent-me").await.unwrap() {
+        // The object model's batch is the environment's (an independent writer's), not an agent's.
+        let called = if action == "batch" {
+            tools::call_as_environment(&self.kits, &format!("cad_{action}"), &p, CallOptions { guard, ..Default::default() }, "agent-me").await
+        } else {
+            tools::call_as(&self.kits, &format!("cad_{action}"), &p, CallOptions { guard, ..Default::default() }, "agent-me").await
+        };
+        match called.unwrap() {
             Ok(result) => Ok(result.output),
             Err(error) => Err(error.structured()),
         }

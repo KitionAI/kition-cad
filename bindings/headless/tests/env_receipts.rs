@@ -89,11 +89,12 @@ async fn damaged_fixture_receipts_equal_saved_rereads() {
                 } else {
                     json!({"op":"list.move","target":"root","field":"model","from":index,"to":(index+1)%entities.len()})
                 };
-                let answer = tools::call_as(&kits, "cad_batch", &json!({"path":file,"changes":"all","ops":[op]}), CallOptions::default(), "probe")
-                    .await
-                    .unwrap()
-                    .unwrap()
-                    .output;
+                let answer =
+                    tools::call_as_environment(&kits, "cad_batch", &json!({"path":file,"changes":"all","ops":[op]}), CallOptions::default(), "probe")
+                        .await
+                        .unwrap()
+                        .unwrap()
+                        .output;
                 let after_bytes = std::fs::read(dir.path().join(file)).unwrap();
                 kits.shutdown().await;
                 let after = read_snapshot(&env, file, &after_bytes).await.unwrap();

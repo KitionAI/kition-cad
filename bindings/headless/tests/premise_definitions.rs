@@ -28,7 +28,7 @@ async fn definition(write: impl Fn(&Fixture) -> (&'static str, Value)) {
                     *Arc::make_mut(d.blocks.get_mut("Marker").unwrap()) = block.clone();
                 });
             } else {
-                tools::call_as(
+                tools::call_as_environment(
                     &f.kits,
                     "cad_batch",
                     &json!({"path":FILE,"ops":[{"op":"set","target":id,"field":"data","value":block}]}),
