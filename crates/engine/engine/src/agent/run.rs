@@ -1,0 +1,1219 @@
+//! Runs an offered command: reads its parameters in their one form, runs the engine's own command
+//! for it (the "main step", which the premise guard also reads), and answers in typed ids.
+
+use std::collections::BTreeSet;
+
+use kition_cad_doc::{Drawing, EntityKind, Handle, Space};
+use kition_cad_geom::Vec2;
+use serde_json::{Map, Value, json};
+
+use super::catalog::{ANGLE_FORMATS, DIMENSION_TYPES, LENGTH_FORMATS, SET_MEMBERS};
+use super::ids::{self, Record, bad, p2};
+use crate::{EngineError, Session};
+
+type Result<T> = std::result::Result<T, EngineError>;
+
+/// The engine command an offered call comes down to, with the engine's parameters (handles in
+/// hexadecimal, records by name); `space` and `layer` where it draws something new.
+pub struct Step {
+    pub command: &'static str,
+    pub params: Value,
+    pub space: Option<Space>,
+    pub layer: Option<String>,
+}
+
+impl Step {
+    fn of(command: &'static str, params: Value) -> Self {
+        Step { command, params, space: None, layer: None }
+    }
+}
+
+fn hexes(list: &[Handle]) -> Value {
+    json!(list.iter().map(|h| h.hex()).collect::<Vec<_>>())
+}
+
+fn get<'a>(p: &'a Value, key: &str) -> Option<&'a Value> {
+    p.get(key).filter(|v| !v.is_null())
+}
+
+fn need<'a>(cmd: &str, p: &'a Value, key: &str, form: &str) -> Result<&'a Value> {
+    get(p, key).ok_or_else(|| bad(cmd, format!("`{key}` is required: {form}")))
+}
+
+fn pt(cmd: &str, p: &Value, key: &str) -> Result<Vec2> {
+    ids::point2(cmd, key, need(cmd, p, key, "[x, y]")?)
+}
+
+fn opt_pt(cmd: &str, p: &Value, key: &str) -> Result<Option<Vec2>> {
+    get(p, key).map(|v| ids::point2(cmd, key, v)).transpose()
+}
+
+fn num(cmd: &str, p: &Value, key: &str) -> Result<f64> {
+    ids::number(cmd, key, need(cmd, p, key, "a number")?)
+}
+
+fn opt_num(cmd: &str, p: &Value, key: &str) -> Result<Option<f64>> {
+    get(p, key).map(|v| ids::number(cmd, key, v)).transpose()
+}
+
+fn positive(cmd: &str, p: &Value, key: &str) -> Result<f64> {
+    let v = num(cmd, p, key)?;
+    if v > 0.0 { Ok(v) } else { Err(bad(cmd, format!("`{key}` is {v}: it must be above 0"))) }
+}
+
+fn opt_bool(cmd: &str, p: &Value, key: &str) -> Result<Option<bool>> {
+    get(p, key).map(|v| v.as_bool().ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write true or false")))).transpose()
+}
+
+fn opt_str<'a>(cmd: &str, p: &'a Value, key: &str) -> Result<Option<&'a str>> {
+    get(p, key).map(|v| v.as_str().ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write a string")))).transpose()
+}
+
+fn opt_int(cmd: &str, p: &Value, key: &str) -> Result<Option<i64>> {
+    get(p, key).map(|v| v.as_i64().ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write a whole number")))).transpose()
+}
+
+fn word<'a>(cmd: &str, p: &'a Value, key: &str, list: &[&str]) -> Result<Option<&'a str>> {
+    match get(p, key) {
+        None => Ok(None),
+        Some(v) => match v.as_str().filter(|w| list.contains(w)) {
+            Some(w) => Ok(Some(w)),
+            None => Err(bad(cmd, format!("`{key}` is {v}: write one of {}", list.join(", ")))),
+        },
+    }
+}
+
+fn delta(cmd: &str, p: &Value, key: &str) -> Result<Vec2> {
+    let v = need(cmd, p, key, "[dx, dy]")?;
+    ids::point2(cmd, key, v).map_err(|_| bad(cmd, format!("`{key}` is {v}: a displacement is an array [dx, dy], as [10, 0]")))
+}
+
+fn entities(d: &Drawing, cmd: &str, p: &Value, key: &str) -> Result<Vec<Handle>> {
+    ids::parse_entities(d, cmd, key, get(p, key))
+}
+
+fn one(d: &Drawing, cmd: &str, p: &Value, key: &str) -> Result<Handle> {
+    ids::parse_entity(d, cmd, key, need(cmd, p, key, "an `entity:…` id")?)
+}
+
+fn record(d: &Drawing, cmd: &str, p: &Value, key: &str, kind: Record) -> Result<String> {
+    ids::parse_record(d, cmd, key, kind, need(cmd, p, key, "an id")?)
+}
+
+fn opt_record(d: &Drawing, cmd: &str, p: &Value, key: &str, kind: Record) -> Result<Option<String>> {
+    get(p, key).map(|v| ids::parse_record(d, cmd, key, kind, v)).transpose()
+}
+
+fn records(d: &Drawing, cmd: &str, p: &Value, key: &str, kind: Record) -> Result<Vec<String>> {
+    let v = need(cmd, p, key, "an array of ids")?;
+    let list = v.as_array().ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write an array of ids")))?;
+    list.iter().map(|item| ids::parse_record(d, cmd, key, kind, item)).collect()
+}
+
+/// The engine's form of a lineweight.
+fn lineweight_engine(w: kition_cad_doc::Lineweight) -> Value {
+    serde_json::to_value(w).unwrap_or(Value::Null)
+}
+
+/// Where a create draws: the space and layer it names (left out: model space, layer 0).
+fn place(d: &Drawing, cmd: &str, p: &Value, step: Step) -> Result<Step> {
+    let space = get(p, "layout").map(|v| ids::parse_space(d, cmd, "layout", v)).transpose()?.unwrap_or(Space::Model);
+    let layer = opt_record(d, cmd, p, "layer", Record::Layer)?.unwrap_or_else(|| d.layer("0").map_or_else(|| "0".to_owned(), |l| l.name.clone()));
+    Ok(Step { space: Some(space), layer: Some(layer), ..step })
+}
+
+/// The look of a new or changed entity, read from the call.
+#[derive(Default)]
+struct Look {
+    color: Option<kition_cad_color::Color>,
+    linetype: Option<String>,
+    lineweight: Option<kition_cad_doc::Lineweight>,
+    ltscale: Option<f64>,
+    opacity: Option<kition_cad_doc::Transparency>,
+}
+
+impl Look {
+    fn read(d: &Drawing, cmd: &str, p: &Value) -> Result<Self> {
+        Ok(Look {
+            color: get(p, "color").map(|v| ids::color(cmd, "color", v)).transpose()?,
+            linetype: get(p, "linetype").map(|v| ids::linetype(d, cmd, "linetype", v)).transpose()?,
+            lineweight: get(p, "lineweight").map(|v| ids::lineweight(cmd, "lineweight", v)).transpose()?,
+            ltscale: match opt_num(cmd, p, "ltscale")? {
+                Some(s) if s <= 0.0 => return Err(bad(cmd, format!("`ltscale` is {s}: it must be above 0"))),
+                other => other,
+            },
+            opacity: get(p, "opacity").map(|v| ids::opacity(cmd, "opacity", v)).transpose()?,
+        })
+    }
+}
+
+/// Every entity handle of the drawing's spaces.
+fn handles(d: &Drawing) -> BTreeSet<Handle> {
+    d.model.iter().chain(d.layouts.iter().flat_map(|l| l.entities.iter())).map(|e| e.handle).collect()
+}
+
+/// The engine's command `id` with `params`, inside the agent's call (one undo step).
+pub(crate) fn engine(s: &mut Session, id: &str, params: &Value) -> Result<Value> {
+    let spec = crate::cmd::find_command(id).ok_or_else(|| EngineError::UnknownCommand(id.to_owned()))?;
+    (spec.enabled)(s).map_err(|m| EngineError::Disabled(spec.id.into(), m))?;
+    (spec.run)(s, params)
+}
+
+/// The engine step `cmd` comes down to, from the drawing `d` (no change).
+pub fn main_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
+    let s = |command: &'static str, params: Value| Ok(Step::of(command, params));
+    match cmd {
+        "line.add" => place(d, cmd, p, Step::of("line.add", json!({ "points": [p2(pt(cmd, p, "start")?), p2(pt(cmd, p, "end")?)] }))),
+        "polyline.add" => {
+            let vertices = ids::points2(cmd, "vertices", need(cmd, p, "vertices", "[[x, y], …]")?, 2)?;
+            let mut e =
+                json!({ "vertices": vertices.iter().map(|v| p2(*v)).collect::<Vec<_>>(), "closed": opt_bool(cmd, p, "closed")?.unwrap_or(false) });
+            if let Some(w) = opt_num(cmd, p, "width")? {
+                e["width"] = json!(w);
+            }
+            place(d, cmd, p, Step::of("polyline.add", e))
+        }
+        "polyline.add3d" => {
+            let v = need(cmd, p, "vertices", "[[x, y, z], …]")?;
+            let list = v
+                .as_array()
+                .filter(|a| a.len() >= 2)
+                .ok_or_else(|| bad(cmd, format!("`vertices` is {v}: write at least two points [[x, y, z], …]")))?;
+            let points: Vec<Value> = list.iter().map(|q| ids::point3(cmd, "vertices", q).map(|q| json!(q))).collect::<Result<_>>()?;
+            place(d, cmd, p, Step::of("polyline.add3d", json!({ "points": points, "closed": opt_bool(cmd, p, "closed")?.unwrap_or(false) })))
+        }
+        "circle.add" => {
+            place(d, cmd, p, Step::of("circle.add", json!({ "center": p2(pt(cmd, p, "center")?), "radius": positive(cmd, p, "radius")? })))
+        }
+        "arc.add" => place(
+            d,
+            cmd,
+            p,
+            Step::of(
+                "arc.add",
+                json!({ "center": p2(pt(cmd, p, "center")?), "radius": positive(cmd, p, "radius")?, "start": num(cmd, p, "startAngle")?, "end": num(cmd, p, "endAngle")? }),
+            ),
+        ),
+        "ellipse.add" => {
+            let major = ids::point2(cmd, "major", need(cmd, p, "major", "[dx, dy]")?)?;
+            if major.len() == 0.0 {
+                return Err(bad(cmd, "`major` is [0, 0]: it is the vector from the centre to the end of the major axis"));
+            }
+            let ratio = num(cmd, p, "ratio")?;
+            if !(ratio > 0.0 && ratio <= 1.0) {
+                return Err(bad(cmd, format!("`ratio` is {ratio}: the minor axis over the major, above 0 and at most 1")));
+            }
+            let mut e = json!({ "center": p2(pt(cmd, p, "center")?), "major": p2(major), "ratio": ratio });
+            if let Some(a) = opt_num(cmd, p, "startAngle")? {
+                e["start"] = json!(a);
+            }
+            if let Some(a) = opt_num(cmd, p, "endAngle")? {
+                e["end"] = json!(a);
+            }
+            place(d, cmd, p, Step::of("ellipse.add", e))
+        }
+        "spline.add" => {
+            let fit = ids::points2(cmd, "fit", need(cmd, p, "fit", "[[x, y], …]")?, 2)?;
+            place(
+                d,
+                cmd,
+                p,
+                Step::of(
+                    "spline.add",
+                    json!({ "fit": fit.iter().map(|v| p2(*v)).collect::<Vec<_>>(), "closed": opt_bool(cmd, p, "closed")?.unwrap_or(false) }),
+                ),
+            )
+        }
+        "point.add" => place(d, cmd, p, Step::of("point.add", json!({ "at": p2(pt(cmd, p, "at")?) }))),
+        "ray.add" | "constructionLine.add" => {
+            let base = pt(cmd, p, "base")?;
+            let dir = ids::point2(cmd, "direction", need(cmd, p, "direction", "[dx, dy]")?)?;
+            if dir.len() == 0.0 {
+                return Err(bad(cmd, "`direction` is [0, 0]: give the direction it runs, as [1, 0]"));
+            }
+            let id: &'static str = if cmd == "ray.add" { "ray.add" } else { "constructionLine.add" };
+            place(d, cmd, p, Step::of(id, json!({ "base": p2(base), "through": p2(base + dir) })))
+        }
+        "text.add" => {
+            let text = opt_str(cmd, p, "text")?.ok_or_else(|| bad(cmd, "`text` is required: the text"))?;
+            let mut e = json!({ "at": p2(pt(cmd, p, "at")?), "text": text });
+            if let Some(h) = opt_num(cmd, p, "height")? {
+                e["height"] = json!(h);
+            }
+            if let Some(r) = opt_num(cmd, p, "rotation")? {
+                e["rotation"] = json!(r);
+            }
+            if let Some(a) = word(cmd, p, "align", &["left", "center", "right"])? {
+                e["align"] = json!(a);
+            }
+            if let Some(a) = word(cmd, p, "verticalAlign", &["baseline", "bottom", "middle", "top"])? {
+                e["verticalAlign"] = json!(if a == "middle" { "center" } else { a });
+            }
+            opt_record(d, cmd, p, "style", Record::TextStyle)?;
+            place(d, cmd, p, Step::of("text.add", e))
+        }
+        "multilineText.add" => {
+            let text = opt_str(cmd, p, "text")?.ok_or_else(|| bad(cmd, "`text` is required: the text"))?;
+            let mut e = json!({ "at": p2(pt(cmd, p, "at")?), "text": text });
+            for key in ["height", "width", "rotation"] {
+                if let Some(v) = opt_num(cmd, p, key)? {
+                    e[key] = json!(v);
+                }
+            }
+            if let Some(a) =
+                word(cmd, p, "attach", &["topLeft", "top", "topRight", "left", "center", "right", "bottomLeft", "bottom", "bottomRight"])?
+            {
+                e["attach"] = json!(a);
+            }
+            if let Some(style) = opt_record(d, cmd, p, "style", Record::TextStyle)? {
+                e["style"] = json!(style);
+            }
+            place(d, cmd, p, Step::of("multilineText.add", e))
+        }
+        "dimension.add" => {
+            let kind = word(cmd, p, "type", DIMENSION_TYPES)?
+                .ok_or_else(|| bad(cmd, format!("`type` is required: one of {}", DIMENSION_TYPES.join(", "))))?;
+            opt_record(d, cmd, p, "style", Record::DimStyle)?;
+            let only = |allowed: &[&str]| -> Result<()> {
+                for key in ["p1", "p2", "vertex", "at", "rotation", "id", "feature", "leader", "axis"] {
+                    if get(p, key).is_some() && !allowed.contains(&key) {
+                        return Err(bad(cmd, format!("`{key}` is not a member of a {kind} dimension: write {kind} as {}", dimension_form(kind))));
+                    }
+                }
+                Ok(())
+            };
+            let step = match kind {
+                "linear" => {
+                    only(&["p1", "p2", "at", "rotation"])?;
+                    let mut e = json!({ "p1": p2(pt(cmd, p, "p1")?), "p2": p2(pt(cmd, p, "p2")?), "at": p2(pt(cmd, p, "at")?) });
+                    e["rotation"] = json!(opt_num(cmd, p, "rotation")?.unwrap_or(0.0));
+                    Step::of("dimension.addLinear", e)
+                }
+                "aligned" => {
+                    only(&["p1", "p2", "at"])?;
+                    Step::of("dimension.addAligned", json!({ "p1": p2(pt(cmd, p, "p1")?), "p2": p2(pt(cmd, p, "p2")?), "at": p2(pt(cmd, p, "at")?) }))
+                }
+                "angular" => {
+                    only(&["vertex", "p1", "p2", "at"])?;
+                    Step::of(
+                        "dimension.addAngular",
+                        json!({ "vertex": p2(pt(cmd, p, "vertex")?), "p1": p2(pt(cmd, p, "p1")?), "p2": p2(pt(cmd, p, "p2")?), "at": p2(pt(cmd, p, "at")?) }),
+                    )
+                }
+                "radius" | "diameter" => {
+                    only(&["id", "at"])?;
+                    let h = one(d, cmd, p, "id")?;
+                    if !matches!(d.entity(h).map(|e| &e.kind), Some(EntityKind::Circle(_) | EntityKind::Arc(_))) {
+                        return Err(bad(cmd, format!("`id`: {} is not a circle or an arc", ids::entity(h))));
+                    }
+                    let mut e = json!({ "id": h.hex() });
+                    if let Some(at) = opt_pt(cmd, p, "at")? {
+                        e["at"] = p2(at);
+                    }
+                    Step::of(if kind == "radius" { "dimension.addRadius" } else { "dimension.addDiameter" }, e)
+                }
+                "arcLength" => {
+                    only(&["id", "at"])?;
+                    let h = one(d, cmd, p, "id")?;
+                    Step::of("dimension.addArcLength", json!({ "id": h.hex(), "at": p2(pt(cmd, p, "at")?) }))
+                }
+                _ => {
+                    only(&["feature", "leader", "axis"])?;
+                    let axis = word(cmd, p, "axis", &["x", "y"])?.ok_or_else(|| bad(cmd, "`axis` is required: \"x\" or \"y\""))?;
+                    Step::of(
+                        "dimension.addOrdinate",
+                        json!({ "feature": p2(pt(cmd, p, "feature")?), "leader": p2(pt(cmd, p, "leader")?), "xtype": axis == "x" }),
+                    )
+                }
+            };
+            place(d, cmd, p, step)
+        }
+        "leader.add" | "multileader.add" => {
+            let points = ids::points2(cmd, "points", need(cmd, p, "points", "[[x, y], …]")?, 2)?;
+            let mut e = json!({ "points": points.iter().map(|v| p2(*v)).collect::<Vec<_>>() });
+            if let Some(t) = opt_str(cmd, p, "text")? {
+                e["text"] = json!(t);
+            }
+            let id: &'static str = if cmd == "leader.add" { "leader.add" } else { "multileader.add" };
+            place(d, cmd, p, Step::of(id, e))
+        }
+        "hatch.add" => {
+            let boundary = entities(d, cmd, p, "boundary")?;
+            let mut e = json!({ "ids": hexes(&boundary), "pattern": opt_str(cmd, p, "pattern")?.unwrap_or("ANSI31") });
+            if let Some(v) = opt_num(cmd, p, "patternScale")? {
+                e["scale"] = json!(v);
+            }
+            if let Some(v) = opt_num(cmd, p, "patternAngle")? {
+                e["angle"] = json!(v);
+            }
+            place(d, cmd, p, Step::of("hatch.add", e))
+        }
+        "block.insert" => {
+            let block = record(d, cmd, p, "block", Record::Block)?;
+            let mut e = json!({ "name": block, "at": p2(pt(cmd, p, "at")?) });
+            if let Some(scale) = get(p, "scale") {
+                let v =
+                    ids::point2(cmd, "scale", scale).map_err(|_| bad(cmd, format!("`scale` is {scale}: write [x, y] scale factors, as [2, 2]")))?;
+                e["scale"] = p2(v);
+            }
+            if let Some(r) = opt_num(cmd, p, "rotation")? {
+                e["rotation"] = json!(r);
+            }
+            if let Some(a) = get(p, "attribs") {
+                if !a.as_object().is_some_and(|o| o.values().all(Value::is_string)) {
+                    return Err(bad(cmd, format!("`attribs` is {a}: write {{\"TAG\": \"value\"}}")));
+                }
+                e["attribs"] = a.clone();
+            }
+            place(d, cmd, p, Step::of("block.insert", e))
+        }
+        "attribute.define" => {
+            let mut e = json!({ "tag": opt_str(cmd, p, "tag")?.ok_or_else(|| bad(cmd, "`tag` is required"))?, "at": p2(pt(cmd, p, "at")?) });
+            for key in ["prompt", "default"] {
+                if let Some(v) = opt_str(cmd, p, key)? {
+                    e[key] = json!(v);
+                }
+            }
+            if let Some(h) = opt_num(cmd, p, "height")? {
+                e["height"] = json!(h);
+            }
+            if let Some(h) = opt_bool(cmd, p, "hidden")? {
+                e["hidden"] = json!(h);
+            }
+            place(d, cmd, p, Step::of("attribute.define", e))
+        }
+        "table.add" => {
+            let mut e = json!({ "at": p2(pt(cmd, p, "at")?) });
+            for key in ["rows", "cols"] {
+                e[key] = json!(
+                    opt_int(cmd, p, key)?.filter(|n| *n >= 1).ok_or_else(|| bad(cmd, format!("`{key}` is required: a whole number, at least 1")))?
+                );
+            }
+            for key in ["rowHeight", "colWidth", "textHeight"] {
+                if let Some(v) = opt_num(cmd, p, key)? {
+                    e[key] = json!(v);
+                }
+            }
+            for key in ["cells", "title", "header"] {
+                if let Some(v) = get(p, key) {
+                    e[key] = v.clone();
+                }
+            }
+            place(d, cmd, p, Step::of("table.add", e))
+        }
+        "wipeout.add" => {
+            let v = ids::points2(cmd, "vertices", need(cmd, p, "vertices", "[[x, y], …]")?, 3)?;
+            place(d, cmd, p, Step::of("wipeout.add", json!({ "points": v.iter().map(|q| p2(*q)).collect::<Vec<_>>() })))
+        }
+        "object.set" => set_step(d, cmd, p),
+        "table.set" | "table.insertRow" | "table.deleteRow" | "table.insertColumn" | "table.deleteColumn" | "table.merge" | "table.unmerge" => {
+            let h = one(d, cmd, p, "id")?;
+            if !matches!(d.entity(h).map(|e| &e.kind), Some(EntityKind::Table(_))) {
+                return Err(bad(cmd, format!("`id`: {} is not a table", ids::entity(h))));
+            }
+            let mut e = p.clone();
+            e["id"] = json!(h.hex());
+            let id: &'static str = super::catalog::kept().into_iter().find(|k| k.id == cmd).map_or("table.set", |k| k.id);
+            s(id, e)
+        }
+        "attribute.edit" => {
+            let h = one(d, cmd, p, "id")?;
+            let values = need(cmd, p, "values", "{\"TAG\": \"value\"}")?;
+            if !values.as_object().is_some_and(|o| o.values().all(Value::is_string)) {
+                return Err(bad(cmd, format!("`values` is {values}: write {{\"TAG\": \"value\"}}")));
+            }
+            s("attribute.edit", json!({ "id": h.hex(), "values": values }))
+        }
+        "object.move" => s("object.move", json!({ "ids": hexes(&entities(d, cmd, p, "ids")?), "delta": p2(delta(cmd, p, "delta")?) })),
+        "object.rotate" => {
+            s("object.rotate", json!({ "ids": hexes(&entities(d, cmd, p, "ids")?), "base": p2(pt(cmd, p, "base")?), "angle": num(cmd, p, "angle")? }))
+        }
+        "object.scale" => s(
+            "object.scale",
+            json!({ "ids": hexes(&entities(d, cmd, p, "ids")?), "base": p2(pt(cmd, p, "base")?), "factor": positive(cmd, p, "factor")? }),
+        ),
+        "object.mirror" => s(
+            "object.mirror",
+            json!({ "ids": hexes(&entities(d, cmd, p, "ids")?), "p1": p2(pt(cmd, p, "p1")?), "p2": p2(pt(cmd, p, "p2")?), "erase": opt_bool(cmd, p, "erase")?.unwrap_or(false) }),
+        ),
+        "edit.duplicate" => {
+            let delta = match get(p, "delta") {
+                Some(_) => delta(cmd, p, "delta")?,
+                None => Vec2::ZERO,
+            };
+            s("object.copy", json!({ "ids": hexes(&entities(d, cmd, p, "ids")?), "delta": p2(delta) }))
+        }
+        "object.offset" => s(
+            "object.offset",
+            json!({ "id": one(d, cmd, p, "id")?.hex(), "distance": positive(cmd, p, "distance")?, "side": p2(pt(cmd, p, "side")?), "layer": "source" }),
+        ),
+        "object.break" => {
+            let h = one(d, cmd, p, "id")?;
+            match opt_pt(cmd, p, "p2")? {
+                Some(b) => s("object.break", json!({ "id": h.hex(), "p1": p2(pt(cmd, p, "p1")?), "p2": p2(b) })),
+                None => s("object.breakAtPoint", json!({ "id": h.hex(), "at": p2(pt(cmd, p, "p1")?) })),
+            }
+        }
+        "object.join" => {
+            let list = entities(d, cmd, p, "ids")?;
+            if list.len() < 2 {
+                return Err(bad(cmd, "`ids` names one entity: joining needs at least two"));
+            }
+            s("object.join", json!({ "ids": hexes(&list) }))
+        }
+        "object.explode" => s("object.explode", json!({ "ids": hexes(&entities(d, cmd, p, "ids")?) })),
+        "object.array" => {
+            let list = entities(d, cmd, p, "ids")?;
+            let kind =
+                word(cmd, p, "kind", &["rectangular", "polar"])?.ok_or_else(|| bad(cmd, "`kind` is required: \"rectangular\" or \"polar\""))?;
+            let rect = ["rows", "cols", "rowSpacing", "colSpacing"];
+            let polar = ["center", "count", "angle", "rotate"];
+            let (mine, other) = if kind == "rectangular" { (&rect, &polar) } else { (&polar, &rect) };
+            if let Some(key) = other.iter().find(|k| get(p, k).is_some()) {
+                return Err(bad(
+                    cmd,
+                    format!(
+                        "`{key}` is not a member of a {kind} array: write {}",
+                        if kind == "rectangular" {
+                            "{ids, kind: \"rectangular\", rows, cols, rowSpacing, colSpacing}"
+                        } else {
+                            "{ids, kind: \"polar\", center, count, angle?, rotate?}"
+                        }
+                    ),
+                ));
+            }
+            let mut e = json!({ "ids": hexes(&list), "kind": kind });
+            if kind == "rectangular" {
+                for key in ["rows", "cols"] {
+                    e[key] = json!(
+                        opt_int(cmd, p, key)?
+                            .filter(|n| *n >= 1)
+                            .ok_or_else(|| bad(cmd, format!("`{key}` is required: a whole number, at least 1")))?
+                    );
+                }
+                for key in ["rowSpacing", "colSpacing"] {
+                    e[key] = json!(num(cmd, p, key)?);
+                }
+            } else {
+                e["center"] = p2(pt(cmd, p, "center")?);
+                e["count"] =
+                    json!(opt_int(cmd, p, "count")?.filter(|n| *n >= 2).ok_or_else(|| bad(cmd, "`count` is required: a whole number, at least 2"))?);
+                e["angle"] = json!(opt_num(cmd, p, "angle")?.unwrap_or(360.0));
+                e["rotate"] = json!(opt_bool(cmd, p, "rotate")?.unwrap_or(true));
+            }
+            let _ = mine;
+            s("object.array", e)
+        }
+        "object.changeSpace" => {
+            let list = entities(d, cmd, p, "ids")?;
+            let space = ids::parse_space(d, cmd, "layout", need(cmd, p, "layout", "\"layout:model\" or a layout's id")?)?;
+            let to = match &space {
+                Space::Model => "model".to_owned(),
+                Space::Paper(name) => name.clone(),
+            };
+            s("object.changeSpace", json!({ "ids": hexes(&list), "to": to }))
+        }
+        "edit.delete" => s("object.delete", json!({ "ids": hexes(&entities(d, cmd, p, "ids")?) })),
+        "arrange.bringToFront" => s("arrange.bringToFront", json!({ "ids": hexes(&entities(d, cmd, p, "ids")?) })),
+        "arrange.sendToBack" => s("arrange.sendToBack", json!({ "ids": hexes(&entities(d, cmd, p, "ids")?) })),
+        "arrange.group" => {
+            let mut e = json!({ "ids": hexes(&entities(d, cmd, p, "ids")?) });
+            if let Some(name) = opt_str(cmd, p, "name")? {
+                if d.groups.iter().any(|g| g.name.eq_ignore_ascii_case(name)) {
+                    return Err(bad(cmd, format!("`name`: the drawing has a group {name:?} already")));
+                }
+                e["name"] = json!(name);
+            }
+            s("arrange.group", e)
+        }
+        "arrange.ungroup" => s("arrange.ungroup", json!({ "name": records(d, cmd, p, "ids", Record::Group)? })),
+        "layer.add" => {
+            let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
+            if d.layer(name).is_some() {
+                return Err(bad(cmd, format!("`name`: the drawing has a layer {name:?} already ({})", ids::record(d, Record::Layer, name))));
+            }
+            let mut e = json!({ "name": name, "current": false });
+            if let Some(c) = get(p, "color") {
+                e["color"] = serde_json::to_value(ids::layer_color(cmd, "color", c)?).unwrap_or(Value::Null);
+            }
+            if let Some(lt) = get(p, "linetype") {
+                e["linetype"] = json!(ids::layer_linetype(d, cmd, "linetype", lt)?);
+            }
+            if let Some(w) = get(p, "lineweight") {
+                e["lineweight"] = lineweight_engine(layer_lineweight(cmd, w)?);
+            }
+            s("layer.add", e)
+        }
+        "layer.set" => {
+            let name = record(d, cmd, p, "id", Record::Layer)?;
+            let mut e = json!({ "name": name });
+            if let Some(n) = opt_str(cmd, p, "name")? {
+                e["newName"] = json!(n);
+            }
+            for key in ["on", "frozen", "locked", "plot"] {
+                if let Some(b) = opt_bool(cmd, p, key)? {
+                    e[key] = json!(b);
+                }
+            }
+            if let Some(t) = opt_str(cmd, p, "description")? {
+                e["description"] = json!(t);
+            }
+            if let Some(c) = get(p, "color") {
+                e["color"] = serde_json::to_value(ids::layer_color(cmd, "color", c)?).unwrap_or(Value::Null);
+            }
+            if let Some(lt) = get(p, "linetype") {
+                e["linetype"] = json!(ids::layer_linetype(d, cmd, "linetype", lt)?);
+            }
+            if let Some(w) = get(p, "lineweight") {
+                e["lineweight"] = lineweight_engine(layer_lineweight(cmd, w)?);
+            }
+            if let Some(o) = opt_num(cmd, p, "opacity")? {
+                if !(0.1..=1.0).contains(&o) {
+                    return Err(bad(cmd, format!("`opacity` is {o}: a number from 0.1 to 1, 1 opaque")));
+                }
+                e["opacity"] = json!(o);
+            }
+            s("layer.set", e)
+        }
+        "layer.delete" => s("layer.delete", json!({ "name": record(d, cmd, p, "id", Record::Layer)? })),
+        "layer.merge" => {
+            s("layer.merge", json!({ "from": records(d, cmd, p, "ids", Record::Layer)?, "to": record(d, cmd, p, "into", Record::Layer)? }))
+        }
+        "linetype.add" => {
+            let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required: a linetype of the kit's library, as \"DASHED\""))?;
+            if d.linetype(name).is_some() {
+                return Err(bad(cmd, format!("`name`: the drawing has the linetype {name:?} already ({})", ids::record(d, Record::Linetype, name))));
+            }
+            s("property.linetype", json!({ "load": name }))
+        }
+        "textStyle.add" | "textStyle.set" => {
+            let (name, rename) = if cmd == "textStyle.add" {
+                let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
+                if d.text_style(name).is_some() {
+                    return Err(bad(
+                        cmd,
+                        format!("`name`: the drawing has a text style {name:?} already ({})", ids::record(d, Record::TextStyle, name)),
+                    ));
+                }
+                (name.to_owned(), None)
+            } else {
+                (record(d, cmd, p, "id", Record::TextStyle)?, opt_str(cmd, p, "name")?)
+            };
+            let mut e = json!({ "name": name, "current": false });
+            if let Some(f) = opt_str(cmd, p, "fontFamily")? {
+                e["fontFamily"] = json!(f);
+            }
+            for key in ["height", "widthFactor", "oblique"] {
+                if let Some(v) = opt_num(cmd, p, key)? {
+                    e[key] = json!(v);
+                }
+            }
+            if let Some(n) = rename {
+                e["$rename"] = json!(n);
+            }
+            s("textStyle.open", e)
+        }
+        "textStyle.delete" => s("textStyle.delete", json!({ "name": record(d, cmd, p, "id", Record::TextStyle)? })),
+        "dimensionStyle.add" | "dimensionStyle.set" => {
+            let (name, rename) = if cmd == "dimensionStyle.add" {
+                let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
+                if d.dim_style(name).is_some() {
+                    return Err(bad(
+                        cmd,
+                        format!("`name`: the drawing has a dimension style {name:?} already ({})", ids::record(d, Record::DimStyle, name)),
+                    ));
+                }
+                (name.to_owned(), None)
+            } else {
+                (record(d, cmd, p, "id", Record::DimStyle)?, opt_str(cmd, p, "name")?)
+            };
+            let mut e = json!({ "name": name, "current": false });
+            for key in ["textHeight", "arrowSize", "scale"] {
+                if let Some(v) = opt_num(cmd, p, key)? {
+                    e[key] = json!(v);
+                }
+            }
+            if let Some(v) = opt_int(cmd, p, "decimals")? {
+                e["decimals"] = json!(v.clamp(0, 8));
+            }
+            if let Some(t) = opt_record(d, cmd, p, "textStyle", Record::TextStyle)? {
+                e["textStyle"] = json!(t);
+            }
+            if cmd == "dimensionStyle.add" {
+                e["$from"] = json!(opt_record(d, cmd, p, "from", Record::DimStyle)?.unwrap_or_else(|| "Standard".into()));
+            }
+            if let Some(n) = rename {
+                e["$rename"] = json!(n);
+            }
+            s("dimensionStyle.open", e)
+        }
+        "dimensionStyle.delete" => s("dimensionStyle.delete", json!({ "name": record(d, cmd, p, "id", Record::DimStyle)? })),
+        "block.add" => {
+            let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
+            if d.block(name).is_some() {
+                return Err(bad(cmd, format!("`name`: the drawing has a block {name:?} already ({})", ids::record(d, Record::Block, name))));
+            }
+            let keep = word(cmd, p, "keep", &["delete", "retain", "convert"])?.unwrap_or("delete");
+            s("block.add", json!({ "name": name, "base": p2(pt(cmd, p, "base")?), "ids": hexes(&entities(d, cmd, p, "ids")?), "keep": keep }))
+        }
+        "layout.add" => {
+            let name = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required"))?;
+            if name.eq_ignore_ascii_case("model") || d.layout(name).is_some() {
+                return Err(bad(cmd, format!("`name`: the drawing has a space named {name:?} already")));
+            }
+            s("layout.add", json!({ "name": name, "viewport": false }))
+        }
+        "layout.rename" => {
+            let from = record(d, cmd, p, "id", Record::Layout)?;
+            let to = opt_str(cmd, p, "name")?.ok_or_else(|| bad(cmd, "`name` is required: its new name"))?;
+            s("layout.rename", json!({ "from": from, "to": to }))
+        }
+        "layout.delete" => s("layout.delete", json!({ "name": record(d, cmd, p, "id", Record::Layout)? })),
+        "layout.duplicate" => {
+            let mut e = json!({ "from": record(d, cmd, p, "id", Record::Layout)? });
+            if let Some(n) = opt_str(cmd, p, "name")? {
+                e["to"] = json!(n);
+            }
+            s("layout.duplicate", e)
+        }
+        "plot.pageSetup" => {
+            let mut e = json!({ "layout": record(d, cmd, p, "layout", Record::Layout)? });
+            if let Some(v) = opt_str(cmd, p, "paper")? {
+                e["paper"] = json!(v);
+            }
+            for key in ["width", "height", "scale"] {
+                if let Some(v) = opt_num(cmd, p, key)? {
+                    e[key] = json!(v);
+                }
+            }
+            for key in ["landscape", "scaleToFit", "lineweights"] {
+                if let Some(v) = opt_bool(cmd, p, key)? {
+                    e[key] = json!(v);
+                }
+            }
+            if let Some(v) = opt_str(cmd, p, "plotStyleTable")? {
+                e["plotStyleTable"] = json!(v);
+            }
+            if let Some(m) = get(p, "margins") {
+                let form = "{left, top, right, bottom} in millimetres, as {\"left\": 10, \"top\": 10, \"right\": 10, \"bottom\": 10}";
+                let o = m.as_object().ok_or_else(|| bad(cmd, format!("`margins` is {m}: write {form}")))?;
+                if let Some(k) = o.keys().find(|k| !["left", "top", "right", "bottom"].contains(&k.as_str())) {
+                    return Err(bad(cmd, format!("`margins` has `{k}`: write {form}")));
+                }
+                let current = d.layout(e["layout"].as_str().unwrap_or_default()).map(|l| l.page.margins_mm).unwrap_or_default();
+                let side = |k: &str, i: usize| -> Result<f64> { o.get(k).map_or(Ok(current[i]), |v| ids::number(cmd, &format!("margins.{k}"), v)) };
+                // The engine's order: left, bottom, right, top.
+                e["margins"] = json!([side("left", 0)?, side("bottom", 1)?, side("right", 2)?, side("top", 3)?]);
+            }
+            s("plot.pageSetup", e)
+        }
+        "viewport.add" => {
+            let name = record(d, cmd, p, "layout", Record::Layout)?;
+            let step =
+                Step::of("viewport.add", json!({ "p1": p2(pt(cmd, p, "p1")?), "p2": p2(pt(cmd, p, "p2")?), "count": 1, "layout": name.clone() }));
+            Ok(Step { space: Some(Space::Paper(name)), ..step })
+        }
+        "viewport.set" => {
+            let h = one(d, cmd, p, "id")?;
+            if !matches!(d.entity(h).map(|e| &e.kind), Some(EntityKind::Viewport(_))) {
+                return Err(bad(cmd, format!("`id`: {} is not a viewport", ids::entity(h))));
+            }
+            let mut e = json!({ "id": h.hex() });
+            if let Some(v) = opt_num(cmd, p, "scale")? {
+                if v <= 0.0 {
+                    return Err(bad(cmd, format!("`scale` is {v}: paper units per model unit, above 0")));
+                }
+                e["scale"] = json!(v);
+            }
+            if let Some(v) = opt_num(cmd, p, "viewHeight")? {
+                e["viewHeight"] = json!(v);
+            }
+            if let Some(c) = opt_pt(cmd, p, "center")? {
+                e["center"] = p2(c);
+            }
+            if let Some(b) = opt_bool(cmd, p, "locked")? {
+                e["locked"] = json!(b);
+            }
+            for key in ["freeze", "thaw"] {
+                if get(p, key).is_some() {
+                    e[key] = json!(records(d, cmd, p, key, Record::Layer)?);
+                }
+            }
+            s("viewport.set", e)
+        }
+        "file.setUnits" => {
+            let mut e = json!({});
+            if let Some(w) = word(cmd, p, "lengthFormat", LENGTH_FORMATS)? {
+                e["lunits"] = json!(LENGTH_FORMATS.iter().position(|x| *x == w).unwrap_or(1) + 1);
+            }
+            if let Some(w) = word(cmd, p, "angleFormat", ANGLE_FORMATS)? {
+                e["aunits"] = json!(ANGLE_FORMATS.iter().position(|x| *x == w).unwrap_or(0));
+            }
+            for (key, var) in [("lengthPrecision", "luprec"), ("anglePrecision", "auprec")] {
+                if let Some(n) = opt_int(cmd, p, key)? {
+                    if !(0..=8).contains(&n) {
+                        return Err(bad(cmd, format!("`{key}` is {n}: 0 to 8 decimal places")));
+                    }
+                    e[var] = json!(n);
+                }
+            }
+            if let Some(v) = get(p, "insertUnits") {
+                let words = kition_cad_doc::INSERT_UNIT_WORDS;
+                let code = v.as_str().and_then(|w| words.iter().find(|(_, x)| *x == w)).map(|(c, _)| *c).ok_or_else(|| {
+                    bad(cmd, format!("`insertUnits` is {v}: write one of {}", words.iter().map(|(_, w)| *w).collect::<Vec<_>>().join(", ")))
+                })?;
+                e["insunits"] = json!(code);
+            }
+            s("file.setUnits", e)
+        }
+        "file.setLimits" => s("file.setLimits", json!({ "min": p2(pt(cmd, p, "min")?), "max": p2(pt(cmd, p, "max")?) })),
+        "file.properties" => {
+            if let Some(set) = get(p, "set") {
+                let o = set
+                    .as_object()
+                    .ok_or_else(|| bad(cmd, format!("`set` is {set}: write {{linetypeScale?, dimensionScale?, pointMode?, pointSize?}}")))?;
+                for (k, v) in o {
+                    match k.as_str() {
+                        "linetypeScale" | "dimensionScale" => {
+                            if !v.as_f64().is_some_and(|x| x.is_finite() && x > 0.0) {
+                                return Err(bad(cmd, format!("`set.{k}` is {v}: a number above 0")));
+                            }
+                        }
+                        "pointSize" => {
+                            ids::number(cmd, "set.pointSize", v)?;
+                        }
+                        "pointMode" => {
+                            if !v.as_i64().is_some_and(|m| POINT_MODES.contains(&m)) {
+                                return Err(bad(
+                                    cmd,
+                                    format!(
+                                        "`set.pointMode` is {v}: one of {POINT_MODES:?} (0 a dot, 1 nothing, 2 a plus, 3 a cross, 4 a tick; +32 a circle, +64 a square)"
+                                    ),
+                                ));
+                            }
+                        }
+                        _ => {
+                            return Err(bad(cmd, format!("`set` has `{k}`: {SETTINGS}")));
+                        }
+                    }
+                }
+            }
+            s("file.properties", json!({}))
+        }
+        "file.audit" => s("file.audit", json!({ "fix": opt_bool(cmd, p, "fix")?.unwrap_or(false) })),
+        "file.purge" => s(
+            "file.purge",
+            json!({ "kind": word(cmd, p, "kind", &["all", "blocks", "dimStyles", "groups", "layers", "linetypes", "mleaderStyles", "tableStyles", "textStyles"])?.unwrap_or("all") }),
+        ),
+        "object.query" => s("object.query", json!({})),
+        "object.measure" => {
+            let given: Vec<&str> = ["extents", "distance", "intersections"].into_iter().filter(|k| get(p, k).is_some()).collect();
+            if given.len() != 1 {
+                return Err(bad(cmd, "give one of `extents: [ids]`, `distance: [a, b]` or `intersections: [id, id]`"));
+            }
+            let e = match given[0] {
+                "extents" => json!({ "extents": hexes(&entities(d, cmd, p, "extents")?) }),
+                "intersections" => {
+                    let list = entities(d, cmd, p, "intersections")?;
+                    if list.len() != 2 {
+                        return Err(bad(cmd, "`intersections` names two entities: [\"entity:…\", \"entity:…\"]"));
+                    }
+                    json!({ "intersections": hexes(&list) })
+                }
+                _ => {
+                    let v = need(cmd, p, "distance", "[a, b]")?;
+                    let pair = v
+                        .as_array()
+                        .filter(|a| a.len() == 2)
+                        .ok_or_else(|| bad(cmd, format!("`distance` is {v}: write [a, b], each an `entity:…` id or [x, y]")))?;
+                    let item = |x: &Value| -> Result<Value> {
+                        if x.is_string() {
+                            Ok(json!(ids::parse_entity(d, cmd, "distance", x)?.hex()))
+                        } else {
+                            Ok(p2(ids::point2(cmd, "distance", x)?))
+                        }
+                    };
+                    json!({ "distance": [item(&pair[0])?, item(&pair[1])?] })
+                }
+            };
+            s("object.measure", e)
+        }
+        _ => Err(bad(cmd, "is not a command an agent runs")),
+    }
+}
+
+const SETTINGS: &str = "the settings are linetypeScale, dimensionScale, pointMode and pointSize";
+
+const POINT_MODES: [i64; 15] = [0, 1, 2, 3, 4, 32, 33, 34, 35, 36, 64, 65, 66, 67, 68];
+
+fn dimension_form(kind: &str) -> &'static str {
+    match kind {
+        "linear" => "{type: \"linear\", p1, p2, at, rotation?}",
+        "aligned" => "{type: \"aligned\", p1, p2, at}",
+        "angular" => "{type: \"angular\", vertex, p1, p2, at}",
+        "radius" => "{type: \"radius\", id, at?}",
+        "diameter" => "{type: \"diameter\", id, at?}",
+        "arcLength" => "{type: \"arcLength\", id, at}",
+        _ => "{type: \"ordinate\", feature, leader, axis}",
+    }
+}
+
+fn layer_lineweight(cmd: &str, v: &Value) -> Result<kition_cad_doc::Lineweight> {
+    match ids::lineweight(cmd, "lineweight", v)? {
+        kition_cad_doc::Lineweight::ByLayer | kition_cad_doc::Lineweight::ByBlock => {
+            Err(bad(cmd, format!("`lineweight` is {v}: a layer's lineweight is {{\"default\": true}} or {{\"width\": 25}}")))
+        }
+        w => Ok(w),
+    }
+}
+
+/// `object.set`: the engine's property command for the members it has; `style` of texts and the
+/// geometry members the engine has no member for are written by [`run`] itself.
+fn set_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
+    let list = entities(d, cmd, p, "ids")?;
+    let o = p.as_object().cloned().unwrap_or_default();
+    if let Some(k) = o.keys().find(|k| k.as_str() != "ids" && !SET_MEMBERS.contains(&k.as_str())) {
+        return Err(bad(cmd, format!("`{k}` is not a member object.set writes: it writes {}", SET_MEMBERS.join(", "))));
+    }
+    if o.len() == 1 {
+        return Err(bad(cmd, format!("nothing to change: give one or more of {}", SET_MEMBERS.join(", "))));
+    }
+    let kinds: Vec<&EntityKind> = list.iter().filter_map(|h| d.entity(*h).map(|e| &e.kind)).collect();
+    let all = |test: fn(&EntityKind) -> bool, key: &str, what: &str| -> Result<()> {
+        if get(p, key).is_some() && !kinds.iter().all(|k| test(k)) {
+            return Err(bad(cmd, format!("`{key}` is {what}'s: every entity in `ids` must be one")));
+        }
+        Ok(())
+    };
+    all(|k| matches!(k, EntityKind::Line(_)), "start", "a line")?;
+    all(|k| matches!(k, EntityKind::Line(_)), "end", "a line")?;
+    all(|k| matches!(k, EntityKind::Circle(_) | EntityKind::Arc(_) | EntityKind::Ellipse(_)), "center", "a circle's, an arc's or an ellipse")?;
+    all(|k| matches!(k, EntityKind::Circle(_) | EntityKind::Arc(_)), "radius", "a circle or an arc")?;
+    all(|k| matches!(k, EntityKind::Arc(_)), "startAngle", "an arc")?;
+    all(|k| matches!(k, EntityKind::Arc(_)), "endAngle", "an arc")?;
+    all(|k| matches!(k, EntityKind::Hatch(_)), "pattern", "a hatch")?;
+    all(|k| matches!(k, EntityKind::Hatch(_)), "patternScale", "a hatch")?;
+    all(|k| matches!(k, EntityKind::Hatch(_)), "patternAngle", "a hatch")?;
+    all(|k| matches!(k, EntityKind::LwPolyline(_)), "closed", "a polyline")?;
+    all(|k| matches!(k, EntityKind::Dimension(_)), "textOverride", "a dimension")?;
+    all(
+        |k| matches!(k, EntityKind::Text(_) | EntityKind::MText(_) | EntityKind::AttDef(_) | EntityKind::Dimension(_)),
+        "style",
+        "a text, paragraph, attribute or dimension",
+    )?;
+    let mut e = Map::new();
+    e.insert("ids".into(), hexes(&list));
+    if let Some(l) = opt_record(d, cmd, p, "layer", Record::Layer)? {
+        e.insert("layer".into(), json!(l));
+    }
+    let look = Look::read(d, cmd, p)?;
+    if let Some(c) = look.color {
+        e.insert("color".into(), serde_json::to_value(c).unwrap_or(Value::Null));
+    }
+    if let Some(lt) = look.linetype {
+        e.insert("linetype".into(), json!(lt));
+    }
+    if let Some(w) = look.lineweight {
+        e.insert("lineweight".into(), lineweight_engine(w));
+    }
+    if let Some(s) = look.ltscale {
+        e.insert("ltscale".into(), json!(s));
+    }
+    if let Some(t) = look.opacity {
+        e.insert("opacity".into(), crate::cmd::props::opacity_value(t));
+    }
+    if let Some(b) = opt_bool(cmd, p, "hidden")? {
+        e.insert("hidden".into(), json!(b));
+    }
+    for key in ["start", "end", "center"] {
+        if let Some(v) = opt_pt(cmd, p, key)? {
+            e.insert(key.into(), p2(v));
+        }
+    }
+    if let Some(v) = opt_pt(cmd, p, "at")? {
+        e.insert("position".into(), p2(v));
+    }
+    for key in ["radius", "startAngle", "endAngle", "height", "rotation", "widthFactor", "width"] {
+        if let Some(v) = opt_num(cmd, p, key)? {
+            e.insert(key.into(), json!(v));
+        }
+    }
+    if let Some(v) = opt_num(cmd, p, "patternScale")? {
+        e.insert("scale".into(), json!(v));
+    }
+    if let Some(v) = opt_num(cmd, p, "patternAngle")? {
+        e.insert("angle".into(), json!(v));
+    }
+    if let Some(v) = opt_bool(cmd, p, "closed")? {
+        e.insert("closed".into(), json!(v));
+    }
+    for key in ["text", "pattern", "textOverride"] {
+        if let Some(v) = opt_str(cmd, p, key)? {
+            e.insert(key.into(), json!(v));
+        }
+    }
+    if let Some(style) = get(p, "style") {
+        let dims = kinds.iter().all(|k| matches!(k, EntityKind::Dimension(_)));
+        let texts = kinds.iter().all(|k| matches!(k, EntityKind::Text(_) | EntityKind::MText(_) | EntityKind::AttDef(_)));
+        if dims {
+            e.insert("dimStyle".into(), json!(ids::parse_record(d, cmd, "style", Record::DimStyle, style)?));
+        } else if texts {
+            e.insert("$textStyle".into(), json!(ids::parse_record(d, cmd, "style", Record::TextStyle, style)?));
+        } else {
+            return Err(bad(cmd, "`style`: give it for texts (a `textStyle:` id) or for dimensions (a `dimStyle:` id), not both in one call"));
+        }
+    }
+    Ok(Step::of("object.setProperties", Value::Object(e)))
+}
+
+/// Runs the offered command `cmd`; answers in typed ids.
+pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
+    if !p.is_object() && !p.is_null() {
+        return Err(bad(cmd, format!("its parameters are an object, not {p}")));
+    }
+    let p = if p.is_null() { json!({}) } else { p.clone() };
+    let step = main_step(s.doc()?, cmd, &p)?;
+    match cmd {
+        "object.query" => return query(s.doc()?, cmd, &p),
+        "file.properties" => return properties(s, &p),
+        _ => {}
+    }
+    if step.space.is_some() && cmd != "viewport.add" {
+        return create(s, cmd, &p, step);
+    }
+    let before = handles(s.doc()?);
+    let mut params = step.params.clone();
+    let rename = params.as_object_mut().and_then(|o| o.remove("$rename"));
+    let from = params.as_object_mut().and_then(|o| o.remove("$from"));
+    let text_style = params.as_object_mut().and_then(|o| o.remove("$textStyle"));
+    match cmd {
+        "dimensionStyle.add" => {
+            let from = from.and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| "Standard".into());
+            let current = s.doc()?.header.str("DIMSTYLE", "Standard");
+            s.doc_mut()?.header.set_str("DIMSTYLE", &from);
+            let r = engine(s, step.command, &params);
+            s.doc_mut()?.header.set_str("DIMSTYLE", &current);
+            r?;
+        }
+        "object.set" => {
+            let fields = params.as_object().map_or(0, |o| o.len());
+            if fields > 1 {
+                engine(s, step.command, &params)?;
+            }
+            if let Some(name) = text_style.as_ref().and_then(Value::as_str) {
+                let list = entities(s.doc()?, cmd, &p, "ids")?;
+                let d = s.doc_mut()?;
+                for h in list {
+                    d.modify_entity(h, |e| match &mut e.kind {
+                        EntityKind::Text(t) | EntityKind::AttDef(kition_cad_doc::Attrib { text: t, .. }) => t.style = name.to_owned(),
+                        EntityKind::MText(t) => t.style = name.to_owned(),
+                        _ => {}
+                    })
+                    .map_err(|e| EngineError::Other(e.to_string()))?;
+                }
+            }
+            return Ok(json!({ "changed": entities(s.doc()?, cmd, &p, "ids")?.len() }));
+        }
+        _ => {
+            let answer = engine(s, step.command, &params)?;
+            if cmd == "viewport.add" {
+                let h = answer["viewports"].get(0).and_then(Value::as_str).and_then(Handle::parse_hex);
+                return h.map(|h| json!({ "id": ids::entity(h) })).ok_or_else(|| bad(cmd, "made no viewport"));
+            }
+            if cmd == "arrange.group" {
+                let name = answer["name"].as_str().unwrap_or_default();
+                return Ok(json!({ "id": ids::record(s.doc()?, Record::Group, name) }));
+            }
+        }
+    }
+    if let Some(to) = rename.as_ref().and_then(Value::as_str) {
+        let from = params["name"].as_str().unwrap_or_default().to_owned();
+        let id: &str = if cmd.starts_with("textStyle") { "textStyle.rename" } else { "dimensionStyle.rename" };
+        engine(s, id, &json!({ "from": from, "to": to }))?;
+    }
+    s.doc_mut()?.ensure_record_ids();
+    let d = s.doc()?;
+    let made: Vec<Handle> = handles(d).difference(&before).copied().collect();
+    let name = |key: &str| params[key].as_str().unwrap_or_default().to_owned();
+    Ok(match cmd {
+        "layer.add" => {
+            let id = ids::record(d, Record::Layer, &name("name"));
+            let extra: Map<String, Value> =
+                ["on", "frozen", "locked", "plot", "description"].iter().filter_map(|k| get(&p, k).map(|v| ((*k).to_owned(), v.clone()))).collect();
+            if !extra.is_empty() {
+                let mut e = Value::Object(extra);
+                e["name"] = json!(name("name"));
+                engine(s, "layer.set", &e)?;
+            }
+            json!({ "id": id })
+        }
+        "linetype.add" => json!({ "id": ids::record(d, Record::Linetype, &name("load")) }),
+        "textStyle.add" => json!({ "id": ids::record(d, Record::TextStyle, &name("name")) }),
+        "dimensionStyle.add" => json!({ "id": ids::record(d, Record::DimStyle, &name("name")) }),
+        "block.add" => json!({ "id": ids::record(d, Record::Block, &name("name")) }),
+        "layout.add" => json!({ "id": ids::record(d, Record::Layout, &name("name")) }),
+        "layout.duplicate" => {
+            let added = d.layouts.iter().find(|l| {
+                !d.layouts.is_empty()
+                    && ids::record(d, Record::Layout, &l.name) != ids::record(d, Record::Layout, &name("from"))
+                    && !before_layouts(&params).contains(&l.name)
+            });
+            json!({ "id": added.map(|l| ids::record(d, Record::Layout, &l.name)) })
+        }
+        "object.offset" | "object.join" => match made.as_slice() {
+            [one] => json!({ "id": ids::entity(*one) }),
+            _ => json!({ "ids": made.iter().map(|h| ids::entity(*h)).collect::<Vec<_>>() }),
+        },
+        "edit.duplicate" | "object.mirror" | "object.explode" | "object.array" | "object.break" => {
+            json!({ "ids": made.iter().map(|h| ids::entity(*h)).collect::<Vec<_>>() })
+        }
+        "layer.set"
+        | "layer.delete"
+        | "layer.merge"
+        | "textStyle.set"
+        | "textStyle.delete"
+        | "dimensionStyle.set"
+        | "dimensionStyle.delete"
+        | "layout.rename"
+        | "layout.delete"
+        | "arrange.ungroup"
+        | "file.setUnits"
+        | "file.setLimits"
+        | "plot.pageSetup"
+        | "viewport.set" => json!({ "done": true }),
+        _ => answer_typed(d, json!({ "done": true })),
+    })
+}
+
+fn before_layouts(_params: &Value) -> Vec<String> {
+    Vec::new()
+}
+
+fn answer_typed(_d: &Drawing, v: Value) -> Value {
+    v
+}
+
+/// A create: draws in its space on its layer, with its look, leaving the person's space,
+/// selection and current layer as they were.
+fn create(s: &mut Session, cmd: &str, p: &Value, step: Step) -> Result<Value> {
+    let look = Look::read(s.doc()?, cmd, p)?;
+    let space = step.space.clone().unwrap_or_default();
+    let layer = step.layer.clone().unwrap_or_else(|| "0".into());
+    let style = match cmd {
+        "text.add" | "multilineText.add" => {
+            Some(("TEXTSTYLE", opt_record(s.doc()?, cmd, p, "style", Record::TextStyle)?.or_else(|| standard(s.doc().ok()?, Record::TextStyle))))
+        }
+        "dimension.add" => {
+            Some(("DIMSTYLE", opt_record(s.doc()?, cmd, p, "style", Record::DimStyle)?.or_else(|| standard(s.doc().ok()?, Record::DimStyle))))
+        }
+        _ => None,
+    };
+    let mut params = step.params.clone();
+    if cmd == "text.add" && params.get("height").is_none() {
+        let fixed = style.as_ref().and_then(|(_, n)| n.as_ref()).and_then(|n| s.doc().ok()?.text_style(n).map(|t| t.height)).filter(|h| *h > 0.0);
+        params["height"] = json!(fixed.unwrap_or(2.5));
+    }
+    let before = handles(s.doc()?);
+    let kept = s.editor_state();
+    let previous_layer = s.layer_override.replace(layer.clone());
+    let previous_style = match &style {
+        Some((var, Some(name))) => {
+            let was = s.doc()?.header.str(var, "Standard");
+            s.doc_mut()?.header.set_str(var, name);
+            Some((*var, was))
+        }
+        _ => None,
+    };
+    let result = s.set_call_context(Some(space), Some(Vec::new())).and_then(|()| engine(s, step.command, &params));
+    s.layer_override = previous_layer;
+    if let Some((var, was)) = previous_style {
+        s.doc_mut()?.header.set_str(var, &was);
+    }
+    if let Some(kept) = kept {
+        s.restore_editor_state(&kept)?;
+    }
+    result?;
+    let made: Vec<Handle> = handles(s.doc()?).difference(&before).copied().collect();
+    let Some(first) = made.first().copied() else { return Err(bad(cmd, "made nothing")) };
+    let d = s.doc_mut()?;
+    for h in &made {
+        d.modify_entity(*h, |e| {
+            e.common.layer = layer.clone();
+            e.common.color = look.color.unwrap_or_default();
+            e.common.linetype = look.linetype.clone().unwrap_or_else(|| "ByLayer".into());
+            e.common.lineweight = look.lineweight.unwrap_or_default();
+            e.common.ltscale = look.ltscale.unwrap_or(1.0);
+            e.common.transparency = look.opacity.unwrap_or_default();
+        })
+        .map_err(|e| EngineError::Other(e.to_string()))?;
+    }
+    if cmd == "dimension.add"
+        && let Some(t) = opt_str(cmd, p, "text")?
+    {
+        engine(s, "object.setProperties", &json!({ "ids": [first.hex()], "textOverride": t }))?;
+    }
+    Ok(json!({ "id": ids::entity(first) }))
+}
+
+fn standard(d: &Drawing, kind: Record) -> Option<String> {
+    match kind {
+        Record::TextStyle => d.text_style("Standard").map(|t| t.name.clone()),
+        Record::DimStyle => d.dim_style("Standard").map(|t| t.name.clone()),
+        _ => None,
+    }
+}
+
+/// `object.query`: entities of one space in the agent's form ([`super::read::entity`]).
+fn query(d: &Drawing, cmd: &str, p: &Value) -> Result<Value> {
+    let space = get(p, "layout").map(|v| ids::parse_space(d, cmd, "layout", v)).transpose()?.unwrap_or(Space::Model);
+    let kind = crate::cmd::kind_param(cmd, p, "kind")?;
+    let layer = opt_record(d, cmd, p, "layer", Record::Layer)?;
+    let window = match get(p, "window") {
+        None => None,
+        Some(w) => {
+            let a =
+                w.as_array().filter(|a| a.len() == 2).ok_or_else(|| bad(cmd, format!("`window` is {w}: write two corners [[x0, y0], [x1, y1]]")))?;
+            Some(kition_cad_geom::Bounds2::new(ids::point2(cmd, "window", &a[0])?, ids::point2(cmd, "window", &a[1])?))
+        }
+    };
+    let limit = opt_int(cmd, p, "limit")?.map_or(200, |n| n.max(0) as usize);
+    let offset = opt_int(cmd, p, "offset")?.map_or(0, |n| n.max(0) as usize);
+    let Some(store) = d.space(&space) else { return Ok(json!({ "count": 0, "entities": [] })) };
+    let tol = window.as_ref().map(crate::select::window_tol).unwrap_or(0.0);
+    let matches: Vec<_> = store
+        .iter()
+        .filter(|e| kind.is_none_or(|k| e.kind.kind_name() == k))
+        .filter(|e| layer.as_ref().is_none_or(|l| e.common.layer.eq_ignore_ascii_case(l)))
+        .filter(|e| window.as_ref().is_none_or(|w| crate::select::in_window(d, e, None, w, false, tol)))
+        .collect();
+    let page: Vec<Value> = matches.iter().skip(offset).take(limit).map(|e| super::read::entity(d, e)).collect();
+    Ok(json!({ "count": matches.len(), "returned": page.len(), "offset": offset, "entities": page }))
+}
+
+/// `file.properties`: the facts, and the settings an agent reads and sets.
+fn properties(s: &mut Session, p: &Value) -> Result<Value> {
+    if let Some(set) = get(p, "set").and_then(Value::as_object) {
+        let d = s.doc_mut()?;
+        for (k, v) in set {
+            match k.as_str() {
+                "linetypeScale" => d.header.set("LTSCALE", kition_cad_doc::HVal::Real(v.as_f64().unwrap_or(1.0))),
+                "dimensionScale" => {
+                    d.header.set("DIMSCALE", kition_cad_doc::HVal::Real(v.as_f64().unwrap_or(1.0)));
+                }
+                "pointMode" => d.header.set_i64("PDMODE", v.as_i64().unwrap_or(0)),
+                _ => d.header.set("PDSIZE", kition_cad_doc::HVal::Real(v.as_f64().unwrap_or(0.0))),
+            }
+        }
+    }
+    let facts = engine(s, "file.properties", &json!({}))?;
+    let h = &s.doc()?.header;
+    Ok(json!({
+        "facts": facts["facts"],
+        "settings": {
+            "linetypeScale": h.f64("LTSCALE", 1.0),
+            "dimensionScale": h.f64("DIMSCALE", 1.0),
+            "pointMode": h.i64("PDMODE", 0),
+            "pointSize": h.f64("PDSIZE", 0.0),
+        }
+    }))
+}

@@ -41,7 +41,7 @@ fn style_block_and_layout_ids_survive_rename() {
     }
     d.execute("layout.rename", json!({"from":"Layout1","to":"Sheet"})).unwrap();
     d = CadDocument::open("Plan.dxf", &d.save(Some("Plan.dxf")).unwrap()).unwrap();
-    for (id, name) in [("textstyle:Notes", "NewNotes"), ("block:Door", "NewDoor"), ("layout:Layout1", "Sheet")] {
+    for (id, name) in [("textStyle:Notes", "NewNotes"), ("block:Door", "NewDoor"), ("layout:Layout1", "Sheet")] {
         assert_eq!(load(&mut d, id)["name"], name);
     }
 }

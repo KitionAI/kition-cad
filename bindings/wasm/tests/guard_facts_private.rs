@@ -44,6 +44,6 @@ fn exchange_follows_a_new_drawing_and_subsequent_model_edits() {
     let model = exchange.describe(&mut doc).unwrap();
     assert_eq!(model["rootId"], before["rootId"], "CAD uses a fixed public root across replacements");
     assert_eq!(doc.inspect().unwrap()["entities"], 1);
-    let old = exchange.batch(&mut doc, &json!({"ops":[],"load":[{"target":h}]}), false).unwrap();
+    let old = exchange.batch(&mut doc, &json!({"ops":[],"load":[{"target":format!("entity:{}", h.as_str().unwrap())}]}), false).unwrap();
     assert_ne!(old["loaded"][0]["fields"]["kind"]["kind"], "circle");
 }

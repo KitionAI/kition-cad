@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/guard-typed
+feature: cad.agent.one-way
+intent: >-
+  For one kept write per handler, another writer's change of what the write reads refuses it as a conflict naming the object by its typed id with the file unchanged; an unrelated change merges and both stay.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: a_kept_write_with_basis_holds_what_it_reads_by_its_typed_id }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

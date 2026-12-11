@@ -129,7 +129,7 @@ fn run_get(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// An entity's opacity as the drawing stores it, the form `object.setProperties` takes.
-pub(super) fn opacity_value(t: Transparency) -> Value {
+pub(crate) fn opacity_value(t: Transparency) -> Value {
     serde_json::to_value(t).unwrap_or(Value::Null)
 }
 

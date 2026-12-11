@@ -1,0 +1,862 @@
+//! One way per thing: what an agent is offered is exactly what the kit takes, through the kits'
+//! tools on the `kition-cad` executable, as an agent calls them.
+//!
+//! - The guide's start section stays within 3,500 characters, and every example in the guide runs
+//!   as written.
+//! - Written forms: each command offered lists exactly the members it takes; each listed member
+//!   is taken, an unlisted one is refused naming it; a second spelling of a value (a point as
+//!   `{x, y}` or a string, a bare number or a name for an object, a colour by name) is refused
+//!   naming the one form.
+//! - Each command `kit.json` keeps for a person (`agent.editorOnly`) is refused, naming the kept
+//!   way, and is not listed; every command the kit has is offered, passed through or kept for a
+//!   person (an allow-list: nothing else reaches an agent).
+//! - Read and write use one name: each entity object.query reads, written back through object.set,
+//!   reads the same.
+//! - On the kit's DXF corpus (`conformance/`, `examples/`): a run of two steps with `basis` and `as`
+//!   is not refused, and a drawing another program made saves unchanged.
+//! - The premise guard holds every kept write: another writer's change of what the write reads
+//!   refuses it as a conflict naming the object by its typed id; an unrelated change merges.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use kition_cad_kit::CadDocument;
+use kition_kit::KitDocument;
+use kition_kits::tools::{self, CallOptions, KitToolError, KitToolOutput};
+use kition_kits::{KitDefinition, KitManager};
+use serde_json::{Value, json};
+
+const GUIDE: &str = include_str!("../../../agent/guide.md");
+const MANIFEST: &str = include_str!("../../../kit.json");
+const AGENT: &str = "agent-one-way";
+
+fn kit() -> &'static KitDefinition {
+    KitDefinition::from_manifest_text(MANIFEST).unwrap()
+}
+
+/// `agent.editorOnly`: each key with what an agent uses instead.
+fn closed() -> Vec<(String, String)> {
+    let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    manifest["agent"]["editorOnly"].as_object().unwrap().iter().map(|(key, instead)| (key.clone(), instead.as_str().unwrap().to_owned())).collect()
+}
+
+/// The commands an agent is offered.
+fn offered() -> BTreeSet<String> {
+    kition_cad_kit::engine::agent::catalog::kept().into_iter().map(|k| k.id.to_owned()).collect()
+}
+
+struct Workspace {
+    kits: KitManager,
+    dir: tempfile::TempDir,
+}
+
+impl Workspace {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let kits = KitManager::new(Some(dir.path().into()), vec![(kit(), Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-cad"))))]);
+        Self { kits, dir }
+    }
+
+    fn write(&self, name: &str, bytes: &[u8]) {
+        std::fs::write(self.dir.path().join(name), bytes).unwrap();
+    }
+
+    fn read(&self, name: &str) -> Vec<u8> {
+        std::fs::read(self.dir.path().join(name)).unwrap()
+    }
+
+    async fn call(&self, tool: &str, input: &Value) -> Result<KitToolOutput, KitToolError> {
+        tools::call_as(&self.kits, tool, input, CallOptions::default(), AGENT).await.unwrap_or_else(|| panic!("{tool} is no tool"))
+    }
+
+    async fn ok(&self, tool: &str, input: Value) -> Value {
+        self.call(tool, &input).await.unwrap_or_else(|e| panic!("{tool} {input}: {e:?}")).output
+    }
+
+    async fn refused(&self, tool: &str, input: Value) -> Value {
+        match self.call(tool, &input).await {
+            Err(error) => error.structured(),
+            Ok(answer) => panic!("{tool} {input} was expected to be refused: {}", answer.output),
+        }
+    }
+
+    /// A new, empty drawing named `name`, through the tools.
+    async fn new_drawing(&self, name: &str) {
+        self.ok("cad_create", json!({ "path": name })).await;
+    }
+
+    async fn run(&self, path: &str, steps: Value) -> Value {
+        self.ok("cad_run", json!({ "path": path, "steps": steps })).await
+    }
+
+    async fn basis(&self, path: &str) -> Value {
+        self.ok("cad_inspect", json!({ "path": path })).await["revision"].clone()
+    }
+
+    async fn stop(self) {
+        self.kits.shutdown().await;
+    }
+}
+
+/// The answer of a run's step `n`.
+fn result(run: &Value, n: usize) -> Value {
+    run["completed"][n]["result"].clone()
+}
+
+fn message(error: &Value) -> String {
+    error.to_string()
+}
+
+/// The entities object.query reads in model space.
+async fn entities(w: &Workspace, path: &str) -> Vec<Value> {
+    let run = w.run(path, json!([{ "command": "object.query", "params": {} }])).await;
+    result(&run, 0)["entities"].as_array().cloned().unwrap_or_default()
+}
+
+/// Every kind of thing an agent makes, in one run from a new drawing: layers, lines, a closed
+/// polyline, a circle and an arc, text, a linear dimension, a hatch, a block and two references,
+/// a layout with a viewport; each create answers `{id}`, and `as` names it for a later step.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_drawing_takes_every_kind_of_thing_in_one_way() {
+    let w = Workspace::new();
+    w.new_drawing("Plan.dxf").await;
+    let run = w
+        .run(
+            "Plan.dxf",
+            json!([
+                { "command": "layer.add", "params": { "name": "Walls", "color": { "index": 1 } }, "as": "walls" },
+                { "command": "line.add", "params": { "start": [0, 0], "end": [100, 0], "layer": "$walls" }, "as": "base" },
+                { "command": "polyline.add", "params": { "vertices": [[0, 0], [100, 0], [100, 60], [0, 60]], "closed": true, "layer": "$walls" }, "as": "outline" },
+                { "command": "circle.add", "params": { "center": [50, 30], "radius": 10 }, "as": "hole" },
+                { "command": "arc.add", "params": { "center": [0, 0], "radius": 20, "startAngle": 0, "endAngle": 90, "color": { "rgb": "#FF8000" } } },
+                { "command": "text.add", "params": { "at": [10, 70], "text": "Plan", "height": 5 } },
+                { "command": "dimension.add", "params": { "type": "linear", "p1": [0, 0], "p2": [100, 0], "at": [50, -15] } },
+                { "command": "hatch.add", "params": { "boundary": ["$outline"], "pattern": "ANSI31" } },
+                { "command": "block.add", "params": { "name": "Mark", "base": [0, 0], "ids": ["$hole"], "keep": "delete" }, "as": "mark" },
+                { "command": "block.insert", "params": { "block": "$mark", "at": [20, 20] } },
+                { "command": "block.insert", "params": { "block": "$mark", "at": [80, 40], "rotation": 45 } },
+                { "command": "layout.add", "params": { "name": "Sheet" }, "as": "sheet" },
+                { "command": "viewport.add", "params": { "layout": "$sheet", "p1": [10, 10], "p2": [200, 150] }, "as": "vp" },
+                { "command": "viewport.set", "params": { "id": "$vp", "scale": 1 } },
+            ]),
+        )
+        .await;
+    assert_eq!(result(&run, 0)["id"], "layer:Walls", "{run}");
+    for n in [1, 2, 3, 4, 5, 6, 7, 9, 10, 12] {
+        assert!(result(&run, n)["id"].as_str().is_some_and(|id| id.starts_with("entity:")), "step {n}: {run}");
+    }
+    assert_eq!(result(&run, 8)["id"], "block:Mark", "{run}");
+    assert_eq!(result(&run, 11)["id"], "layout:Sheet", "{run}");
+    let all = entities(&w, "Plan.dxf").await;
+    let kinds: BTreeSet<&str> = all.iter().filter_map(|e| e["kind"].as_str()).collect();
+    for kind in ["line", "lwPolyline", "arc", "text", "dimension", "hatch", "insert"] {
+        assert!(kinds.contains(kind), "{kind} in {kinds:?}");
+    }
+    let line = all.iter().find(|e| e["kind"] == "line").unwrap();
+    assert_eq!(
+        (line["start"].clone(), line["end"].clone(), line["layer"].clone()),
+        (json!([0.0, 0.0]), json!([100.0, 0.0]), json!("layer:Walls")),
+        "{line}"
+    );
+    assert_eq!(line["color"], json!({ "byLayer": true }), "a create's colour left out is by layer: {line}");
+    w.stop().await;
+}
+
+// ---- the guide ----
+
+/// The text between the guide's start markers.
+fn start() -> &'static str {
+    let from = GUIDE.find("<!-- agent-start -->").unwrap() + "<!-- agent-start -->".len();
+    let to = GUIDE.find("<!-- /agent-start -->").unwrap();
+    &GUIDE[from..to]
+}
+
+/// The calls of a ```json block of the guide: `tool {input}`, each optionally followed by
+/// `→ {answer}` (what the call answers, compared member by member).
+fn calls(block: &str) -> Vec<(String, Value, Option<Value>)> {
+    let mut out: Vec<(String, Value, Option<Value>)> = Vec::new();
+    let mut rest = block.trim();
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix('→') {
+            let (value, tail) = json_prefix(after.trim_start());
+            out.last_mut().unwrap().2 = Some(value);
+            rest = tail.trim_start();
+            continue;
+        }
+        let space = rest.find(' ').unwrap();
+        let tool = rest[..space].to_owned();
+        let (value, tail) = json_prefix(rest[space..].trim_start());
+        out.push((tool, value, None));
+        rest = tail.trim_start();
+    }
+    out
+}
+
+/// The JSON value at the start of `text`, and what follows it.
+fn json_prefix(text: &str) -> (Value, &str) {
+    let mut stream = serde_json::Deserializer::from_str(text).into_iter::<Value>();
+    let value = stream.next().unwrap().unwrap();
+    let used = stream.byte_offset();
+    (value, &text[used..])
+}
+
+/// Every ```json block of `text`.
+fn blocks(text: &str) -> Vec<&str> {
+    text.split("```json").skip(1).map(|part| &part[..part.find("```").unwrap()]).collect()
+}
+
+/// `answer` holds every member `expected` names, with the same value.
+fn holds(answer: &Value, expected: &Value) -> bool {
+    match (answer, expected) {
+        (Value::Object(a), Value::Object(e)) => e.iter().all(|(k, v)| a.get(k).is_some_and(|got| holds(got, v))),
+        _ => answer == expected,
+    }
+}
+
+#[test]
+fn the_start_section_stays_within_its_budget() {
+    let n = start().chars().count();
+    assert!(n <= 3500, "the start section is {n} characters");
+    assert!(!start().contains("cad_batch") && !start().contains("\"on\""), "the start section names a second way");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_example_in_the_guide_runs_as_written() {
+    let examples = blocks(GUIDE);
+    assert!(!examples.is_empty());
+    for block in examples {
+        let w = Workspace::new();
+        for (tool, input, expected) in calls(block) {
+            let answer = w.ok(&tool, input.clone()).await;
+            if let Some(expected) = expected {
+                assert!(holds(&answer, &expected), "{tool} {input}: answered {answer}, the guide says {expected}");
+            }
+        }
+        w.stop().await;
+    }
+}
+
+// ---- written forms ----
+
+/// A drawing with one entity of each kind the commands below act on: their ids by role.
+async fn fixture(w: &Workspace, path: &str) -> Value {
+    w.new_drawing(path).await;
+    let roles = [
+        "layer",
+        "line",
+        "circle",
+        "arc",
+        "polyline",
+        "text",
+        "dimension",
+        "table",
+        "hatch",
+        "block",
+        "insert",
+        "layout",
+        "viewport",
+        "line2",
+        "line3",
+    ];
+    let run = w
+        .run(
+            path,
+            json!([
+                { "command": "layer.add", "params": { "name": "Walls" } },
+                { "command": "line.add", "params": { "start": [0, 0], "end": [100, 0] } },
+                { "command": "circle.add", "params": { "center": [50, 50], "radius": 10 } },
+                { "command": "arc.add", "params": { "center": [0, 0], "radius": 30, "startAngle": 0, "endAngle": 90 } },
+                { "command": "polyline.add", "params": { "vertices": [[200, 0], [300, 0], [300, 100], [200, 100]], "closed": true }, "as": "outline" },
+                { "command": "text.add", "params": { "at": [0, 120], "text": "Note", "height": 5 } },
+                { "command": "dimension.add", "params": { "type": "linear", "p1": [0, 0], "p2": [100, 0], "at": [50, -20] } },
+                { "command": "table.add", "params": { "at": [400, 0], "rows": 2, "cols": 2 } },
+                { "command": "hatch.add", "params": { "boundary": ["$outline"] } },
+                { "command": "block.add", "params": { "name": "Mark", "base": [0, 0], "ids": ["$outline"], "keep": "retain" } },
+                { "command": "block.insert", "params": { "block": "block:Mark", "at": [500, 500] } },
+                { "command": "layout.add", "params": { "name": "Sheet" } },
+                { "command": "viewport.add", "params": { "layout": "layout:Sheet", "p1": [10, 10], "p2": [200, 150] } },
+                { "command": "line.add", "params": { "start": [100, 0], "end": [100, 50] } },
+                { "command": "line.add", "params": { "start": [100, 50], "end": [0, 50] } },
+            ]),
+        )
+        .await;
+    let mut out = json!({});
+    for (n, role) in roles.iter().enumerate() {
+        out[*role] = result(&run, n)["id"].clone();
+    }
+    out
+}
+
+/// One call per offered command that it takes, on [`fixture`]'s ids.
+fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
+    vec![
+        (
+            "line.add",
+            json!({ "start": [0, 0], "end": [1, 1], "layout": "layout:model", "layer": f["layer"], "color": { "index": 3 }, "linetype": { "byBlock": true }, "lineweight": { "width": 25 }, "ltscale": 2, "opacity": { "amount": 0.5 } }),
+        ),
+        ("polyline.add", json!({ "vertices": [[0, 0], [1, 0], [1, 1]], "closed": true, "width": 0.5 })),
+        ("polyline.add3d", json!({ "vertices": [[0, 0, 0], [1, 0, 1]], "closed": false })),
+        ("circle.add", json!({ "center": [0, 0], "radius": 1 })),
+        ("arc.add", json!({ "center": [0, 0], "radius": 1, "startAngle": 10, "endAngle": 80 })),
+        ("ellipse.add", json!({ "center": [0, 0], "major": [10, 0], "ratio": 0.5, "startAngle": 0, "endAngle": 180 })),
+        ("spline.add", json!({ "fit": [[0, 0], [5, 5], [10, 0]], "closed": false })),
+        ("point.add", json!({ "at": [3, 3] })),
+        ("ray.add", json!({ "base": [0, 0], "direction": [1, 1] })),
+        ("constructionLine.add", json!({ "base": [0, 0], "direction": [0, 1] })),
+        (
+            "text.add",
+            json!({ "at": [0, 0], "text": "A", "height": 2, "rotation": 15, "align": "center", "verticalAlign": "middle", "style": "textStyle:Standard" }),
+        ),
+        (
+            "multilineText.add",
+            json!({ "at": [0, 0], "text": "A\nB", "height": 2, "width": 30, "attach": "topLeft", "rotation": 0, "style": "textStyle:Standard" }),
+        ),
+        ("dimension.add", json!({ "type": "linear", "p1": [0, 0], "p2": [10, 0], "at": [5, -5], "rotation": 0 })),
+        ("dimension.add", json!({ "type": "aligned", "p1": [0, 0], "p2": [10, 10], "at": [0, 10], "text": "X", "style": "dimStyle:Standard" })),
+        ("dimension.add", json!({ "type": "radius", "id": f["circle"], "at": [70, 70] })),
+        ("dimension.add", json!({ "type": "diameter", "id": f["circle"] })),
+        ("dimension.add", json!({ "type": "arcLength", "id": f["arc"], "at": [40, 40] })),
+        ("dimension.add", json!({ "type": "angular", "vertex": [0, 0], "p1": [10, 0], "p2": [0, 10], "at": [5, 5] })),
+        ("dimension.add", json!({ "type": "ordinate", "feature": [10, 10], "leader": [20, 30], "axis": "x" })),
+        ("leader.add", json!({ "points": [[0, 0], [10, 10]], "text": "L" })),
+        ("multileader.add", json!({ "points": [[0, 0], [10, 10]], "text": "M" })),
+        ("hatch.add", json!({ "boundary": [f["circle"]], "pattern": "SOLID", "patternScale": 1, "patternAngle": 0 })),
+        ("block.insert", json!({ "block": "block:Mark", "at": [0, 0], "scale": [2, 2], "rotation": 30, "attribs": {} })),
+        ("attribute.define", json!({ "tag": "T", "at": [0, 0], "prompt": "P", "default": "D", "height": 2, "hidden": false })),
+        (
+            "table.add",
+            json!({ "at": [0, 0], "rows": 1, "cols": 2, "rowHeight": 10, "colWidth": 20, "textHeight": 2, "cells": [["a", "b"]], "title": "T", "header": ["h1", "h2"] }),
+        ),
+        ("wipeout.add", json!({ "vertices": [[0, 0], [5, 0], [5, 5]] })),
+        ("object.join", json!({ "ids": [f["line2"], f["line3"]] })),
+        (
+            "object.set",
+            json!({ "ids": [f["line"]], "layer": f["layer"], "color": { "byLayer": true }, "linetype": { "byLayer": true }, "lineweight": { "default": true }, "ltscale": 1, "opacity": { "byLayer": true }, "hidden": false, "start": [0, 1], "end": [100, 1] }),
+        ),
+        ("object.set", json!({ "ids": [f["arc"]], "center": [1, 1], "radius": 31, "startAngle": 5, "endAngle": 95 })),
+        (
+            "object.set",
+            json!({ "ids": [f["text"]], "at": [0, 121], "text": "Changed", "height": 6, "rotation": 5, "widthFactor": 0.9, "style": "textStyle:Standard" }),
+        ),
+        ("object.set", json!({ "ids": [f["polyline"]], "closed": false, "width": 1 })),
+        ("object.set", json!({ "ids": [f["hatch"]], "pattern": "ANSI37", "patternScale": 2, "patternAngle": 45 })),
+        ("object.set", json!({ "ids": [f["dimension"]], "textOverride": "", "style": "dimStyle:Standard" })),
+        ("table.set", json!({ "id": f["table"], "row": 0, "col": 0, "text": "x" })),
+        ("table.insertRow", json!({ "id": f["table"], "row": 0, "height": 8 })),
+        ("table.insertColumn", json!({ "id": f["table"], "col": 0, "width": 8 })),
+        ("table.merge", json!({ "id": f["table"], "row": 0, "col": 0, "rows": 1, "cols": 2 })),
+        ("table.unmerge", json!({ "id": f["table"], "row": 0, "col": 0 })),
+        ("table.deleteRow", json!({ "id": f["table"], "row": 0 })),
+        ("table.deleteColumn", json!({ "id": f["table"], "col": 0 })),
+        ("attribute.edit", json!({ "id": f["insert"], "values": {} })),
+        ("object.move", json!({ "ids": [f["line"]], "delta": [1, 0] })),
+        ("object.rotate", json!({ "ids": [f["line"]], "base": [0, 0], "angle": 10 })),
+        ("object.scale", json!({ "ids": [f["line"]], "base": [0, 0], "factor": 2 })),
+        ("object.mirror", json!({ "ids": [f["line"]], "p1": [0, 0], "p2": [0, 1], "erase": false })),
+        ("edit.duplicate", json!({ "ids": [f["circle"]], "delta": [100, 0] })),
+        ("object.offset", json!({ "id": f["circle"], "distance": 2, "side": [0, 0] })),
+        ("object.break", json!({ "id": f["polyline"], "p1": [250, 0], "p2": [260, 0] })),
+        ("object.explode", json!({ "ids": [f["insert"]] })),
+        ("object.array", json!({ "ids": [f["circle"]], "kind": "rectangular", "rows": 2, "cols": 2, "rowSpacing": 30, "colSpacing": 30 })),
+        ("object.array", json!({ "ids": [f["circle"]], "kind": "polar", "center": [0, 0], "count": 3, "angle": 360, "rotate": true })),
+        ("object.changeSpace", json!({ "ids": [f["circle"]], "layout": f["layout"] })),
+        ("arrange.bringToFront", json!({ "ids": [f["line"]] })),
+        ("arrange.sendToBack", json!({ "ids": [f["line"]] })),
+        ("arrange.group", json!({ "ids": [f["line"], f["arc"]], "name": "Pair" })),
+        ("edit.delete", json!({ "ids": [f["text"]] })),
+        (
+            "layer.add",
+            json!({ "name": "New", "color": { "index": 2 }, "linetype": "linetype:Continuous", "lineweight": { "width": 30 }, "on": true, "frozen": false, "locked": false, "plot": true, "description": "d" }),
+        ),
+        (
+            "layer.set",
+            json!({ "id": f["layer"], "name": "Walls2", "color": { "rgb": "#102030" }, "linetype": "linetype:Continuous", "lineweight": { "default": true }, "opacity": 0.5, "on": true, "frozen": false, "locked": false, "plot": true, "description": "x" }),
+        ),
+        ("linetype.add", json!({ "name": "DASHED" })),
+        ("textStyle.add", json!({ "name": "Notes", "fontFamily": "romans.shx", "height": 0, "widthFactor": 0.8, "oblique": 10 })),
+        ("textStyle.set", json!({ "id": "textStyle:Notes", "name": "Notes2", "fontFamily": "txt", "height": 0, "widthFactor": 1, "oblique": 0 })),
+        (
+            "dimensionStyle.add",
+            json!({ "name": "Plans", "from": "dimStyle:Standard", "textHeight": 3, "arrowSize": 2, "decimals": 1, "scale": 50, "textStyle": "textStyle:Standard" }),
+        ),
+        (
+            "dimensionStyle.set",
+            json!({ "id": "dimStyle:Plans", "name": "Plans2", "textHeight": 2.5, "arrowSize": 2, "decimals": 2, "scale": 1, "textStyle": "textStyle:Standard" }),
+        ),
+        ("block.add", json!({ "name": "Ring", "base": [0, 0], "ids": [f["circle"]], "keep": "convert" })),
+        ("layout.add", json!({ "name": "Sheet2" })),
+        ("layout.rename", json!({ "id": f["layout"], "name": "Sheet A" })),
+        ("layout.duplicate", json!({ "id": f["layout"], "name": "Sheet B" })),
+        (
+            "plot.pageSetup",
+            json!({ "layout": f["layout"], "paper": "A3", "width": 420, "height": 297, "landscape": true, "margins": { "left": 10, "top": 10, "right": 10, "bottom": 10 }, "scale": 1, "scaleToFit": false, "plotStyleTable": "monochrome.ctb", "lineweights": true }),
+        ),
+        ("viewport.add", json!({ "layout": f["layout"], "p1": [210, 10], "p2": [300, 100] })),
+        (
+            "viewport.set",
+            json!({ "id": f["viewport"], "scale": 0.5, "center": [50, 50], "viewHeight": 100, "locked": false, "freeze": [f["layer"]], "thaw": [f["layer"]] }),
+        ),
+        (
+            "file.setUnits",
+            json!({ "lengthFormat": "decimal", "lengthPrecision": 2, "angleFormat": "decimalDegrees", "anglePrecision": 0, "insertUnits": "millimeters" }),
+        ),
+        ("file.setLimits", json!({ "min": [0, 0], "max": [420, 297] })),
+        ("file.properties", json!({ "set": { "linetypeScale": 2, "dimensionScale": 1, "pointMode": 3, "pointSize": 1 } })),
+        ("file.audit", json!({ "fix": true })),
+        (
+            "object.query",
+            json!({ "layout": "layout:model", "kind": "line", "layer": "layer:0", "window": [[-10, -10], [500, 500]], "limit": 5, "offset": 0 }),
+        ),
+        ("object.measure", json!({ "distance": [f["line"], [0, 50]] })),
+        ("object.measure", json!({ "extents": [f["line"]] })),
+        ("object.measure", json!({ "intersections": [f["line"], f["arc"]] })),
+        ("layer.merge", json!({ "ids": ["layer:Walls"], "into": "layer:0" })),
+        ("arrange.ungroup", json!({ "ids": ["group:Pair"] })),
+        ("dimensionStyle.delete", json!({ "id": "dimStyle:Plans" })),
+        ("textStyle.delete", json!({ "id": "textStyle:Notes" })),
+        ("layer.delete", json!({ "id": "layer:New" })),
+        ("layout.delete", json!({ "id": "layout:Sheet2" })),
+        ("file.purge", json!({ "kind": "all" })),
+    ]
+}
+
+/// The members the published parameters list.
+fn members(params: &Value) -> BTreeSet<String> {
+    params["properties"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_command_offered_lists_exactly_the_members_it_takes() {
+    let w = Workspace::new();
+    w.new_drawing("Forms.dxf").await;
+    for kept in kition_cad_kit::engine::agent::catalog::kept() {
+        let listed = w.ok("cad_commands", json!({ "path": "Forms.dxf", "query": kept.id })).await;
+        let command = listed["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == kept.id)
+            .unwrap_or_else(|| panic!("{} is not listed: {listed}", kept.id))
+            .clone();
+        let mine: BTreeSet<String> = kept.schema.as_object().unwrap().keys().cloned().collect();
+        assert_eq!(members(&command["params"]), mine, "{}", kept.id);
+        // A member it does not list is refused, naming it.
+        let error = w.refused("cad_run", json!({ "path": "Forms.dxf", "steps": [{ "command": kept.id, "params": { "unlisted": 1 } }] })).await;
+        assert!(message(&error).contains("unlisted"), "{}: {error}", kept.id);
+    }
+    // Each listed member is taken: every call below succeeds, one run each, on a drawing that has
+    // what they act on.
+    let mut written: BTreeSet<(String, String)> = BTreeSet::new();
+    let f = fixture(&w, "Calls.dxf").await;
+    for (command, params) in written_calls(&f) {
+        let answer = w.call("cad_run", &json!({ "path": "Calls.dxf", "steps": [{ "command": command, "params": params }] })).await;
+        assert!(answer.is_ok(), "{command} {params}: {:?}", answer.err().map(|e| e.structured()));
+        for key in params.as_object().unwrap().keys() {
+            written.insert((command.to_owned(), key.clone()));
+        }
+    }
+    let look = ["layout", "layer", "color", "linetype", "lineweight", "ltscale", "opacity"];
+    for kept in kition_cad_kit::engine::agent::catalog::kept() {
+        for key in kept.schema.as_object().unwrap().keys() {
+            // A create's look is the same block in every create; line.add writes all of it.
+            let shared = kept.description.contains("Answers {id}.") && look.contains(&key.as_str());
+            assert!(
+                written.contains(&(kept.id.to_owned(), key.clone())) || shared && written.contains(&("line.add".to_owned(), key.clone())),
+                "{}#{key} is never written",
+                kept.id
+            );
+        }
+    }
+    w.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_spelling_of_a_value_is_refused_naming_the_one_form() {
+    let w = Workspace::new();
+    let f = fixture(&w, "Spell.dxf").await;
+    let line = f["line"].as_str().unwrap().to_owned();
+    let handle = line.trim_start_matches("entity:").to_owned();
+    let cases = [
+        ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1 }), "[x, y]"),
+        ("circle.add", json!({ "center": "0,0", "radius": 1 }), "[x, y]"),
+        ("circle.add", json!({ "center": [0, 0], "radius": 1, "color": "red" }), "kdm.Color"),
+        ("circle.add", json!({ "center": [0, 0], "radius": 1, "layer": "Walls" }), "layer:"),
+        ("circle.add", json!({ "center": [0, 0], "radius": 1, "lineweight": { "kind": "byLayer" } }), "byLayer"),
+        ("circle.add", json!({ "center": [0, 0], "radius": 1, "linetype": "ByLayer" }), "linetype:"),
+        ("circle.add", json!({ "center": [0, 0], "radius": 1, "layout": "Model" }), "layout:model"),
+        ("object.move", json!({ "ids": [handle], "delta": [1, 0] }), "entity:"),
+        ("object.move", json!({ "ids": [u64::from_str_radix(&handle, 16).unwrap()], "delta": [1, 0] }), "entity:"),
+        ("object.move", json!({ "ids": [line], "from": [0, 0], "to": [1, 0] }), "from"),
+        ("object.move", json!({ "ids": [line], "delta": { "dx": 1, "dy": 0 } }), "[dx, dy]"),
+        ("arc.add", json!({ "center": [0, 0], "radius": 1, "start": 0, "end": 90 }), "start"),
+        ("layer.set", json!({ "name": "Walls", "color": { "index": 1 } }), "id"),
+        ("plot.pageSetup", json!({ "layout": f["layout"], "margins": [10, 10, 10, 10] }), "{left, top, right, bottom}"),
+        ("file.setUnits", json!({ "lunits": 2 }), "lunits"),
+        ("dimension.add", json!({ "type": "linear", "p1": [0, 0], "p2": [1, 0], "at": [0, 1], "vertex": [0, 0] }), "rotation?}"),
+    ];
+    let before = w.read("Spell.dxf");
+    for (command, params, says) in cases {
+        let error = w.refused("cad_run", json!({ "path": "Spell.dxf", "steps": [{ "command": command, "params": params }] })).await;
+        assert!(message(&error).contains(says), "{command} {params}: {error}");
+    }
+    // A step's `on` and a run's `target` name nothing: the command's own `ids` do.
+    let error = w.refused("cad_run", json!({ "path": "Spell.dxf", "steps": [{ "command": "edit.delete", "on": [line] }] })).await;
+    assert!(message(&error).contains("on"), "{error}");
+    let error = w.refused("cad_run", json!({ "path": "Spell.dxf", "target": { "layout": "Sheet" }, "steps": [{ "command": "object.query" }] })).await;
+    assert!(message(&error).contains("target"), "{error}");
+    assert_eq!(w.read("Spell.dxf"), before, "a refused call changes nothing");
+    w.stop().await;
+}
+
+// ---- closed commands ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_command_kept_for_a_person_is_refused_naming_the_kept_way() {
+    let w = Workspace::new();
+    w.new_drawing("Closed.dxf").await;
+    let mut listed = String::new();
+    let mut cursor: Option<Value> = None;
+    loop {
+        let mut input = json!({ "path": "Closed.dxf", "limit": 100 });
+        if let Some(c) = &cursor {
+            input["cursor"] = c.clone();
+        }
+        let page = w.ok("cad_commands", input).await;
+        listed.push_str(&page.to_string());
+        match page.get("next").filter(|n| !n.is_null()) {
+            Some(next) => cursor = Some(next.clone()),
+            None => break,
+        }
+    }
+    let before = w.read("Closed.dxf");
+    for (command, instead) in closed() {
+        let error = w.refused("cad_run", json!({ "path": "Closed.dxf", "steps": [{ "command": command, "params": {} }] })).await;
+        let text = error["error"]["message"].as_str().unwrap_or_default().to_owned();
+        assert!(text.contains(&instead), "{command}: {error}");
+        assert!(!listed.contains(&format!("\"{command}\"")), "{command} is listed to an agent");
+    }
+    assert_eq!(w.read("Closed.dxf"), before);
+    w.stop().await;
+}
+
+/// The kit's own gate is an allow-list: every command the kit has is offered, passed through
+/// (undo, redo, comments, the reads the tools make) or kept for a person; a new engine command is
+/// a person's until it is given to agents.
+#[test]
+fn every_command_is_offered_passed_through_or_kept_for_a_person() {
+    let editor_only: BTreeSet<String> = closed().into_iter().map(|(k, _)| k).collect();
+    let offered = offered();
+    let passed: BTreeSet<String> = kition_cad_kit::engine::agent::catalog::PASSTHROUGH.iter().map(|id| (*id).to_owned()).collect();
+    let doc = CadDocument::create("All.dxf", 420, 297).unwrap();
+    let mut all: BTreeSet<String> = doc.commands().into_iter().map(|c| c.id).collect();
+    all.extend(kition_cad_kit::engine::command_specs().iter().map(|s| s.id.to_owned()));
+    let mut nowhere = Vec::new();
+    for id in &all {
+        let places = [offered.contains(id), passed.contains(id), editor_only.contains(id)];
+        assert!(places.iter().filter(|p| **p).count() <= 1, "{id}: offered {}, passed through {}, a person's {}", places[0], places[1], places[2]);
+        if !places.iter().any(|p| *p) {
+            nowhere.push(id.clone());
+        }
+    }
+    assert!(nowhere.is_empty(), "neither offered, passed through nor kept for a person: {nowhere:?}");
+    for id in &editor_only {
+        assert!(all.contains(id), "{id} is kept for a person but the kit has no such command");
+    }
+}
+
+// ---- read and write in one name ----
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_entity_read_written_back_reads_the_same() {
+    let w = Workspace::new();
+    fixture(&w, "Same.dxf").await;
+    let writable: &[(&str, &[&str])] = &[
+        ("line", &["start", "end"]),
+        ("circle", &["center", "radius"]),
+        ("arc", &["center", "radius", "startAngle", "endAngle"]),
+        ("text", &["at", "text", "height", "rotation", "widthFactor", "style"]),
+        ("lwPolyline", &["closed", "width"]),
+        ("hatch", &["pattern", "patternScale", "patternAngle"]),
+        ("dimension", &["style"]),
+    ];
+    let look = ["layer", "color", "linetype", "lineweight", "ltscale", "opacity", "hidden"];
+    let before = entities(&w, "Same.dxf").await;
+    let mut steps = Vec::new();
+    let mut seen = BTreeSet::new();
+    for e in &before {
+        let Some((_, own)) = writable.iter().find(|(kind, _)| e["kind"] == *kind) else { continue };
+        if !seen.insert(e["kind"].to_string()) {
+            continue;
+        }
+        let mut params = json!({ "ids": [e["id"]] });
+        for key in look.iter().chain(own.iter()) {
+            assert!(e.get(*key).is_some(), "{} reads no `{key}`: {e}", e["kind"]);
+            params[*key] = e[*key].clone();
+        }
+        steps.push(json!({ "command": "object.set", "params": params }));
+    }
+    assert_eq!(steps.len(), writable.len(), "the fixture has one of each kind");
+    w.run("Same.dxf", Value::Array(steps)).await;
+    let after = entities(&w, "Same.dxf").await;
+    assert_eq!(before, after);
+    w.stop().await;
+}
+
+// ---- the corpus ----
+
+/// The kit's DXF drawings: the conformance fixtures and the example.
+fn corpus() -> Vec<(String, Vec<u8>)> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut out = Vec::new();
+    for dir in ["conformance", "examples"] {
+        for entry in std::fs::read_dir(root.join(dir)).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "dxf") {
+                out.push((path.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read(&path).unwrap()));
+            }
+        }
+    }
+    out.sort();
+    assert!(out.len() >= 20, "the corpus has {} drawings", out.len());
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_of_two_steps_with_basis_and_as_is_not_refused_on_the_corpus() {
+    for (name, bytes) in corpus() {
+        let w = Workspace::new();
+        w.write(&name, &bytes);
+        let basis = w.basis(&name).await;
+        let answer = w
+            .call(
+                "cad_run",
+                &json!({ "path": name, "basis": basis, "steps": [
+                    { "command": "circle.add", "params": { "center": [1, 1], "radius": 2 }, "as": "c" },
+                    { "command": "object.move", "params": { "ids": ["$c"], "delta": [3, 0] } },
+                ] }),
+            )
+            .await;
+        assert!(answer.is_ok(), "{name}: {:?}", answer.err().map(|e| e.structured()));
+        let run = w.run(&name, json!([{ "command": "object.query", "params": { "kind": "circle", "limit": 100000 } }])).await;
+        let circles = result(&run, 0)["entities"].as_array().cloned().unwrap_or_default();
+        assert!(circles.iter().any(|e| e["center"] == json!([4.0, 1.0])), "{name}: the circle drawn and moved");
+        w.stop().await;
+    }
+}
+
+/// A small DXF as another program writes it: a header, a layer table and two entities, and none
+/// of the kit's own records.
+const FOREIGN: &str = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n1\n0\nLAYER\n2\n0\n70\n0\n62\n7\n6\nCONTINUOUS\n0\nLAYER\n2\nWalls\n70\n0\n62\n1\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n5\n2A\n8\nWalls\n10\n0.0\n20\n0.0\n30\n0.0\n11\n100.0\n21\n0.0\n31\n0.0\n0\nCIRCLE\n5\n2B\n8\n0\n10\n50.0\n20\n50.0\n30\n0.0\n40\n10.0\n0\nENDSEC\n0\nEOF\n";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_drawing_another_program_made_saves_unchanged_until_it_changes() {
+    let w = Workspace::new();
+    w.write("Other.dxf", FOREIGN.as_bytes());
+    // Read and saved without a change: the same bytes, none of the kit's identity added.
+    let all = entities(&w, "Other.dxf").await;
+    let ids: BTreeSet<String> = all.iter().map(|e| e["id"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(ids, BTreeSet::from(["entity:2A".to_owned(), "entity:2B".to_owned()]), "{all:?}");
+    w.ok("cad_run", json!({ "path": "Other.dxf", "steps": [{ "command": "object.query", "params": {} }] })).await;
+    assert_eq!(w.read("Other.dxf"), FOREIGN.as_bytes(), "an unchanged save writes the file as it was");
+    // A change writes the kit's file, its identity included, and keeps every id.
+    w.run("Other.dxf", json!([{ "command": "object.move", "params": { "ids": ["entity:2B"], "delta": [5, 0] } }])).await;
+    let saved = String::from_utf8(w.read("Other.dxf")).unwrap();
+    assert!(saved.contains("KITION_CAD_DOCUMENT"), "a changed drawing carries its identity");
+    let after: BTreeSet<String> = entities(&w, "Other.dxf").await.iter().map(|e| e["id"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(after, ids);
+    w.stop().await;
+}
+
+// ---- the premise guard holds every kept write ----
+
+/// Another writer saves the file with `steps` run in the person's editor (handles bare, records
+/// by name), its time set back so only the content tells the change.
+fn colleague(w: &Workspace, path: &str, steps: &[(&str, Value)]) {
+    let file = w.dir.path().join(path);
+    let bytes = std::fs::read(&file).unwrap();
+    let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+    let mut d = CadDocument::open(path, &bytes).unwrap();
+    for (command, p) in steps {
+        d.execute(command, p.clone()).unwrap_or_else(|e| panic!("colleague {command} {p}: {e}"));
+    }
+    let after = d.save(Some(path)).unwrap();
+    assert_ne!(bytes, after, "the other writer must change the file");
+    std::fs::write(&file, after).unwrap();
+    std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified - std::time::Duration::from_secs(3600)).unwrap();
+}
+
+fn bare(id: &Value) -> Value {
+    json!(id.as_str().unwrap().trim_start_matches("entity:"))
+}
+
+/// One kept write per handler: what it writes, another writer's change of what it reads (the
+/// write is refused, naming `held`), and another writer's change of something else (both stay).
+struct Case {
+    /// Another writer's change made outside the kit's commands, when no command of the person's
+    /// makes it (a block's base point).
+    outside: Option<fn(&mut kition_cad_doc::Drawing)>,
+    write: (&'static str, Value),
+    held: Value,
+    necessary: Vec<(&'static str, Value)>,
+    unrelated: Vec<(&'static str, Value)>,
+}
+
+fn cases(f: &Value) -> Vec<Case> {
+    let other = |command: &'static str, p: Value| vec![(command, p)];
+    let recolor = |id: &Value, index: u8| ("object.setProperties", json!({ "ids": [bare(id)], "color": { "index": index } }));
+    vec![
+        Case {
+            outside: None,
+            write: ("object.set", json!({ "ids": [f["line"]], "color": { "index": 1 } })),
+            held: f["line"].clone(),
+            necessary: vec![recolor(&f["line"], 5)],
+            unrelated: vec![recolor(&f["circle"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("object.set", json!({ "ids": [f["circle"]], "radius": 20 })),
+            held: f["circle"].clone(),
+            necessary: other("object.setProperties", json!({ "ids": [bare(&f["circle"])], "radius": 30 })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("object.move", json!({ "ids": [f["line"]], "delta": [5, 0] })),
+            held: f["line"].clone(),
+            necessary: other("object.move", json!({ "ids": [bare(&f["line"])], "delta": [0, 5] })),
+            unrelated: vec![recolor(&f["circle"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("object.rotate", json!({ "ids": [f["line"]], "base": [0, 0], "angle": 90 })),
+            held: f["line"].clone(),
+            necessary: other("object.move", json!({ "ids": [bare(&f["line"])], "delta": [0, 5] })),
+            unrelated: vec![recolor(&f["circle"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("edit.duplicate", json!({ "ids": [f["circle"]], "delta": [100, 0] })),
+            held: f["circle"].clone(),
+            necessary: vec![recolor(&f["circle"], 5)],
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("edit.delete", json!({ "ids": [f["circle"]] })),
+            held: f["circle"].clone(),
+            necessary: vec![recolor(&f["circle"], 5)],
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("object.offset", json!({ "id": f["circle"], "distance": 2, "side": [0, 0] })),
+            held: f["circle"].clone(),
+            necessary: other("object.setProperties", json!({ "ids": [bare(&f["circle"])], "radius": 30 })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("dimension.add", json!({ "type": "radius", "id": f["circle"], "at": [80, 80] })),
+            held: f["circle"].clone(),
+            necessary: other("object.setProperties", json!({ "ids": [bare(&f["circle"])], "radius": 30 })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("hatch.add", json!({ "boundary": [f["polyline"]] })),
+            held: f["polyline"].clone(),
+            necessary: other("object.move", json!({ "ids": [bare(&f["polyline"])], "delta": [0, 5] })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("table.set", json!({ "id": f["table"], "row": 0, "col": 0, "text": "Mine" })),
+            held: json!(format!("cell:{}-", bare(&f["table"]).as_str().unwrap())),
+            necessary: other("table.set", json!({ "id": bare(&f["table"]), "row": 0, "col": 0, "text": "Theirs" })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("layer.set", json!({ "id": "layer:Walls", "color": { "index": 2 } })),
+            held: json!("layer:Walls"),
+            necessary: other("layer.set", json!({ "name": "Walls", "color": { "index": 6 } })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("textStyle.set", json!({ "id": "textStyle:Standard", "widthFactor": 0.8 })),
+            held: json!("textStyle:Standard"),
+            necessary: other("textStyle.open", json!({ "name": "Standard", "widthFactor": 0.6, "current": false })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: Some(|d| std::sync::Arc::make_mut(d.blocks.get_mut("Mark").unwrap()).base.x = 5.0),
+            write: ("block.insert", json!({ "block": "block:Mark", "at": [600, 600] })),
+            held: json!("block:Mark"),
+            necessary: vec![],
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("viewport.set", json!({ "id": f["viewport"], "scale": 0.5 })),
+            held: f["viewport"].clone(),
+            necessary: other("viewport.set", json!({ "id": bare(&f["viewport"]), "scale": 0.25 })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("plot.pageSetup", json!({ "layout": "layout:Sheet", "paper": "A3" })),
+            held: json!("layout:Sheet"),
+            necessary: other("plot.pageSetup", json!({ "layout": "Sheet", "paper": "A2" })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+    ]
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kept_write_with_basis_holds_what_it_reads_by_its_typed_id() {
+    let count = {
+        let w = Workspace::new();
+        let f = fixture(&w, "Count.dxf").await;
+        w.stop().await;
+        cases(&f).len()
+    };
+    for n in 0..count {
+        for refuse in [true, false] {
+            let w = Workspace::new();
+            let f = fixture(&w, "Guard.dxf").await;
+            let case = cases(&f).swap_remove(n);
+            let basis = w.basis("Guard.dxf").await;
+            match (refuse, case.outside) {
+                (true, Some(edit)) => {
+                    let file = w.dir.path().join("Guard.dxf");
+                    let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+                    let mut d = kition_cad_io::read(&std::fs::read(&file).unwrap(), "Guard.dxf").unwrap();
+                    edit(&mut d);
+                    std::fs::write(&file, kition_cad_io::write(&d, "Guard.dxf").unwrap()).unwrap();
+                    std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified - std::time::Duration::from_secs(3600)).unwrap();
+                }
+                _ => colleague(&w, "Guard.dxf", if refuse { &case.necessary } else { &case.unrelated }),
+            }
+            let theirs = w.read("Guard.dxf");
+            let (command, params) = &case.write;
+            let answer =
+                w.call("cad_run", &json!({ "path": "Guard.dxf", "basis": basis, "steps": [{ "command": command, "params": params }] })).await;
+            if refuse {
+                let error = answer.err().unwrap_or_else(|| panic!("{command} {params}: another writer changed what it reads")).structured();
+                assert_eq!(error["error"]["code"], "conflict", "{command}: {error}");
+                assert!(error.to_string().contains(case.held.as_str().unwrap()), "{command}: the conflict names {}: {error}", case.held);
+                assert_eq!(w.read("Guard.dxf"), theirs, "{command}: a refused write leaves the file as the other writer saved it");
+            } else {
+                answer.unwrap_or_else(|e| panic!("{command} {params}: an unrelated change must merge: {}", e.structured()));
+                let all = entities(&w, "Guard.dxf").await;
+                let line = all.iter().find(|e| e["id"] == f["line"]);
+                let kept_theirs =
+                    line.is_some_and(|l| l["color"] == json!({ "index": 5 })) || *command == "object.set" && params.get("radius").is_none();
+                assert!(kept_theirs || case.unrelated[0].1["ids"][0] != bare(&f["line"]), "{command}: the other writer's change stays");
+            }
+            w.stop().await;
+        }
+    }
+}

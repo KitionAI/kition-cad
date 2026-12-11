@@ -33,7 +33,7 @@ pub use modify2::{chspace_context, lengthened};
 mod mtext_opts;
 pub mod names;
 mod pline_opts;
-mod props;
+pub(crate) mod props;
 pub use props::record_eligibility;
 mod qselect;
 mod settings;
@@ -211,6 +211,10 @@ pub fn command_specs() -> &'static [CommandSpec] {
 /// The command with this id. Ids are exact: `execute` and every other programmatic path take
 /// the id alone, never a typed name or an alias.
 pub fn find_command(id: &str) -> Option<&'static CommandSpec> {
+    // The agent's call ([`crate::agent::CALL`]) is found by id and never listed.
+    if id == crate::agent::CALL {
+        return Some(&crate::agent::SPEC);
+    }
     command_specs().iter().find(|c| c.id == id)
 }
 

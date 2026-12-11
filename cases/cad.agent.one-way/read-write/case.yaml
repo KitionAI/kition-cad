@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/read-write
+feature: cad.agent.one-way
+intent: >-
+  Each entity object.query reads, its look and geometry written back through object.set by the names it read, reads the same.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: each_entity_read_written_back_reads_the_same }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

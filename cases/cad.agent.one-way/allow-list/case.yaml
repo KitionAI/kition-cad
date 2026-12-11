@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/allow-list
+feature: cad.agent.one-way
+intent: >-
+  The kit's own gate is an allow-list: every command the kit has is in exactly one of the agent's set, the passed-through list (undo, redo, comments, the tools' reads) or `agent.editorOnly`.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: every_command_is_offered_passed_through_or_kept_for_a_person }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

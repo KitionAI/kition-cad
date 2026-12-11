@@ -153,6 +153,10 @@ fn subject(d: &Drawing, params: &Value) -> Result<Subject, String> {
     }
     let space = match target.get("layout") {
         None | Some(Value::Null) => None,
+        // The agent's face names a space by its id (`layout:model`, `layout:…`).
+        Some(v @ Value::String(_)) if crate::agent_face::agent_face() => {
+            Some(kition_cad_engine::agent::ids::parse_space(d, "file.render", "target.layout", v).map_err(|e| invalid(e.to_string()))?)
+        }
         Some(Value::String(name)) => Some(context::space_named(d, name).map_err(not_found)?),
         Some(other) => return Err(invalid(format!("`target.layout` is {other}: a layout's name, or \"Model\""))),
     };
@@ -167,6 +171,12 @@ fn subject(d: &Drawing, params: &Value) -> Result<Subject, String> {
         Some("objectId") => {
             let text =
                 target["objectId"].as_str().ok_or_else(|| invalid(format!("`target.objectId` is {}: an entity handle", target["objectId"])))?;
+            // The agent's face names an entity `entity:<handle>`, as it reads it.
+            let text = if crate::agent_face::agent_face() {
+                text.strip_prefix("entity:").ok_or_else(|| invalid(format!("`target.objectId` is {text:?}: an entity's id, as \"entity:1A2\"")))?
+            } else {
+                text
+            };
             entity_subject(d, text, space.as_ref())
         }
         Some("path") => {

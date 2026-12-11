@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/closed-commands
+feature: cad.agent.one-way
+intent: >-
+  Each command `agent.editorOnly` keeps for a person is refused to an agent naming the kept way, is not listed, and the file is unchanged.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: each_command_kept_for_a_person_is_refused_naming_the_kept_way }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

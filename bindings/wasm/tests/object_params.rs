@@ -153,7 +153,7 @@ fn every_named_table_has_a_tool_id_that_survives_a_reopen() {
     let mut doc = CadDocument::create("Plan.dxf", 420, 297).unwrap();
     let line = doc.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
     doc.execute("constraint.horizontal", json!({"id1":line})).unwrap();
-    let ids = ["linetype:Continuous", "textstyle:Standard", "dimstyle:Standard", "mleaderstyle:Standard", "tablestyle:Standard", "constraint:1"];
+    let ids = ["linetype:Continuous", "textStyle:Standard", "dimStyle:Standard", "multileaderStyle:Standard", "tableStyle:Standard", "constraint:1"];
     for saved in [false, true] {
         if saved {
             doc = CadDocument::open("Plan.dxf", &doc.save(Some("Plan.dxf")).unwrap()).unwrap();

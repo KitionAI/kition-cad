@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/basis-corpus
+feature: cad.agent.one-way
+intent: >-
+  On every DXF of the kit's corpus (conformance/, examples/), a run of two steps with `basis` and `as` (a circle, then a move of it) is not refused and lands.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: a_run_of_two_steps_with_basis_and_as_is_not_refused_on_the_corpus }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

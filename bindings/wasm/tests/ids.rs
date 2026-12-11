@@ -30,20 +30,21 @@ fn an_entity_made_in_the_session_is_named_by_the_handle_it_keeps_in_the_file() {
     let mut doc = opened();
     let line = handle_of(&doc.execute("line.add", json!({ "points": [[10, 10], [100, 60]] })).unwrap());
     let circle = handle_of(&doc.execute("circle.add", json!({ "center": [50, 50], "radius": 10 })).unwrap());
-    // The object model names both by the handles the commands answered.
+    // The object model names both by the handles the commands answered, as `entity:<handle>`.
+    let (line_id, circle_id) = (format!("entity:{line}"), format!("entity:{circle}"));
     let model = load(&mut doc, "root", &["model"])["model"].clone();
-    assert_eq!(model, json!([line, circle]), "the model space list names entities by handle");
-    assert_eq!(load(&mut doc, &line, &["id"])["id"], json!(line), "a handle is a target");
+    assert_eq!(model, json!([line_id, circle_id]), "the model space list names entities by handle");
+    assert_eq!(load(&mut doc, &line_id, &["id"])["id"], json!(line), "a handle is a target");
     // The saved file keeps them, and the reopened drawing answers the same ids.
     let bytes = doc.save(Some("Plan.dxf")).unwrap();
     let mut again = CadDocument::open("Plan.dxf", &bytes).unwrap();
-    assert_eq!(load(&mut again, "root", &["model"])["model"], json!([line, circle]));
+    assert_eq!(load(&mut again, "root", &["model"])["model"], json!([line_id, circle_id]));
     let listed = again.execute("object.query", json!({})).unwrap();
     let handles: Vec<&str> = listed["entities"].as_array().unwrap().iter().filter_map(|e| e["id"].as_str()).collect();
     assert_eq!(handles, [line.as_str(), circle.as_str()]);
     // A move by that handle in the reopened drawing moves that line.
     again.execute("object.move", json!({ "ids": [line], "delta": [5, 0] })).unwrap();
-    let moved = load(&mut again, &line, &["kind"])["kind"].to_string();
+    let moved = load(&mut again, &line_id, &["kind"])["kind"].to_string();
     assert!(moved.contains("15.0") || moved.contains("15,"), "the line moved by 5: {moved}");
 }
 

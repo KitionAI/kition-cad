@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/second-spellings
+feature: cad.agent.one-way
+intent: >-
+  A second spelling of a value (a point as {x, y} or a string, a bare handle or number, a name for a record, a colour by name, `from`/`to`, DXF codes, margins as an array, a step's `on`, a run's `target`) is refused naming the one form, and the file is unchanged.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: a_second_spelling_of_a_value_is_refused_naming_the_one_form }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

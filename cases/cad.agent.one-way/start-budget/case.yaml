@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/start-budget
+feature: cad.agent.one-way
+intent: >-
+  The guide's agent-start section stays within 3,500 characters and names no second way (no `cad_batch`, no step `on`).
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: the_start_section_stays_within_its_budget }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

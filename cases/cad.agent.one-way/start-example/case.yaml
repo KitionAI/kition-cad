@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/start-example
+feature: cad.agent.one-way
+intent: >-
+  Every example in the guide runs as written through the kit's tools, from a new drawing, and answers what the guide says it answers.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: every_example_in_the_guide_runs_as_written }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

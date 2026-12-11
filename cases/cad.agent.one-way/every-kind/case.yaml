@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/every-kind
+feature: cad.agent.one-way
+intent: >-
+  One run from a new drawing makes layers, lines, a closed polyline, a circle and an arc, text, a linear dimension, a hatch, a block and two references, a layout with a viewport; each create answers its typed id and `as` names it for a later step.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: a_new_drawing_takes_every_kind_of_thing_in_one_way }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

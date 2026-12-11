@@ -1,0 +1,19 @@
+format: 1
+id: cad.agent.one-way/written-forms
+feature: cad.agent.one-way
+intent: >-
+  Each command offered to an agent lists exactly the members it takes: each listed member is written by a call that succeeds, an unlisted one is refused naming it.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: each_command_offered_lists_exactly_the_members_it_takes }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

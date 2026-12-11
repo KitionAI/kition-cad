@@ -96,7 +96,8 @@ fn table_cells_hold_the_cell_and_merge_topology_not_every_other_cell() {
 
 fn before_pick(doc: &mut CadDocument, id: Value) -> CoveredAsk {
     let fact = doc.derived(std::slice::from_ref(&id), &["pick".into()]).unwrap();
-    let loaded = kition_kit::session::model::Exchange::new().batch(doc, &json!({"ops":[],"load":[{"target":id,"fields":["kind"]}]}), false).unwrap();
+    let target = format!("entity:{}", id.as_str().unwrap());
+    let loaded = kition_kit::session::model::Exchange::new().batch(doc, &json!({"ops":[],"load":[{"target":target,"fields":["kind"]}]}), false).unwrap();
     let mut before: serde_json::Map<_, _> = fact[0].values.iter().map(|(k, v)| (format!("~{k}"), v.clone())).collect();
     before.insert("kind".into(), loaded["loaded"][0]["fields"]["kind"].clone());
     CoveredAsk { id, before, ..Default::default() }

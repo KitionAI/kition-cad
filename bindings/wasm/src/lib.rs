@@ -17,6 +17,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod acts;
+pub mod agent_face;
 pub mod agent_text;
 pub mod check;
 mod clock;
@@ -76,6 +77,8 @@ use kition_kit::{KitCommand, KitDocument, MAX_RENDER_SIDE};
 use serde_json::{Value, json};
 
 pub use context::AGENT_TOLERANCE;
+/// The engine, for the headless kit's tests of the agent's face ([`kition_cad_engine::agent`]).
+pub use kition_cad_engine as engine;
 
 /// The editor's state in [`KitDocument::inspect`], as JSON Pointers: the space shown and its
 /// MSPACE viewport, the view, the selection and the selected objects, the view the editor is asked
@@ -235,6 +238,10 @@ pub struct CadDocument {
     batch_entities: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<kition_kit::kdm::ObjectId>>>,
     /// Imported names without persisted IDs or DXF handles cannot prove reread continuity.
     unproven_record_ids: std::collections::BTreeSet<String>,
+    /// A DXF another program made (it names no Kition document): its bytes and the drawing as it
+    /// was opened. Saved without a change, it is written back as it was: the kit's identity (its
+    /// document id and record ids) goes into the file only once the drawing changed.
+    foreign: Option<(Vec<u8>, kition_cad_doc::Drawing)>,
     /// The command line's history ([`command_line`]): what the person's entries and the commands
     /// they ran wrote, the last [`command_line::HISTORY_LINES`] lines, and how many lines it has
     /// ever had.
@@ -517,6 +524,7 @@ impl CadDocument {
             reported: RefCell::new("select".into()),
             kept: std::sync::Mutex::default(),
             unproven_record_ids: std::collections::BTreeSet::new(),
+            foreign: None,
             batch_entities: Default::default(),
             history: std::collections::VecDeque::new(),
             history_serial: 0,
@@ -845,7 +853,9 @@ impl KitDocument for CadDocument {
         if kdm_model::file::is_file(bytes) {
             return Self::open_native(name, bytes);
         }
-        let doc_id = kition_cad_io::doc_id(bytes).unwrap_or_else(new_doc_id);
+        let named = kition_cad_io::doc_id(bytes);
+        let foreign = named.is_none().then(|| bytes.to_vec());
+        let doc_id = named.unwrap_or_else(new_doc_id);
         let mut drawing = kition_cad_io::read(bytes, name).map_err(engine_error)?;
         let mut occurrences = std::collections::BTreeMap::new();
         let mut unproven = Vec::new();
@@ -878,6 +888,7 @@ impl KitDocument for CadDocument {
         session.state_mut().map_err(engine_error)?.set_identity(Some(doc_id));
         let mut document = Self::from_session(session);
         document.unproven_record_ids = unproven_record_ids;
+        document.foreign = foreign.zip(document.session.doc().ok().cloned());
         Ok(document)
     }
 
@@ -960,6 +971,20 @@ impl KitDocument for CadDocument {
             }
             return self.comment_command(command, &params);
         }
+        // The agent's face (the headless kit): an offered command runs as one engine call in its
+        // one form; a person's command is not run for an agent.
+        if agent_face::agent_face() && !kition_cad_engine::agent::catalog::PASSTHROUGH.contains(&command) {
+            if let Some(kept) = kition_cad_engine::agent::catalog::find(command) {
+                kition_kit::schema::refuse_unknown(command, &kept.schema, &params)?;
+                let call = kition_cad_engine::agent::wrap(command, params);
+                return self.bracketed(|doc| doc.run_command(kition_cad_engine::agent::CALL, call));
+            }
+            if self.is_agent() {
+                return Err(format!(
+                    "unknown-command: `{command}` is a command of the person's editor; cad_commands lists the commands an agent runs"
+                ));
+            }
+        }
         let params = place::resolve(&self.session, command, params)?;
         let params = params::resolve(self.session.doc().map_err(engine_error)?, command, params)?;
         if self.session.host_files_only && command == "block.insert" && params.get("file").is_some() {
@@ -1023,7 +1048,7 @@ impl KitDocument for CadDocument {
     }
 
     fn unproven_identities(&self, objects: &[Value]) -> Result<Vec<Value>, String> {
-        Ok(objects.iter().filter(|id| id.as_str().is_some_and(|id| self.unproven_record_ids.contains(id))).cloned().collect())
+        Ok(objects.iter().filter(|id| agent_face::untyped(id).as_str().is_some_and(|id| self.unproven_record_ids.contains(id))).cloned().collect())
     }
 
     fn carry_replica_objects(&mut self, previous: &Self) -> Result<(), String> {
@@ -1053,6 +1078,335 @@ impl KitDocument for CadDocument {
     }
 
     fn commands(&self) -> Vec<KitCommand> {
+        let mut commands = self.editor_commands();
+        if agent_face::agent_face() {
+            agent_face::commands(&mut commands);
+        }
+        commands
+    }
+
+    /// What is wrong with the drawing (KHP A21): see [`check`].
+    fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        let found = self.session.state().map(|state| check::check(&state.doc)).unwrap_or_default();
+        if !agent_face::agent_face() {
+            return found;
+        }
+        let Ok(d) = self.session.doc() else { return found };
+        found.into_iter().map(|diagnostic| agent_face::diagnostic(d, diagnostic)).collect()
+    }
+
+    fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if comments::is_comment(command) {
+            return Ok(self.comment_under(command, params));
+        }
+        if agent_face::agent_face() && kition_cad_engine::agent::catalog::is_kept(command) {
+            return self.agent_under(command, params);
+        }
+        let d = self.session.doc().map_err(engine_error)?;
+        let under = place::under(&self.session, command, params, &self.editor_commands())?;
+        Ok(if agent_face::agent_face() { under.map(|u| agent_face::typed(d, u)) } else { under })
+    }
+
+    fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
+        if !agent_face::agent_face() {
+            return place::covered(&self.session, command, params, objects);
+        }
+        let d = self.session.doc().map_err(engine_error)?;
+        let (command, params) = match kition_cad_engine::agent::engine_form(d, command, params) {
+            Ok(step) if kition_cad_engine::agent::catalog::is_kept(command) => (step.command.to_owned(), step.params),
+            Ok(_) | Err(_) if kition_cad_engine::agent::catalog::is_kept(command) => return Ok(None),
+            _ => (command.to_owned(), params.clone()),
+        };
+        let asked: Vec<kition_kit::CoveredAsk> = objects
+            .iter()
+            .map(|ask| {
+                let mut ask = ask.clone();
+                agent_face::untyped_id(&mut ask.id);
+                ask
+            })
+            .collect();
+        let at = place::covered(&self.session, &command, &params, &asked)?;
+        Ok(at.map(|at| {
+            let mut at = agent_face::typed_covered(d, at);
+            // Gone objects are typed as they were asked.
+            for (c, ask) in at.covered.iter_mut().zip(objects) {
+                let mut plain = ask.id.clone();
+                agent_face::untyped_id(&mut plain);
+                if c.id == plain {
+                    c.id = ask.id.clone();
+                }
+            }
+            at
+        }))
+    }
+
+    fn content_at(&self, ask: &kition_kit::ContentAsk, _blobs: &dyn kition_kit::HistoricalBlobs) -> Result<Option<bool>, String> {
+        if ask.premise.field != "kind.attribs" {
+            return Ok(None);
+        }
+        let id = agent_face::untyped(&ask.premise.id);
+        let Some(h) = id.as_str().and_then(kition_cad_doc::Handle::parse_hex) else { return Ok(None) };
+        let Some(kition_cad_doc::EntityKind::Insert(insert)) = self.session.doc().map_err(engine_error)?.entity(h).map(|e| &e.kind) else {
+            return Ok(None);
+        };
+        let current = serde_json::to_value(&insert.attribs).map_err(engine_error)?;
+        Ok(read_fields::attribute_projection(&ask.before, &ask.premise.region)
+            .zip(read_fields::attribute_projection(&current, &ask.premise.region))
+            .map(|(before, current)| before != current))
+    }
+
+    fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
+        let d = self.session.doc().map_err(engine_error)?;
+        if !agent_face::agent_face() {
+            return place::derived(d, ids, names);
+        }
+        let plain: Vec<Value> = ids.iter().map(agent_face::untyped).collect();
+        let mut out = place::derived(d, &plain, names)?;
+        for item in &mut out {
+            if let Some(at) = plain.iter().position(|p| *p == item.id) {
+                item.id = ids[at].clone();
+            }
+        }
+        Ok(out)
+    }
+
+    fn carried(&self, ids: &[Value], changes: &[Value]) -> Result<Vec<kition_kit::Carried>, String> {
+        let d = self.session.doc().map_err(engine_error)?;
+        if !agent_face::agent_face() {
+            return Ok(place::carried(d, ids, changes));
+        }
+        let plain: Vec<Value> = ids.iter().map(agent_face::untyped).collect();
+        let mut out = place::carried(d, &plain, changes);
+        for item in &mut out {
+            if let Some(at) = plain.iter().position(|p| *p == item.id) {
+                item.id = ids[at].clone();
+            }
+        }
+        Ok(out)
+    }
+
+    fn disabled_commands(&self) -> Vec<String> {
+        let mut disabled: Vec<String> = kition_cad_engine::cmd::command_specs()
+            .iter()
+            .filter(|spec| (spec.enabled)(&self.session).is_err())
+            .map(|spec| spec.id.to_owned())
+            .collect();
+        let scope = self.session.undo_scope();
+        if !self.session.can_undo_in(scope) {
+            disabled.push("edit.undo".into());
+        }
+        if !self.session.can_redo_in(scope) {
+            disabled.push("edit.redo".into());
+        }
+        disabled
+    }
+
+    /// The drawing as a `.kcad` file (its replica's content) or as DXF.
+    fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
+        let state = self.session.state().map_err(engine_error)?;
+        let target = name.unwrap_or("drawing.dxf");
+        let extension = std::path::Path::new(target).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        match extension.as_str() {
+            "kcad" => {
+                let kdm = state.kdm().ok_or("the drawing has no replica to save as .kcad yet")?;
+                kdm_model::file::save_file(kdm.replica(), self.native.as_ref()).map_err(engine_error)
+            }
+            "dxf" => {
+                // Unchanged since another program wrote it: the same bytes, without the kit's identity.
+                if let Some((bytes, opened)) = &self.foreign
+                    && !self.comments_unsaved
+                    && *state.doc == *opened
+                {
+                    return Ok(bytes.clone());
+                }
+                kition_cad_io::write_identified(&state.doc, target, state.identity().as_deref()).map_err(engine_error)
+            }
+            _ => Err(format!("the kit cannot save .{extension}; save the drawing as .kcad or .dxf")),
+        }
+    }
+
+    /// The drawing as PDF, SVG or PNG ([`EXPORTS`]), as `file.export` answers it with `options`.
+    fn export(&self, format: &str, options: &Value) -> Result<Vec<u8>, String> {
+        self.export_bytes(format, options)
+    }
+
+    fn exports() -> Vec<&'static str> {
+        EXPORTS.to_vec()
+    }
+
+    /// `file.text` (KitText 1.0): the drawing's words, a part for model space and each
+    /// layout (see [`document_text`]). It changes nothing.
+    fn text(&self, limit: usize) -> Result<kition_kit::text::DocumentText, String> {
+        Ok(document_text::document_text(self.session.doc().map_err(engine_error)?, limit))
+    }
+
+    /// A host that owns every file (kition-headless) serves the drawing: no command reaches a
+    /// file by path (KHP A29, engine contract E22).
+    fn hosted(&mut self, hosting: &kition_kit::host::Hosting) {
+        self.session.host_files_only |= hosting.files_only;
+        // Hosted agents must observe repairs before taking a basis, rather than discover
+        // unrelated repairs in their next write. Standalone opens retain audit diagnostics.
+        if hosting.files_only {
+            if let Ok(state) = self.session.state_mut() {
+                let doc = std::sync::Arc::make_mut(&mut state.doc);
+                kdm_model::repair_drawing(doc);
+                doc.ensure_record_ids();
+                state.saved = state.doc.clone();
+                // What a foreign file holds once repaired is what it was opened as.
+                if let Some((_, opened)) = self.foreign.as_mut() {
+                    *opened = (*state.doc).clone();
+                }
+            }
+            self.session.sync_kdm();
+        }
+    }
+
+    fn mark_saved(&mut self) {
+        self.comments_unsaved = false;
+        if self.dirty() {
+            // The host just persisted our complete identity metadata. A clean reread
+            // is marked saved too, but cannot vouch for an unproven outside rewrite.
+            self.unproven_record_ids.clear();
+            // The file now holds what the kit wrote, its identity included.
+            if self.session.state().is_ok_and(|state| self.foreign.as_ref().is_none_or(|(_, opened)| *state.doc != *opened)) {
+                self.foreign = None;
+            }
+        }
+        if let Ok(state) = self.session.state_mut() {
+            state.saved = state.doc.clone();
+        }
+    }
+}
+
+impl CadDocument {
+    /// What an offered command rests on (the agent's face): the premises of the engine command it
+    /// comes down to ([`kition_cad_engine::agent::engine_form`]), with what the call adds, every id
+    /// typed as the schema names it ([`agent_face::typed`]).
+    fn agent_under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        let d = self.session.doc().map_err(engine_error)?;
+        let step = kition_cad_engine::agent::engine_form(d, command, params).map_err(engine_error)?;
+        let mut engine = step.params.clone();
+        let mut extra: Vec<kition_kit::Premise> = Vec::new();
+        let premise = |id: String, fields: Option<Vec<String>>| -> Result<kition_kit::Premise, String> {
+            serde_json::from_value(json!({ "id": id, "fields": fields })).map_err(|e| e.to_string())
+        };
+        if let Some(o) = engine.as_object_mut() {
+            if let Some(name) = o.remove("$textStyle").and_then(|v| v.as_str().map(str::to_owned)) {
+                extra.push(premise(kition_cad_engine::agent::ids::record(d, kition_cad_engine::agent::ids::Record::TextStyle, &name), Some(vec![]))?);
+                for id in params["ids"].as_array().into_iter().flatten() {
+                    extra.push(premise(id.as_str().unwrap_or_default().to_owned(), Some(vec!["kind.style".into()]))?);
+                }
+            }
+            if let Some(from) = o.remove("$from").and_then(|v| v.as_str().map(str::to_owned)) {
+                extra.push(premise(kition_cad_engine::agent::ids::record(d, kition_cad_engine::agent::ids::Record::DimStyle, &from), None)?);
+            }
+            o.remove("$rename");
+        }
+        if command == "file.properties" {
+            let set = params.get("set").and_then(Value::as_object).map(|o| o.keys().cloned().collect::<Vec<_>>()).unwrap_or_default();
+            if set.is_empty() {
+                return Ok(Some(kition_kit::Under::default()));
+            }
+            let vars: Vec<String> = set
+                .iter()
+                .map(|k| match k.as_str() {
+                    "linetypeScale" => "header.LTSCALE".to_owned(),
+                    "dimensionScale" => "header.DIMSCALE".to_owned(),
+                    "pointMode" => "header.PDMODE".to_owned(),
+                    _ => "header.PDSIZE".to_owned(),
+                })
+                .collect();
+            return Ok(Some(kition_kit::Under { premises: vec![premise("drawing".into(), Some(vars))?], ..Default::default() }));
+        }
+        if let (Some(space), Some(layer)) = (&step.space, &step.layer) {
+            engine["layer"] = json!(layer);
+            engine["layout"] = json!(context::space_name(space));
+        }
+        let under = place::under(&self.session, step.command, &engine, &self.editor_commands())?;
+        let mut under = under.unwrap_or_default();
+        if (step.command == "textStyle.open" || step.command == "dimensionStyle.open")
+            && let Some(to) = params.get("name").filter(|_| params.get("id").is_some())
+        {
+            {
+                let rename = if step.command == "textStyle.open" { "textStyle.rename" } else { "dimensionStyle.rename" };
+                if let Some(more) = place::under(&self.session, rename, &json!({ "from": engine["name"], "to": to }), &self.editor_commands())? {
+                    under.premises.extend(more.premises);
+                    under.objects.extend(more.objects);
+                }
+            }
+        }
+        under.premises.extend(extra);
+        Ok(Some(agent_face::typed(d, under)))
+    }
+
+    /// The drawing as an agent reads it: every space, layer, linetype, style, block and group with
+    /// its id, as the offered commands take them; nothing of the person's editor.
+    fn agent_inspected(&self) -> Result<Value, String> {
+        use kition_cad_engine::agent::ids::{self, Record};
+        let state = self.session.state().map_err(engine_error)?;
+        let d = &state.doc;
+        let mut per_layer: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        for entity in d.model.iter().chain(d.layouts.iter().flat_map(|l| l.entities.iter())) {
+            *per_layer.entry(entity.common.layer.to_ascii_lowercase()).or_default() += 1;
+        }
+        let mut layouts: Vec<&kition_cad_doc::Layout> = d.layouts.iter().collect();
+        layouts.sort_by_key(|l| l.tab_order);
+        let spaces: Vec<Value> = std::iter::once(json!({ "id": ids::MODEL, "name": "Model", "entities": d.model.len() }))
+            .chain(layouts.iter().map(|l| {
+                let viewports: Vec<String> =
+                    l.entities.iter().filter(|e| matches!(e.kind, kition_cad_doc::EntityKind::Viewport(_))).map(|e| ids::entity(e.handle)).collect();
+                json!({ "id": ids::record(d, Record::Layout, &l.name), "name": l.name, "entities": l.entities.len(), "viewports": viewports })
+            }))
+            .collect();
+        let layers: Vec<Value> = d
+            .layers
+            .iter()
+            .map(|l| {
+                json!({
+                    "id": ids::record(d, Record::Layer, &l.name),
+                    "name": l.name,
+                    "on": l.on,
+                    "frozen": l.frozen,
+                    "locked": l.locked,
+                    "color": serde_json::to_value(l.color).unwrap_or(Value::Null),
+                    "linetype": ids::linetype_json(d, &l.linetype),
+                    "entities": per_layer.get(&l.name.to_ascii_lowercase()).copied().unwrap_or(0),
+                })
+            })
+            .collect();
+        let named =
+            |kind: Record, names: Vec<String>| -> Vec<Value> { names.iter().map(|n| json!({ "id": ids::record(d, kind, n), "name": n })).collect() };
+        let blocks: Vec<Value> = d
+            .blocks
+            .iter()
+            .filter(|(name, _)| !name.starts_with('*'))
+            .map(|(name, block)| json!({ "id": ids::record(d, Record::Block, name), "name": name, "entities": block.entities.len() }))
+            .collect();
+        let groups: Vec<Value> = d
+            .groups
+            .iter()
+            .map(|g| json!({ "id": ids::record(d, Record::Group, &g.name), "name": g.name, "members": g.members.iter().map(|h| ids::entity(*h)).collect::<Vec<_>>() }))
+            .collect();
+        let mut out = json!({
+            "title": state.title,
+            "layouts": spaces,
+            "layers": layers,
+            "linetypes": named(Record::Linetype, d.linetypes.iter().map(|r| r.name.clone()).collect()),
+            "textStyles": named(Record::TextStyle, d.text_styles.iter().map(|r| r.name.clone()).collect()),
+            "dimStyles": named(Record::DimStyle, d.dim_styles.iter().map(|r| r.name.clone()).collect()),
+            "blocks": blocks,
+            "groups": groups,
+            "entities": "object.query lists the entities of a space with their members",
+        });
+        let links = links::report(d);
+        if !links.is_empty() {
+            out["links"] = Value::Array(links);
+        }
+        Ok(out)
+    }
+
+    /// The commands as the person's editor lists them (the engine's catalogue and the binding's own).
+    fn editor_commands(&self) -> Vec<KitCommand> {
         let mut commands: Vec<kition_kit::KitCommand> = {
             let mut commands: Vec<KitCommand> = kition_cad_engine::cmd::command_specs()
                 .iter()
@@ -1204,121 +1558,6 @@ impl KitDocument for CadDocument {
         commands
     }
 
-    /// What is wrong with the drawing (KHP A21): see [`check`].
-    fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        self.session.state().map(|state| check::check(&state.doc)).unwrap_or_default()
-    }
-
-    fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
-        if comments::is_comment(command) {
-            return Ok(self.comment_under(command, params));
-        }
-        place::under(&self.session, command, params, &self.commands())
-    }
-
-    fn covered(&self, command: &str, params: &Value, objects: &[kition_kit::CoveredAsk]) -> Result<Option<kition_kit::CoveredAt>, String> {
-        place::covered(&self.session, command, params, objects)
-    }
-
-    fn content_at(&self, ask: &kition_kit::ContentAsk, _blobs: &dyn kition_kit::HistoricalBlobs) -> Result<Option<bool>, String> {
-        if ask.premise.field != "kind.attribs" {
-            return Ok(None);
-        }
-        let Some(h) = ask.premise.id.as_str().and_then(kition_cad_doc::Handle::parse_hex) else { return Ok(None) };
-        let Some(kition_cad_doc::EntityKind::Insert(insert)) = self.session.doc().map_err(engine_error)?.entity(h).map(|e| &e.kind) else {
-            return Ok(None);
-        };
-        let current = serde_json::to_value(&insert.attribs).map_err(engine_error)?;
-        Ok(read_fields::attribute_projection(&ask.before, &ask.premise.region)
-            .zip(read_fields::attribute_projection(&current, &ask.premise.region))
-            .map(|(before, current)| before != current))
-    }
-
-    fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        place::derived(self.session.doc().map_err(engine_error)?, ids, names)
-    }
-
-    fn carried(&self, ids: &[Value], changes: &[Value]) -> Result<Vec<kition_kit::Carried>, String> {
-        Ok(place::carried(self.session.doc().map_err(engine_error)?, ids, changes))
-    }
-
-    fn disabled_commands(&self) -> Vec<String> {
-        let mut disabled: Vec<String> = kition_cad_engine::cmd::command_specs()
-            .iter()
-            .filter(|spec| (spec.enabled)(&self.session).is_err())
-            .map(|spec| spec.id.to_owned())
-            .collect();
-        let scope = self.session.undo_scope();
-        if !self.session.can_undo_in(scope) {
-            disabled.push("edit.undo".into());
-        }
-        if !self.session.can_redo_in(scope) {
-            disabled.push("edit.redo".into());
-        }
-        disabled
-    }
-
-    /// The drawing as a `.kcad` file (its replica's content) or as DXF.
-    fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
-        let state = self.session.state().map_err(engine_error)?;
-        let target = name.unwrap_or("drawing.dxf");
-        let extension = std::path::Path::new(target).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-        match extension.as_str() {
-            "kcad" => {
-                let kdm = state.kdm().ok_or("the drawing has no replica to save as .kcad yet")?;
-                kdm_model::file::save_file(kdm.replica(), self.native.as_ref()).map_err(engine_error)
-            }
-            "dxf" => kition_cad_io::write_identified(&state.doc, target, state.identity().as_deref()).map_err(engine_error),
-            _ => Err(format!("the kit cannot save .{extension}; save the drawing as .kcad or .dxf")),
-        }
-    }
-
-    /// The drawing as PDF, SVG or PNG ([`EXPORTS`]), as `file.export` answers it with `options`.
-    fn export(&self, format: &str, options: &Value) -> Result<Vec<u8>, String> {
-        self.export_bytes(format, options)
-    }
-
-    fn exports() -> Vec<&'static str> {
-        EXPORTS.to_vec()
-    }
-
-    /// `file.text` (KitText 1.0): the drawing's words, a part for model space and each
-    /// layout (see [`document_text`]). It changes nothing.
-    fn text(&self, limit: usize) -> Result<kition_kit::text::DocumentText, String> {
-        Ok(document_text::document_text(self.session.doc().map_err(engine_error)?, limit))
-    }
-
-    /// A host that owns every file (kition-headless) serves the drawing: no command reaches a
-    /// file by path (KHP A29, engine contract E22).
-    fn hosted(&mut self, hosting: &kition_kit::host::Hosting) {
-        self.session.host_files_only |= hosting.files_only;
-        // Hosted agents must observe repairs before taking a basis, rather than discover
-        // unrelated repairs in their next write. Standalone opens retain audit diagnostics.
-        if hosting.files_only {
-            if let Ok(state) = self.session.state_mut() {
-                let doc = std::sync::Arc::make_mut(&mut state.doc);
-                kdm_model::repair_drawing(doc);
-                doc.ensure_record_ids();
-                state.saved = state.doc.clone();
-            }
-            self.session.sync_kdm();
-        }
-    }
-
-    fn mark_saved(&mut self) {
-        self.comments_unsaved = false;
-        if self.dirty() {
-            // The host just persisted our complete identity metadata. A clean reread
-            // is marked saved too, but cannot vouch for an unproven outside rewrite.
-            self.unproven_record_ids.clear();
-        }
-        if let Ok(state) = self.session.state_mut() {
-            state.saved = state.doc.clone();
-        }
-    }
-}
-
-impl CadDocument {
     /// Runs `command` with the explicit `layer` and `layout` of a drawing command
     /// ([`acts::takes_place`], [`CadDocument::explicit`]), else as it is.
     fn run_placed(&mut self, command: &str, params: Value) -> Result<Value, String> {
@@ -1416,6 +1655,9 @@ impl CadDocument {
     /// links when it links any (`links`, [`links::report`]), and the editor's state
     /// ([`EDITOR_STATE`]).
     fn inspected(&self) -> Result<Value, String> {
+        if agent_face::agent_face() {
+            return self.agent_inspected();
+        }
         let state = self.session.state().map_err(engine_error)?;
         let doc = &state.doc;
         let mut per_layer: std::collections::HashMap<String, usize> = std::collections::HashMap::new();

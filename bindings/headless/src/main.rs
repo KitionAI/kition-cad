@@ -40,6 +40,8 @@ const SANDBOXED: &[&str] = &[];
 /// `inspect()`'s editor state (`kition_cad_kit::EDITOR_STATE`, JSON Pointers) is what an agent
 /// does not read as the drawing's.
 fn main() -> std::process::ExitCode {
+    // An agent reaches the drawing through this process: it serves the agent's face.
+    kition_cad_kit::agent_face::serve_agents();
     let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), SANDBOXED, kition_cad_kit::EDITOR_STATE) {
         Ok(kit) => kit,
         Err(error) => {
