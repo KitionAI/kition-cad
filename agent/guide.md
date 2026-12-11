@@ -117,7 +117,7 @@ command of their own for an agent: compute the geometry and use the create of th
 
 `cad_inspect {preview: true, target: …}` draws a space (`{"layout": "layout:…"}`; model space when
 left out) fitted to its extents, a `window` (`[x1, y1, x2, y2]` in drawing units of that space), an
-entity framed with a margin (`{"objectId": "entity:1A2"}`) or a named view (`{"view": "Front"}`).
+entity framed with a margin (`{"id": "entity:1A2"}`) or a named view (`{"view": "Front"}`).
 The answer's `preview` gives `window` and `unitsPerPixel`: the pixel `px` from the left and `py`
 from the top is the point `x = window[0] + px * unitsPerPixel`, `y = window[3] - py * unitsPerPixel`.
 Measure what matters with `object.measure` rather than reading it off pixels.

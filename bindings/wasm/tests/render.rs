@@ -1,6 +1,6 @@
 //! A preview by explicit view (kition-sdk `agent.render`): `file.render`
 //! draws what its call names (a space by `layout`, a `window` in drawing units, an entity by
-//! `objectId`, a named `view`), by default Model space fitted to its extents, as a function of the
+//! `id`, a named `view`), by default Model space fitted to its extents, as a function of the
 //! drawing and the call alone: never the space shown, the view, the selection or the zoom, and
 //! never a change. Its `window` and `unitsPerPixel` turn a pixel into drawing coordinates.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -127,10 +127,10 @@ fn scale_and_max_size() {
 #[test]
 fn an_object_a_named_view_and_a_layer_subset() {
     let (mut doc, circle) = drawing();
-    let object = render(&mut doc, json!({ "target": { "objectId": circle } }));
+    let object = render(&mut doc, json!({ "target": { "id": circle } }));
     let window: Vec<f64> = object["window"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
     assert!(window[0] < 190.0 && window[2] > 210.0 && window[0] > 150.0, "framed to the circle with a margin: {window:?}");
-    assert_eq!(object["objectId"], json!(circle));
+    assert_eq!(object["id"], json!(circle));
     let view = render(&mut doc, json!({ "target": { "view": "Detail" } }));
     let window: Vec<f64> = view["window"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
     assert!((window[0] - 185.0).abs() < 1e-6 && (window[3] - 40.0).abs() < 1e-6, "{window:?}");
@@ -144,12 +144,12 @@ fn what_cannot_be_drawn_is_refused_by_type() {
     let (mut doc, circle) = drawing();
     for (params, says) in [
         (json!({ "target": { "layout": "Nope" } }), "not-found"),
-        (json!({ "target": { "objectId": "FFFFFF" } }), "not-found"),
+        (json!({ "target": { "id": "FFFFFF" } }), "not-found"),
         (json!({ "target": { "view": "Nope" } }), "not-found"),
         (json!({ "target": { "window": [0, 0, 0, 10] } }), "invalid-params"),
         (json!({ "target": { "window": [0, 0, 10] } }), "invalid-params"),
-        (json!({ "target": { "window": [0, 0, 10, 10], "objectId": circle } }), "invalid-params"),
-        (json!({ "target": { "objectId": circle, "layout": "Layout1" } }), "invalid-params"),
+        (json!({ "target": { "window": [0, 0, 10, 10], "id": circle } }), "invalid-params"),
+        (json!({ "target": { "id": circle, "layout": "Layout1" } }), "invalid-params"),
         (json!({ "target": { "slide": 1 } }), "invalid-params"),
         (json!({ "scale": 0 }), "invalid-params"),
         (json!({ "maxSize": 0 }), "invalid-params"),

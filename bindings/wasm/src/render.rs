@@ -4,9 +4,9 @@
 //! bytes.
 //!
 //! The view (`target`): a space by `layout` (a layout's name, or `Model`; Model space when left
-//! out), and in it one of a `window` (`[x1, y1, x2, y2]` in drawing units), an entity by
-//! `objectId` (its handle: framed to it with a margin, in its own space), a named `view` saved in
-//! the drawing (Model space), or a diagnostic's `path` (`entity:<handle>`). Without one, the
+//! out), and in it one of a `window` (`[x1, y1, x2, y2]` in drawing units), an entity by `id`
+//! (`entity:<handle>` as an agent names it, the handle alone in the editor: framed to it with a
+//! margin, in its own space) or a named `view` saved in the drawing (Model space). Without one, the
 //! space's extents with a margin (a layout's sheet and extents). Layers are drawn as the drawing
 //! says (off and frozen layers stay hidden, as the person left them in the file); `layers` draws
 //! only the layers it names.
@@ -31,26 +31,25 @@ const MAX_SIZE: u32 = 4096;
 /// The margin around extents and an object, as a fraction of its larger side.
 const MARGIN: f64 = 0.05;
 /// The members a `target` takes.
-const MEMBERS: [&str; 5] = ["layout", "window", "objectId", "view", "path"];
+const MEMBERS: [&str; 4] = ["layout", "window", "id", "view"];
 
 /// The command, as the catalog lists it.
 pub fn command() -> KitCommand {
     KitCommand {
         id: RENDER.to_owned(),
         title: "Render preview".to_owned(),
-        description: "Draws a view of the drawing as a PNG, a function of the drawing and the call alone: a space by `layout` (Model when left out) fitted to its extents, or in it a `window` in drawing units, an entity framed by its handle (`objectId`) or a named `view`; `layers` draws only those layers. Never the space shown, the view or the selection, and never a change. Its `window` and `unitsPerPixel` turn a pixel into drawing coordinates.".to_owned(),
-        params: Some("{target? {layout? (a layout's name, or \"Model\"), window? [x1, y1, x2, y2] (drawing units), objectId? (a handle), view? (a named view), path? (\"entity:<handle>\")}, layers? [names], scale? (pixels per drawing unit), maxSize? (pixels on the longer side, 1 to 4096, default 1024)} → {png (base64), mimeType, width, height, scale, layout, window, unitsPerPixel, drew}".to_owned()),
+        description: "Draws a view of the drawing as a PNG, a function of the drawing and the call alone: a space by `layout` (Model when left out) fitted to its extents, or in it a `window` in drawing units, an entity framed by its id (`id`) or a named `view`; `layers` draws only those layers. Never the space shown, the view or the selection, and never a change. Its `window` and `unitsPerPixel` turn a pixel into drawing coordinates.".to_owned(),
+        params: Some("{target? {layout? (a layout's name, or \"Model\"), window? [x1, y1, x2, y2] (drawing units), id? (\"entity:<handle>\"), view? (a named view)}, layers? [names], scale? (pixels per drawing unit), maxSize? (pixels on the longer side, 1 to 4096, default 1024)} → {png (base64), mimeType, width, height, scale, layout, window, unitsPerPixel, drew}".to_owned()),
         schema: Some(json!({
             "target": {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "The view: a space (`layout`), and in it a `window`, an entity (`objectId`, or a diagnostic's `path` `entity:<handle>`) or a named `view`. Without one, Model space fitted to its extents.",
+                "description": "The view: a space (`layout`), and in it a `window`, an entity (`id`, `entity:<handle>`) or a named `view`. Without one, Model space fitted to its extents.",
                 "properties": {
                     "layout": { "type": "string", "description": "A layout's name as inspect lists it in `layouts`, or \"Model\" (the default)." },
                     "window": { "type": "array", "items": { "type": "number" }, "description": "[x1, y1, x2, y2]: the rectangle to draw, in drawing units of the space." },
-                    "objectId": { "type": "string", "description": "An entity's handle: that entity framed with a margin, in its space." },
+                    "id": { "type": "string", "description": "An entity's id, `entity:<handle>`: that entity framed with a margin, in its space." },
                     "view": { "type": "string", "description": "A named view saved in the drawing (inspect's `views`), in Model space." },
-                    "path": { "type": "string", "description": "A diagnostic's target, `entity:<handle>`." },
                 },
             },
             "layers": { "type": "array", "items": { "type": "string" }, "description": "Draw only these layers (by name); others are left out. Without it, the layers the drawing shows." },
@@ -70,7 +69,7 @@ pub fn command() -> KitCommand {
                 "window": { "type": "array", "items": { "type": "number" } },
                 "unitsPerPixel": { "type": "number" },
                 "drew": { "type": "string" },
-                "objectId": { "type": "string" },
+                "id": { "type": "string" },
                 "view": { "type": "string" },
             },
         })),
@@ -105,8 +104,7 @@ struct Subject {
 }
 
 fn entity_subject(d: &Drawing, text: &str, space: Option<&Space>) -> Result<Subject, String> {
-    let handle =
-        Handle::parse_hex(text).ok_or_else(|| invalid(format!("`objectId` is {text:?}, not an entity handle (a hex string such as \"1A2\")")))?;
+    let handle = Handle::parse_hex(text).ok_or_else(|| invalid(format!("`id` is {text:?}, not an entity handle (a hex string such as \"1A2\")")))?;
     let (entity, own) = match (d.entity(handle), d.space_of(handle)) {
         (Some(entity), Some(own)) => (entity, own),
         _ => return Err(not_found(format!("the drawing has no entity {} in model space or a layout", handle.hex()))),
@@ -148,7 +146,7 @@ fn subject(d: &Drawing, params: &Value) -> Result<Subject, String> {
     };
     if let Some(other) = target.keys().find(|key| !MEMBERS.contains(&key.as_str())) {
         return Err(invalid(format!(
-            "`target.{other}` is no view of a drawing: a view takes `layout` (a space), and in it `window`, `objectId`, `view` or `path`"
+            "`target.{other}` is no view of a drawing: a view takes `layout` (a space), and in it `window`, `id` or `view`"
         )));
     }
     let space = match target.get("layout") {
@@ -160,31 +158,23 @@ fn subject(d: &Drawing, params: &Value) -> Result<Subject, String> {
         Some(Value::String(name)) => Some(context::space_named(d, name).map_err(not_found)?),
         Some(other) => return Err(invalid(format!("`target.layout` is {other}: a layout's name, or \"Model\""))),
     };
-    let chosen: Vec<&str> = ["window", "objectId", "view", "path"].into_iter().filter(|key| target.get(*key).is_some_and(|v| !v.is_null())).collect();
+    let chosen: Vec<&str> = ["window", "id", "view"].into_iter().filter(|key| target.get(*key).is_some_and(|v| !v.is_null())).collect();
     if chosen.len() > 1 {
-        return Err(invalid(format!("the view names {}: give one of `window`, `objectId`, `view` or `path`", chosen.join(" and "))));
+        return Err(invalid(format!("the view names {}: give one of `window`, `id` or `view`", chosen.join(" and "))));
     }
     match chosen.first().copied() {
         Some("window") => {
             Ok(Subject { space: space.unwrap_or(Space::Model), window: window_of(&target["window"])?, drew: "window", object: None, view: None })
         }
-        Some("objectId") => {
-            let text =
-                target["objectId"].as_str().ok_or_else(|| invalid(format!("`target.objectId` is {}: an entity handle", target["objectId"])))?;
+        Some("id") => {
+            let text = target["id"].as_str().ok_or_else(|| invalid(format!("`target.id` is {}: an entity's id", target["id"])))?;
             // The agent's face names an entity `entity:<handle>`, as it reads it.
             let text = if crate::agent_face::agent_face() {
-                text.strip_prefix("entity:").ok_or_else(|| invalid(format!("`target.objectId` is {text:?}: an entity's id, as \"entity:1A2\"")))?
+                text.strip_prefix("entity:").ok_or_else(|| invalid(format!("`target.id` is {text:?}: an entity's id, as \"entity:1A2\"")))?
             } else {
                 text
             };
             entity_subject(d, text, space.as_ref())
-        }
-        Some("path") => {
-            let path = target["path"].as_str().unwrap_or_default();
-            let handle = path.strip_prefix("entity:").ok_or_else(|| {
-                invalid(format!("`target.path` {path:?} names no object a preview frames: give a diagnostic's `entity:<handle>`, or a `window`"))
-            })?;
-            entity_subject(d, handle, space.as_ref())
         }
         Some("view") => {
             let name = target["view"].as_str().ok_or_else(|| invalid(format!("`target.view` is {}: a named view's name", target["view"])))?;
@@ -297,7 +287,7 @@ impl CadDocument {
             "drew": subject.drew,
         });
         if let Some(object) = subject.object {
-            answer["objectId"] = json!(object);
+            answer["id"] = json!(if crate::agent_face::agent_face() { format!("entity:{object}") } else { object });
         }
         if let Some(view) = subject.view {
             answer["view"] = json!(view);
