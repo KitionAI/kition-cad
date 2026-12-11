@@ -307,7 +307,7 @@ async fn an_agents_trim_or_extend_by_fence_or_crossing_is_refused() {
                 }]);
                 let mut p = json!({"edges":[edge]});
                 p[form] = if form == "fence" { json!([[2.8, -1], [2.8, 1]]) } else { json!([[2.7, -1], [2.9, 1]]) };
-                f.refused(basis, json!([{"command":command,"params":p}]), CLOSED).await;
+                f.refused(basis, json!([{"command":command,"params":p}]), &format!("write it as {command} {{")).await;
                 f.kits.shutdown().await;
             }
         }

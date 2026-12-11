@@ -243,9 +243,9 @@ async fn an_agents_centre_mark_is_refused_naming_polyline_add() {
 /// A write that replaces its target whole: TRIM discards the trimmed line, so a colleague's grouping
 /// of it must refuse (the target was held for its geometry, common properties and lock alone).
 #[tokio::test(flavor = "multi_thread")]
-async fn an_agents_trim_is_refused_naming_the_kept_way() {
-    refused_to_agent(
-        |f| ("object.trim", json!({"id":f.line,"pick":[90,0],"edges":[f.cross],"mode":"quick"})),
+async fn a_trim_rests_on_all_of_the_line_it_replaces() {
+    check(
+        |f| ("object.trim", json!({"id":typed(&f.line),"pick":[90,0],"edges":[typed(&f.cross)]})),
         |f| vec![("arrange.group", json!({"name":"G","ids":[f.line]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.other],"color":{"index":5}}))],
     )

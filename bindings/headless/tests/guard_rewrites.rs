@@ -491,8 +491,8 @@ async fn dimension_explosion_holds_the_style() {
 
 /// The defaults these commands take (FILLETRAD, CHAMFERA, CMLSCALE, REVCLOUDARCLEN, CENTEREXE)
 /// are each person's own (kdm_model::CURRENT_VARS): a colleague's is theirs, so my command applies
-/// with mine, and the file never carries the colleague's.
-#[allow(dead_code)]
+/// with mine, and the file never carries the colleague's. An agent's fillet and chamfer take
+/// their radius and distance in the call, so mine is what the file keeps.
 async fn stored_default(family: &str) {
     stored_default_as(family, false).await;
 }
@@ -506,8 +506,8 @@ async fn stored_default_as(family: &str, refused: bool) {
         let b = d.execute("line.add", json!({"points":[[0,0],[0,20]]})).unwrap()["ids"][0].clone();
         let circle = d.execute("circle.add", json!({"center":[50,50],"radius":10})).unwrap()["id"].clone();
         let (var, value, params) = match family {
-            "object.fillet" => ("FILLETRAD", json!(3), json!({"id1":a,"id2":b,"p1":[10,0],"p2":[0,10]})),
-            "object.chamfer" => ("CHAMFERA", json!(3), json!({"id1":a,"id2":b,"p1":[10,0],"p2":[0,10]})),
+            "object.fillet" => ("FILLETRAD", json!(3), json!({"id1":t(&a),"id2":t(&b),"p1":[10,0],"p2":[0,10],"radius":2})),
+            "object.chamfer" => ("CHAMFERA", json!(3), json!({"id1":t(&a),"id2":t(&b),"p1":[10,0],"p2":[0,10],"d1":2})),
             "multiline.add" => ("CMLSCALE", json!(9), json!({"points":[[20,20],[40,20]]})),
             "revisionCloud.add" => ("REVCLOUDARCLEN", json!(3), json!({"p1":[20,20],"p2":[40,40]})),
             _ => ("CENTEREXE", json!(9), json!({"ids":[circle]})),
@@ -531,7 +531,6 @@ async fn stored_default_as(family: &str, refused: bool) {
     }
 }
 
-#[allow(unused_macros)]
 macro_rules! default_test {
     ($test:ident,$command:literal) => {
         #[tokio::test(flavor = "multi_thread")]
@@ -549,8 +548,8 @@ macro_rules! refused_default_test {
         }
     };
 }
-refused_default_test!(an_agents_fillet_is_refused_naming_the_kept_way, "object.fillet");
-refused_default_test!(an_agents_chamfer_is_refused_naming_the_kept_way, "object.chamfer");
+default_test!(fillet_takes_my_radius_not_a_colleagues, "object.fillet");
+default_test!(chamfer_takes_my_distance_not_a_colleagues, "object.chamfer");
 refused_default_test!(an_agents_multiline_is_refused_naming_polyline_add, "multiline.add");
 refused_default_test!(an_agents_revision_cloud_is_refused_naming_polyline_add, "revisionCloud.add");
 refused_default_test!(an_agents_centre_mark_by_default_is_refused_naming_polyline_add, "centerMark.add");
@@ -730,7 +729,7 @@ async fn nonrotating_polar_array_holds_definition_extents() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_agents_trim_with_implicit_edges_is_refused_naming_the_kept_way() {
+async fn implicit_trim_edges_are_premises() {
     for relevant in [false, true] {
         let mut d = drawing();
         let target = d.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
@@ -742,7 +741,7 @@ async fn an_agents_trim_with_implicit_edges_is_refused_naming_the_kept_way() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.refused(basis, "object.trim", json!({"id":target,"pick":[2,0]}), CLOSED).await;
+        f.write(basis, "object.trim", json!({"id":t(&target),"pick":[2,0]}), relevant).await;
         f.kits.shutdown().await;
     }
 }

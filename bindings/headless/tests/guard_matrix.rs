@@ -333,6 +333,18 @@ fn agent_form(steps: &Value) -> Option<Value> {
             }
             "dimension.addLinear" if p.get("source").is_none() => ("dimension.add", json!({"type":"linear","p1":p["p1"],"p2":p["p2"],"at":p["at"]})),
             "object.offset" => ("object.offset", json!({"id":typed(&p["id"]),"distance":p["distance"],"side":p["side"]})),
+            "object.trim" | "object.extend" => {
+                let mut q = p.clone();
+                q["id"] = typed(&p["id"]);
+                q["edges"] = json!(p["edges"].as_array()?.iter().map(typed).collect::<Vec<_>>());
+                (if step["command"] == "object.trim" { "object.trim" } else { "object.extend" }, q)
+            }
+            "object.fillet" | "object.chamfer" => {
+                let mut q = p.clone();
+                q["id1"] = typed(&p["id1"]);
+                q["id2"] = typed(&p["id2"]);
+                (if step["command"] == "object.fillet" { "object.fillet" } else { "object.chamfer" }, q)
+            }
             "hatch.add" => ("hatch.add", json!({"boundary":ids(p)?,"pattern":p["pattern"]})),
             "object.join" => ("object.join", json!({"ids":ids(p)?})),
             "property.linetypeScale" => ("file.properties", json!({"set":{"linetypeScale":p["scale"]}})),
