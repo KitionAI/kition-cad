@@ -40,11 +40,12 @@ fn named(replica: &Replica, ids: &Ids, d: &Drawing) -> BTreeSet<String> {
     objects.iter().map(|object| tools.tool_id(object).unwrap_or_else(|| panic!("{object} has no tool id")).to_owned()).collect()
 }
 
-/// What `d` should be named by: its handles, and its layers, views, blocks and layouts by name.
+/// What `d` should be named by: its handles as `entity:<handle>` (the schema's tool-id prefix), and
+/// its layers, views, blocks and layouts by name.
 fn expected(d: &Drawing) -> BTreeSet<String> {
     let mut out: BTreeSet<String> = BTreeSet::new();
     for store in std::iter::once(&d.model).chain(d.layouts.iter().map(|l| &l.entities)).chain(d.blocks.values().map(|b| &b.entities)) {
-        out.extend(store.iter().map(|e| e.handle.hex()));
+        out.extend(store.iter().map(|e| format!("entity:{}", e.handle.hex())));
     }
     out.extend(d.layers.iter().map(|l| format!("layer:{}", l.name)));
     out.extend(d.views.iter().map(|v| format!("view:{}", v.name)));
@@ -73,7 +74,7 @@ fn an_entity_made_in_a_session_is_named_by_its_handle_and_keeps_it_in_the_file()
     let made = after.add(&Space::Model, on("Walls"), common::line((5.0, 5.0), (25.0, 5.0))).unwrap_or_else(|e| panic!("{e}"));
     replica.transact(&person("t"), |tx| write_changes(tx, &before, &after, &mut ids)).unwrap_or_else(|e| panic!("write: {e}"));
     let object = ids.entity(made).cloned().unwrap_or_else(|| panic!("no object for the new line"));
-    assert_eq!(ToolIds::of_replica(&replica).tool_id(&object), Some(made.hex().as_str()), "named by its handle at once");
+    assert_eq!(ToolIds::of_replica(&replica).tool_id(&object), Some(format!("entity:{}", made.hex()).as_str()), "named by its handle at once");
     // The saved file keeps the handle, and a replica made from it names the line the same.
     let bytes = kition_cad_io::write(&after, "drawing.dxf").unwrap_or_else(|e| panic!("{e}"));
     let reopened = decode("drawing.dxf", &bytes).unwrap_or_else(|e| panic!("{e}"));
