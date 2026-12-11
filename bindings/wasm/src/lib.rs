@@ -329,6 +329,26 @@ fn changes_document(spec: &kition_cad_engine::cmd::CommandSpec) -> bool {
     spec.undoable || DOCUMENT_COMMANDS.contains(&spec.id)
 }
 
+/// A layout's page as an agent reads it: the members plot.pageSetup takes, margins by side, the
+/// paper by its name where it is one of the kit's paper sizes (else by its width and height).
+fn agent_page(page: &kition_cad_doc::PageSetup) -> Value {
+    let [left, bottom, right, top] = page.margins_mm;
+    let mut out = json!({
+        "width": page.width_mm,
+        "height": page.height_mm,
+        "landscape": page.landscape,
+        "margins": { "left": left, "top": top, "right": right, "bottom": bottom },
+        "scale": page.scale,
+        "scaleToFit": page.scale_to_fit,
+        "plotStyleTable": page.plot_style_table,
+        "lineweights": page.lineweights,
+    });
+    if kition_cad_render::paper_size(&page.paper).is_some() {
+        out["paper"] = json!(page.paper);
+    }
+    out
+}
+
 fn engine_error(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
@@ -1401,7 +1421,7 @@ impl CadDocument {
             .chain(layouts.iter().map(|l| {
                 let viewports: Vec<String> =
                     l.entities.iter().filter(|e| matches!(e.kind, kition_cad_doc::EntityKind::Viewport(_))).map(|e| ids::entity(e.handle)).collect();
-                json!({ "id": ids::record(d, Record::Layout, &l.name), "name": l.name, "entities": l.entities.len(), "viewports": viewports })
+                json!({ "id": ids::record(d, Record::Layout, &l.name), "name": l.name, "entities": l.entities.len(), "viewports": viewports, "page": agent_page(&l.page) })
             }))
             .collect();
         let layers: Vec<Value> = d
@@ -1416,6 +1436,10 @@ impl CadDocument {
                     "locked": l.locked,
                     "color": serde_json::to_value(l.color).unwrap_or(Value::Null),
                     "linetype": ids::linetype_json(d, &l.linetype),
+                    "lineweight": ids::lineweight_json(l.lineweight),
+                    "opacity": kition_cad_doc::opacity_of(l.transparency),
+                    "plot": l.plot,
+                    "description": l.description,
                     "entities": per_layer.get(&l.name.to_ascii_lowercase()).copied().unwrap_or(0),
                 })
             })
@@ -1438,8 +1462,23 @@ impl CadDocument {
             "layouts": spaces,
             "layers": layers,
             "linetypes": named(Record::Linetype, d.linetypes.iter().map(|r| r.name.clone()).collect()),
-            "textStyles": named(Record::TextStyle, d.text_styles.iter().map(|r| r.name.clone()).collect()),
-            "dimStyles": named(Record::DimStyle, d.dim_styles.iter().map(|r| r.name.clone()).collect()),
+            "textStyles": d.text_styles.iter().map(|t| json!({
+                "id": ids::record(d, Record::TextStyle, &t.name),
+                "name": t.name,
+                "fontFamily": t.font,
+                "height": t.height,
+                "widthFactor": t.width_factor,
+                "oblique": t.oblique.to_degrees(),
+            })).collect::<Vec<_>>(),
+            "dimStyles": d.dim_styles.iter().map(|t| json!({
+                "id": ids::record(d, Record::DimStyle, &t.name),
+                "name": t.name,
+                "textHeight": t.text_height,
+                "arrowSize": t.arrow_size,
+                "decimals": t.decimals,
+                "scale": t.scale,
+                "textStyle": ids::record(d, Record::TextStyle, &t.text_style),
+            })).collect::<Vec<_>>(),
             "blocks": blocks,
             "groups": groups,
             "entities": "object.query lists the entities of a space with their members",

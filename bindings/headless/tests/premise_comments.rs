@@ -115,8 +115,11 @@ async fn a_reply_holds_its_thread_not_the_drawing() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_thread_holds_the_entities_it_is_on() {
-    let (f, answer) =
-        after(|f| vec![("object.delete", json!({"ids":[f.wall]}))], |f| ("comment.add", json!({"anchor":{"ids":[f.wall]},"body":"Gone?"}))).await;
+    let (f, answer) = after(
+        |f| vec![("object.delete", json!({"ids":[f.wall]}))],
+        |f| ("comment.add", json!({"anchor":{"ids":[format!("entity:{}", f.wall)]},"body":"Gone?"})),
+    )
+    .await;
     let error = answer.expect_err("the anchored entity is gone: the new thread is refused");
     assert!(error["error"]["code"] == "conflict" || error.to_string().contains("no entity"), "{error}");
     assert_eq!(f.threads().len(), 1);
@@ -124,7 +127,7 @@ async fn a_new_thread_holds_the_entities_it_is_on() {
 
     let (f, answer) = after(
         |f| vec![("object.move", json!({"ids":[f.door],"from":[0,0],"to":[5,5]}))],
-        |f| ("comment.add", json!({"anchor":{"ids":[f.wall]},"body":"Thicker?"})),
+        |f| ("comment.add", json!({"anchor":{"ids":[format!("entity:{}", f.wall)]},"body":"Thicker?"})),
     )
     .await;
     answer.unwrap_or_else(|e| panic!("an unrelated edit must not refuse a new thread: {e}"));

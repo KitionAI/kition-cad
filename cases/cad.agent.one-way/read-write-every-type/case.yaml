@@ -1,0 +1,21 @@
+format: 1
+id: cad.agent.one-way/read-write-every-type
+feature: cad.agent.one-way
+intent: >-
+  Every type an agent writes (each entity kind through object.set, a table's cells, a viewport, a layer, a text style, a
+  dimension style, a layout's name and page, the drawing's settings, units and limits) is read by cad_inspect, object.query
+  or file.properties in the names its command takes; written back with every member as read, everything reads the same.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: every_type_an_agent_writes_reads_back_in_the_names_it_is_written }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

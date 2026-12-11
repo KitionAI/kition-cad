@@ -1,0 +1,21 @@
+format: 1
+id: cad.agent.one-way/comment-anchors
+feature: cad.agent.one-way
+intent: >-
+  An agent's comment anchor names entities by their typed ids (entity:<handle>) and a space by its layout id, a point as
+  [x, y]; comment.list reads the anchor and the space back in the same form, and a bare handle, a layout's name, an {x, y}
+  point or a member no anchor has is refused naming the one form, the file unchanged.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: a_comment_anchor_is_written_and_read_by_typed_ids }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

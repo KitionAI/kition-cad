@@ -464,6 +464,38 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
                 None => s("object.breakAtPoint", json!({ "id": h.hex(), "at": p2(pt(cmd, p, "p1")?) })),
             }
         }
+        "object.trim" | "object.extend" => {
+            let mut e = json!({ "id": one(d, cmd, p, "id")?.hex(), "pick": p2(pt(cmd, p, "pick")?) });
+            if get(p, "edges").is_some() {
+                e["edges"] = hexes(&entities(d, cmd, p, "edges")?);
+            }
+            if let Some(mode) = word(cmd, p, "edgeMode", &["extend", "none"])? {
+                e["edgeMode"] = json!(mode);
+            }
+            s(if cmd == "object.trim" { "object.trim" } else { "object.extend" }, e)
+        }
+        "object.fillet" | "object.chamfer" => {
+            let (a, b) = (one(d, cmd, p, "id1")?, one(d, cmd, p, "id2")?);
+            if a == b {
+                return Err(bad(cmd, "`id1` and `id2` name one entity: the corner is between two"));
+            }
+            let mut e = json!({ "id1": a.hex(), "p1": p2(pt(cmd, p, "p1")?), "id2": b.hex(), "p2": p2(pt(cmd, p, "p2")?) });
+            let at_least_0 = |key: &str| -> Result<Option<f64>> {
+                match opt_num(cmd, p, key)? {
+                    Some(v) if v < 0.0 => Err(bad(cmd, format!("`{key}` is {v}: a distance, 0 or more"))),
+                    v => Ok(v),
+                }
+            };
+            if cmd == "object.fillet" {
+                e["radius"] = json!(at_least_0("radius")?.ok_or_else(|| bad(cmd, "`radius` is required: the arc's radius, 0 or more"))?);
+            } else {
+                let d1 = at_least_0("d1")?.ok_or_else(|| bad(cmd, "`d1` is required: the distance from the corner along the first line"))?;
+                e["d1"] = json!(d1);
+                e["d2"] = json!(at_least_0("d2")?.unwrap_or(d1));
+            }
+            e["trim"] = json!(opt_bool(cmd, p, "trim")?.unwrap_or(true));
+            s(if cmd == "object.fillet" { "object.fillet" } else { "object.chamfer" }, e)
+        }
         "object.join" => {
             let list = entities(d, cmd, p, "ids")?;
             if list.len() < 2 {
@@ -557,7 +589,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
         "layer.set" => {
             let name = record(d, cmd, p, "id", Record::Layer)?;
             let mut e = json!({ "name": name });
-            if let Some(n) = opt_str(cmd, p, "name")? {
+            if let Some(n) = opt_str(cmd, p, "name")?.filter(|n| *n != name) {
                 e["newName"] = json!(n);
             }
             for key in ["on", "frozen", "locked", "plot"] {
@@ -607,7 +639,9 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
                 }
                 (name.to_owned(), None)
             } else {
-                (record(d, cmd, p, "id", Record::TextStyle)?, opt_str(cmd, p, "name")?)
+                let name = record(d, cmd, p, "id", Record::TextStyle)?;
+                let rename = opt_str(cmd, p, "name")?.filter(|n| *n != name);
+                (name, rename)
             };
             let mut e = json!({ "name": name, "current": false });
             if let Some(f) = opt_str(cmd, p, "fontFamily")? {
@@ -635,7 +669,9 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
                 }
                 (name.to_owned(), None)
             } else {
-                (record(d, cmd, p, "id", Record::DimStyle)?, opt_str(cmd, p, "name")?)
+                let name = record(d, cmd, p, "id", Record::DimStyle)?;
+                let rename = opt_str(cmd, p, "name")?.filter(|n| *n != name);
+                (name, rename)
             };
             let mut e = json!({ "name": name, "current": false });
             for key in ["textHeight", "arrowSize", "scale"] {
@@ -696,6 +732,34 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
                     e[key] = json!(v);
                 }
             }
+            // A paper and a width and height say one size, as a read gives both: what is as it
+            // was is no change; a new paper with its own size (or the size unchanged) is the
+            // paper; a new paper and another new size are two ways to say it, refused.
+            let current = d.layout(e["layout"].as_str().unwrap_or_default()).map(|l| l.page.clone()).unwrap_or_default();
+            let same = |a: f64, b: f64| (a - b).abs() <= 1e-6;
+            let same_size = |w: f64, h: f64, cw: f64, ch: f64| same(w.min(h), cw.min(ch)) && same(w.max(h), cw.max(ch));
+            let paper = e["paper"].as_str().map(str::to_owned);
+            let size = e["width"].as_f64().zip(e["height"].as_f64());
+            let paper_changed =
+                paper.as_deref().is_some_and(|p| kition_cad_render::paper_size(p).map_or(p != current.paper, |ps| ps.name != current.paper));
+            let size_changed = size.is_some_and(|(w, h)| !same_size(w, h, current.width_mm, current.height_mm));
+            let o = e.as_object_mut().ok_or_else(|| bad(cmd, "its parameters are an object"))?;
+            if paper.is_some() && !paper_changed {
+                o.remove("paper");
+            }
+            if size.is_some() && !size_changed {
+                o.remove("width");
+                o.remove("height");
+            }
+            if let (true, true, Some(p), Some((w, h))) = (paper_changed, size_changed, paper.as_deref(), size) {
+                match kition_cad_render::paper_size(p) {
+                    Some(ps) if same_size(w, h, ps.width_mm, ps.height_mm) => {
+                        o.remove("width");
+                        o.remove("height");
+                    }
+                    _ => return Err(bad(cmd, "`paper` and `width`/`height` both give the paper's size: give `paper` or `width` and `height`")),
+                }
+            }
             for key in ["landscape", "scaleToFit", "lineweights"] {
                 if let Some(v) = opt_bool(cmd, p, key)? {
                     e[key] = json!(v);
@@ -736,17 +800,48 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
                 e["scale"] = json!(v);
             }
             if let Some(v) = opt_num(cmd, p, "viewHeight")? {
-                e["viewHeight"] = json!(v);
+                if e.get("scale").is_some() {
+                    let current = match d.entity(h).map(|e| &e.kind) {
+                        Some(EntityKind::Viewport(vp)) if vp.view_height > 0.0 => Some((vp.height / vp.view_height, vp.view_height)),
+                        _ => None,
+                    };
+                    // Read together and written back, the two say one zoom: the one that changed is the one meant.
+                    match current {
+                        Some((scale, _)) if (e["scale"].as_f64().unwrap_or(0.0) - scale).abs() <= 1e-9 * scale.abs().max(1.0) => {
+                            e.as_object_mut().map(|o| o.remove("scale"));
+                            e["viewHeight"] = json!(v);
+                        }
+                        Some((_, height)) if (v - height).abs() <= 1e-9 * height.abs().max(1.0) => {}
+                        _ => return Err(bad(cmd, "`scale` and `viewHeight` both set the zoom: give one")),
+                    }
+                } else {
+                    e["viewHeight"] = json!(v);
+                }
             }
-            if let Some(c) = opt_pt(cmd, p, "center")? {
+            if let Some(c) = opt_pt(cmd, p, "viewCenter")? {
                 e["center"] = p2(c);
             }
             if let Some(b) = opt_bool(cmd, p, "locked")? {
                 e["locked"] = json!(b);
             }
-            for key in ["freeze", "thaw"] {
-                if get(p, key).is_some() {
-                    e[key] = json!(records(d, cmd, p, key, Record::Layer)?);
+            if get(p, "frozenLayers").is_some() {
+                let wanted: Vec<String> = match get(p, "frozenLayers").and_then(Value::as_array) {
+                    Some(list) if list.is_empty() => Vec::new(),
+                    Some(_) => records(d, cmd, p, "frozenLayers", Record::Layer)?,
+                    None => return Err(bad(cmd, "`frozenLayers` is a list of `layer:…` ids ([] for none)")),
+                };
+                let now: Vec<String> = match d.entity(h).map(|e| &e.kind) {
+                    Some(EntityKind::Viewport(vp)) => vp.frozen_layers.clone(),
+                    _ => Vec::new(),
+                };
+                let has = |list: &[String], name: &String| list.iter().any(|n| n.eq_ignore_ascii_case(name));
+                let freeze: Vec<&String> = wanted.iter().filter(|n| !has(&now, n)).collect();
+                let thaw: Vec<&String> = now.iter().filter(|n| !has(&wanted, n)).collect();
+                if !freeze.is_empty() {
+                    e["freeze"] = json!(freeze);
+                }
+                if !thaw.is_empty() {
+                    e["thaw"] = json!(thaw);
                 }
             }
             s("viewport.set", e)
@@ -1011,6 +1106,42 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
             if fields > 1 {
                 engine(s, step.command, &params)?;
             }
+            // An attribute definition's text members, which the engine's property command leaves
+            // to the definition dialog: written here, by the names object.query reads.
+            let at = opt_pt(cmd, &p, "at")?;
+            let value = opt_str(cmd, &p, "text")?.map(str::to_owned);
+            let (height, rotation, width_factor) = (opt_num(cmd, &p, "height")?, opt_num(cmd, &p, "rotation")?, opt_num(cmd, &p, "widthFactor")?);
+            if at.is_some() || value.is_some() || height.is_some() || rotation.is_some() || width_factor.is_some() {
+                let list = entities(s.doc()?, cmd, &p, "ids")?;
+                let d = s.doc_mut()?;
+                for h in list {
+                    d.modify_entity(h, |e| {
+                        if let EntityKind::AttDef(a) = &mut e.kind {
+                            let t = &mut a.text;
+                            if let Some(v) = &value {
+                                t.value.clone_from(v);
+                            }
+                            if let Some(x) = height.filter(|x| *x > 0.0) {
+                                t.height = x;
+                            }
+                            if let Some(x) = rotation {
+                                t.rotation = x.to_radians();
+                            }
+                            if let Some(x) = width_factor.filter(|x| *x > 0.0) {
+                                t.width_factor = x;
+                            }
+                            if let Some(to) = at {
+                                let delta = to - t.justify_point();
+                                for q in std::iter::once(&mut t.insert).chain(t.align_pt.as_mut()) {
+                                    q.x += delta.x;
+                                    q.y += delta.y;
+                                }
+                            }
+                        }
+                    })
+                    .map_err(|e| EngineError::Other(e.to_string()))?;
+                }
+            }
             if let Some(name) = text_style.as_ref().and_then(Value::as_str) {
                 let list = entities(s.doc()?, cmd, &p, "ids")?;
                 let d = s.doc_mut()?;
@@ -1030,6 +1161,12 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
             if cmd == "object.measure" {
                 // A read: its answer is what was measured, the entities by their typed ids.
                 return Ok(typed_ids(answer));
+            }
+            match cmd {
+                "object.trim" => return Ok(typed_ids(json!({ "ids": answer["ids"] }))),
+                "object.fillet" => return Ok(typed_ids(json!({ "id": answer["arc"] }))),
+                "object.chamfer" => return Ok(typed_ids(json!({ "id": answer["line"] }))),
+                _ => {}
             }
             if cmd == "viewport.add" {
                 let h = answer["viewports"].get(0).and_then(Value::as_str).and_then(Handle::parse_hex);
@@ -1247,6 +1384,22 @@ fn properties(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let facts = engine(s, "file.properties", &json!({}))?;
     let h = &s.doc()?.header;
+    // The units and limits by the names file.setUnits and file.setLimits take.
+    let mut units = json!({
+        "lengthPrecision": h.i64("LUPREC", 4),
+        "anglePrecision": h.i64("AUPREC", 0),
+    });
+    if let Some(w) = usize::try_from(h.i64("LUNITS", 2) - 1).ok().and_then(|i| LENGTH_FORMATS.get(i)) {
+        units["lengthFormat"] = json!(w);
+    }
+    if let Some(w) = usize::try_from(h.i64("AUNITS", 0)).ok().and_then(|i| ANGLE_FORMATS.get(i)) {
+        units["angleFormat"] = json!(w);
+    }
+    let code = h.i64("INSUNITS", 0);
+    if let Some((_, w)) = kition_cad_doc::INSERT_UNIT_WORDS.iter().find(|(c, _)| i64::from(*c) == code) {
+        units["insertUnits"] = json!(w);
+    }
+    let corner = |name: &str| h.point(name).map_or_else(|| json!([0.0, 0.0]), |p| json!([p.x, p.y]));
     Ok(json!({
         "facts": facts["facts"],
         "settings": {
@@ -1254,6 +1407,8 @@ fn properties(s: &mut Session, p: &Value) -> Result<Value> {
             "dimensionScale": h.f64("DIMSCALE", 1.0),
             "pointMode": h.i64("PDMODE", 0),
             "pointSize": h.f64("PDSIZE", 0.0),
-        }
+        },
+        "units": units,
+        "limits": { "min": corner("LIMMIN"), "max": corner("LIMMAX") },
     }))
 }

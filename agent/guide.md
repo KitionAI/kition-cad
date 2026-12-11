@@ -23,9 +23,11 @@ colours `{"index": 1}`, `{"rgb": "#FF8000"}`, `{"byLayer": true}` or `{"byBlock"
    `object.query` lists a space's entities with their members.
 2. `cad_commands {"path", "query"}` for a command's parameters; then `cad_run` with steps. Each
    create takes its `layout`, `layer` and look (left out: model space, layer 0, by layer) and
-   answers `{id}`; a step's `as` names it and a later step writes `"$name"`. A run that succeeds
-   is saved; one that fails changes nothing.
-3. `cad_check {"path"}`, then `cad_inspect {"path", "preview": true}` to look.
+   answers `{id}`; a step's `as` names it and a later step of the same run writes `"$name"`
+   (a later run writes the id it answered). A run that succeeds is saved; one that fails
+   changes nothing.
+3. `cad_check {"path"}`, then `cad_inspect {"path", "preview": true}` to look;
+   `cad_export {"path", "to": "Plan.pdf"}` writes a new PDF, SVG or PNG.
 
 ```json
 cad_create {"path": "Plan.dxf"}
@@ -59,13 +61,13 @@ To change entities, read them with `object.query` and write the members you chan
 
 | Tool | Does |
 |---|---|
-| `cad_inspect` | The drawing's records with their ids: `layouts` (`layout:model` first, then each layout with its viewports), `layers`, `linetypes`, `textStyles`, `dimStyles`, `blocks`, `groups`; with `preview: true`, a picture |
+| `cad_inspect` | The drawing's records with their ids and members, as their commands take them: `layouts` (`layout:model` first, then each layout with its viewports and its `page`, as `plot.pageSetup` takes it), `layers` (as `layer.set`), `linetypes`, `textStyles` (as `textStyle.set`), `dimStyles` (as `dimensionStyle.set`), `blocks`, `groups`; with `preview: true`, a picture |
 | `cad_commands` | The commands an agent runs, each with its parameters |
 | `cad_run` | Runs a list of command steps as one call; `object.query` and `object.measure` read |
-| `cad_query` | Objects as the file stores them (see "Stored names" below); read and write with `object.query` and the commands, whose names are the ones in this guide |
+| `cad_query` | Objects as the file stores them (see "Stored names" below); read with `cad_inspect`, `object.query` and `file.properties`, whose names are the ones the commands take |
 | `cad_check` | What is wrong with the drawing, as diagnostics |
 | `cad_create` | Makes a new `.dxf` drawing |
-| `cad_export` | Writes the drawing to a new PDF, SVG or PNG file |
+| `cad_export` | `{"path", "to"}`: writes the drawing to a new PDF, SVG or PNG file at `to` (`"to": "Plan.pdf"`; its extension is the format) |
 | `cad_draft_ready`, `cad_draft_reopen` | Asks the person to review your draft, or takes it back to edit |
 
 Every tool takes `path`, the drawing's path in the workspace. With `draft: true` your edits go to
@@ -93,12 +95,13 @@ your draft of the drawing and leave the file as it is; only the person merges or
 | Annotate | `text.add {at, text, height?, rotation?, align?, verticalAlign?, style?}`, `multilineText.add {at, text, …}`, `dimension.add {type, …}`, `leader.add {points, text?}`, `multileader.add {points, text?}`, `hatch.add {boundary, pattern?, patternScale?, patternAngle?}`, `table.add {at, rows, cols, …}` and `table.set {id, row, col, text}` (rows and columns from 0) |
 | Change | `object.set {ids, …}`; `attribute.edit {id, values}` |
 | Move and copy | `object.move {ids, delta}`, `object.rotate {ids, base, angle}`, `object.scale {ids, base, factor}`, `object.mirror {ids, p1, p2, erase?}`, `edit.duplicate {ids, delta?}`, `object.array {ids, kind, …}`, `object.changeSpace {ids, layout}` |
-| Modify | `object.offset {id, distance, side}`, `object.break {id, p1, p2?}`, `object.join {ids}`, `object.explode {ids}` |
+| Modify | `object.offset {id, distance, side}`, `object.trim {id, pick, edges?, edgeMode?}` (`pick` on the part removed), `object.extend {id, pick, edges?, edgeMode?}` (`pick` near the end that grows), `object.fillet {id1, p1, id2, p2, radius, trim?}`, `object.chamfer {id1, p1, id2, p2, d1, d2?, trim?}` (`p1`, `p2` on the parts kept), `object.break {id, p1, p2?}`, `object.join {ids}`, `object.explode {ids}` |
 | Delete, order, group | `edit.delete {ids}`, `arrange.bringToFront {ids}`, `arrange.sendToBack {ids}`, `arrange.group {ids, name?}`, `arrange.ungroup {ids}` |
 | Records | `layer.add`, `layer.set {id, …}`, `layer.delete {id}`, `layer.merge {ids, into}`; `linetype.add {name}`; `textStyle.add/set/delete`, `dimensionStyle.add/set/delete`; `block.add {name, base, ids, keep?}`, `block.insert {block, at, scale?, rotation?, attribs?}`, `attribute.define {tag, at, …}` |
-| Sheets | `layout.add {name}`, `layout.rename {id, name}`, `layout.delete {id}`, `layout.duplicate {id, name?}`, `plot.pageSetup {layout, …}`, `viewport.add {layout, p1, p2}`, `viewport.set {id, scale?, center?, freeze?, thaw?, …}` |
+| Sheets | `layout.add {name}`, `layout.rename {id, name}`, `layout.delete {id}`, `layout.duplicate {id, name?}`, `plot.pageSetup {layout, paper?, width?, height?, landscape?, margins?, scale?, scaleToFit?, plotStyleTable?, lineweights?}` (a paper or a width and height), `viewport.add {layout, p1, p2}`, `viewport.set {id, scale? or viewHeight?, viewCenter?, locked?, frozenLayers?}` |
 | The drawing | `file.setUnits {lengthFormat?, lengthPrecision?, angleFormat?, anglePrecision?, insertUnits?}`, `file.setLimits {min, max}`, `file.properties {set?: {linetypeScale?, dimensionScale?, pointMode?, pointSize?}}`, `file.audit {fix?}`, `file.purge {kind?}` |
-| Read | `object.query {layout?, kind?, layer?, window?, limit?, offset?}`, `object.measure {extents | distance | intersections}` |
+| Read | `object.query {layout?, kind?, layer?, window?, limit?, offset?}` (every member as `object.set` and `viewport.set` take it), `file.properties {}` (`settings`, `units`, `limits` as `set`, `file.setUnits` and `file.setLimits` take them), `object.measure {extents | distance | intersections}` |
+| Comments | `comment.add {anchor, body}` (an anchor `{"ids": ["entity:…"]}` on entities, or `{"page": "layout:model", "point": [x, y]}` in a space; `label` names the place), `comment.reply {id, body}`, `comment.edit {id, comment, body}`, `comment.resolve {id, resolved?}`, `comment.list {resolved?, author?, space?}` (an anchor reads as it is written, with the space of its entities) |
 | Undo | `edit.undo`, `edit.redo` (your own steps) |
 
 `dimension.add` takes one set of members per `type`: `linear {p1, p2, at, rotation?}` (rotation 0
@@ -121,18 +124,19 @@ Measure what matters with `object.measure` rather than reading it off pixels.
 
 ## Stored names
 
-`cad_query` reads the drawing as the file stores it. Some members are still stored under the file
-format's names; `object.query` reads them under the names the commands take:
+Every read above names a member as the commands write it: read an object, write back what you read,
+and it is unchanged. Only `cad_query` reads the drawing as the file stores it, some members under the
+file format's names:
 
-| `object.query` (and the commands) | `cad_query` (stored) |
+| The commands and the reads above | `cad_query` (stored) |
 |---|---|
 | a point `[x, y]` | `{x, y, z}` |
 | a line's `start`, `end` | `kind.a`, `kind.b` |
 | an arc's `startAngle`, `endAngle` | `kind.start`, `kind.end` |
-| a text's, reference's or table's `at`, a text's `text` | `kind.insert`, `kind.value` |
+| a text's, reference's or table's `at`, a text's `text`, a paragraph's `text` | `kind.insert`, `kind.value`, `kind.contents` |
 | `layer: "layer:…"`, `style: "textStyle:…"`, `block: "block:…"` | the record's name |
 | `linetype`, `lineweight`, `opacity` by layer: `{"byLayer": true}` | `"ByLayer"`, `{"kind": "byLayer"}` |
-| a dimension's `definitionPoint`, `p1`, `p2`, `p3`, `arcPoint`, `textAt` | `defpt`, `p13`, `p14`, `p15`, `p16`, `textMid` |
+| a dimension's `definitionPoint`, `p1`, `p2`, `p3`, `arcPoint`, `textAt`, `textOverride` | `defpt`, `p13`, `p14`, `p15`, `p16`, `textMid`, `text` |
 | a hatch's `patternScale`, `patternAngle` | `scale`, `angle` |
 | a page's margins `{left, top, right, bottom}` | `[left, bottom, right, top]` |
 | `file.properties` settings `linetypeScale`, `dimensionScale`, `pointMode`, `pointSize` | `header.LTSCALE`, `DIMSCALE`, `PDMODE`, `PDSIZE` |

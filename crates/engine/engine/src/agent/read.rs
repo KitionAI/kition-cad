@@ -1,8 +1,10 @@
 //! An entity as an agent reads it (`object.query`): its typed id, its space and records by id,
-//! points as arrays, "by layer" in one form, and its members by the names `object.set` and the
-//! creates take (`start`/`end` of a line, `at` of a text or a reference, `startAngle`/`endAngle`
-//! of an arc). The drawing still stores some of these under the file format's names; `cad_query`
-//! reads the stored form (the kit's docs list where the two differ).
+//! points as arrays, "by layer" in one form, and its members by the names `object.set`,
+//! `viewport.set` and the creates take (`start`/`end` of a line, `at` of a text or a reference,
+//! `startAngle`/`endAngle` of an arc, a paragraph's `text` with `\n` between its lines, an
+//! attribute definition's text members beside its tag). The drawing still stores some of these
+//! under the file format's names; this is where the two are put into one, the stored form
+//! untouched.
 
 use kition_cad_doc::{Drawing, Entity, EntityKind};
 use serde_json::{Map, Value, json};
@@ -46,6 +48,21 @@ fn record_ref(d: &Drawing, o: &mut Map<String, Value>, key: &str, kind: Record) 
     }
 }
 
+/// A text's members as text.add and object.set take them: `at` the point it is placed by (the
+/// alignment point of justified text), `text`, its style by id, `verticalAlign` in the create's
+/// words.
+fn text_members(d: &Drawing, o: &mut Map<String, Value>, t: &kition_cad_doc::Text) {
+    o.remove("insert");
+    o.remove("alignPt");
+    let at = t.justify_point();
+    o.insert("at".into(), json!([at.x, at.y]));
+    rename(o, "value", "text");
+    if o.get("verticalAlign").and_then(Value::as_str) == Some("center") {
+        o.insert("verticalAlign".into(), json!("middle"));
+    }
+    record_ref(d, o, "style", Record::TextStyle);
+}
+
 /// The entity `e` of drawing `d` in the agent's form.
 pub fn entity(d: &Drawing, e: &Entity) -> Value {
     let spatial = matches!(e.kind, EntityKind::Polyline3d(_) | EntityKind::Face3d(_));
@@ -63,13 +80,18 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
             rename(&mut o, "start", "startAngle");
             rename(&mut o, "end", "endAngle");
         }
-        EntityKind::Text(_) | EntityKind::AttDef(_) => {
-            rename(&mut o, "insert", "at");
-            rename(&mut o, "value", "text");
-            record_ref(d, &mut o, "style", Record::TextStyle);
+        EntityKind::Text(t) => text_members(d, &mut o, t),
+        EntityKind::AttDef(a) => {
+            // The definition's text beside its tag, prompt and flags: the members object.set takes.
+            if let Some(Value::Object(mut inner)) = o.remove("text") {
+                text_members(d, &mut inner, &a.text);
+                o.extend(inner);
+            }
         }
-        EntityKind::MText(_) => {
+        EntityKind::MText(t) => {
             rename(&mut o, "insert", "at");
+            o.remove("contents");
+            o.insert("text".into(), json!(t.contents.replace("\\P", "\n")));
             record_ref(d, &mut o, "style", Record::TextStyle);
         }
         EntityKind::Insert(_) => {
@@ -77,9 +99,18 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
             record_ref(d, &mut o, "block", Record::Block);
         }
         EntityKind::Dimension(_) => {
-            for (from, to) in [("defpt", "definitionPoint"), ("p13", "p1"), ("p14", "p2"), ("p15", "p3"), ("p16", "arcPoint"), ("textMid", "textAt")]
-            {
+            const POINTS: [(&str, &str); 6] =
+                [("defpt", "definitionPoint"), ("p13", "p1"), ("p14", "p2"), ("p15", "p3"), ("p16", "arcPoint"), ("textMid", "textAt")];
+            for (from, to) in POINTS.iter().chain(&[("text", "textOverride")]) {
                 rename(&mut o, from, to);
+            }
+            // An association names the dimension's point by the same name.
+            for item in o.get_mut("assoc").and_then(Value::as_array_mut).into_iter().flatten() {
+                if let Some(to) =
+                    item.get("point").and_then(Value::as_str).and_then(|p| POINTS.iter().find(|(from, _)| *from == p)).map(|(_, to)| *to)
+                {
+                    item["point"] = json!(to);
+                }
             }
             record_ref(d, &mut o, "style", Record::DimStyle);
         }
@@ -96,8 +127,14 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
         }
         EntityKind::Polyline3d(_) => rename(&mut o, "points", "vertices"),
         EntityKind::Leader(_) => rename(&mut o, "vertices", "points"),
-        EntityKind::Table(_) => rename(&mut o, "insert", "at"),
-        EntityKind::Viewport(_) => {
+        EntityKind::Table(t) => {
+            rename(&mut o, "insert", "at");
+            o.insert("style".into(), json!(format!("tableStyle:{}", d.record_id("tablestyle", &t.style, 0).unwrap_or(&t.style))));
+        }
+        EntityKind::Viewport(v) => {
+            if v.view_height > 0.0 {
+                o.insert("scale".into(), json!(v.height / v.view_height));
+            }
             if let Some(Value::Array(list)) = o.get_mut("frozenLayers") {
                 for item in list.iter_mut() {
                     if let Some(name) = item.as_str().map(str::to_owned) {

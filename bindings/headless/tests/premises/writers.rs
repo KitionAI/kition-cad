@@ -188,10 +188,27 @@ pub fn in_served_form(d: &kition_cad_doc::Drawing, command: &str, params: &Value
             }
         }
         "viewport.set" => {
-            for key in ["freeze", "thaw"] {
-                if let Some(names) = o.get_mut(key).and_then(Value::as_array_mut) {
-                    names.iter_mut().for_each(|n| *n = id(Record::Layer, n));
+            // The served form names the whole list of layers frozen in the viewport.
+            if o.contains_key("freeze") || o.contains_key("thaw") {
+                let handle = kition_cad_doc::Handle::parse_hex(params["id"].as_str().unwrap()).unwrap();
+                let mut frozen: Vec<String> = match d.entity(handle).map(|e| &e.kind) {
+                    Some(kition_cad_doc::EntityKind::Viewport(v)) => v.frozen_layers.clone(),
+                    _ => Vec::new(),
+                };
+                let names = |v: Option<Value>| -> Vec<String> {
+                    v.and_then(|v| v.as_array().cloned()).unwrap_or_default().iter().map(|n| n.as_str().unwrap().to_owned()).collect()
+                };
+                let (freeze, thaw) = (names(o.remove("freeze")), names(o.remove("thaw")));
+                frozen.retain(|n| !thaw.iter().any(|t| t.eq_ignore_ascii_case(n)));
+                for n in freeze {
+                    if !frozen.iter().any(|f| f.eq_ignore_ascii_case(&n)) {
+                        frozen.push(n);
+                    }
                 }
+                o.insert("frozenLayers".into(), json!(frozen.iter().map(|n| id(Record::Layer, &json!(n))).collect::<Vec<_>>()));
+            }
+            if let Some(center) = o.remove("center") {
+                o.insert("viewCenter".into(), center);
             }
         }
         "object.move" => {

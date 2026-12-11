@@ -258,6 +258,10 @@ async fn fixture(w: &Workspace, path: &str) -> Value {
         "viewport",
         "line2",
         "line3",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
     ];
     let run = w
         .run(
@@ -278,6 +282,10 @@ async fn fixture(w: &Workspace, path: &str) -> Value {
                 { "command": "viewport.add", "params": { "layout": "layout:Sheet", "p1": [10, 10], "p2": [200, 150] } },
                 { "command": "line.add", "params": { "start": [100, 0], "end": [100, 50] } },
                 { "command": "line.add", "params": { "start": [100, 50], "end": [0, 50] } },
+                { "command": "line.add", "params": { "start": [500, -100], "end": [600, -100] } },
+                { "command": "line.add", "params": { "start": [550, -150], "end": [550, -50] } },
+                { "command": "line.add", "params": { "start": [700, -100], "end": [800, -100] } },
+                { "command": "line.add", "params": { "start": [650, -150], "end": [650, -50] } },
             ]),
         )
         .await;
@@ -329,6 +337,10 @@ fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
             json!({ "at": [0, 0], "rows": 1, "cols": 2, "rowHeight": 10, "colWidth": 20, "textHeight": 2, "cells": [["a", "b"]], "title": "T", "header": ["h1", "h2"] }),
         ),
         ("wipeout.add", json!({ "vertices": [[0, 0], [5, 0], [5, 5]] })),
+        ("object.fillet", json!({ "id1": f["t1"], "p1": [580, -100], "id2": f["t2"], "p2": [550, -60], "radius": 5, "trim": true })),
+        ("object.chamfer", json!({ "id1": f["t3"], "p1": [700, -100], "id2": f["t2"], "p2": [550, -70], "d1": 2, "d2": 3, "trim": false })),
+        ("object.extend", json!({ "id": f["t3"], "pick": [705, -100], "edges": [f["t2"]], "edgeMode": "extend" })),
+        ("object.trim", json!({ "id": f["t3"], "pick": [700, -100], "edges": [f["t4"]], "edgeMode": "none" })),
         ("object.join", json!({ "ids": [f["line2"], f["line3"]] })),
         (
             "object.set",
@@ -393,10 +405,8 @@ fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
             json!({ "layout": f["layout"], "paper": "A3", "width": 420, "height": 297, "landscape": true, "margins": { "left": 10, "top": 10, "right": 10, "bottom": 10 }, "scale": 1, "scaleToFit": false, "plotStyleTable": "monochrome.ctb", "lineweights": true }),
         ),
         ("viewport.add", json!({ "layout": f["layout"], "p1": [210, 10], "p2": [300, 100] })),
-        (
-            "viewport.set",
-            json!({ "id": f["viewport"], "scale": 0.5, "center": [50, 50], "viewHeight": 100, "locked": false, "freeze": [f["layer"]], "thaw": [f["layer"]] }),
-        ),
+        ("viewport.set", json!({ "id": f["viewport"], "viewCenter": [50, 50], "viewHeight": 100, "locked": false, "frozenLayers": [f["layer"]] })),
+        ("viewport.set", json!({ "id": f["viewport"], "scale": 0.5, "frozenLayers": [] })),
         (
             "file.setUnits",
             json!({ "lengthFormat": "decimal", "lengthPrecision": 2, "angleFormat": "decimalDegrees", "anglePrecision": 0, "insertUnits": "millimeters" }),
@@ -603,6 +613,207 @@ async fn each_entity_read_written_back_reads_the_same() {
     w.stop().await;
 }
 
+/// A comment's anchor names entities by their typed ids and a space by its layout id; comment.list
+/// reads it back in the same form, so the anchor read is the anchor written. Any other form is
+/// refused naming the one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_comment_anchor_is_written_and_read_by_typed_ids() {
+    let w = Workspace::new();
+    let f = fixture(&w, "Notes.kcad").await;
+    let on_entity = json!({ "ids": [f["line"]], "label": "Wall" });
+    let in_space = json!({ "page": f["layout"], "point": [20.0, 30.0] });
+    let run = w
+        .run(
+            "Notes.kcad",
+            json!([
+                { "command": "comment.add", "params": { "anchor": on_entity, "body": "Thicker?" } },
+                { "command": "comment.add", "params": { "anchor": in_space, "body": "Title block here" } },
+                { "command": "comment.list", "params": { "space": f["layout"] } },
+            ]),
+        )
+        .await;
+    let threads = result(&run, 2)["threads"].as_array().cloned().unwrap();
+    assert_eq!(threads.len(), 1, "only the thread in the layout: {threads:?}");
+    assert_eq!(threads[0]["anchor"], in_space);
+    assert_eq!(threads[0]["space"], f["layout"]);
+    let all = w.run("Notes.kcad", json!([{ "command": "comment.list", "params": {} }])).await;
+    let threads = result(&all, 0)["threads"].as_array().cloned().unwrap();
+    let mine = threads.iter().find(|t| t["comments"][0]["body"] == "Thicker?").unwrap();
+    // The anchor on entities reads with the space they are in, as the anchor in a space names it.
+    let mut read = on_entity.clone();
+    read["page"] = json!("layout:model");
+    assert_eq!(mine["anchor"], read);
+    assert_eq!(mine["space"], json!("layout:model"));
+    // Written as read, an anchor reads the same.
+    let again = w
+        .run(
+            "Notes.kcad",
+            json!([
+                { "command": "comment.add", "params": { "anchor": mine["anchor"], "body": "Again" } },
+                { "command": "comment.list", "params": {} },
+            ]),
+        )
+        .await;
+    let threads = result(&again, 1)["threads"].as_array().cloned().unwrap();
+    let copy = threads.iter().find(|t| t["comments"][0]["body"] == "Again").unwrap();
+    assert_eq!(copy["anchor"], mine["anchor"]);
+    let before = w.read("Notes.kcad");
+    let handle = f["line"].as_str().unwrap().trim_start_matches("entity:").to_owned();
+    for (anchor, says) in [
+        (json!({ "ids": [handle] }), "entity:"),
+        (json!({ "page": "Model", "point": [0, 0] }), "layout:model"),
+        (json!({ "page": "layout:model", "point": { "x": 0, "y": 0 } }), "[x, y]"),
+        (json!({ "space": "layout:model" }), "anchor.space"),
+    ] {
+        let error = w
+            .refused("cad_run", json!({ "path": "Notes.kcad", "steps": [{ "command": "comment.add", "params": { "anchor": anchor, "body": "x" } }] }))
+            .await;
+        assert!(message(&error).contains(says), "{anchor}: {error}");
+    }
+    assert_eq!(w.read("Notes.kcad"), before, "a refused call changes nothing");
+    w.stop().await;
+}
+
+/// The members object.set writes, by the kind object.query reads (besides the look every kind has).
+const SET_BY_KIND: &[(&str, &[&str])] = &[
+    ("line", &["start", "end"]),
+    ("circle", &["center", "radius"]),
+    ("arc", &["center", "radius", "startAngle", "endAngle"]),
+    ("ellipse", &["center"]),
+    ("text", &["at", "text", "height", "rotation", "widthFactor", "style"]),
+    ("mText", &["at", "text", "height", "rotation", "width", "style"]),
+    ("attDef", &["at", "text", "height", "rotation", "widthFactor", "style"]),
+    ("insert", &["at", "rotation"]),
+    ("point", &["at"]),
+    ("lwPolyline", &["closed", "width"]),
+    ("hatch", &["pattern", "patternScale", "patternAngle"]),
+    ("dimension", &["style", "textOverride"]),
+];
+
+/// Everything an agent reads of the drawing: its records (cad_inspect), every entity of every
+/// space (object.query), its settings, units and limits (file.properties), with no revision.
+async fn everything(w: &Workspace, path: &str) -> Value {
+    let mut records = w.ok("cad_inspect", json!({ "path": path })).await["details"].clone();
+    let spaces: Vec<Value> = records["layouts"].as_array().unwrap().iter().map(|l| l["id"].clone()).collect();
+    if let Some(o) = records.as_object_mut() {
+        o.remove("entities");
+    }
+    let mut steps: Vec<Value> = spaces.iter().map(|id| json!({ "command": "object.query", "params": { "layout": id } })).collect();
+    steps.push(json!({ "command": "file.properties", "params": {} }));
+    let run = w.run(path, Value::Array(steps.clone())).await;
+    let entities: Vec<Value> = (0..spaces.len()).map(|n| result(&run, n)["entities"].clone()).collect();
+    let mut drawing = result(&run, spaces.len());
+    if let Some(o) = drawing.as_object_mut() {
+        o.remove("facts");
+    }
+    json!({ "records": records, "entities": entities, "drawing": drawing })
+}
+
+/// Read equals write for every type an agent writes: each entity kind (object.set), a table's
+/// cells (table.set), a viewport (viewport.set), a layer, text style and dimension style (their
+/// `.set`), a layout's name and page (layout.rename, plot.pageSetup), and the drawing's settings,
+/// units and limits (file.properties, file.setUnits, file.setLimits). Each is read, written back
+/// with every member as read, and everything reads the same after.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
+    let w = Workspace::new();
+    let f = fixture(&w, "Every.dxf").await;
+    w.run(
+        "Every.dxf",
+        json!([
+            { "command": "multilineText.add", "params": { "at": [0, 200], "text": "One\nTwo", "height": 3, "width": 40, "rotation": 10 } },
+            { "command": "attribute.define", "params": { "tag": "ROOM", "at": [0, 220], "prompt": "Room", "default": "Hall", "height": 2.5 } },
+            { "command": "point.add", "params": { "at": [5, 230] } },
+            { "command": "ellipse.add", "params": { "center": [60, 230], "major": [10, 0], "ratio": 0.5 } },
+            { "command": "text.add", "params": { "at": [0, 250], "text": "Centred", "height": 4, "align": "center", "verticalAlign": "middle", "rotation": 30 } },
+            { "command": "spline.add", "params": { "fit": [[0, 300], [10, 310], [20, 300]] } },
+            { "command": "leader.add", "params": { "points": [[0, 320], [10, 330]], "text": "L" } },
+            { "command": "textStyle.add", "params": { "name": "Notes", "fontFamily": "romans.shx", "height": 2, "widthFactor": 0.8, "oblique": 10 } },
+            { "command": "dimensionStyle.add", "params": { "name": "Plans", "textHeight": 3, "arrowSize": 2, "decimals": 1, "scale": 50, "textStyle": "textStyle:Notes" } },
+            { "command": "layer.set", "params": { "id": f["layer"], "color": { "rgb": "#102030" }, "lineweight": { "width": 30 }, "opacity": 0.5, "plot": false, "description": "outer" } },
+            { "command": "plot.pageSetup", "params": { "layout": f["layout"], "paper": "A3", "landscape": true, "margins": { "left": 5, "top": 6, "right": 7, "bottom": 8 } } },
+            { "command": "viewport.set", "params": { "id": f["viewport"], "frozenLayers": [f["layer"]], "viewCenter": [40, 40] } },
+            { "command": "file.setUnits", "params": { "lengthFormat": "architectural", "lengthPrecision": 3, "insertUnits": "meters" } },
+            { "command": "file.properties", "params": { "set": { "pointMode": 3, "pointSize": 2 } } },
+        ]),
+    )
+    .await;
+    let before = everything(&w, "Every.dxf").await;
+    let look = ["layer", "color", "linetype", "lineweight", "ltscale", "opacity", "hidden"];
+    let mut steps: Vec<Value> = Vec::new();
+    let mut kinds = BTreeSet::new();
+    for space in before["entities"].as_array().unwrap() {
+        for e in space.as_array().unwrap() {
+            let kind = e["kind"].as_str().unwrap().to_owned();
+            let own: &[&str] = SET_BY_KIND.iter().find(|(k, _)| *k == kind).map_or(&[], |(_, m)| *m);
+            let mut params = json!({ "ids": [e["id"]] });
+            for key in look.iter().chain(own.iter()) {
+                assert!(e.get(*key).is_some(), "{kind} reads no `{key}` that object.set writes: {e}");
+                params[*key] = e[*key].clone();
+            }
+            steps.push(json!({ "command": "object.set", "params": params }));
+            match kind.as_str() {
+                "table" => {
+                    for (row, cells) in e["cells"].as_array().unwrap().iter().enumerate() {
+                        for (col, cell) in cells.as_array().unwrap().iter().enumerate() {
+                            let text = cell["text"].clone();
+                            steps.push(json!({ "command": "table.set", "params": { "id": e["id"], "row": row, "col": col, "text": text } }));
+                        }
+                    }
+                }
+                "viewport" => {
+                    let mut params = json!({ "id": e["id"] });
+                    for key in ["scale", "viewCenter", "viewHeight", "locked", "frozenLayers"] {
+                        assert!(e.get(key).is_some(), "a viewport reads no `{key}` that viewport.set writes: {e}");
+                        params[key] = e[key].clone();
+                    }
+                    steps.push(json!({ "command": "viewport.set", "params": params }));
+                }
+                _ => {}
+            }
+            kinds.insert(kind);
+        }
+    }
+    for kind in SET_BY_KIND.iter().map(|(k, _)| *k).chain(["table", "viewport"]) {
+        assert!(kinds.contains(kind), "the drawing has a {kind}: {kinds:?}");
+    }
+    let records = &before["records"];
+    let copy = |from: &Value, keys: &[&str], id_key: &str| {
+        let mut params = json!({ id_key: from["id"] });
+        for key in keys {
+            assert!(from.get(*key).is_some(), "{} reads no `{key}`: {from}", from["id"]);
+            params[*key] = from[*key].clone();
+        }
+        params
+    };
+    for layer in records["layers"].as_array().unwrap() {
+        let keys = ["name", "color", "linetype", "lineweight", "opacity", "on", "frozen", "locked", "plot", "description"];
+        steps.push(json!({ "command": "layer.set", "params": copy(layer, &keys, "id") }));
+    }
+    for style in records["textStyles"].as_array().unwrap() {
+        let keys = ["name", "fontFamily", "height", "widthFactor", "oblique"];
+        steps.push(json!({ "command": "textStyle.set", "params": copy(style, &keys, "id") }));
+    }
+    for style in records["dimStyles"].as_array().unwrap() {
+        let keys = ["name", "textHeight", "arrowSize", "decimals", "scale", "textStyle"];
+        steps.push(json!({ "command": "dimensionStyle.set", "params": copy(style, &keys, "id") }));
+    }
+    for layout in records["layouts"].as_array().unwrap().iter().skip(1) {
+        steps.push(json!({ "command": "layout.rename", "params": { "id": layout["id"], "name": layout["name"] } }));
+        let mut page = layout["page"].clone();
+        page["layout"] = layout["id"].clone();
+        steps.push(json!({ "command": "plot.pageSetup", "params": page }));
+    }
+    let drawing = &before["drawing"];
+    steps.push(json!({ "command": "file.properties", "params": { "set": drawing["settings"] } }));
+    steps.push(json!({ "command": "file.setUnits", "params": drawing["units"] }));
+    steps.push(json!({ "command": "file.setLimits", "params": drawing["limits"] }));
+    w.run("Every.dxf", Value::Array(steps)).await;
+    let after = everything(&w, "Every.dxf").await;
+    assert_eq!(before, after, "written back as read, everything reads the same");
+    w.stop().await;
+}
+
 // ---- the corpus ----
 
 /// The kit's DXF drawings: the conformance fixtures and the example.
@@ -753,6 +964,34 @@ fn cases(f: &Value) -> Vec<Case> {
             write: ("object.offset", json!({ "id": f["circle"], "distance": 2, "side": [0, 0] })),
             held: f["circle"].clone(),
             necessary: other("object.setProperties", json!({ "ids": [bare(&f["circle"])], "radius": 30 })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("object.trim", json!({ "id": f["t1"], "pick": [520, -100], "edges": [f["t2"]] })),
+            held: f["t2"].clone(),
+            necessary: other("object.move", json!({ "ids": [bare(&f["t2"])], "delta": [5, 0] })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("object.extend", json!({ "id": f["t3"], "pick": [705, -100], "edges": [f["t2"]] })),
+            held: f["t2"].clone(),
+            necessary: other("object.move", json!({ "ids": [bare(&f["t2"])], "delta": [5, 0] })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("object.fillet", json!({ "id1": f["t1"], "p1": [580, -100], "id2": f["t2"], "p2": [550, -60], "radius": 5 })),
+            held: f["t1"].clone(),
+            necessary: other("object.move", json!({ "ids": [bare(&f["t1"])], "delta": [0, 5] })),
+            unrelated: vec![recolor(&f["line"], 5)],
+        },
+        Case {
+            outside: None,
+            write: ("object.chamfer", json!({ "id1": f["t1"], "p1": [580, -100], "id2": f["t2"], "p2": [550, -60], "d1": 2 })),
+            held: f["t2"].clone(),
+            necessary: other("object.move", json!({ "ids": [bare(&f["t2"])], "delta": [5, 0] })),
             unrelated: vec![recolor(&f["line"], 5)],
         },
         Case {
