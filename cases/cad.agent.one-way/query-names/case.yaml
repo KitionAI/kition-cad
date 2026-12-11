@@ -1,0 +1,22 @@
+format: 1
+id: cad.agent.one-way/query-names
+feature: cad.agent.one-way
+intent: >-
+  cad_query reads the stored members the schema names for an agent (agentNames on Entity: a dimension's definitionPoint,
+  p1, p2, p3, arcPoint and textAt; an attribute definition's invisible) in those names and not in the stored ones; every
+  entity kind written back as read (object.set, table.set, viewport.set) reads the same through cad_query, and a change of
+  a named member is told in its name in the run's receipt.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: one_way, filter: cad_query_reads_every_kind_in_the_names_written_and_the_same_after_a_write_back }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-11"

@@ -14,6 +14,8 @@
 //! - Read and write use one name: each entity object.query reads, written back through object.set,
 //!   reads the same; an attribute definition's flag (`invisible`) and its visibility (`hidden`)
 //!   each read and write in their own name.
+//!   `cad_query` reads the members the schema names for an agent (a dimension's points, the
+//!   attribute definition's flag) in those names, and every kind written back reads the same in it.
 //! - On the kit's DXF corpus (`conformance/`, `examples/`): a run of two steps with `basis` and `as`
 //!   is not refused, and a drawing another program made saves unchanged.
 //! - The premise guard holds every kept write: another writer's change of what the write reads
@@ -848,17 +850,12 @@ async fn everything(w: &Workspace, path: &str) -> Value {
     json!({ "records": records, "entities": entities, "drawing": drawing })
 }
 
-/// Read equals write for every type an agent writes: each entity kind (object.set), a table's
-/// cells (table.set), a viewport (viewport.set), a layer, text style and dimension style (their
-/// `.set`), a layout's name and page (layout.rename, plot.pageSetup), and the drawing's settings,
-/// units and limits (file.properties, file.setUnits, file.setLimits). Each is read, written back
-/// with every member as read, and everything reads the same after.
-#[tokio::test(flavor = "multi_thread")]
-async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
-    let w = Workspace::new();
-    let f = fixture(&w, "Every.dxf").await;
+/// [`fixture`] with one entity of every other kind object.set writes and the records and settings
+/// an agent writes, each set away from its default.
+async fn every_kind(w: &Workspace, path: &str) -> Value {
+    let f = fixture(w, path).await;
     w.run(
-        "Every.dxf",
+        path,
         json!([
             { "command": "multilineText.add", "params": { "at": [0, 200], "text": "One\nTwo", "height": 3, "width": 40, "rotation": 10 } },
             { "command": "attribute.define", "params": { "tag": "ROOM", "at": [0, 220], "prompt": "Room", "default": "Hall", "height": 2.5 } },
@@ -877,11 +874,18 @@ async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
         ]),
     )
     .await;
-    let before = everything(&w, "Every.dxf").await;
+    f
+}
+
+/// Each entity of `entities` (object.query's, by space) written back with every member as read:
+/// object.set with its look and the members of its kind, a table's cells (table.set) and a
+/// viewport's view (viewport.set). The drawing has every kind object.set writes, a table and a
+/// viewport.
+fn written_back(entities: &Value) -> Vec<Value> {
     let look = ["layer", "color", "linetype", "lineweight", "ltscale", "opacity", "hidden"];
     let mut steps: Vec<Value> = Vec::new();
     let mut kinds = BTreeSet::new();
-    for space in before["entities"].as_array().unwrap() {
+    for space in entities.as_array().unwrap() {
         for e in space.as_array().unwrap() {
             let kind = e["kind"].as_str().unwrap().to_owned();
             let own: &[&str] = SET_BY_KIND.iter().find(|(k, _)| *k == kind).map_or(&[], |(_, m)| *m);
@@ -916,6 +920,20 @@ async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
     for kind in SET_BY_KIND.iter().map(|(k, _)| *k).chain(["table", "viewport"]) {
         assert!(kinds.contains(kind), "the drawing has a {kind}: {kinds:?}");
     }
+    steps
+}
+
+/// Read equals write for every type an agent writes: each entity kind (object.set), a table's
+/// cells (table.set), a viewport (viewport.set), a layer, text style and dimension style (their
+/// `.set`), a layout's name and page (layout.rename, plot.pageSetup), and the drawing's settings,
+/// units and limits (file.properties, file.setUnits, file.setLimits). Each is read, written back
+/// with every member as read, and everything reads the same after.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
+    let w = Workspace::new();
+    every_kind(&w, "Every.dxf").await;
+    let before = everything(&w, "Every.dxf").await;
+    let mut steps = written_back(&before["entities"]);
     let records = &before["records"];
     let copy = |from: &Value, keys: &[&str], id_key: &str| {
         let mut params = json!({ id_key: from["id"] });
@@ -950,6 +968,59 @@ async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
     w.run("Every.dxf", Value::Array(steps)).await;
     let after = everything(&w, "Every.dxf").await;
     assert_eq!(before, after, "written back as read, everything reads the same");
+    w.stop().await;
+}
+
+/// The stored members `cad_query` reads in the names the commands write them (the schema's
+/// `agentNames` on `Entity`): a dimension's points and an attribute definition's flag.
+const DECLARED: &[(&str, &[(&str, &str)])] = &[
+    ("dimension", &[("definitionPoint", "defpt"), ("p1", "p13"), ("p2", "p14"), ("p3", "p15"), ("arcPoint", "p16"), ("textAt", "textMid")]),
+    ("attDef", &[("invisible", "hidden")]),
+];
+
+/// Every entity `cad_query` reads, by id, with all its fields.
+async fn stored(w: &Workspace, path: &str, ids: &[Value]) -> Vec<Value> {
+    let read = w.ok("cad_query", json!({ "path": path, "objects": ids, "limit": 200 })).await;
+    assert_eq!(read["total"], json!(ids.len()), "{read}");
+    read["objects"].as_array().cloned().unwrap()
+}
+
+/// Read equals write through `cad_query`, for every entity kind: each kind reads the members the
+/// schema names for an agent in those names and not in the stored ones; every entity written back
+/// as read (object.set, table.set, viewport.set) reads the same through `cad_query`, object by
+/// object; and a change of a named member is told in its name. What `cad_query` still reads in
+/// the stored form is the guide's "Stored names" table.
+#[tokio::test(flavor = "multi_thread")]
+async fn cad_query_reads_every_kind_in_the_names_written_and_the_same_after_a_write_back() {
+    let w = Workspace::new();
+    every_kind(&w, "Query.dxf").await;
+    let read = everything(&w, "Query.dxf").await;
+    let ids: Vec<Value> =
+        read["entities"].as_array().unwrap().iter().flat_map(|space| space.as_array().unwrap().iter().map(|e| e["id"].clone())).collect();
+    let before = stored(&w, "Query.dxf", &ids).await;
+    let mut kinds = BTreeSet::new();
+    for object in &before {
+        let kind = &object["fields"]["kind"];
+        let name = kind["kind"].as_str().unwrap().to_owned();
+        for (_, names) in DECLARED.iter().filter(|(k, _)| *k == name) {
+            for (agent, stored) in *names {
+                assert!(kind.get(*agent).is_some() && kind.get(*stored).is_none(), "a {name} reads `{agent}`, not `{stored}`: {kind}");
+            }
+        }
+        kinds.insert(name);
+    }
+    for kind in SET_BY_KIND.iter().map(|(k, _)| *k).chain(["table", "viewport", "spline"]) {
+        assert!(kinds.contains(kind), "cad_query reads a {kind}: {kinds:?}");
+    }
+    w.run("Query.dxf", Value::Array(written_back(&read["entities"]))).await;
+    let after = stored(&w, "Query.dxf", &ids).await;
+    for (was, now) in before.iter().zip(&after) {
+        assert_eq!(was, now, "written back as read, {} reads the same", was["id"]);
+    }
+    let attdef = before.iter().find(|o| o["fields"]["kind"]["kind"] == "attDef").unwrap()["id"].clone();
+    let ran = w.run("Query.dxf", json!([{ "command": "object.set", "params": { "ids": [attdef], "invisible": true } }])).await;
+    let changed: Vec<&Value> = ran["changes"]["changed"].as_array().unwrap().iter().filter(|c| c["id"] == attdef).collect();
+    assert_eq!(changed[0]["fields"], json!(["kind.invisible"]), "{ran}");
     w.stop().await;
 }
 

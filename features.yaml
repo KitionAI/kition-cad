@@ -78,7 +78,7 @@ features:
     priority: P0
     status: partial
     paths: [crates/engine/engine/src/agent, bindings/wasm/src/agent_face.rs, bindings/headless/tests/one_way.rs, agent/guide.md, kit.json]
-    cases: [cad.agent.one-way/start-budget, cad.agent.one-way/start-example, cad.agent.one-way/every-kind, cad.agent.one-way/written-forms, cad.agent.one-way/second-spellings, cad.agent.one-way/closed-commands, cad.agent.one-way/allow-list, cad.agent.one-way/read-write, cad.agent.one-way/basis-corpus, cad.agent.one-way/save-unchanged, cad.agent.one-way/guard-typed, cad.agent.one-way/read-write-every-type, cad.agent.one-way/comment-anchors, cad.agent.one-way/kind-members, cad.agent.one-way/attribute-flag, cad.agent.one-way/shared-comments]
+    cases: [cad.agent.one-way/start-budget, cad.agent.one-way/start-example, cad.agent.one-way/every-kind, cad.agent.one-way/written-forms, cad.agent.one-way/second-spellings, cad.agent.one-way/closed-commands, cad.agent.one-way/allow-list, cad.agent.one-way/read-write, cad.agent.one-way/basis-corpus, cad.agent.one-way/save-unchanged, cad.agent.one-way/guard-typed, cad.agent.one-way/read-write-every-type, cad.agent.one-way/comment-anchors, cad.agent.one-way/kind-members, cad.agent.one-way/attribute-flag, cad.agent.one-way/shared-comments, cad.agent.one-way/query-names]
     since: "2026-12-11"
   - id: cad.agent.measure
     title: "Measurements in one read-only command (object.measure): extents, minimum distance, intersections, duplicate objects"

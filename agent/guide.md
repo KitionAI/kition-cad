@@ -125,19 +125,17 @@ Measure what matters with `object.measure` rather than reading it off pixels.
 ## Stored names
 
 Every read above names a member as the commands write it: read an object, write back what you read,
-and it is unchanged. Only `cad_query` reads the drawing as the file stores it, some members under the
-file format's names:
+and it is unchanged. Only `cad_query` reads the drawing as the file stores it: a dimension's points
+and an attribute definition's `invisible` in the names you write, the rest under the file format's
+names:
 
 | The commands and the reads above | `cad_query` (stored) |
 |---|---|
-| a point `[x, y]` | `{x, y, z}` |
-| a line's `start`, `end` | `kind.a`, `kind.b` |
-| an arc's `startAngle`, `endAngle` | `kind.start`, `kind.end` |
-| a text's, reference's or table's `at`, a text's `text`, a paragraph's `text` | `kind.insert`, `kind.value`, `kind.contents` |
-| `layer: "layer:…"`, `style: "textStyle:…"`, `block: "block:…"` | the record's name |
-| `linetype`, `lineweight`, `opacity` by layer: `{"byLayer": true}` | `"ByLayer"`, `{"kind": "byLayer"}` |
-| a dimension's `definitionPoint`, `p1`, `p2`, `p3`, `arcPoint`, `textAt`, `textOverride` | `defpt`, `p13`, `p14`, `p15`, `p16`, `textMid`, `text` |
-| a hatch's `patternScale`, `patternAngle` | `scale`, `angle` |
+| a point `[x, y]`; a polyline's `vertices`, `width` | `{x, y, z}`; `kind.vertices[].p`, `kind.constWidth` |
+| the look `layer`, `color`, `linetype`, `lineweight`, `ltscale`, `opacity`, `hidden` | in `common`; `layer`, `style`, `block` by the record's name; by layer `"ByLayer"` or `{"kind": "byLayer"}` |
+| a line's `start`, `end`; an arc's `startAngle`, `endAngle`; a point's `at` | `kind.a`, `kind.b`; `kind.start`, `kind.end`; `kind.p` |
+| a text's, paragraph's, reference's or table's `at`; a text's or paragraph's `text` | `kind.insert` (a justified text's `at` is `kind.alignPt`); `text`, as rich text (a paragraph's lines joined by `\P`) |
+| a dimension's `textOverride`; a hatch's `patternScale`, `patternAngle` | `kind.text`; `kind.scale`, `kind.angle` |
 | a page's margins `{left, top, right, bottom}` | `[left, bottom, right, top]` |
 | `file.properties` settings `linetypeScale`, `dimensionScale`, `pointMode`, `pointSize` | `header.LTSCALE`, `DIMSCALE`, `PDMODE`, `PDSIZE` |
 
