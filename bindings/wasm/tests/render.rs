@@ -47,6 +47,13 @@ fn image(answer: &Value) -> image::RgbaImage {
     image::load_from_memory(&png).unwrap().to_rgba8()
 }
 
+/// The answer's window, its two corners `[{x, y}, {x, y}]`, as `[x1, y1, x2, y2]`.
+fn corners(answer: &Value) -> Vec<f64> {
+    let corners = answer["window"].as_array().unwrap();
+    assert_eq!(corners.len(), 2, "two corners: {answer}");
+    corners.iter().flat_map(|c| [c["x"].as_f64().unwrap(), c["y"].as_f64().unwrap()]).collect()
+}
+
 fn dark(px: &image::Rgba<u8>) -> bool {
     px.0[0] < 128 && px.0[1] < 128 && px.0[2] < 128
 }
@@ -62,7 +69,7 @@ fn the_default_view_is_model_space_fitted_to_its_extents_whatever_the_editor_sho
     let before = (editor(&doc), doc.revision(), doc.dirty());
     let answer = render(&mut doc, json!({}));
     assert_eq!((answer["layout"].clone(), answer["mimeType"].clone()), (json!("Model"), json!("image/png")), "{answer}");
-    let window: Vec<f64> = answer["window"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let window = corners(&answer);
     assert!(window[0] < 0.0 && window[1] < 0.0 && window[2] > 210.0 && window[3] > 50.0, "the extents with a margin: {window:?}");
     assert_eq!((editor(&doc), doc.revision(), doc.dirty()), before, "rendering moved nothing");
     let img = image(&answer);
@@ -73,18 +80,18 @@ fn the_default_view_is_model_space_fitted_to_its_extents_whatever_the_editor_sho
 #[test]
 fn the_same_call_answers_the_same_bytes() {
     let (mut doc, _) = drawing();
-    let a = render(&mut doc, json!({ "target": { "window": [-10, -10, 110, 60] } }));
+    let a = render(&mut doc, json!({ "target": { "window": [{ "x": -10, "y": -10 }, { "x": 110, "y": 60 }] } }));
     doc.execute("layout.set", json!({ "name": "Model" })).unwrap();
     doc.execute("view.zoomRealtime", json!({ "mode": "extents" })).ok();
-    let b = render(&mut doc, json!({ "target": { "window": [-10, -10, 110, 60] } }));
+    let b = render(&mut doc, json!({ "target": { "window": [{ "x": -10, "y": -10 }, { "x": 110, "y": 60 }] } }));
     assert_eq!(a, b);
 }
 
 #[test]
 fn two_windows_differ_and_a_layout_differs_from_model_space() {
     let (mut doc, _) = drawing();
-    let left = render(&mut doc, json!({ "target": { "window": [-10, -10, 110, 60] } }));
-    let right = render(&mut doc, json!({ "target": { "window": [180, 5, 220, 45] } }));
+    let left = render(&mut doc, json!({ "target": { "window": [{ "x": -10, "y": -10 }, { "x": 110, "y": 60 }] } }));
+    let right = render(&mut doc, json!({ "target": { "window": [{ "x": 180, "y": 5 }, { "x": 220, "y": 45 }] } }));
     assert_ne!(left["png"], right["png"]);
     let model = render(&mut doc, json!({ "target": { "layout": "Model" } }));
     let layout = render(&mut doc, json!({ "target": { "layout": "Layout1" } }));
@@ -96,11 +103,12 @@ fn two_windows_differ_and_a_layout_differs_from_model_space() {
 fn window_and_units_per_pixel_map_a_known_point_to_its_pixel() {
     let (mut doc, _) = drawing();
     // The rectangle's corner (100, 50) in a 200 x 100 window at 2 pixels per unit.
-    let answer = render(&mut doc, json!({ "target": { "window": [0, 0, 200, 100] }, "scale": 2 }));
+    let answer = render(&mut doc, json!({ "target": { "window": [{ "x": 0, "y": 0 }, { "x": 200, "y": 100 }] }, "scale": 2 }));
     assert_eq!((answer["width"].clone(), answer["height"].clone(), answer["unitsPerPixel"].clone()), (json!(400), json!(200), json!(0.5)));
-    let window: Vec<f64> = answer["window"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let window = corners(&answer);
     assert_eq!(window, [0.0, 0.0, 200.0, 100.0]);
-    // x = window[0] + px * unitsPerPixel, y = window[3] - py * unitsPerPixel.
+    assert_eq!(answer["window"], json!([{ "x": 0.0, "y": 0.0 }, { "x": 200.0, "y": 100.0 }]), "two corners, as the window is written");
+    // x = window[0].x + px * unitsPerPixel, y = window[1].y - py * unitsPerPixel.
     let to_pixel = |x: f64, y: f64| (((x - window[0]) / 0.5) as u32, ((window[3] - y) / 0.5) as u32);
     let img = image(&answer);
     let (px, py) = to_pixel(100.0, 50.0);
@@ -116,11 +124,11 @@ fn window_and_units_per_pixel_map_a_known_point_to_its_pixel() {
 #[test]
 fn scale_and_max_size() {
     let (mut doc, _) = drawing();
-    let answer = render(&mut doc, json!({ "target": { "window": [0, 0, 200, 100] }, "scale": 1 }));
+    let answer = render(&mut doc, json!({ "target": { "window": [{ "x": 0, "y": 0 }, { "x": 200, "y": 100 }] }, "scale": 1 }));
     assert_eq!((answer["width"].clone(), answer["height"].clone()), (json!(200), json!(100)));
-    let capped = render(&mut doc, json!({ "target": { "window": [0, 0, 200, 100] }, "scale": 100, "maxSize": 300 }));
+    let capped = render(&mut doc, json!({ "target": { "window": [{ "x": 0, "y": 0 }, { "x": 200, "y": 100 }] }, "scale": 100, "maxSize": 300 }));
     assert_eq!((capped["width"].clone(), capped["height"].clone(), capped["scale"].clone()), (json!(300), json!(150), json!(1.5)));
-    let fitted = render(&mut doc, json!({ "target": { "window": [0, 0, 200, 100] }, "maxSize": 64 }));
+    let fitted = render(&mut doc, json!({ "target": { "window": [{ "x": 0, "y": 0 }, { "x": 200, "y": 100 }] }, "maxSize": 64 }));
     assert_eq!(fitted["width"], 64);
 }
 
@@ -128,14 +136,14 @@ fn scale_and_max_size() {
 fn an_object_a_named_view_and_a_layer_subset() {
     let (mut doc, circle) = drawing();
     let object = render(&mut doc, json!({ "target": { "id": circle } }));
-    let window: Vec<f64> = object["window"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let window = corners(&object);
     assert!(window[0] < 190.0 && window[2] > 210.0 && window[0] > 150.0, "framed to the circle with a margin: {window:?}");
     assert_eq!(object["id"], json!(circle));
     let view = render(&mut doc, json!({ "target": { "view": "Detail" } }));
-    let window: Vec<f64> = view["window"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let window = corners(&view);
     assert!((window[0] - 185.0).abs() < 1e-6 && (window[3] - 40.0).abs() < 1e-6, "{window:?}");
-    let all = render(&mut doc, json!({ "target": { "window": [180, 5, 220, 45] } }));
-    let without = render(&mut doc, json!({ "target": { "window": [180, 5, 220, 45] }, "layers": ["0"] }));
+    let all = render(&mut doc, json!({ "target": { "window": [{ "x": 180, "y": 5 }, { "x": 220, "y": 45 }] } }));
+    let without = render(&mut doc, json!({ "target": { "window": [{ "x": 180, "y": 5 }, { "x": 220, "y": 45 }] }, "layers": ["0"] }));
     assert!(image(&all).pixels().any(dark) && !image(&without).pixels().any(dark), "only layer 0 drawn: no circle");
 }
 
@@ -146,9 +154,9 @@ fn what_cannot_be_drawn_is_refused_by_type() {
         (json!({ "target": { "layout": "Nope" } }), "not-found"),
         (json!({ "target": { "id": "FFFFFF" } }), "not-found"),
         (json!({ "target": { "view": "Nope" } }), "not-found"),
-        (json!({ "target": { "window": [0, 0, 0, 10] } }), "invalid-params"),
-        (json!({ "target": { "window": [0, 0, 10] } }), "invalid-params"),
-        (json!({ "target": { "window": [0, 0, 10, 10], "id": circle } }), "invalid-params"),
+        (json!({ "target": { "window": [{ "x": 0, "y": 0 }, { "x": 0, "y": 10 }] } }), "invalid-params"),
+        (json!({ "target": { "window": [{ "x": 0, "y": 0 }] } }), "invalid-params"),
+        (json!({ "target": { "window": [{ "x": 0, "y": 0 }, { "x": 10, "y": 10 }], "id": circle } }), "invalid-params"),
         (json!({ "target": { "id": circle, "layout": "Layout1" } }), "invalid-params"),
         (json!({ "target": { "slide": 1 } }), "invalid-params"),
         (json!({ "scale": 0 }), "invalid-params"),
@@ -157,5 +165,24 @@ fn what_cannot_be_drawn_is_refused_by_type() {
     ] {
         let error = doc.execute("file.render", params.clone()).unwrap_err();
         assert!(error.starts_with(says), "{params}: {error}");
+    }
+}
+
+/// A window is two corners `[{x, y}, {x, y}]`, as `object.query`'s window: four numbers, a corner
+/// as `[x, y]` or one corner alone is refused naming that form and an example; nothing is drawn.
+#[test]
+fn a_window_in_another_form_is_refused_naming_the_one_form() {
+    let (mut doc, _) = drawing();
+    for window in [
+        json!([0, 0, 200, 100]),
+        json!([[0, 0], [200, 100]]),
+        json!([{ "x": 0, "y": 0 }]),
+        json!({ "min": { "x": 0, "y": 0 }, "max": { "x": 200, "y": 100 } }),
+    ] {
+        let error = doc.execute("file.render", json!({ "target": { "window": window } })).unwrap_err();
+        assert!(
+            error.starts_with("invalid-params") && error.contains("[{x, y}, {x, y}]") && error.contains(r#"{"x": 100, "y": 50}"#),
+            "{window}: {error}"
+        );
     }
 }

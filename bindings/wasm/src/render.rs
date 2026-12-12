@@ -4,18 +4,21 @@
 //! bytes.
 //!
 //! The view (`target`): a space by `layout` (a layout's name, or `Model`; Model space when left
-//! out), and in it one of a `window` (`[x1, y1, x2, y2]` in drawing units), an entity by `id`
+//! out), and in it one of a `window` (two corners `[{x, y}, {x, y}]` in drawing units, as
+//! `object.query`'s window), an entity by `id`
 //! (`entity:<handle>` as an agent names it, the handle alone in the editor: framed to it with a
 //! margin, in its own space) or a named `view` saved in the drawing (Model space). Without one, the
 //! space's extents with a margin (a layout's sheet and extents). Layers are drawn as the drawing
 //! says (off and frozen layers stay hidden, as the person left them in the file); `layers` draws
 //! only the layers it names.
 //!
-//! The answer's `window` is the rectangle drawn, in drawing units, and `unitsPerPixel` how many
-//! drawing units one pixel covers: pixel column `px` (from the left) is `x = window[0] + px *
-//! unitsPerPixel`, row `py` (from the top) `y = window[3] - py * unitsPerPixel`.
+//! The answer's `window` is the rectangle drawn, its lower left and upper right corners in the same
+//! form, and `unitsPerPixel` how many drawing units one pixel covers: pixel column `px` (from the
+//! left) is `x = window[0].x + px * unitsPerPixel`, row `py` (from the top) `y = window[1].y - py *
+//! unitsPerPixel`.
 
 use kition_cad_doc::{Drawing, Handle, Space};
+use kition_cad_engine::agent::ids::point_json;
 use kition_cad_geom::{Bounds2, Vec2};
 use kition_cad_render::raster::{self as cad_raster, RasterOptions};
 use kition_kit::KitCommand;
@@ -33,13 +36,20 @@ const MARGIN: f64 = 0.05;
 /// The members a `target` takes.
 const MEMBERS: [&str; 4] = ["layout", "window", "id", "view"];
 
+/// A window's corner, a point `{x, y}` as every command takes one.
+fn corner() -> Value {
+    let mut corner = kition_cad_engine::agent::catalog::point("a corner");
+    corner["additionalProperties"] = json!(false);
+    corner
+}
+
 /// The command, as the catalog lists it.
 pub fn command() -> KitCommand {
     KitCommand {
         id: RENDER.to_owned(),
         title: "Render preview".to_owned(),
-        description: "Draws a view of the drawing as a PNG, a function of the drawing and the call alone: a space by `layout` (Model when left out) fitted to its extents, or in it a `window` in drawing units, an entity framed by its id (`id`) or a named `view`; `layers` draws only those layers. Never the space shown, the view or the selection, and never a change. Its `window` and `unitsPerPixel` turn a pixel into drawing coordinates.".to_owned(),
-        params: Some("{target? {layout? (a layout's name, or \"Model\"), window? [x1, y1, x2, y2] (drawing units), id? (\"entity:<handle>\"), view? (a named view)}, layers? [names], scale? (pixels per drawing unit), maxSize? (pixels on the longer side, 1 to 4096, default 1024)} → {png (base64), mimeType, width, height, scale, layout, window, unitsPerPixel, drew}".to_owned()),
+        description: "Draws a view of the drawing as a PNG, a function of the drawing and the call alone: a space by `layout` (Model when left out) fitted to its extents, or in it a `window` (two corners [{x, y}, {x, y}] in drawing units), an entity framed by its id (`id`) or a named `view`; `layers` draws only those layers. Never the space shown, the view or the selection, and never a change. Its `window` and `unitsPerPixel` turn a pixel into drawing coordinates.".to_owned(),
+        params: Some("{target? {layout? (a layout's name, or \"Model\"), window? [{x, y}, {x, y}] (two corners, drawing units), id? (\"entity:<handle>\"), view? (a named view)}, layers? [names], scale? (pixels per drawing unit), maxSize? (pixels on the longer side, 1 to 4096, default 1024)} → {png (base64), mimeType, width, height, scale, layout, window, unitsPerPixel, drew}".to_owned()),
         schema: Some(json!({
             "target": {
                 "type": "object",
@@ -47,7 +57,12 @@ pub fn command() -> KitCommand {
                 "description": "The view: a space (`layout`), and in it a `window`, an entity (`id`, `entity:<handle>`) or a named `view`. Without one, Model space fitted to its extents.",
                 "properties": {
                     "layout": { "type": "string", "description": "A layout's name as inspect lists it in `layouts`, or \"Model\" (the default)." },
-                    "window": { "type": "array", "items": { "type": "number" }, "description": "[x1, y1, x2, y2]: the rectangle to draw, in drawing units of the space." },
+                    "window": {
+                        "type": "array",
+                        "items": corner(),
+                        "description": "Two corners [{x, y}, {x, y}], as object.query's window: the rectangle to draw, in drawing units of the space.",
+                        "examples": [[{ "x": 0, "y": 0 }, { "x": 100, "y": 50 }]],
+                    },
                     "id": { "type": "string", "description": "An entity's id, `entity:<handle>`: that entity framed with a margin, in its space." },
                     "view": { "type": "string", "description": "A named view saved in the drawing (inspect's `views`), in Model space." },
                 },
@@ -66,7 +81,10 @@ pub fn command() -> KitCommand {
                 "height": { "type": "integer" },
                 "scale": { "type": "number" },
                 "layout": { "type": "string" },
-                "window": { "type": "array", "items": { "type": "number" } },
+                "window": {
+                    "type": "array",
+                    "items": { "type": "object", "additionalProperties": false, "properties": { "x": { "type": "number" }, "y": { "type": "number" } } },
+                },
                 "unitsPerPixel": { "type": "number" },
                 "drew": { "type": "string" },
                 "id": { "type": "string" },
@@ -126,13 +144,15 @@ fn entity_subject(d: &Drawing, text: &str, space: Option<&Space>) -> Result<Subj
     Ok(Subject { space: own, window: with_margin(bounds), drew: "object", object: Some(handle.hex()), view: None })
 }
 
+/// The one form of a preview's window, as a refusal says it.
+const WINDOW: &str = r#"two corners [{x, y}, {x, y}] in drawing units, as object.query's window, such as [{"x": 0, "y": 0}, {"x": 100, "y": 50}]"#;
+
 fn window_of(value: &Value) -> Result<Bounds2, String> {
-    let numbers: Option<Vec<f64>> = value.as_array().filter(|a| a.len() == 4).and_then(|a| a.iter().map(Value::as_f64).collect());
-    let [x1, y1, x2, y2] = numbers
-        .as_deref()
-        .and_then(|n| <[f64; 4]>::try_from(n).ok())
-        .ok_or_else(|| invalid(format!("`target.window` is {value}: a window is [x1, y1, x2, y2], two corners in drawing units")))?;
-    let window = Bounds2::new(Vec2::new(x1.min(x2), y1.min(y2)), Vec2::new(x1.max(x2), y1.max(y2)));
+    let wrong = || invalid(format!("`target.window` is {value}: write {WINDOW}"));
+    let corners = value.as_array().filter(|a| a.len() == 2).ok_or_else(wrong)?;
+    let corner = |v: &Value| kition_cad_engine::agent::ids::point2(RENDER, "target.window", v).map_err(|_| wrong());
+    let (a, b) = (corner(&corners[0])?, corner(&corners[1])?);
+    let window = Bounds2::new(Vec2::new(a.x.min(b.x), a.y.min(b.y)), Vec2::new(a.x.max(b.x), a.y.max(b.y)));
     kition_cad_io::check_window(&window).map_err(|e| invalid(format!("`target.window` {value}: {e}")))?;
     Ok(window)
 }
@@ -282,7 +302,7 @@ impl CadDocument {
             "height": height,
             "scale": scale,
             "layout": context::space_name(&subject.space),
-            "window": [drawn.min.x, drawn.min.y, drawn.max.x, drawn.max.y],
+            "window": [point_json(drawn.min), point_json(drawn.max)],
             "unitsPerPixel": 1.0 / scale,
             "drew": subject.drew,
         });

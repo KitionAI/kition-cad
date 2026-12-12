@@ -528,6 +528,8 @@ async fn a_second_spelling_of_a_value_is_refused_naming_the_one_form() {
     let handle = line.trim_start_matches("entity:").to_owned();
     let cases = [
         ("circle.add", json!({ "center": [0, 0], "radius": 1 }), "{x, y}"),
+        // The type's refusal quotes the parameter's form and its example (as the message's JSON escapes it).
+        ("circle.add", json!({ "center": [0, 0], "radius": 1 }), r#"its centre: {x, y} (z left out or 0)), for example {\"x\":10,\"y\":20}"#),
         ("circle.add", json!({ "center": "0,0", "radius": 1 }), "{x, y}"),
         ("circle.add", json!({ "center": { "x": 0, "y": 0, "z": 5 }, "radius": 1 }), "z is 0 or left out"),
         ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "color": "red" }), "kdm.Color"),
@@ -560,6 +562,13 @@ async fn a_second_spelling_of_a_value_is_refused_naming_the_one_form() {
     assert!(message(&error).contains("on"), "{error}");
     let error = w.refused("cad_run", json!({ "path": "Spell.dxf", "target": { "layout": "Sheet" }, "steps": [{ "command": "object.query" }] })).await;
     assert!(message(&error).contains("target"), "{error}");
+    // A preview's window is two corners, as object.query's: four numbers are refused naming that form.
+    let error = w.refused("cad_inspect", json!({ "path": "Spell.dxf", "preview": true, "target": { "window": [0, 0, 100, 50] } })).await;
+    assert!(message(&error).contains("{x, y}"), "{error}");
+    let drawn = w
+        .ok("cad_inspect", json!({ "path": "Spell.dxf", "preview": true, "target": { "window": [{ "x": 0, "y": 0 }, { "x": 100, "y": 50 }] } }))
+        .await;
+    assert_eq!(drawn["preview"]["window"][1]["y"], json!(50.0), "{drawn}");
     assert_eq!(w.read("Spell.dxf"), before, "a refused call changes nothing");
     w.stop().await;
 }
@@ -903,6 +912,8 @@ async fn every_kind(w: &Workspace, path: &str) -> Value {
             { "command": "text.add", "params": { "at": { "x": 0, "y": 250 }, "text": "Centred", "height": 4, "align": "center", "verticalAlign": "middle", "rotation": 30 } },
             { "command": "spline.add", "params": { "fit": [{ "x": 0, "y": 300 }, { "x": 10, "y": 310 }, { "x": 20, "y": 300 }] } },
             { "command": "leader.add", "params": { "points": [{ "x": 0, "y": 320 }, { "x": 10, "y": 330 }], "text": "L" } },
+            { "command": "polyline.add3d", "params": { "vertices": [{ "x": 0, "y": 340, "z": 0 }, { "x": 10, "y": 340, "z": 5 }] } },
+            { "command": "ray.add", "params": { "base": { "x": 0, "y": 360 }, "direction": { "x": 1, "y": 1 } } },
             { "command": "textStyle.add", "params": { "name": "Notes", "fontFamily": "romans.shx", "height": 2, "widthFactor": 0.8, "oblique": 10 } },
             { "command": "dimensionStyle.add", "params": { "name": "Plans", "textHeight": 3, "arrowSize": 2, "decimals": 1, "scale": 50, "textStyle": "textStyle:Notes" } },
             { "command": "layer.set", "params": { "id": f["layer"], "color": { "rgb": "#102030" }, "lineweight": { "width": 30 }, "opacity": 0.5, "plot": false, "description": "outer" } },
@@ -910,6 +921,7 @@ async fn every_kind(w: &Workspace, path: &str) -> Value {
             { "command": "viewport.set", "params": { "id": f["viewport"], "frozenLayers": [f["layer"]], "viewCenter": { "x": 40, "y": 40 } } },
             { "command": "file.setUnits", "params": { "lengthFormat": "architectural", "lengthPrecision": 3, "insertUnits": "meters" } },
             { "command": "file.properties", "params": { "set": { "pointMode": 3, "pointSize": 2 } } },
+            { "command": "object.set", "params": { "ids": [f["dimension"]], "textOverride": "<> typ." } },
         ]),
     )
     .await;
@@ -1011,14 +1023,25 @@ async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
 }
 
 /// The stored members `cad_query` reads in the names the commands write them (the schema's
-/// `agentNames` on `Entity`): a dimension's points, an attribute definition's flag, and an arc's
-/// and an ellipse's angles.
+/// `agentNames` on `Entity`): a dimension's points, an attribute definition's flag, an arc's and
+/// an ellipse's angles, and a ray's direction.
 const DECLARED: &[(&str, &[(&str, &str)])] = &[
     ("dimension", &[("definitionPoint", "defpt"), ("p1", "p13"), ("p2", "p14"), ("p3", "p15"), ("arcPoint", "p16"), ("textAt", "textMid")]),
     ("attDef", &[("invisible", "hidden")]),
     ("arc", &[("startAngle", "start"), ("endAngle", "end")]),
     ("ellipse", &[("startAngle", "start"), ("endAngle", "end")]),
+    ("ray", &[("direction", "dir")]),
 ];
+
+/// `a` and `b` are the same value, a number the same whether written `1` or `1.0`.
+fn same(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => x.as_f64() == y.as_f64(),
+        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same(x, y)),
+        (Value::Object(x), Value::Object(y)) => x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| same(v, w))),
+        _ => a == b,
+    }
+}
 
 /// Every entity `cad_query` reads, by id, with all its fields.
 async fn stored(w: &Workspace, path: &str, ids: &[Value]) -> Vec<Value> {
@@ -1028,7 +1051,8 @@ async fn stored(w: &Workspace, path: &str, ids: &[Value]) -> Vec<Value> {
 }
 
 /// Read equals write through `cad_query`, for every entity kind: each kind reads the members the
-/// schema names for an agent in those names and not in the stored ones; every entity written back
+/// schema names for an agent in those names and not in the stored ones, with the values
+/// `object.query` reads under the same names; every entity written back
 /// as read (object.set, table.set, viewport.set) reads the same through `cad_query`, object by
 /// object; and a change of a named member is told in its name. What `cad_query` still reads in
 /// the stored form is the guide's "Stored names" table.
@@ -1040,16 +1064,23 @@ async fn cad_query_reads_every_kind_in_the_names_written_and_the_same_after_a_wr
     let ids: Vec<Value> =
         read["entities"].as_array().unwrap().iter().flat_map(|space| space.as_array().unwrap().iter().map(|e| e["id"].clone())).collect();
     let before = stored(&w, "Query.dxf", &ids).await;
+    let queried: Vec<&Value> = read["entities"].as_array().unwrap().iter().flat_map(|space| space.as_array().unwrap()).collect();
     let mut kinds = BTreeSet::new();
     for object in &before {
         let kind = &object["fields"]["kind"];
         let name = kind["kind"].as_str().unwrap().to_owned();
+        let agent_read = queried.iter().find(|e| e["id"] == object["id"]).unwrap();
         for (_, names) in DECLARED.iter().filter(|(k, _)| *k == name) {
             for (agent, stored) in *names {
-                assert!(kind.get(*agent).is_some() && kind.get(*stored).is_none(), "a {name} reads `{agent}`, not `{stored}`: {kind}");
+                let stored_at = format!("/{}", stored.replace('.', "/"));
+                assert!(kind.get(*agent).is_some() && kind.pointer(&stored_at).is_none(), "a {name} reads `{agent}`, not `{stored}`: {kind}");
+                assert!(same(&kind[*agent], &agent_read[*agent]), "a {name}'s `{agent}` reads as object.query reads it: {kind} {agent_read}");
             }
         }
         kinds.insert(name);
+    }
+    for (kind, _) in DECLARED {
+        assert!(kinds.contains(*kind), "cad_query reads a {kind}: {kinds:?}");
     }
     for kind in SET_BY_KIND.iter().map(|(k, _)| *k).chain(["table", "viewport", "spline"]) {
         assert!(kinds.contains(kind), "cad_query reads a {kind}: {kinds:?}");

@@ -117,10 +117,12 @@ command of their own for an agent: compute the geometry and use the create of th
 ## Previews and coordinates
 
 `cad_inspect {preview: true, target: …}` draws a space (`{"layout": "layout:…"}`; model space when
-left out) fitted to its extents, a `window` (`[x1, y1, x2, y2]` in drawing units of that space), an
-entity framed with a margin (`{"id": "entity:1A2"}`) or a named view (`{"view": "Front"}`).
-The answer's `preview` gives `window` and `unitsPerPixel`: the pixel `px` from the left and `py`
-from the top is the point `x = window[0] + px * unitsPerPixel`, `y = window[3] - py * unitsPerPixel`.
+left out) fitted to its extents, a `window` (two corners `[{"x": 0, "y": 0}, {"x": 100, "y": 50}]`
+in drawing units of that space, as `object.query`'s window), an entity framed with a margin
+(`{"id": "entity:1A2"}`) or a named view (`{"view": "Front"}`).
+The answer's `preview` gives `window` (its lower left and upper right corners, in the same form) and
+`unitsPerPixel`: the pixel `px` from the left and `py` from the top is the point
+`x = window[0].x + px * unitsPerPixel`, `y = window[1].y - py * unitsPerPixel`.
 Measure what matters with `object.measure` rather than reading it off pixels.
 
 ## Stored names
@@ -128,14 +130,17 @@ Measure what matters with `object.measure` rather than reading it off pixels.
 Every read above names a member as the commands write it: read an object, write back what you read,
 and it is unchanged. `cad_query` reads the drawing as the file stores it, with points in the same
 form and, in the names you write, a dimension's points, an arc's and an ellipse's `startAngle` and
-`endAngle`, and an attribute definition's `invisible`. What it still reads under other names:
+`endAngle`, a ray's `direction` and an attribute definition's `invisible`. What it still reads under
+other names:
 
 | The commands and the reads above | `cad_query` (stored) | Why it differs |
 |---|---|---|
 | the look `layer`, `color`, `linetype`, `lineweight`, `opacity`, `hidden`; a text's or dimension's `style` | in `common`; records by name, by layer `"ByLayer"` or `{"kind": "byLayer"}`; `style` by name | the file keeps a record's name where the commands take its id, and a stored name can be renamed for an agent but its value not converted |
 | a line's `start`, `end`; a point's `at`; a text's, paragraph's, reference's or table's `at` | `kind.a`, `kind.b`; `kind.p`; `kind.insert` (a justified text `kind.alignPt`) | `kind.start` and `kind.end` are an arc's stored angles and `at` stands for a different stored member in each kind: these need names that hold for one kind only |
 | a text's or paragraph's `text` | the object's `text`, as rich text (a paragraph's lines joined by `\P`) | the file keeps rich text, a value an agent name does not convert |
-| a dimension's `textOverride`; a hatch's `patternScale`, `patternAngle`; a polyline's `width` | `kind.text`; `kind.scale`, `kind.angle`; `kind.constWidth` | `kind.text`, `kind.scale`, `kind.angle` and `kind.width` are stored members of other kinds, so these need names that hold for one kind only |
+| a dimension's `textOverride` | the object's `text`, as rich text runs | the file keeps the fixed text as the object's rich text, a value an agent name does not convert |
+| a hatch's `patternScale`, `patternAngle`; a polyline's `width`; an attribute definition's `height`, `rotation`, `widthFactor`, `oblique`, `align` | `kind.scale`, `kind.angle`; `kind.constWidth`; under `kind.text` | `kind.scale`, `kind.angle`, `kind.width`, `kind.height` and the others are stored members of other kinds, so these need names that hold for one kind only |
+| a text's or an attribute definition's `verticalAlign` `middle` | `center` | the file keeps its own word for it |
 | a polyline's `vertices` (points) and `bulges`; a 3D polyline's `vertices`; a leader's `points` | `kind.vertices[]` as `{p, bulge, startWidth, endWidth}`; `kind.points`; `kind.vertices` | an agent name stands for whole members, not for a member of each item of a list, and the 3D polyline and the leader each store the name the other reads |
 | a page's margins `{left, top, right, bottom}` | `data.page.margins` `[left, bottom, right, top]` | the file keeps a list, and an agent name stands for members of objects only |
 | `file.properties` settings `linetypeScale`, `dimensionScale`, `pointMode`, `pointSize` | `header.LTSCALE`, `DIMSCALE`, `PDMODE`, `PDSIZE` | the header is a map of variables, and an agent name names a field or a member of a JSON field only |

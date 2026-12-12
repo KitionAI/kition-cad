@@ -1,11 +1,11 @@
 //! An entity as an agent reads it (`object.query`): its typed id, its space and records by id,
-//! points as the drawing keeps them (`{x, y, z}`), "by layer" in one form, and its members by the names `object.set`,
-//! `viewport.set` and the creates take (`start`/`end` of a line, `at` of a text or a reference,
-//! `startAngle`/`endAngle` of an arc, a paragraph's `text` with `\n` between its lines, an
-//! attribute definition's text members beside its tag, its flag "not drawn in references" as
-//! `invisible` beside the `hidden` every entity has). The drawing still stores some of these
-//! under the file format's names; this is where the two are put into one, the stored form
-//! untouched.
+//! points as the drawing keeps them (`{x, y, z}`), "by layer" in one form, and its members by the
+//! names `object.set`, `viewport.set` and the creates take (`start`/`end` of a line, `at` of a text
+//! or a reference, `startAngle`/`endAngle` of an arc, a ray's `direction`, a paragraph's `text`
+//! with `\n` between its lines, an attribute definition's text members beside its tag, its flag
+//! "not drawn in references" as `invisible` beside the `hidden` every entity has). The drawing
+//! still stores some of these under the file format's names; this is where the two are put into
+//! one, the stored form untouched.
 
 use kition_cad_doc::{Drawing, Entity, EntityKind};
 use serde_json::{Map, Value, json};
@@ -89,8 +89,11 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
             for (from, to) in POINTS.iter().chain(&[("text", "textOverride")]) {
                 rename(&mut o, from, to);
             }
-            // An association names the dimension's point by the same name.
+            // An association names the dimension's point by the same name, and its entity by id.
             for item in o.get_mut("assoc").and_then(Value::as_array_mut).into_iter().flatten() {
+                if let Some(handle) = item.get("id").and_then(Value::as_u64) {
+                    item["id"] = json!(ids::entity(kition_cad_doc::Handle(handle)));
+                }
                 if let Some(to) =
                     item.get("point").and_then(Value::as_str).and_then(|p| POINTS.iter().find(|(from, _)| *from == p)).map(|(_, to)| *to)
                 {
@@ -110,6 +113,7 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
             }
             rename(&mut o, "constWidth", "width");
         }
+        EntityKind::Ray(_) | EntityKind::XLine(_) => rename(&mut o, "dir", "direction"),
         EntityKind::Polyline3d(_) => rename(&mut o, "points", "vertices"),
         EntityKind::Leader(_) => rename(&mut o, "vertices", "points"),
         EntityKind::Table(t) => {

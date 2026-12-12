@@ -279,8 +279,8 @@ async fn inspect_lists_every_space_and_previews_a_layout_by_name() {
     let seen = f.ok("inspect", json!({ "target": { "layout": "layout:Layout1" }, "preview": true })).await;
     assert_eq!(seen["preview"]["layout"], "Layout1", "{}", seen["preview"]);
     // A window of Model space.
-    let seen = f.ok("inspect", json!({ "target": { "window": [-5, -5, 105, 55] }, "preview": true })).await;
-    assert_eq!(seen["preview"]["window"], json!([-5.0, -5.0, 105.0, 55.0]), "{}", seen["preview"]);
+    let seen = f.ok("inspect", json!({ "target": { "window": [{ "x": -5, "y": -5 }, { "x": 105, "y": 55 }] }, "preview": true })).await;
+    assert_eq!(seen["preview"]["window"], json!([{ "x": -5.0, "y": -5.0 }, { "x": 105.0, "y": 55.0 }]), "{}", seen["preview"]);
     // The inspection did not move the person: a circle without a part goes in Model space.
     f.ok("run", json!({ "steps": [{ "command": "circle.add", "params": { "center": { "x": 0, "y": 0 }, "radius": 1 } }] })).await;
     assert_eq!(f.space("Model").await.len(), 6);

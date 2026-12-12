@@ -53,7 +53,8 @@ fn xyz(description: String, example: Value) -> Value {
     })
 }
 
-fn point(what: &str) -> Value {
+/// The schema of a point `{x, y}` (`z` left out or 0), described as `what`.
+pub fn point(what: &str) -> Value {
     xyz(format!("{what}: {{x, y}} (z left out or 0)"), json!({ "x": 10, "y": 20 }))
 }
 

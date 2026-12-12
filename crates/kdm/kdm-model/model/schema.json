@@ -393,7 +393,7 @@
       "agentNames": {
         "kind.definitionPoint": "kind.defpt", "kind.p1": "kind.p13", "kind.p2": "kind.p14", "kind.p3": "kind.p15",
         "kind.arcPoint": "kind.p16", "kind.textAt": "kind.textMid", "kind.invisible": "kind.hidden",
-        "kind.startAngle": "kind.start", "kind.endAngle": "kind.end"
+        "kind.startAngle": "kind.start", "kind.endAngle": "kind.end", "kind.direction": "kind.dir"
       },
       "toolId": { "field": "id", "prefix": "entity:" }
     },
