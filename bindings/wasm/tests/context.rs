@@ -48,6 +48,12 @@ fn agent() -> Origin {
     Origin::agent("agent:test")
 }
 
+/// The agent's way kit.json names for a command it keeps for a person (`agent.editorOnly`).
+fn kept_way(command: &str) -> String {
+    let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
+    manifest["agent"]["editorOnly"][command].as_str().unwrap_or_else(|| panic!("{command} is not kept for a person")).to_owned()
+}
+
 /// An entity's id as an agent names it, `entity:<handle>`.
 fn typed(h: &str) -> String {
     format!("entity:{h}")
@@ -253,26 +259,38 @@ fn create_then_act_in_one_run() {
     assert_eq!(json!([extents["extents"][0]["x"], extents["extents"][0]["y"]]), json!([200.0, 210.0]));
 }
 
+/// An agent no longer picks by a point: it names the entities in a command's `ids`, and
+/// object.query finds them. Its `select.set` by a point is refused at any zoom, naming that way,
+/// and leaves the person's editor and the drawing as they were. (The person's pick by an aperture
+/// is the engine's `picking` test; the agent's own default tolerance belonged to the agent's path
+/// alone.)
 #[test]
-fn picking_by_a_point_with_an_explicit_tolerance_is_independent_of_zoom() {
+fn an_agents_pick_by_a_point_is_refused_naming_the_kept_way() {
     let mut d = drawing();
-    // A point 0.3 units above A: picked at a tolerance of 0.5 whatever the zoom.
+    // A point 0.3 units above A, with an aperture, without one, and beyond the old default.
     for height in [1.0, 10_000.0] {
         d.doc.execute("view.set", json!({ "center": [50, 0], "height": height })).unwrap();
-        let picked = d.doc.execute_as("select.set", json!({ "at": [50, 0.3], "aperture": 0.5 }), &agent()).unwrap();
-        assert_eq!(picked["ids"], json!([d.a]), "at zoom height {height}");
-        let missed = d.doc.execute_as("select.set", json!({ "at": [50, 0.3], "aperture": 0.1 }), &agent()).unwrap();
-        assert_eq!(missed["ids"], json!([]), "at zoom height {height}");
-        // The agent's default: 0.5% of the larger side of the extents (100 x 50 here: 0.5 units).
-        let default = d.doc.execute_as("select.set", json!({ "at": [50, 0.4] }), &agent()).unwrap();
-        assert_eq!(default["ids"], json!([d.a]), "the default tolerance at zoom height {height}");
-        let beyond = d.doc.execute_as("select.set", json!({ "at": [50, 100.0 * AGENT_TOLERANCE + 0.2] }), &agent()).unwrap();
-        assert_eq!(beyond["ids"], json!([]), "beyond the default at zoom height {height}");
+        let (before, saved) = (editor(&d.doc), d.doc.save(None).unwrap());
+        for params in [
+            json!({ "at": [50, 0.3], "aperture": 0.5 }),
+            json!({ "at": [50, 0.3], "aperture": 0.1 }),
+            json!({ "at": [50, 0.4] }),
+            json!({ "at": [50, 100.0 * AGENT_TOLERANCE + 0.2] }),
+        ] {
+            let error = d.doc.execute_as("select.set", params.clone(), &agent()).unwrap_err();
+            assert!(error.starts_with("unknown-command") && error.contains(&kept_way("select.set")), "{params} at zoom height {height}: {error}");
+            assert_eq!(editor(&d.doc), before, "{params} at zoom height {height}: the selection is the person's");
+            assert_eq!(d.doc.save(None).unwrap(), saved, "{params} at zoom height {height}: the drawing is unchanged");
+        }
     }
 }
 
+/// An agent no longer moves the person's view: it previews with cad_inspect. Its zoom, pan and
+/// view inside an MSPACE viewport (which the drawing would save), and its switch to paper space
+/// and zoom there, are each refused naming that way, and the saved drawing is unchanged. The
+/// person's navigation in paper space writes nothing either.
 #[test]
-fn an_agents_zoom_inside_a_layout_viewport_is_refused_and_writes_nothing() {
+fn an_agents_zoom_or_pan_is_refused_naming_the_kept_way_and_writes_nothing() {
     let mut d = drawing();
     d.doc.execute("layout.set", json!({ "name": "Layout1" })).unwrap();
     d.doc.execute("viewport.add", json!({ "p1": [100, 100], "p2": [200, 180] })).unwrap();
@@ -283,14 +301,15 @@ fn an_agents_zoom_inside_a_layout_viewport_is_refused_and_writes_nothing() {
         ("view.zoomIn", json!({})),
         ("view.pan", json!({ "delta": [5, 5] })),
         ("view.set", json!({ "center": [0, 0], "height": 5 })),
+        ("viewport.paperSpace", json!({})),
     ] {
         let error = d.doc.execute_as(command, params, &agent()).unwrap_err();
-        assert!(error.contains("MSPACE") && error.contains("viewport.paperSpace"), "{command}: {error}");
+        assert!(error.starts_with("unknown-command") && error.contains(&kept_way(command)), "{command}: {error}");
     }
     assert_eq!(d.doc.save(None).unwrap(), saved, "the saved drawing is unchanged");
-    // In paper space an agent navigates freely, and the drawing does not change.
-    d.doc.execute_as("viewport.paperSpace", json!({}), &agent()).unwrap();
-    d.doc.execute_as("view.zoomRealtime", json!({ "mode": "extents" }), &agent()).unwrap();
+    // In paper space the person navigates, and the drawing does not change.
+    d.doc.execute("viewport.paperSpace", json!({})).unwrap();
+    d.doc.execute("view.zoomRealtime", json!({ "mode": "extents" })).unwrap();
     assert_eq!(d.doc.save(None).unwrap(), saved);
 }
 

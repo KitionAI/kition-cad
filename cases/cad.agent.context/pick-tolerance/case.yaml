@@ -2,7 +2,7 @@ format: 1
 id: cad.agent.context/pick-tolerance
 feature: cad.agent.context
 intent: >-
-  an agent's pick by a point uses its explicit aperture, or the documented default of 0.5% of the space's extents, whatever the view's zoom.
+  an agent's pick by a point (select.set {at, aperture?}) is refused at any zoom naming the agent's way (the entities in a command's `ids`, found with object.query), and the person's selection and the drawing are unchanged.
 layer: gate
 source:
   kind: synthetic
@@ -10,7 +10,7 @@ source:
   license: Apache-2.0
 input: []
 steps:
-  - cargo-test: { package: kition-cad-kit, test: context, filter: picking_by_a_point_with_an_explicit_tolerance_is_independent_of_zoom }
+  - cargo-test: { package: kition-cad-kit, test: context, filter: an_agents_pick_by_a_point_is_refused_naming_the_kept_way }
 expected:
   - actual: out:cargo-test
     compare: exit
