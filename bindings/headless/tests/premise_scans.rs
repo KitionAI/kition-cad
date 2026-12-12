@@ -40,7 +40,7 @@ async fn boundary_tolerance_as(command: &'static str, refused: Option<&str>) {
             f.kits.shutdown().await;
             continue;
         }
-        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"points":[[100,100]]}}]})).await;
+        let answer = f.call("run", json!({"basis":basis,"steps":[{"command":command,"params":{"points":[{"x":100,"y":100}]}}]})).await;
         if relevant {
             assert_eq!(
                 answer.err().map(|e| e["error"]["code"].clone()),
@@ -91,7 +91,7 @@ async fn an_agents_layer_state_save_is_refused_naming_layer_set() {
 #[tokio::test(flavor = "multi_thread")]
 async fn point_dimension_scans_follow_new_sources_and_allow_unrelated_properties() {
     check(
-        |_| ("dimension.add", json!({"type":"linear","p1":[700,700],"p2":[710,700],"at":[705,690]})),
+        |_| ("dimension.add", json!({"type":"linear","p1":{"x":700,"y":700},"p2":{"x":710,"y":700},"at":{"x":705,"y":690}})),
         |_| vec![("line.add", json!({"points":[[700,700],[710,700]]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.circle],"color":{"index":5}}))],
     )

@@ -168,7 +168,7 @@ async fn receipts_name_entities_by_id_with_before_and_after_and_an_agents_grip_s
     let f = Fixture::new();
     let d = &f.d;
     // A move: the entity's geometry (`kind`), before and after.
-    let ran = f.ok("run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [d.a], "delta": [0, 5] } }] })).await;
+    let ran = f.ok("run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [d.a], "delta": { "x": 0, "y": 5 } } }] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), vec![d.a.clone()], "{ran}");
     assert_eq!(entry(&ran["changes"]["changed"], &d.a)["fields"], json!(["kind.a.y", "kind.b.y"]));
     let moved = entry(&ran["changes"]["changed"], &d.a);
@@ -180,7 +180,8 @@ async fn receipts_name_entities_by_id_with_before_and_after_and_an_agents_grip_s
     assert_eq!(edit(&common, "common.color.byLayer"), json!({"field":"common.color.byLayer","before":true,"after":null}));
     assert_eq!(edit(&common, "common.color.index"), json!({"field":"common.color.index","before":null,"after":1}));
     // A vertex edit: the polyline itself, its `kind` holding the vertices.
-    let refused = f.refused("run", json!({ "steps": [{ "command": "grip.stretch", "params": { "id": d.r, "index": 2, "to": [120, 60] } }] })).await;
+    let refused =
+        f.refused("run", json!({ "steps": [{ "command": "grip.stretch", "params": { "id": d.r, "index": 2, "to": { "x": 120, "y": 60 } } }] })).await;
     assert!(refused.to_string().contains("is the editor's, not an agent's command"), "{refused}");
     // The raw common replacement (its colour index 0 is no colour) leaves this child unreadable
     // to the native view. The SDK refreshes indirect guard facts for references and their block privately;
@@ -214,13 +215,13 @@ async fn a_run_acts_in_two_layouts_and_an_agents_navigation_is_refused() {
             "run",
             json!({ "steps": [
                 // In one layout, by the command's own `layout`.
-                { "command": "circle.add", "params": { "center": [50, 50], "radius": 5, "layout": "layout:Layout1" } },
+                { "command": "circle.add", "params": { "center": { "x": 50, "y": 50 }, "radius": 5, "layout": "layout:Layout1" } },
                 // In another.
-                { "command": "circle.add", "params": { "center": [20, 20], "radius": 5, "layout": "layout:Layout2" } },
+                { "command": "circle.add", "params": { "center": { "x": 20, "y": 20 }, "radius": 5, "layout": "layout:Layout2" } },
                 // An entity of Model space, by its id.
-                { "command": "object.move", "params": { "ids": [f.d.a], "delta": [1, 0] } },
+                { "command": "object.move", "params": { "ids": [f.d.a], "delta": { "x": 1, "y": 0 } } },
                 // An explicit layer and layout on a drawing command.
-                { "command": "line.add", "params": { "start": [0, 0], "end": [5, 5], "layer": "layer:Walls", "layout": "layout:model" } },
+                { "command": "line.add", "params": { "start": { "x": 0, "y": 0 }, "end": { "x": 5, "y": 5 }, "layer": "layer:Walls", "layout": "layout:model" } },
             ] }),
         )
         .await;
@@ -243,7 +244,7 @@ async fn a_run_acts_in_two_layouts_and_an_agents_navigation_is_refused() {
     assert!(refused.to_string().contains("is the editor's, not an agent's command"), "{refused}");
     assert_eq!(f.file(), before, "the saved drawing is the person's");
     // The next call starts where the person is: a circle without a part goes in Model space.
-    f.ok("run", json!({ "steps": [{ "command": "circle.add", "params": { "center": [0, 0], "radius": 1 } }] })).await;
+    f.ok("run", json!({ "steps": [{ "command": "circle.add", "params": { "center": { "x": 0, "y": 0 }, "radius": 1 } }] })).await;
     assert_eq!(f.space("Model").await.len(), 7);
     f.shutdown().await;
 }
@@ -281,7 +282,7 @@ async fn inspect_lists_every_space_and_previews_a_layout_by_name() {
     let seen = f.ok("inspect", json!({ "target": { "window": [-5, -5, 105, 55] }, "preview": true })).await;
     assert_eq!(seen["preview"]["window"], json!([-5.0, -5.0, 105.0, 55.0]), "{}", seen["preview"]);
     // The inspection did not move the person: a circle without a part goes in Model space.
-    f.ok("run", json!({ "steps": [{ "command": "circle.add", "params": { "center": [0, 0], "radius": 1 } }] })).await;
+    f.ok("run", json!({ "steps": [{ "command": "circle.add", "params": { "center": { "x": 0, "y": 0 }, "radius": 1 } }] })).await;
     assert_eq!(f.space("Model").await.len(), 6);
     f.shutdown().await;
 }
@@ -290,12 +291,13 @@ async fn inspect_lists_every_space_and_previews_a_layout_by_name() {
 async fn handles_from_an_earlier_call_name_the_same_entities_after_a_new_server_opens_the_saved_file() {
     let f = Fixture::new();
     let made = handle(
-        &f.ok("run", json!({ "steps": [{ "command": "circle.add", "params": { "center": [5, 5], "radius": 2 } }] })).await["completed"][0]["result"],
+        &f.ok("run", json!({ "steps": [{ "command": "circle.add", "params": { "center": { "x": 5, "y": 5 }, "radius": 2 } }] })).await["completed"]
+            [0]["result"],
     );
     f.kits.shutdown().await;
     let again = Fixture { kits: Fixture::server(f.workspace.path()), workspace: f.workspace, d: f.d };
     assert!(again.space("Model").await.contains(&made), "the circle made in the earlier call keeps its handle");
-    let ran = again.ok("run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [made], "delta": [1, 1] } }] })).await;
+    let ran = again.ok("run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [made], "delta": { "x": 1, "y": 1 } } }] })).await;
     assert_eq!(ids(&ran["changes"]["changed"]), vec![made.clone()]);
     // The object model takes and answers the same ids.
     let read = again.ok("query", json!({ "objects": [made], "fields": ["id", "kind"] })).await;
@@ -341,8 +343,10 @@ async fn entities_measure_through_the_run_tool_and_an_agents_overlap_scan_is_ref
 async fn another_agents_edit_of_an_unrelated_entity_is_reported_and_my_write_applies() {
     let f = Fixture::new();
     let basis = f.revision().await;
-    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [f.d.b], "delta": [0, 1] } }] })).await;
-    let ran = f.ok("run", json!({ "basis": basis, "steps": [{ "command": "object.move", "params": { "ids": [f.d.a], "delta": [0, 2] } }] })).await;
+    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [f.d.b], "delta": { "x": 0, "y": 1 } } }] })).await;
+    let ran = f
+        .ok("run", json!({ "basis": basis, "steps": [{ "command": "object.move", "params": { "ids": [f.d.a], "delta": { "x": 0, "y": 2 } } }] }))
+        .await;
     assert_eq!(ids(&ran["others"]["changed"]), vec!["drawing".to_owned(), f.d.b.clone()], "{ran}");
     assert_eq!(entry(&ran["others"]["changed"], "drawing")["fields"], json!(["~modelBounds"]), "{ran}");
     assert_eq!(ran["others"]["by"], json!([OTHER]), "{ran}");
@@ -354,11 +358,11 @@ async fn another_agents_edit_of_an_unrelated_entity_is_reported_and_my_write_app
 #[tokio::test(flavor = "multi_thread")]
 async fn another_agents_edit_or_erase_of_my_target_refuses_my_write() {
     let f = Fixture::new();
-    let mine = |h: &str| json!([{ "command": "object.move", "params": { "ids": [h], "delta": [3, 0] } }]);
+    let mine = |h: &str| json!([{ "command": "object.move", "params": { "ids": [h], "delta": { "x": 3, "y": 0 } } }]);
     // Geometry edited by the other agent: changed. A color edit alone permits the move
     // (outside.rs covers that unrelated-field case).
     let basis = f.revision().await;
-    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [f.d.a], "delta": [0, 5] } }] })).await;
+    f.by(OTHER, "run", json!({ "steps": [{ "command": "object.move", "params": { "ids": [f.d.a], "delta": { "x": 0, "y": 5 } } }] })).await;
     let before = f.file();
     let refused = f.refused("run", json!({ "basis": basis, "steps": mine(&f.d.a) })).await;
     assert_conflict(&refused, &f.d.a, "changed");

@@ -35,7 +35,7 @@ async fn equal_finite_line_offsets_keep_their_receipt_footprint() {
     let answer = tools::call_as(
         &kits,
         "cad_run",
-        &json!({"path":FILE,"steps":[{"command":"object.move","params":{"ids":ids.iter().map(|id| format!("entity:{}", id.as_str().unwrap())).collect::<Vec<_>>(),"delta":[0,5]}}]}),
+        &json!({"path":FILE,"steps":[{"command":"object.move","params":{"ids":ids.iter().map(|id| format!("entity:{}", id.as_str().unwrap())).collect::<Vec<_>>(),"delta":{"x":0,"y":5}}}]}),
         CallOptions::default(),
         "agent-me",
     )

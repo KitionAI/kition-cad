@@ -80,7 +80,15 @@ pub fn commands() -> Vec<KitCommand> {
             .and_then(Value::as_object_mut)
         {
             members.insert("space".into(), json!({ "type": "string", "description": "the space it shows in; absent when orphaned" }));
-            members.insert("at".into(), json!({ "type": "object", "description": "{x, y} where it shows, in drawing units" }));
+            members.insert(
+                "at".into(),
+                json!({
+                    "type": "object",
+                    "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+                    "additionalProperties": false,
+                    "description": "{x, y} where it shows, in drawing units"
+                }),
+            );
             members.insert("orphaned".into(), json!({ "type": "boolean", "description": "true when its entities or its space are gone" }));
         }
         command.description.push_str(" Each thread says the space it shows in (`space`) and where (`at`); a thread whose entities or space are gone is `orphaned`. `space` lists only the threads shown there.");

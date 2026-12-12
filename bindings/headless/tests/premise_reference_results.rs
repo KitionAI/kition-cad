@@ -11,7 +11,7 @@ use std::sync::Arc;
 #[tokio::test(flavor = "multi_thread")]
 async fn nonrotating_array_holds_definition_geometry() {
     check(
-        |f| ("object.array", json!({"ids":[typed(&f.insert)],"kind":"polar","center":[0,0],"count":3,"rotate":false})),
+        |f| ("object.array", json!({"ids":[typed(&f.insert)],"kind":"polar","center":{"x":0,"y":0},"count":3,"rotate":false})),
         |f| vec![("block.addDialog", json!({"name":"Marker","base":[5,0],"ids":[f.rect],"keep":"retain"}))],
         |_| vec![("layer.set", json!({"name":"Editable","locked":true}))],
     )
@@ -49,7 +49,7 @@ async fn insertion_holds_external_path_but_preserves_description() {
             }
             let before = f.disk();
             assert_ne!(observed, before, "the independent writer must really save");
-            let params = json!({"block":id,"at":[700,0]});
+            let params = json!({"block":id,"at":{"x":700,"y":0}});
             let mut oracle = CadDocument::open(FILE, &before).unwrap();
             run_as_agent(&mut oracle, "block.insert", params.clone()).unwrap();
             let expected = kition_cad_io::read(&oracle.save(Some(FILE)).unwrap(), FILE).unwrap();
@@ -69,7 +69,7 @@ async fn insertion_holds_external_path_but_preserves_description() {
 #[tokio::test(flavor = "multi_thread")]
 async fn nonrotating_array_holds_member_layer_visibility() {
     check_with_setup(
-        |f| ("object.array", json!({"ids":[typed(&f.insert)],"kind":"polar","center":[0,0],"count":3,"rotate":false})),
+        |f| ("object.array", json!({"ids":[typed(&f.insert)],"kind":"polar","center":{"x":0,"y":0},"count":3,"rotate":false})),
         |_| vec![("layer.set", json!({"name":"Secondary","on":false}))],
         |_| vec![("layer.set", json!({"name":"Secondary","locked":true}))],
         |f| vec![("block.addDialog", json!({"name":"Marker","ids":[f.joined],"base":[200,200],"keep":"retain"}))],

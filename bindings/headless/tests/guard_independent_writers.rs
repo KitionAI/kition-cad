@@ -214,7 +214,7 @@ async fn propagation_source_receipt_names_dimension_and_constraint_consequences(
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[far],"delta":[1,0]}))]);
-        let result = f.steps(basis, json!([{"command":"object.move","params":{"ids":[t(&a)],"delta":[2,0]}}]), false).await.unwrap();
+        let result = f.steps(basis, json!([{"command":"object.move","params":{"ids":[t(&a)],"delta":{"x":2,"y":0}}}]), false).await.unwrap();
         let changed = result["changes"]["changed"].as_array().unwrap();
         assert!(changed.iter().any(|c| c["id"] == t(&dim)), "propagated dimension must be named: {result}");
         if constrained {
@@ -391,7 +391,7 @@ async fn history_reload_never_reverts_the_independent_writer_and_step_undo_is_re
         let b = line(&mut d, "0", 20.0);
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
-        let own = f.steps(basis, json!([{"command":"object.move","params":{"ids":[t(&a)],"delta":[1,0]}}]), false).await.unwrap();
+        let own = f.steps(basis, json!([{"command":"object.move","params":{"ids":[t(&a)],"delta":{"x":1,"y":0}}}]), false).await.unwrap();
         if command.contains("redo") {
             f.call("run", json!({"steps":[{"command":"edit.undo","params":{}}]})).await.unwrap();
         }

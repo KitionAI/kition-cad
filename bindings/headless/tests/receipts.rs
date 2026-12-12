@@ -31,12 +31,12 @@ async fn receipt_mode(doc: &CadDocument, steps: Value, all: bool) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn offsets_use_footprints_and_a_cap_states_its_omissions() {
     let (d, ids) = drawing(200);
-    let compact = receipt_mode(&d, json!([{"command":"object.move","params":{"ids":typed(&ids),"delta":[0,5]}}]), false).await;
+    let compact = receipt_mode(&d, json!([{"command":"object.move","params":{"ids":typed(&ids),"delta":{"x":0,"y":5}}}]), false).await;
     println!("BYTES default-offset-200: {}", compact.to_string().len());
     assert_eq!(compact["footprint"][0]["ids"].as_array().unwrap().len(), 200, "{compact}");
     assert!(compact.get("truncated").is_none(), "{compact}");
     let steps: Vec<_> =
-        typed(&ids).iter().enumerate().map(|(i, id)| json!({"command":"object.move","params":{"ids":[id],"delta":[0,i+1]}})).collect();
+        typed(&ids).iter().enumerate().map(|(i, id)| json!({"command":"object.move","params":{"ids":[id],"delta":{"x":0,"y":i+1}}})).collect();
     let capped = receipt_mode(&d, json!(steps), false).await;
     assert_eq!(capped["changed"].as_array().unwrap().len(), 50);
     assert_eq!(capped["truncated"]["changed"], 151, "200 entities plus the drawing's derived bounds: {capped}");
@@ -62,7 +62,7 @@ async fn receipt_bytes_and_parent_carries() {
     let (d, ids) = drawing(1);
     for (label, command, p) in [
         ("property", "object.set", json!({"ids":typed(&ids),"color":{"index":1}})),
-        ("move", "object.move", json!({"ids":typed(&ids),"delta":[0,5]})),
+        ("move", "object.move", json!({"ids":typed(&ids),"delta":{"x":0,"y":5}})),
     ] {
         let changes = receipt(&d, command, p).await;
         println!("BYTES {label}: {}", changes.to_string().len());
@@ -72,13 +72,13 @@ async fn receipt_bytes_and_parent_carries() {
         d.execute("block.addDialog", json!({"name":"Parent","base":[0,0],"ids":ids,"keep":"delete"})).unwrap();
         let parent = d.execute("block.insert", json!({"name":"Parent","at":[0,0]})).unwrap()["id"].clone();
         let parent = typed(std::slice::from_ref(&parent)).remove(0);
-        let changes = receipt(&d, "object.move", json!({"ids":[parent],"delta":[0,5]})).await;
+        let changes = receipt(&d, "object.move", json!({"ids":[parent],"delta":{"x":0,"y":5}})).await;
         let changed = changes["changed"].as_array().unwrap().iter().find(|e| e["id"] == parent).unwrap();
         assert_eq!(changed["carries"]["count"], count, "{changes}");
         println!("BYTES parent-{count}: {}", changes.to_string().len());
     }
     let (d, ids) = drawing(200);
-    let changes = receipt(&d, "object.move", json!({"ids":typed(&ids),"delta":[0,5]})).await;
+    let changes = receipt(&d, "object.move", json!({"ids":typed(&ids),"delta":{"x":0,"y":5}})).await;
     println!("BYTES offset-200: {}", changes.to_string().len());
     assert!(changes.get("truncated").is_none(), "{changes}");
 }

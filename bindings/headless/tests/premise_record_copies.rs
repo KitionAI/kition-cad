@@ -16,7 +16,7 @@ async fn layout_copy_ignores_source_layer_lock() {
 #[tokio::test(flavor = "multi_thread")]
 async fn block_reference_ignores_member_layer_lock() {
     check(
-        |_| ("block.insert", json!({"block":"block:Marker","at":[700,0]})),
+        |_| ("block.insert", json!({"block":"block:Marker","at":{"x":700,"y":0}})),
         |f| vec![("block.addDialog", json!({"name":"Marker","base":[500,0],"ids":[f.rect],"keep":"retain"}))],
         |_| vec![("layer.set", json!({"name":"0","locked":true}))],
     )

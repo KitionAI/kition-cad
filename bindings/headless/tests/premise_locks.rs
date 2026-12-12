@@ -55,8 +55,10 @@ async fn locks_of_solver_neighbours_are_guarded() {
     let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
     f.colleague(&[("layer.set", json!({"name":"Secondary","locked":true}))]);
     let before = f.disk();
-    let error =
-        f.call("run", json!({"basis":basis,"steps":[{"command":"object.move","params":{"ids":[typed(&f.line)],"delta":[2,3]}}]})).await.unwrap_err();
+    let error = f
+        .call("run", json!({"basis":basis,"steps":[{"command":"object.move","params":{"ids":[typed(&f.line)],"delta":{"x":2,"y":3}}}]}))
+        .await
+        .unwrap_err();
     assert_eq!(error["error"]["code"], "conflict", "{error}");
     assert_eq!(f.disk(), before);
     f.kits.shutdown().await;

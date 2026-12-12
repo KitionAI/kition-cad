@@ -253,7 +253,7 @@ async fn moving_text_holds_geometry_but_not_its_words() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if geometry { ("object.move", json!({"ids":[h],"delta":[1,0]})) } else { ("text.edit", json!({"id":h,"text":"colleague"})) }]);
-        f.write(basis, "object.move", json!({"ids":[t(&h)],"delta":[0,5]}), geometry).await;
+        f.write(basis, "object.move", json!({"ids":[t(&h)],"delta":{"x":0,"y":5}}), geometry).await;
         if !geometry {
             let mut reread = CadDocument::open(FILE, &std::fs::read(f.dir.path().join(FILE)).unwrap()).unwrap();
             assert!(reread.execute("object.query", json!({})).unwrap().to_string().contains("colleague"));
@@ -271,7 +271,7 @@ async fn mirror_default_copy_holds_the_words_it_copies() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("text.edit", json!({"id":if relevant {&a}else{&b},"text":"Colleague"}))]);
-        f.write(basis, "object.mirror", json!({"ids":[t(&a)],"p1":[0,0],"p2":[0,10]}), relevant).await;
+        f.write(basis, "object.mirror", json!({"ids":[t(&a)],"p1":{"x":0,"y":0},"p2":{"x":0,"y":10}}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -289,7 +289,7 @@ async fn a_constraint_conflicts_only_in_the_edited_component() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[hs[usize::from(!connected)]],"delta":[1,0]}))]);
-        f.write(basis, "object.move", json!({"ids":[t(&hs[0])],"delta":[0,5]}), connected).await;
+        f.write(basis, "object.move", json!({"ids":[t(&hs[0])],"delta":{"x":0,"y":5}}), connected).await;
         f.kits.shutdown().await;
     }
 }
@@ -305,7 +305,7 @@ async fn a_new_constraint_holds_only_its_connected_component() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("constraint.horizontal", json!({"id1":hs[usize::from(!relevant)]}))]);
-        f.write(basis, "object.move", json!({"ids":[t(&hs[0])],"delta":[0,5]}), relevant).await;
+        f.write(basis, "object.move", json!({"ids":[t(&hs[0])],"delta":{"x":0,"y":5}}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -329,7 +329,7 @@ async fn hosted_constraint_membership_is_refreshed_without_entity_motion() {
             f.kits.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
         }
         assert_ne!(std::fs::read(path).unwrap(), before);
-        f.write(basis, "object.move", json!({"ids":[t(&a)],"delta":[0,5]}), relevant).await;
+        f.write(basis, "object.move", json!({"ids":[t(&a)],"delta":{"x":0,"y":5}}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -343,7 +343,7 @@ async fn point_or_handle_measurements_hold_handles_without_treating_coordinates_
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {&a}else{&b}],"delta":[1,0]}))]);
-        f.steps(basis,json!([{"command":"object.measure","params":{"distance":[t(&a),[0,5]]}},{"command":"object.set","params":{"ids":[t(&b)],"color":{"index":1}}}]),relevant).await;
+        f.steps(basis,json!([{"command":"object.measure","params":{"distance":[t(&a),{"x":0,"y":5}]}},{"command":"object.set","params":{"ids":[t(&b)],"color":{"index":1}}}]),relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -385,7 +385,7 @@ async fn implicit_dimension_associations_are_premises() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[if relevant {a}else{b}],"delta":[1,0]}))]);
-        f.write(basis, "dimension.add", json!({"type":"linear","p1":[0,0],"p2":[10,0],"at":[0,5]}), relevant).await;
+        f.write(basis, "dimension.add", json!({"type":"linear","p1":{"x":0,"y":0},"p2":{"x":10,"y":0},"at":{"x":0,"y":5}}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -467,7 +467,7 @@ async fn attribute_definition_takes_my_text_height_not_a_colleagues() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if colleague_set { ("variable.set", json!({"name":"TEXTSIZE","value":9})) } else { ("layer.add", json!({"name":"Other"})) }]);
-        f.write(basis, "attribute.define", json!({"tag":"ID","at":[20,20],"default":"Door"}), false).await;
+        f.write(basis, "attribute.define", json!({"tag":"ID","at":{"x":20,"y":20},"default":"Door"}), false).await;
         let saved = f.saved();
         let heights: Vec<f64> =
             saved.model.iter().filter_map(|e| if let kition_cad_doc::EntityKind::AttDef(a) = &e.kind { Some(a.text.height) } else { None }).collect();
@@ -506,8 +506,8 @@ async fn stored_default_as(family: &str, refused: bool) {
         let b = d.execute("line.add", json!({"points":[[0,0],[0,20]]})).unwrap()["ids"][0].clone();
         let circle = d.execute("circle.add", json!({"center":[50,50],"radius":10})).unwrap()["id"].clone();
         let (var, value, params) = match family {
-            "object.fillet" => ("FILLETRAD", json!(3), json!({"id1":t(&a),"id2":t(&b),"p1":[10,0],"p2":[0,10],"radius":2})),
-            "object.chamfer" => ("CHAMFERA", json!(3), json!({"id1":t(&a),"id2":t(&b),"p1":[10,0],"p2":[0,10],"d1":2})),
+            "object.fillet" => ("FILLETRAD", json!(3), json!({"id1":t(&a),"id2":t(&b),"p1":{"x":10,"y":0},"p2":{"x":0,"y":10},"radius":2})),
+            "object.chamfer" => ("CHAMFERA", json!(3), json!({"id1":t(&a),"id2":t(&b),"p1":{"x":10,"y":0},"p2":{"x":0,"y":10},"d1":2})),
             "multiline.add" => ("CMLSCALE", json!(9), json!({"points":[[20,20],[40,20]]})),
             "revisionCloud.add" => ("REVCLOUDARCLEN", json!(3), json!({"p1":[20,20],"p2":[40,40]})),
             _ => ("CENTEREXE", json!(9), json!({"ids":[circle]})),
@@ -562,7 +562,7 @@ async fn viewport_creation_holds_model_extents() {
         let f = Fixture::new(&mut d);
         let basis = f.basis().await;
         f.colleague(&[if relevant { ("object.move", json!({"ids":[h],"delta":[10,0]})) } else { ("layer.add", json!({"name":"Other"})) }]);
-        f.write(basis, "viewport.add", json!({"layout":"layout:Layout1","p1":[0,0],"p2":[100,100]}), relevant).await;
+        f.write(basis, "viewport.add", json!({"layout":"layout:Layout1","p1":{"x":0,"y":0},"p2":{"x":100,"y":100}}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -657,7 +657,7 @@ async fn dimension_override_swap_as(block: bool, refused: bool) {
         if refused {
             f.refused(basis, "dimension.addLinear", json!({"p1":[20,0],"p2":[30,0],"at":[20,5]}), CLOSED).await;
         } else {
-            f.write(basis, "dimension.addLinear", json!({"p1":[20,0],"p2":[30,0],"at":[20,5]}), relevant).await;
+            f.write(basis, "dimension.addLinear", json!({"p1":{"x":20,"y":0},"p2":{"x":30,"y":0},"at":{"x":20,"y":5}}), relevant).await;
         }
         f.kits.shutdown().await;
     }
@@ -723,7 +723,7 @@ async fn nonrotating_polar_array_holds_definition_extents() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "object.array", json!({"ids":[t(&insert)],"kind":"polar","center":[0,0],"count":3,"rotate":false}), relevant).await;
+        f.write(basis, "object.array", json!({"ids":[t(&insert)],"kind":"polar","center":{"x":0,"y":0},"count":3,"rotate":false}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -741,7 +741,7 @@ async fn implicit_trim_edges_are_premises() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "object.trim", json!({"id":t(&target),"pick":[2,0]}), relevant).await;
+        f.write(basis, "object.trim", json!({"id":t(&target),"pick":{"x":2,"y":0}}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -811,7 +811,7 @@ async fn leader_defaults_hold_the_dimension_style() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "leader.add", json!({"points":[[0,0],[10,10]],"text":"Door"}), relevant).await;
+        f.write(basis, "leader.add", json!({"points":[{"x":0,"y":0},{"x":10,"y":10}],"text":"Door"}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -827,7 +827,7 @@ async fn multileader_defaults_hold_the_current_style() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "multileader.add", json!({"points":[[0,0],[10,10]],"text":"Door"}), relevant).await;
+        f.write(basis, "multileader.add", json!({"points":[{"x":0,"y":0},{"x":10,"y":10}],"text":"Door"}), relevant).await;
         f.kits.shutdown().await;
     }
 }
@@ -889,9 +889,9 @@ async fn default_named_records_hold_identity_when_header_names_do_not_change() {
                 basis,
                 if ty == "textstyle" { "text.add" } else { "line.add" },
                 match ty {
-                    "textstyle" => json!({"at":[0,0],"text":"Door","style":"textStyle:A"}),
-                    "layer" => json!({"start":[0,0],"end":[10,0],"layer":"layer:A"}),
-                    _ => json!({"start":[0,0],"end":[10,0],"linetype":"linetype:DASHED"}),
+                    "textstyle" => json!({"at":{"x":0,"y":0},"text":"Door","style":"textStyle:A"}),
+                    "layer" => json!({"start":{"x":0,"y":0},"end":{"x":10,"y":0},"layer":"layer:A"}),
+                    _ => json!({"start":{"x":0,"y":0},"end":{"x":10,"y":0},"linetype":"linetype:DASHED"}),
                 },
                 relevant,
             )
@@ -919,7 +919,7 @@ async fn xref_insert_holds_the_definition_path() {
         } else {
             f.colleague(&[("layer.add", json!({"name":"Other"}))]);
         }
-        f.write(basis, "block.insert", json!({"block":"block:Site","at":[0,0]}), relevant).await;
+        f.write(basis, "block.insert", json!({"block":"block:Site","at":{"x":0,"y":0}}), relevant).await;
         f.kits.shutdown().await;
     }
 }

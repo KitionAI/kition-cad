@@ -310,8 +310,8 @@ fn typed(v: &Value) -> Value {
     json!(format!("entity:{}", v.as_str().unwrap()))
 }
 
-/// The steps of a cell in the one form an agent writes them (decisions batch 4: ids typed,
-/// `object.set`, `dimension.add {type}`, `hatch.add {boundary}`, `file.properties {set}`,
+/// The steps of a cell in the one form an agent writes them (decisions batch 4: ids typed, points
+/// `{x, y}`, `object.set`, `dimension.add {type}`, `hatch.add {boundary}`, `file.properties {set}`,
 /// `linetype.add`), or `None` when a step is a form an agent no longer has (a command kept for a
 /// person, a pick point, a name, the selection, the current properties).
 fn agent_form(steps: &Value) -> Option<Value> {
@@ -354,9 +354,28 @@ fn agent_form(steps: &Value) -> Option<Value> {
             "property.linetype" if p.get("load").is_some() => ("linetype.add", json!({"name":p["load"]})),
             _ => return None,
         };
-        out.push(json!({"command":command,"params":params}));
+        out.push(json!({"command":command,"params":points(params)}));
     }
     Some(json!(out))
+}
+
+/// `params` with each point and displacement (`[x, y]`, or a list of them) as an agent writes it,
+/// `{x, y}`.
+fn points(mut params: Value) -> Value {
+    let point = |v: &Value| -> Option<Value> {
+        match v.as_array().map(Vec::as_slice) {
+            Some([x, y]) if x.is_number() && y.is_number() => Some(json!({"x":x,"y":y})),
+            _ => None,
+        }
+    };
+    for v in params.as_object_mut().into_iter().flat_map(|o| o.values_mut()) {
+        if let Some(p) = point(v) {
+            *v = p;
+        } else if let Some(list) = v.as_array().and_then(|a| a.iter().map(point).collect::<Option<Vec<_>>>()).filter(|l| !l.is_empty()) {
+            *v = json!(list);
+        }
+    }
+    params
 }
 
 /// Runs `command` as the agent's call runs it (the kit's agent face), in the person's editor.

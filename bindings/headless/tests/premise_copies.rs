@@ -7,7 +7,7 @@ use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
 async fn copy_preserves_unrelated_source_group_membership() {
     check(
-        |f| ("edit.duplicate", json!({"ids":[typed(&f.line)],"delta":[0,20]})),
+        |f| ("edit.duplicate", json!({"ids":[typed(&f.line)],"delta":{"x":0,"y":20}})),
         |f| vec![("object.setProperties", json!({"ids":[f.line],"color":{"index":5}}))],
         |f| vec![("group.edit", json!({"name":"Group","add":[f.circle]}))],
     )

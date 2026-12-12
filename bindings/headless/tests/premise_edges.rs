@@ -29,7 +29,7 @@ async fn an_explicit_edge_relocated_without_geometry_changes_conflicts() {
             d.space_mut(&Space::Paper("Layout1".into())).unwrap().push(e.as_ref().clone());
         });
         let before = f.disk();
-        let params = json!({"id":typed(&f.line),"pick":[75,0],"edges":[typed(&f.joined)]});
+        let params = json!({"id":typed(&f.line),"pick":{"x":75,"y":0},"edges":[typed(&f.joined)]});
         let answer = f.call("run", json!({"basis":basis,"steps":[{"command":"object.trim","params":params}]})).await;
         if relevant {
             let error = answer.expect_err("the cutting edge left the scan space");

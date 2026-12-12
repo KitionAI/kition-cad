@@ -130,7 +130,8 @@ async fn geometry_changes_do_not_refuse_a_color_by_id_and_an_agents_pick_is_refu
         let f = Fixture::new();
         let basis = f.basis().await;
         f.colleague(&[("object.move", json!({"ids":[f.a],"delta":[0,20]}))]);
-        let params = if pick { json!({"pick":[50,0],"aperture":0.1,"color":{"index":1}}) } else { json!({"ids":[t(&f.a)],"color":{"index":1}}) };
+        let params =
+            if pick { json!({"pick":{"x":50,"y":0},"aperture":0.1,"color":{"index":1}}) } else { json!({"ids":[t(&f.a)],"color":{"index":1}}) };
         let before = f.disk();
         let answer = f.write(basis, "premise", "object.set", params).await;
         if pick {
@@ -154,7 +155,7 @@ async fn unrelated_fields_on_the_same_object_apply_and_moves_hold_the_lock() {
         } else {
             f.colleague(&[("object.setProperties", json!({"ids":[f.a],"color":{"index":5}}))]);
         }
-        let answer = f.write(basis, "premise", "object.move", json!({"ids":[t(&f.a)],"delta":[2,0]})).await;
+        let answer = f.write(basis, "premise", "object.move", json!({"ids":[t(&f.a)],"delta":{"x":2,"y":0}})).await;
         if lock {
             reason(&answer.unwrap_err(), "changed");
         } else {
@@ -256,7 +257,7 @@ async fn creation_holds_my_current_layer_not_a_colleagues_and_respects_explicit_
         let f = Fixture::new();
         let basis = f.basis().await;
         f.colleague(&[("layer.setCurrent", json!({"name":"Walls"}))]);
-        let mut p = json!({"start":[0,100],"end":[100,100]});
+        let mut p = json!({"start":{"x":0,"y":100},"end":{"x":100,"y":100}});
         if explicit {
             p["layer"] = json!("layer:Walls");
         }

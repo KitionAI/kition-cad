@@ -114,7 +114,7 @@ async fn radius_is_assigned_even_by_a_move_and_an_agents_grip_edit_is_refused() 
                 (
                     command,
                     match command {
-                        "object.move" => json!({"ids":[typed(&f.circle)],"delta":[1,0]}),
+                        "object.move" => json!({"ids":[typed(&f.circle)],"delta":{"x":1,"y":0}}),
                         "grip.move" => json!({"ids":[f.circle],"base":[100,100],"to":[101,100],"mode":"move"}),
                         "grip.rotate" => json!({"ids":[f.circle],"base":[0,0],"angle":30}),
                         _ => json!({"ids":[f.circle],"base":[0,0],"to":[0,10]}),

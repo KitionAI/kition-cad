@@ -220,7 +220,7 @@ async fn an_agents_offset_onto_the_current_layer_is_refused_as_not_a_parameter()
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_block_rests_on_its_name_being_free() {
     check(
-        |f| ("block.add", json!({"name":"B1","base":[0,0],"ids":[typed(&f.line)],"keep":"retain"})),
+        |f| ("block.add", json!({"name":"B1","base":{"x":0,"y":0},"ids":[typed(&f.line)],"keep":"retain"})),
         |f| vec![("block.addDialog", json!({"name":"B1","base":[0,50],"ids":[f.other],"keep":"retain"}))],
         |f| vec![("block.addDialog", json!({"name":"B2","base":[0,50],"ids":[f.other],"keep":"retain"}))],
     )
@@ -245,7 +245,7 @@ async fn an_agents_centre_mark_is_refused_naming_polyline_add() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_trim_rests_on_all_of_the_line_it_replaces() {
     check(
-        |f| ("object.trim", json!({"id":typed(&f.line),"pick":[90,0],"edges":[typed(&f.cross)]})),
+        |f| ("object.trim", json!({"id":typed(&f.line),"pick":{"x":90,"y":0},"edges":[typed(&f.cross)]})),
         |f| vec![("arrange.group", json!({"name":"G","ids":[f.line]}))],
         |f| vec![("object.setProperties", json!({"ids":[f.other],"color":{"index":5}}))],
     )
@@ -288,7 +288,7 @@ async fn an_agents_plot_style_manager_is_refused_naming_the_kept_way() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_geometry_edit_holds_the_dimensions_it_remeasures() {
     check(
-        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":[1,0]})),
+        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":{"x":1,"y":0}})),
         |f| vec![("text.edit", json!({"id":f.dim,"text":"Custom"}))],
         |f| vec![("object.move", json!({"ids":[f.other],"delta":[0,5]}))],
     )
@@ -308,7 +308,7 @@ async fn a_new_line_does_not_hold_unrelated_constraint_geometry() {
         } else {
             vec![("object.move", json!({"ids":[f.cross],"delta":[10,0]}))]
         });
-        let answer = f.write(basis, "line.add", json!({"start":[0,150],"end":[10,150]})).await.unwrap();
+        let answer = f.write(basis, "line.add", json!({"start":{"x":0,"y":150},"end":{"x":10,"y":150}})).await.unwrap();
         let h = kition_cad_doc::Handle::parse_hex(answer["completed"][0]["result"]["id"].as_str().unwrap().trim_start_matches("entity:")).unwrap();
         let saved = kition_cad_io::read(&f.disk(), FILE).unwrap();
         assert_eq!(saved.entity(h).unwrap().common.color.to_aci(), 256, "the new line takes my current colour, ByLayer");

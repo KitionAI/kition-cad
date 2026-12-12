@@ -7,7 +7,7 @@ use serde_json::json;
 #[tokio::test(flavor = "multi_thread")]
 async fn propagation_move_holds_rendered_dimension_text() {
     check(
-        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":[0,5]})),
+        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":{"x":0,"y":5}})),
         |f| vec![("text.edit", json!({"id":f.attached_dim,"text":"Colleague"}))],
         |f| vec![("object.setProperties", json!({"ids":[f.attached_dim],"color":{"index":5}}))],
     )
@@ -25,7 +25,7 @@ async fn an_agents_dimension_override_after_a_disassociation_is_refused_naming_o
 #[tokio::test(flavor = "multi_thread")]
 async fn propagation_remeasures_with_font_metrics() {
     check(
-        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":[0,5]})),
+        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":{"x":0,"y":5}})),
         |_| vec![("textStyle.open", json!({"name":"Standard","height":8}))],
         |_| vec![("textStyle.open", json!({"name":"Standard","annotative":true}))],
     )
@@ -34,7 +34,7 @@ async fn propagation_remeasures_with_font_metrics() {
 #[tokio::test(flavor = "multi_thread")]
 async fn propagation_holds_a_remeasured_targets_lock() {
     check_with_setup(
-        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":[0,5]})),
+        |f| ("object.move", json!({"ids":[typed(&f.line)],"delta":{"x":0,"y":5}})),
         |_| vec![("layer.set", json!({"name":"Secondary","locked":true}))],
         |_| vec![("layer.set", json!({"name":"Secondary","color":{"index":5}}))],
         |f| vec![("object.setProperties", json!({"ids":[f.attached_dim],"layer":"Secondary"}))],

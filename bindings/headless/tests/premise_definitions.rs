@@ -82,7 +82,7 @@ async fn definition_as(write: impl Fn(&Fixture) -> (&'static str, Value), refuse
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn definition_insert_preserves_description() {
-    definition(|f| ("block.insert", json!({"block":marker(f),"at":[700,0]}))).await;
+    definition(|f| ("block.insert", json!({"block":marker(f),"at":{"x":700,"y":0}}))).await;
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agents_divide_by_blocks_is_refused_naming_the_kept_way() {
