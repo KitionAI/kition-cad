@@ -139,8 +139,15 @@ try {
   await page.evaluate(id => window.remote('text.edit', {id:id,text:'Room!'}), ids.label)
   assert(await gripActive(), 'remote typing preserves the active grip')
   await page.keyboard.press('Escape')
+  await page.waitForFunction(async () => !(await window.devHost.connection().ai.inspect({ origin: 'system' })).details.prompt.startsWith('STRETCH '))
+  // The peer update crosses the frame boundary. The circle still matches the selector until
+  // the editor replaces its outline with the label's, which is the one we double-click.
+  const selection = kit.locator('[data-mark="selection"]')
+  const circleOutline = await selection.elementHandle()
   await marks([ids.textId], null)
-  const rect = await kit.locator('[data-mark="selection"]').boundingBox()
+  await circleOutline.waitForElementState('hidden')
+  await selection.waitFor({ state: 'visible' })
+  const rect = await selection.boundingBox()
   await page.mouse.dblclick(rect.x + rect.width * .16, rect.y + rect.height * .5)
   const field = kit.getByTestId('cad-in-place')
   await field.waitFor()

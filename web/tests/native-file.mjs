@@ -13,6 +13,11 @@ await server.listen()
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const page = await browser.newPage({ viewport: { width: 1280, height: 860 } })
+// Save As must see a pending edit, even when opening the menu takes longer than autosave.
+// The editor reads this switch once at load. Restore it before opening the native file.
+await page.addInitScript(() => {
+  if (window === window.top) window.localStorage.setItem('kit.cad.autosave', 'off')
+})
 const errors = []
 let failures = 0
 page.on('pageerror', (error) => errors.push(error.message))
@@ -40,6 +45,7 @@ try {
   await page.goto(`${origin}/dev.html?locale=en-US&modes=menus,classic&open=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await until(async () => (await details()).entities === 7)
+  const original = await page.evaluate(() => Array.from(new Uint8Array(window.devHost.files.get('Sample.dxf').bytes)))
   await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: { x: 60, y: 250 }, radius: 10 } }], false))
   await until(async () => (await details()).entities === 8)
 
@@ -79,6 +85,7 @@ try {
     return null
   }, path)
   await page.evaluate(async () => {
+    window.localStorage.removeItem('kit.cad.autosave')
     const file = window.devHost.files.get('Sample.kcad')
     await window.devHost.open('Sample.kcad', file.bytes)
   })
@@ -96,6 +103,11 @@ try {
   await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: { x: 90, y: 250 }, radius: 5 } }], false))
   step('an edit saves to the .kcad', await until(async () => (await version()) > was, 100))
   step('under the same document id', before != null && (await docIdOf('Sample.kcad')) === before, `${before} → ${await docIdOf('Sample.kcad')}${id ? ` (replica ${id})` : ''}`)
+  step('the original DXF bytes remain unchanged after saving the native file', await page.evaluate(original => {
+    const file = window.devHost.files.get('Sample.dxf')
+    const bytes = new Uint8Array(file.bytes)
+    return file.version === 1 && bytes.length === original.length && bytes.every((byte, i) => byte === original[i])
+  }, original))
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {
   failures += 1

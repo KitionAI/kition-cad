@@ -316,13 +316,17 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         // CAD collects a whole command in its input, even immediately after a canvas click.
         event.preventDefault()
         event.stopPropagation()
-        cursor.dynamic.focusFromCanvas = true
-        commandInput.current.focus()
-        cursor.dynamic.focusFromCanvas = false
-        commandInput.current.setRangeText(event.key, 0, commandInput.current.value.length, 'end')
+        // Focus can return to the canvas between keys. Continue a command started there,
+        // but replace a draft left behind by someone editing the command line directly.
+        const input = commandInput.current
+        const start = dynamic.canvasTyping ? input.value.length : 0
+        dynamic.focusFromCanvas = true
+        input.focus({ preventScroll: true })
+        dynamic.focusFromCanvas = false
+        input.setRangeText(event.key, start, input.value.length, 'end')
         // Typed on the canvas, it is typed in the dynamic input boxes beside the cursor.
-        cursor.dynamic.fromCanvas = true
-        commandInput.current.dispatchEvent(new Event('input', { bubbles: true }))
+        dynamic.fromCanvas = true
+        input.dispatchEvent(new Event('input', { bubbles: true }))
       }}>
         <EditorFrame
           tabs={tabs}

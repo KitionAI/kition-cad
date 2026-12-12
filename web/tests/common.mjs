@@ -102,6 +102,10 @@ try {
   await page.keyboard.press('l')
   const line = kit.getByTestId('cad-command-line')
   step('a letter typed on the editor goes to the command line', await until(async () => (await line.inputValue()) === 'l'), await line.inputValue())
+  // The canvas can take the keyboard back while a command is still being typed.
+  await kit.locator('.kui-app').first().focus()
+  await page.keyboard.type('ine')
+  step('canvas typing continues the same command after focus returns', (await line.inputValue()) === 'line', await line.inputValue())
   await line.press('Escape')
   await line.fill('line')
   await line.press('Enter')
