@@ -129,21 +129,19 @@ Measure what matters with `object.measure` rather than reading it off pixels.
 
 Every read above names a member as the commands write it: read an object, write back what you read,
 and it is unchanged. `cad_query` reads the drawing as the file stores it, with points in the same
-form and, in the names you write, a dimension's points, an arc's and an ellipse's `startAngle` and
-`endAngle`, a ray's `direction` and an attribute definition's `invisible`. What it still reads under
-other names:
+form and every member of an entity's kind in the names you write (a line's `start`, `end`; a
+reference's `at`; a dimension's points; a hatch's `patternScale`; a polyline's
+`width`; …), except these, whose stored value has another form:
 
 | The commands and the reads above | `cad_query` (stored) | Why it differs |
 |---|---|---|
-| the look `layer`, `color`, `linetype`, `lineweight`, `opacity`, `hidden`; a text's or dimension's `style` | in `common`; records by name, by layer `"ByLayer"` or `{"kind": "byLayer"}`; `style` by name | the file keeps a record's name where the commands take its id, and a stored name can be renamed for an agent but its value not converted |
-| a line's `start`, `end`; a point's `at`; a text's, paragraph's, reference's or table's `at` | `kind.a`, `kind.b`; `kind.p`; `kind.insert` (a justified text `kind.alignPt`) | `kind.start` and `kind.end` are an arc's stored angles and `at` stands for a different stored member in each kind: these need names that hold for one kind only |
-| a text's or paragraph's `text` | the object's `text`, as rich text (a paragraph's lines joined by `\P`) | the file keeps rich text, a value an agent name does not convert |
-| a dimension's `textOverride` | the object's `text`, as rich text runs | the file keeps the fixed text as the object's rich text, a value an agent name does not convert |
-| a hatch's `patternScale`, `patternAngle`; a polyline's `width`; an attribute definition's `height`, `rotation`, `widthFactor`, `oblique`, `align` | `kind.scale`, `kind.angle`; `kind.constWidth`; under `kind.text` | `kind.scale`, `kind.angle`, `kind.width`, `kind.height` and the others are stored members of other kinds, so these need names that hold for one kind only |
+| the look `layer`, `color`, `linetype`, `lineweight`, `opacity`, `hidden`; a text's or dimension's `style` | in `common`; records by name, by layer `"ByLayer"` or `{"kind": "byLayer"}`; `style` by name | the file keeps a record's name where the commands take its id |
+| a text's or an attribute definition's `at` | `kind.insert`, or `kind.alignPt` for justified text (an attribute definition's under `kind.text`) | which stored point it is depends on the text's alignment, not its kind |
 | a text's or an attribute definition's `verticalAlign` `middle` | `center` | the file keeps its own word for it |
-| a polyline's `vertices` (points) and `bulges`; a 3D polyline's `vertices`; a leader's `points` | `kind.vertices[]` as `{p, bulge, startWidth, endWidth}`; `kind.points`; `kind.vertices` | an agent name stands for whole members, not for a member of each item of a list, and the 3D polyline and the leader each store the name the other reads |
-| a page's margins `{left, top, right, bottom}` | `data.page.margins` `[left, bottom, right, top]` | the file keeps a list, and an agent name stands for members of objects only |
-| `file.properties` settings `linetypeScale`, `dimensionScale`, `pointMode`, `pointSize` | `header.LTSCALE`, `DIMSCALE`, `PDMODE`, `PDSIZE` | the header is a map of variables, and an agent name names a field or a member of a JSON field only |
+| a text's or paragraph's `text`; a dimension's `textOverride` | the object's `text`, as rich text runs (a paragraph's lines joined by `\P`) | the file keeps rich text |
+| a polyline's `vertices` (points) and `bulges` | `kind.vertices[]` as `{p, bulge, startWidth, endWidth}` | the file keeps one record per vertex |
+| a page's margins `{left, top, right, bottom}` | `data.page.margins` `[left, bottom, right, top]` | the file keeps a list |
+| `file.properties` settings `linetypeScale`, `dimensionScale`, `pointMode`, `pointSize` | `header.LTSCALE`, `DIMSCALE`, `PDMODE`, `PDSIZE` | the file keeps the header as a map of variables |
 
 ## Checks
 

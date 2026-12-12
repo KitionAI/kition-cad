@@ -395,6 +395,25 @@
         "kind.arcPoint": "kind.p16", "kind.textAt": "kind.textMid", "kind.invisible": "kind.hidden",
         "kind.startAngle": "kind.start", "kind.endAngle": "kind.end", "kind.direction": "kind.dir"
       },
+      "agentNamesBy": {
+        "member": "kind.kind",
+        "names": {
+          "line": { "kind.start": "kind.a", "kind.end": "kind.b" },
+          "point": { "kind.at": "kind.p" },
+          "attDef": {
+            "kind.height": "kind.text.height", "kind.rotation": "kind.text.rotation", "kind.widthFactor": "kind.text.widthFactor",
+            "kind.oblique": "kind.text.oblique", "kind.align": "kind.text.align", "kind.verticalAlign": "kind.text.verticalAlign",
+            "kind.style": "kind.text.style"
+          },
+          "mText": { "kind.at": "kind.insert" },
+          "insert": { "kind.at": "kind.insert" },
+          "table": { "kind.at": "kind.insert" },
+          "hatch": { "kind.patternScale": "kind.scale", "kind.patternAngle": "kind.angle" },
+          "lwPolyline": { "kind.width": "kind.constWidth" },
+          "polyline3d": { "kind.vertices": "kind.points" },
+          "leader": { "kind.points": "kind.vertices" }
+        }
+      },
       "toolId": { "field": "id", "prefix": "entity:" }
     },
     "TableCell": { "batchOps": { "*": { "direct": true } },

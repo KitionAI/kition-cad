@@ -1022,15 +1022,37 @@ async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
     w.stop().await;
 }
 
-/// The stored members `cad_query` reads in the names the commands write them (the schema's
-/// `agentNames` on `Entity`): a dimension's points, an attribute definition's flag, an arc's and
-/// an ellipse's angles, and a ray's direction.
+/// The stored members `cad_query` reads in the names the commands write them, by kind (the
+/// schema's `agentNames` on `Entity` for the names no other kind stores, `agentNamesBy` for the
+/// names of one kind): a line's ends, a point's, a paragraph's, a reference's and a table's `at`,
+/// a dimension's points, a hatch's pattern scale and angle, a polyline's width, a 3D polyline's
+/// vertices, a leader's points, a ray's direction, an attribute definition's flag and text members,
+/// and an arc's and an ellipse's angles.
 const DECLARED: &[(&str, &[(&str, &str)])] = &[
+    ("line", &[("start", "a"), ("end", "b")]),
+    ("point", &[("at", "p")]),
+    ("mText", &[("at", "insert")]),
+    ("insert", &[("at", "insert")]),
+    ("table", &[("at", "insert")]),
     ("dimension", &[("definitionPoint", "defpt"), ("p1", "p13"), ("p2", "p14"), ("p3", "p15"), ("arcPoint", "p16"), ("textAt", "textMid")]),
-    ("attDef", &[("invisible", "hidden")]),
+    ("hatch", &[("patternScale", "scale"), ("patternAngle", "angle")]),
+    ("lwPolyline", &[("width", "constWidth")]),
+    ("polyline3d", &[("vertices", "points")]),
+    ("leader", &[("points", "vertices")]),
+    ("ray", &[("direction", "dir")]),
+    (
+        "attDef",
+        &[
+            ("invisible", "hidden"),
+            ("height", "text.height"),
+            ("rotation", "text.rotation"),
+            ("widthFactor", "text.widthFactor"),
+            ("oblique", "text.oblique"),
+            ("align", "text.align"),
+        ],
+    ),
     ("arc", &[("startAngle", "start"), ("endAngle", "end")]),
     ("ellipse", &[("startAngle", "start"), ("endAngle", "end")]),
-    ("ray", &[("direction", "dir")]),
 ];
 
 /// `a` and `b` are the same value, a number the same whether written `1` or `1.0`.
