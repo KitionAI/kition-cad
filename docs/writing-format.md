@@ -568,41 +568,39 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `text` string
 - `view.zoom` (reads): Shows the drawing at `zoom` times its actual size (a ratio; 1, which is 100%: one of the canvas's document pixels to a pixel on screen), about the view's centre.
   - `zoom` number, The zoom, a ratio from 0.01 to 100 (1 is 100%).
-- `comment.list` (reads): Answers the drawing's comment threads, oldest first: each with its anchor, whether it is resolved, its comments in order (id, author, name, body, created), and where it shows now (space: "Model" or a layout's name; at: [x, y] in drawing units), or orphaned: true when its entities or its space are gone. Filters: resolved, author, space.
-  - `author` string
-  - `resolved` boolean
-  - `space` string
-- `comment.add` (writes): Opens a comment thread on entities or at a point of model space or a layout, with its first comment. Comments are beside the drawing: they change no entity and are not undone by Undo. Answers {thread, comment}.
-  - `anchor` object, Where the thread is: {ids: [entity id or object id, ...], point?: [x, y], label?} for entities of one space (point from the first entity's lower-left extents corner; without it the pin is at their upper-right corner), or {page: "Model" or a layout's name or id, point: [x, y], label?} for a point in a space, in drawing units.
-  - `author` string, the principal the comment is written as: the caller's (an agent writes as itself)
-  - `body` string
-  - `created` string, when, ISO 8601 UTC (default: now)
-  - `name` string, the author's display name
-- `comment.reply` (writes): Adds a comment at the end of a thread. Answers {thread, comment}.
-  - `author` string, the principal the comment is written as: the caller's (an agent writes as itself)
-  - `body` string
-  - `created` string, when, ISO 8601 UTC (default: now)
-  - `id` string, the thread's id
-  - `name` string, the author's display name
-- `comment.edit` (writes): Replaces the text of one of a thread's comments; only its author does.
-  - `author` string, the principal the comment is written as: the caller's (an agent writes as itself)
-  - `body` string
-  - `comment` string, the comment's id
-  - `id` string, the thread's id
-- `comment.resolve` (writes): Resolves a thread (resolved: false opens it again).
-  - `id` string, the thread's id
-  - `resolved` boolean
-- `comment.move` (writes): Puts a thread on other entities or at another point.
-  - `anchor` object, Where the thread is: {ids: [entity id or object id, ...], point?: [x, y], label?} for entities of one space (point from the first entity's lower-left extents corner; without it the pin is at their upper-right corner), or {page: "Model" or a layout's name or id, point: [x, y], label?} for a point in a space, in drawing units.
-  - `id` string, the thread's id
-- `comment.delete` (writes): Deletes one comment of a thread (comment), the thread with its last one; without comment, the whole thread.
-  - `comment` string, the comment's id
-  - `id` string, the thread's id
-- `file.render` (reads): Draws a view of the drawing as a PNG, a function of the drawing and the call alone: a space by `layout` (Model when left out) fitted to its extents, or in it a `window` in drawing units, an entity framed by its handle (`objectId`) or a named `view`; `layers` draws only those layers. Never the space shown, the view or the selection, and never a change. Its `window` and `unitsPerPixel` turn a pixel into drawing coordinates.
+- `comment.list` (reads): Lists the comment threads with their anchors, resolved state and comments, oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing. Each thread says the space it shows in (`space`) and where (`at`); a thread whose entities or space are gone is `orphaned`. `space` lists only the threads shown there.
+  - `author` string, Only threads with a comment by this principal
+  - `resolved` boolean, Only resolved threads (true) or only open ones (false)
+  - `space` string, only the threads shown in this space: `Model` or a layout's name
+- `comment.add` (writes): Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: "thread:…"}`.
+  - `anchor` object, required, Where the thread is: entities of one space (`ids`, pinned at their extents' upper-right corner, or at `point` from their lower-left corner), or a point of a space (`page` and `point`)
+  - `author` string, The principal it is written as: the caller. Only the host's own person names it
+  - `body` string, required, The comment's text
+  - `created` string, When it was written, ISO 8601 UTC: now. Only the host's own person names it
+  - `name` string, The author's display name
+- `comment.reply` (writes): Adds a comment at the end of the thread `id` and answers its id, `{id: "comment:…"}`.
+  - `author` string, The principal it is written as: the caller. Only the host's own person names it
+  - `body` string, required, The reply's text
+  - `created` string, When it was written, ISO 8601 UTC: now. Only the host's own person names it
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `name` string, The author's display name
+- `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`); only its author changes it.
+  - `author` string, The principal it is written as: the caller. Only the host's own person names it
+  - `body` string, required, The comment's new text
+  - `id` string, required, The comment's id, `comment:…` as comment.list gives it
+- `comment.resolve` (writes): Marks the thread `id` resolved, or open again with `resolved: false`.
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `resolved` boolean, false opens the thread again (true by default)
+- `comment.move` (writes): Anchors the thread `id` at another place.
+  - `anchor` object, required, Where the thread is: entities of one space (`ids`, pinned at their extents' upper-right corner, or at `point` from their lower-left corner), or a point of a space (`page` and `point`)
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+- `comment.delete` (writes): Deletes the comment `id` (`comment:…`; deleting a thread's last comment deletes the thread) or the whole thread (`thread:…`).
+  - `id` string, required, A comment's id (`comment:…`), or a thread's (`thread:…`) to delete it whole
+- `file.render` (reads): Draws a view of the drawing as a PNG, a function of the drawing and the call alone: a space by `layout` (Model when left out) fitted to its extents, or in it a `window` (two corners [{x, y}, {x, y}] in drawing units), an entity framed by its id (`id`) or a named `view`; `layers` draws only those layers. Never the space shown, the view or the selection, and never a change. Its `window` and `unitsPerPixel` turn a pixel into drawing coordinates.
   - `layers` string[], Draw only these layers (by name); others are left out. Without it, the layers the drawing shows.
   - `maxSize` integer, The most pixels on the longer side, 1 to 4096; default 1024.
   - `scale` number, Pixels per drawing unit, above 0; default: the view fitted to `maxSize`. A view larger than `maxSize` at that scale is drawn smaller.
-  - `target` object, The view: a space (`layout`), and in it a `window`, an entity (`objectId`, or a diagnostic's `path` `entity:<handle>`) or a named `view`. Without one, Model space fitted to its extents.
+  - `target` object, The view: a space (`layout`), and in it a `window`, an entity (`id`, `entity:<handle>`) or a named `view`. Without one, Model space fitted to its extents.
 - `command.list` (reads): Answers the commands the command line knows: each id with the name a person types for it, its aliases, its title, its menu path, whether it asks for its input in prompts, and whether the command line may start it; `search` keeps the commands whose id, name, title or an alias contains it.
   - `search` string
 - `drafting.setDynamicEntry` (reads): Tells the engine what the person has typed in the editor's dynamic input boxes beside the cursor, so a value locked there holds the cursor and the preview, and answers whether the text reads as a box entry and the command-line text Enter would send for it now (`complete`; null sends the text as typed). The editor calls it; it changes neither the drawing nor the running command.
@@ -2746,47 +2744,4 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ## Examples
 
-From [`agent/guide.md`](../agent/guide.md).
-
-### Example 1: furniture on its own layer, with a dimension
-
-```json
-cad_run {"path": "Plan.dxf", "steps": [
-  {"command": "layer.add", "params": {"name": "Furniture", "color": {"index": 3}}},
-  {"command": "rectangle.add", "params": {"p1": [10, 10], "p2": [40, 30], "layer": "Furniture"}},
-  {"command": "dimension.addAligned", "params": {"p1": [10, 10], "p2": [40, 10], "at": [25, 2], "layer": "Furniture"}}
-]}
-```
-
-Answer: `completed: [{command: "layer.add"}, {command: "rectangle.add", result: {id: "3A63500000000"}},
-{command: "dimension.addAligned", result: {id: "3A63500000001"}}]`, `changes.created` naming both ids,
-`revision: "qxa7"`, `saved: true`; the current layer is still `0`. Move the table by its id,
-measure its clearance to the wall line `"100"`, and pass the revision:
-
-```json
-cad_run {"path": "Plan.dxf", "basis": "qxa7", "steps": [
-  {"command": "object.move", "on": ["3A63500000000"], "params": {"delta": [5, 5]}},
-  {"command": "object.measure", "params": {"distance": ["3A63500000000", "100"]}}
-]}
-→ completed[1].result: {"distance": 15, "from": [15, 15], "to": [15, 0]}
-cad_check {"path": "Plan.dxf"}
-→ {"diagnostics": []}
-```
-
-### Example 2: a title on the sheet and a fix in model space, in one call
-
-`cad_inspect` lists `layouts: [{name: "Model", …}, {name: "Layout1", id: "layout:Layout1", part:
-{"layout": "Layout1"}, entities: 2, viewports: 1}]`. Write the title in Layout1's paper space and
-move a wall line in model space, without switching layouts:
-
-```json
-cad_run {"path": "Plan.dxf", "basis": "k2m9", "steps": [
-  {"command": "text.add", "at": {"part": {"layout": "Layout1"}}, "params": {"at": [20, 15], "height": 5, "text": "Ground floor", "layer": "Titles"}},
-  {"command": "object.move", "on": ["101"], "params": {"delta": [0, -10]}}
-]}
-cad_inspect {"path": "Plan.dxf", "preview": true, "target": {"layout": "Layout1"}, "scale": 2}
-→ preview: {"layout": "Layout1", "drew": "extents", "window": [-13.8, -14.05, 293.2, 229.95], "unitsPerPixel": 0.5, "width": 614, "height": 488, …}
-```
-
-The title's baseline start `(20, 15)` is at pixel `px = (20 + 13.8) / 0.5 ≈ 68`, `py = (229.95 - 15) /
-0.5 ≈ 430` of the preview. Layout1 is still not the space the person shows.
+`agent/guide.md` has no examples yet.

@@ -347,6 +347,8 @@ tool id `block:` + `id`.
 
 ### `Comment`
 
+tool id `comment:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `author` | string |  |  |
@@ -355,6 +357,8 @@ tool id `block:` + `id`.
 | `name` | string |  | optional |
 
 ### `CommentThread`
+
+tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -383,7 +387,7 @@ tool id `constraint:` + `id`.
 
 ### `DimStyle`
 
-tool id `dimstyle:` + `id`.
+tool id `dimStyle:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -394,7 +398,7 @@ tool id `dimstyle:` + `id`.
 
 ### `Entity`
 
-tool id `` + `id`.
+tool id `entity:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -529,7 +533,7 @@ tool id `layer:` + `id`.
 
 ### `LayerState`
 
-tool id `layerstate:` + `id`.
+tool id `layerState:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -563,7 +567,7 @@ tool id `linetype:` + `id`.
 
 ### `MLeaderStyle`
 
-tool id `mleaderstyle:` + `id`.
+tool id `multileaderStyle:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -574,7 +578,7 @@ tool id `mleaderstyle:` + `id`.
 
 ### `PlotStyleTable`
 
-tool id `plotstyletable:` + `id`.
+tool id `plotStyleTable:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -594,7 +598,7 @@ tool id `cell:` + `id`.
 
 ### `TableStyle`
 
-tool id `tablestyle:` + `id`.
+tool id `tableStyle:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
@@ -605,7 +609,7 @@ tool id `tablestyle:` + `id`.
 
 ### `TextStyle`
 
-tool id `textstyle:` + `id`.
+tool id `textStyle:` + `id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
