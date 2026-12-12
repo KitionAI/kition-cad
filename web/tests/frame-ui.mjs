@@ -147,7 +147,7 @@ try {
   // C-UI4: an edit saves itself; the top bar says Saved again and offers no Save button.
   const version = () => page.evaluate(() => window.devHost.files.get('Sample.dxf')?.version ?? 0)
   const before = await version()
-  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: [60, 250], radius: 10 } }], false))
+  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: { x: 60, y: 250 }, radius: 10 } }], false))
   step('an edit saves without Save', await until(async () => (await version()) > before, 100), `version ${before} → ${await version()}`)
   step('and the top bar says Saved', await until(async () => (await kit.getByTestId('cad-save-state').getAttribute('data-state')) === 'saved', 60))
   step('no Save button left', (await kit.getByTestId('cad-save').count()) === 0)

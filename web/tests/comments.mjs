@@ -31,7 +31,7 @@ const until = async (check, tries = 100) => {
 }
 const kit = page.frameLocator('#kit')
 const ai = (steps) => page.evaluate(async (steps) => window.devHost.connection().ai.run(steps, false), steps)
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 const threads = async () => (await ai([{ command: 'comment.list', params: {} }])).completed[0].result.threads
 const panel = () => kit.getByTestId('cad-comments-panel')
 const pin = (thread) => kit.locator(`.cad-comment-pin[data-thread="${thread}"]`)

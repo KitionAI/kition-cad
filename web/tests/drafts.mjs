@@ -46,7 +46,8 @@ const run = (command, params = {}, draft = false) =>
 /** The drawing as the editor answers it (`ai/inspect`), or (`draft`) the agent's draft of it. */
 const details = (draft = false) =>
   page.evaluate(async (draft) => {
-    const answer = await window.devHost.connection().ai.inspect(draft ? { draft: true } : undefined)
+    // The person's drawing as the host reads it (`origin: "system"`); the draft as the agent reads it.
+    const answer = await window.devHost.connection().ai.inspect(draft ? { draft: true } : { origin: 'system' })
     return answer.details ?? answer
   }, draft)
 /** The model-space entities of kind `type` (`object.query`), in the drawing or the draft. */

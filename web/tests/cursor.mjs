@@ -33,7 +33,7 @@ const until = async (check, tries = 50) => {
   }
   return false
 }
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const command = async (...entries) => {
   for (const text of entries) { await input.fill(text); await input.press('Enter'); await page.waitForTimeout(150) }
@@ -299,11 +299,11 @@ try {
     await idle()
     const made = await page.evaluate(async () => {
       const ai = window.devHost.connection().ai
-      const query = await ai.run([{ command: 'object.query', params: { kind: 'line' } }], false)
+      const query = await ai.run([{ command: 'object.query', params: { kind: 'line' } }], false, { origin: 'system' })
       const found = query.completed?.[0]?.result ?? query.completed?.[0]?.value ?? query.completed?.[0]
       const last = (found?.entities ?? []).at(-1)
       const handle = last?.id
-      return ai.run([{ command: 'object.arrayRectangular', params: { ids: [handle], rows: 50, cols: 100, rowSpacing: 3, colSpacing: 4 } }], false)
+      return ai.run([{ command: 'object.arrayRectangular', params: { ids: [handle], rows: 50, cols: 100, rowSpacing: 3, colSpacing: 4 } }], false, { origin: 'system' })
     })
     step('5000 more objects', await until(async () => (await details()).entities >= 5000, 100), `${(await details()).entities} ${JSON.stringify(made).slice(0, 200)}`)
     await kit.getByTestId('cad-status-zoom-extents').click()

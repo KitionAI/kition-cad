@@ -25,7 +25,7 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   const kit = page.frameLocator('#kit')
-  const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+  const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
   const until = async (check, tries = 100) => {
     for (let i = 0; i < tries; i += 1) {
       if (await check().catch(() => false)) return true

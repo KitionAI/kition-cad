@@ -27,7 +27,7 @@ const until = async (check, tries = 100) => {
 }
 const kit = page.frameLocator('#kit')
 const ready = () => page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
-const view = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details.view
+const view = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details.view
 const kept = () => page.evaluate(() => window.devHost.history.viewState('Sample.dxf')?.state ?? null)
 const near = (a, b, by) => Math.abs(a - b) <= by
 try {

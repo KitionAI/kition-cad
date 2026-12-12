@@ -40,7 +40,7 @@ const until = async (check, tries = 50) => {
   }
   return false
 }
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const prompt = async () => (await details()).drafting?.commandLine?.prompt ?? {}
 const command = async (...entries) => {
@@ -49,7 +49,7 @@ const command = async (...entries) => {
 const idle = () => until(async () => (await details()).running == null)
 /** Runs commands as an agent (setup and reading back), answering each one's result. */
 const agent = async (...calls) => {
-  const run = await page.evaluate(async (calls) => window.devHost.connection().ai.run(calls.map(([command, params]) => ({ command, params })), false), calls)
+  const run = await page.evaluate(async (calls) => window.devHost.connection().ai.run(calls.map(([command, params]) => ({ command, params })), false, { origin: 'system' }), calls)
   return (run.completed ?? []).map((item) => item?.result ?? item?.value ?? item)
 }
 const query = async (type) => (await agent(['object.query', { kind: type }]))[0]?.entities ?? []

@@ -37,7 +37,7 @@ const open = async (width) => {
   await page.goto(`${origin}/dev.html?modes=classic&locale=en-US`)
   await page.waitForFunction(() => window.devHost?.connection(), null, { timeout: 60_000 })
   const kit = page.frameLocator('#kit')
-  const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+  const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
   for (let i = 0; i < 100 && (await details().catch(() => null))?.entities !== 7; i += 1) await page.waitForTimeout(100)
   await kit.getByTestId('cad-tool-line.add').waitFor()
   await page.waitForTimeout(500)
@@ -178,9 +178,9 @@ try {
     const { page, kit, details } = await open(1600)
     await page.evaluate(async () => {
       const ai = window.devHost.connection().ai
-      const made = await ai.run([{ command: 'circle.add', params: { center: [400, 250], radius: 4 } }], false)
+      const made = await ai.run([{ command: 'circle.add', params: { center: [400, 250], radius: 4 } }], false, { origin: 'system' })
       const handle = made.completed?.[0]?.result?.id ?? made.completed?.[0]?.result?.ids?.[0]
-      await ai.run([{ command: 'block.add', params: { name: 'Chair', base: [400, 250], ids: [handle] } }], false)
+      await ai.run([{ command: 'block.add', params: { name: 'Chair', base: [400, 250], ids: [handle] } }], false, { origin: 'system' })
     })
     await kit.getByTestId('ribbon-tab-Insert').click()
     await page.waitForTimeout(300)

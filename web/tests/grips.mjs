@@ -38,7 +38,7 @@ const until = async (check, tries = 50) => {
   }
   return false
 }
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const prompt = async () => (await details()).drafting?.commandLine?.prompt ?? {}
 const gripping = async () => (await details()).prompt.startsWith('STRETCH ')
@@ -47,7 +47,7 @@ const command = async (...entries) => {
 }
 const idle = () => until(async () => (await details()).running == null)
 const query = async (type) => {
-  const run = await page.evaluate(async (type) => window.devHost.connection().ai.run([{ command: 'object.query', params: { kind: type } }], false), type)
+  const run = await page.evaluate(async (type) => window.devHost.connection().ai.run([{ command: 'object.query', params: { kind: type } }], false, { origin: 'system' }), type)
   const result = run.completed?.[0]?.result ?? run.completed?.[0]?.value ?? run.completed?.[0]
   return result?.entities ?? []
 }

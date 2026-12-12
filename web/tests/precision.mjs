@@ -16,7 +16,7 @@ const kit = page.frameLocator('#kit')
 const input = kit.getByTestId('cad-command-line')
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const circle = async () => (await details()).selectedObjects.find((object) => object.radius !== undefined)
 const until = async (name, check) => {

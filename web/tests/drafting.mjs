@@ -30,14 +30,14 @@ const until = async (check, tries = 50) => {
   }
   return false
 }
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const command = async (...entries) => {
   for (const text of entries) { await input.fill(text); await input.press('Enter'); await page.waitForTimeout(150) }
 }
 const idle = () => until(async () => (await details()).running == null)
 const query = async (type) => {
-  const run = await page.evaluate(async (type) => window.devHost.connection().ai.run([{ command: 'object.query', params: { kind: type } }], false), type)
+  const run = await page.evaluate(async (type) => window.devHost.connection().ai.run([{ command: 'object.query', params: { kind: type } }], false, { origin: 'system' }), type)
   const result = run.completed?.[0]?.result ?? run.completed?.[0]?.value ?? run.completed?.[0]
   return result?.entities ?? []
 }

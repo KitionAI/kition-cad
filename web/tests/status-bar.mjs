@@ -32,7 +32,7 @@ const until = async (check, tries = 50) => {
   }
   return false
 }
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 const drafting = async () => (await details()).drafting
 const screenshot = async (name) => page.screenshot({ path: new URL(`${which}-${name}.png`, output).pathname }).catch(() => {})
 

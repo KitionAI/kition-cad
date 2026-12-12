@@ -38,9 +38,9 @@ try {
   const kit = page.frameLocator('#kit')
   const id = name => kit.getByTestId('cad-' + name)
   const surface = kit.getByTestId('kit-canvas-surface')
-  const inspect = () => page.evaluate(() => window.devHost.connection().ai.inspect())
+  const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
   const run = (command, params = {}) => page.evaluate(async step =>
-    (await window.devHost.connection().ai.run([step], false)).completed[0].result, { command, params })
+    (await window.devHost.connection().ai.run([step], false, { origin: 'system' })).completed[0].result, { command, params })
   const drawing = () => run('object.query', { layout: 'Model' })
   const press = key => kit.locator('.kui-app').press(key)
   const absent = async locator => assert.equal(await locator.count(), 0, String(locator))

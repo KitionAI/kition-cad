@@ -18,7 +18,7 @@ const output = new URL('../test-results/rapid-commands/', import.meta.url)
 const errors = []
 const results = []
 page.on('pageerror', (error) => errors.push(error.message))
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const until = async (name, check) => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (await check()) return

@@ -28,7 +28,7 @@ const until = async (check, tries = 80) => {
   return false
 }
 const kit = page.frameLocator('#kit')
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 const fileRows = async () => {
   await kit.getByTestId('cad-menu-File').click()
   const menu = kit.locator('[role="menu"]').first()
@@ -40,7 +40,7 @@ try {
   await page.goto(`${origin}/dev.html?locale=en-US&modes=menus,classic&open=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
   await until(async () => (await details()).entities === 7)
-  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: [60, 250], radius: 10 } }], false))
+  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: { x: 60, y: 250 }, radius: 10 } }], false))
   await until(async () => (await details()).entities === 8)
 
   // A DXF open: File offers Save as Kition Drawing…, with its icon.
@@ -93,7 +93,7 @@ try {
   const before = await docIdOf('Sample.kcad')
   const version = () => page.evaluate(() => window.devHost.files.get('Sample.kcad').version)
   const was = await version()
-  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: [90, 250], radius: 5 } }], false))
+  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: { x: 90, y: 250 }, radius: 5 } }], false))
   step('an edit saves to the .kcad', await until(async () => (await version()) > was, 100))
   step('under the same document id', before != null && (await docIdOf('Sample.kcad')) === before, `${before} → ${await docIdOf('Sample.kcad')}${id ? ` (replica ${id})` : ''}`)
   step('no page errors', errors.length === 0, errors.join(' | '))

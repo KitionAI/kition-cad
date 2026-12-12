@@ -31,7 +31,7 @@ const until = async (check, tries = 100) => {
   return false
 }
 const PATH = 'Sample.dxf'
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 /** Every layer, id → { name, on }. */
 const layers = async () => Object.fromEntries((await details()).layers.map((layer) => [layer.id, { name: layer.name, on: layer.on }]))
@@ -46,7 +46,7 @@ try {
   step('the sample has a Furniture layer that is on', (await furniture())?.on === true)
 
   // An edit, saved: the host keeps the file and the replica beside it.
-  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: [60, 250], radius: 10 } }], false))
+  const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: { x: 60, y: 250 }, radius: 10 } }], false))
   step('edits the drawing', run.completed[0].changed)
   await page.frameLocator('#kit').getByTestId('cad-save').click()
   const saved = () => page.evaluate((path) => window.devHost.files.get(path).version > 1 && window.devHost.history.replica(path) != null, PATH)

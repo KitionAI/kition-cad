@@ -83,7 +83,7 @@ const until = async (check, tries = 50) => {
   }
   return false
 }
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 /** The texts of the elements `selector` finds in the editor that are English and not Chinese. */
 const english = async (selector, attribute = null) => {
   const texts = await kit.locator(selector).evaluateAll((elements, attribute) => elements.map((element) => (attribute ? element.getAttribute(attribute) : element.textContent) ?? ''), attribute)
@@ -95,7 +95,7 @@ try {
   await until(async () => (await details()).entities === 7, 100)
   await page.waitForTimeout(500)
 
-  const listed = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'command.list', params: {} }], false))
+  const listed = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'command.list', params: {} }], false, { origin: 'system' }))
   const commands = listed.completed?.[0]?.result?.commands ?? []
   step('the engine lists its commands', commands.length > 200, `${commands.length} commands`)
   report('command titles and menu groups', missing(commands.flatMap((command) => [command.title, ...command.menu.slice(0, -1)])))
@@ -142,7 +142,7 @@ try {
   await page.waitForTimeout(200)
 
   report('the Properties panel with nothing selected', [...await english('.cad-property-group-title'), ...await english('.cad-property > span:first-child')])
-  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'edit.selectAll', params: {} }], false))
+  await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'edit.selectAll', params: {} }], false, { origin: 'system' }))
   await until(async () => (await details()).selection > 0)
   await page.waitForTimeout(400)
   await page.mouse.click(bounds.x + 40, bounds.y + 40, { button: 'right' })

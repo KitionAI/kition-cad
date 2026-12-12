@@ -17,7 +17,7 @@ const origin = `http://127.0.0.1:${server.httpServer.address().port}`
 const output = new URL('../test-results/polar/', import.meta.url)
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const circle = async () => (await details()).selectedObjects.find((object) => object.radius !== undefined)
 const until = async (name, check) => {

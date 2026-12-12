@@ -32,7 +32,7 @@ const until = async (check, tries = 40) => {
   }
   return false
 }
-const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect())).details
+const details = async () => (await page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))).details
 const prompt = async () => (await details()).drafting.commandLine.prompt
 const toScreen = async (x, y) => {
   const { view } = await details()

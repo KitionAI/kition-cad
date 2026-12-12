@@ -36,7 +36,7 @@ const until = async (check, tries = 50) => {
   return false
 }
 const wait = (ms) => page.waitForTimeout(ms)
-const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect())
+const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
 const prompt = async () => (await details()).drafting?.commandLine?.prompt ?? {}
 const history = async () => (await details()).drafting?.commandLine?.history?.lines ?? []
@@ -46,7 +46,7 @@ const command = async (...entries) => {
 const idle = () => until(async () => (await details()).running == null)
 /** An agent's commands: the setup a step does not test, and the test's eyes (never while a grip is hot). */
 const agent = async (...steps) => {
-  const run = await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps.map(([command, params]) => ({ command, params })), false), steps)
+  const run = await page.evaluate(async (steps) => window.devHost.connection().ai.run(steps.map(([command, params]) => ({ command, params })), false, { origin: 'system' }), steps)
   return (run.completed ?? []).map((done) => done?.result ?? done?.value ?? done)
 }
 const query = async (type) => (await agent(['object.query', type ? { kind: type } : {}]))[0]?.entities ?? []
