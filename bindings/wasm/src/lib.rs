@@ -1121,10 +1121,16 @@ impl KitDocument for CadDocument {
 
     /// What is wrong with the drawing (KHP A21): see [`check`].
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        let found = self.session.state().map(|state| check::check(&state.doc)).unwrap_or_default();
-        if !agent_face::agent_face() {
-            return found;
+        if agent_face::agent_face() {
+            return self.agent_check();
         }
+        self.session.state().map(|state| check::check(&state.doc)).unwrap_or_default()
+    }
+
+    /// What is wrong with the drawing as an agent reads it (`document/check` through the person's
+    /// editor, and the headless kit's check): each diagnostic names its object by its tool id.
+    fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        let found = self.session.state().map(|state| check::check(&state.doc)).unwrap_or_default();
         let Ok(d) = self.session.doc() else { return found };
         found.into_iter().map(|diagnostic| agent_face::diagnostic(d, diagnostic)).collect()
     }
