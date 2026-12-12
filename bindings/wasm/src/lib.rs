@@ -974,14 +974,13 @@ impl KitDocument for CadDocument {
         Ok(raster::render_area(Frame { rgba: &full, width: w, height: h }, 0, 0, w as i32, h as i32, width, height))
     }
 
-    /// Runs `command`. An agent's command leaves the space shown, MSPACE, the views and the
-    /// selection as they were, also when it fails, and picks by a point with a tolerance no zoom
-    /// changes ([`context`]); only the commands whose work is moving the editor
-    /// ([`context::moves_the_editor`]: `zoom*`, `pan*`, `view.set`, `layout.set`, `viewport.modelSpace`,
-    /// `viewport.paperSpace`, `select`, `select.quick`, `edit.selectAll`, `edit.deselectAll`) keep their effect, and inside an
-    /// MSPACE viewport an agent's zoom or pan, which the drawing would save, is refused. A drawing
-    /// command ([`acts::takes_place`]) given `layer` or `layout` draws there and leaves the current
-    /// layer and the space shown as they were, for anyone. A person's commands run as they always did.
+    /// Runs `command`. An agent's command (in the headless kit, or `executeAs` with an agent origin
+    /// in the person's editor) runs in the agent's face: an offered command in its one form, any
+    /// other refused naming the agent's way, and the ones passed through (undo, redo, the reads the
+    /// tools make) leave the space shown, MSPACE, the views and the selection as they were, also
+    /// when they fail ([`context`]). A drawing command ([`acts::takes_place`]) given `layer` or
+    /// `layout` draws there and leaves the current layer and the space shown as they were, for
+    /// anyone. A person's commands run as they always did.
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
         // Comments are beside the drawing: no place, no editor state, no undo step.
         if comments::is_comment(command) {
@@ -990,19 +989,18 @@ impl KitDocument for CadDocument {
             }
             return self.comment_command(command, &params);
         }
-        // The agent's face (the headless kit): an offered command runs as one engine call in its
-        // one form, for anyone the headless kit serves; a command the catalogue does not offer is
-        // refused to an agent (an allow-list) and runs as the editor's for the host.
-        if agent_face::agent_face() && !kition_cad_engine::agent::catalog::PASSTHROUGH.contains(&command) {
+        // The agent's face: an offered command runs as one engine call in its one form, for anyone
+        // the headless kit serves and for an agent in the person's editor (`executeAs` with an
+        // agent origin); a command the catalogue does not offer is refused to an agent (an
+        // allow-list) and runs as the editor's for the host.
+        if (agent_face::agent_face() || self.is_agent()) && !kition_cad_engine::agent::catalog::PASSTHROUGH.contains(&command) {
             if let Some(kept) = kition_cad_engine::agent::catalog::find(command) {
                 kition_kit::schema::refuse_unknown(command, &kept.schema, &params)?;
                 let call = kition_cad_engine::agent::wrap(command, params);
                 return self.bracketed(|doc| doc.run_command(kition_cad_engine::agent::CALL, call));
             }
             if self.is_agent() {
-                return Err(format!(
-                    "unknown-command: `{command}` is a command of the person's editor; cad_commands lists the commands an agent runs"
-                ));
+                return Err(agent_face::closed(command));
             }
         }
         let params = place::resolve(&self.session, command, params)?;
@@ -1099,11 +1097,25 @@ impl KitDocument for CadDocument {
 
     fn commands(&self) -> Vec<KitCommand> {
         let mut commands = self.editor_commands();
-        // The headless kit serves agents: its kept commands are listed in the agent's form (a
-        // person edits in the editor page, which never serves the agent's face).
+        // The headless kit serves agents: its kept commands are listed in the agent's form. The
+        // editor page lists the person's, and an agent's through `agent_commands`.
         if agent_face::agent_face() {
             agent_face::commands(&mut commands);
         }
+        commands
+    }
+
+    /// The drawing as an agent reads it through the person's editor (`ai/inspect`): the agent's
+    /// face, as the headless kit serves it, whatever this process serves the person.
+    fn agent_inspect(&self) -> Result<Value, String> {
+        self.agent_inspected()
+    }
+
+    /// The commands an agent is offered through the person's editor (`ai/commands`): the kept
+    /// ones in their one form, as the headless kit lists them.
+    fn agent_commands(&self) -> Vec<KitCommand> {
+        let mut commands = self.editor_commands();
+        agent_face::commands(&mut commands);
         commands
     }
 

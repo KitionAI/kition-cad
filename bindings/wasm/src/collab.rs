@@ -655,7 +655,7 @@ mod tests {
         check(&doc, "a line");
         doc.execute("circle.add", json!({ "center": [5, 5], "radius": 2 })).unwrap();
         check(&doc, "a circle");
-        doc.execute_as("circle.add", json!({ "center": [9, 9], "radius": 1 }), &Origin::agent("agent:test")).unwrap();
+        doc.execute_as("circle.add", json!({ "center": { "x": 9, "y": 9 }, "radius": 1 }), &Origin::agent("agent:test")).unwrap();
         check(&doc, "an agent's call");
         while doc.undo().unwrap().0 {
             check(&doc, "an undo of the person");
@@ -760,7 +760,8 @@ mod tests {
         let base = doc.version().unwrap();
         let mut draft = CadDocument::open_with_replica("Plan.dxf", &[], &doc.snapshot().unwrap(), &[]).unwrap();
         let agent = Origin::agent("agent:drafter");
-        draft.execute_as("object.setProperties", json!({ "ids": [line], "layer": "Walls" }), &agent).unwrap();
+        let walls = draft.agent_inspect().unwrap()["layers"].as_array().unwrap().iter().find(|l| l["name"] == "Walls").unwrap()["id"].clone();
+        draft.execute_as("object.set", json!({ "ids": [format!("entity:{line}")], "layer": walls }), &agent).unwrap();
         let changes = draft.export_changes(&base).unwrap();
 
         let (before_delete_hash, before_delete_view) = (doc.session.state_hash().unwrap(), view(&doc));

@@ -48,6 +48,11 @@ fn agent() -> Origin {
     Origin::agent("agent:test")
 }
 
+/// An entity's id as an agent names it, `entity:<handle>`.
+fn typed(h: &str) -> String {
+    format!("entity:{h}")
+}
+
 fn context(on: &[&str], part: Option<Value>) -> CallContext {
     CallContext { on: on.iter().map(|h| json!(h)).collect(), part, time: None }
 }
@@ -157,17 +162,17 @@ fn a_selection_command_driven_by_on_changes_exactly_those_entities() {
     let mut d = drawing();
     let before = editor(&d.doc);
     let saved = d.doc.editor_state();
-    // What a host does for `{command: "object.move", on: [C]}` with C in Layout1 (`on` into the
-    // selection, as for a command without `ids`): the context, the command, the restore.
+    // The host sets the context `on: [C]` with C in Layout1, the agent's move names C by its id,
+    // and the host restores the editor.
     d.doc.set_context(&context(&[&d.c], None)).unwrap();
-    d.doc.execute_as("object.move", json!({ "delta": [5, 0] }), &agent()).unwrap();
+    d.doc.execute_as("object.move", json!({ "ids": [typed(&d.c)], "delta": { "x": 5, "y": 0 } }), &agent()).unwrap();
     d.doc.restore_editor_state(&saved).unwrap();
     assert_eq!(start_x(&mut d.doc, &d.c), 15.0, "C moved");
     assert_eq!((start_x(&mut d.doc, &d.a), start_x(&mut d.doc, &d.b)), (0.0, 0.0), "A, the person's selection, and B stayed");
     assert_eq!(editor(&d.doc), before, "the space shown, the view and the selection are the person's");
-    // `on` into the command's `ids`, as hosts do for commands that declare them.
-    d.doc.execute_as("object.delete", json!({ "ids": [d.b] }), &agent()).unwrap();
-    d.doc.execute_as("object.setProperties", json!({ "ids": [d.a], "layer": "Walls" }), &agent()).unwrap();
+    // The agent's delete and change name their entities by id.
+    d.doc.execute_as("edit.delete", json!({ "ids": [typed(&d.b)] }), &agent()).unwrap();
+    d.doc.execute_as("object.set", json!({ "ids": [typed(&d.a)], "layer": "layer:Walls" }), &agent()).unwrap();
     assert_eq!(space(&mut d.doc, "Model"), [(d.a.clone(), "Walls".to_owned())]);
     assert_eq!(editor(&d.doc)[3], before[3], "the selection is still A");
 }
@@ -177,20 +182,29 @@ fn a_drawing_command_with_an_explicit_layer_and_layout_draws_there_and_moves_not
     let mut d = drawing();
     let before = editor(&d.doc);
     for who in [Some(agent()), None] {
-        let params = json!({ "points": [[0, 90], [40, 90]], "layer": "Walls", "layout": "Layout2" });
+        // The agent names the layer and the layout by their ids, and its points as {x, y}.
         let made = match &who {
-            Some(origin) => d.doc.execute_as("line.add", params, origin).unwrap(),
-            None => d.doc.execute("line.add", params).unwrap(),
+            Some(origin) => d
+                .doc
+                .execute_as(
+                    "line.add",
+                    json!({ "start": { "x": 0, "y": 90 }, "end": { "x": 40, "y": 90 }, "layer": "layer:Walls", "layout": "layout:Layout2" }),
+                    origin,
+                )
+                .unwrap(),
+            None => d.doc.execute("line.add", json!({ "points": [[0, 90], [40, 90]], "layer": "Walls", "layout": "Layout2" })).unwrap(),
         };
         let made = handle(&made);
+        let made = made.strip_prefix("entity:").unwrap_or(&made).to_owned();
         assert!(space(&mut d.doc, "Layout2").contains(&(made, "Walls".to_owned())), "drawn in Layout2 on Walls");
         assert_eq!(d.doc.inspect().unwrap()["currentLayer"], "0", "the current layer stays");
         assert_eq!(editor(&d.doc), before, "the space shown stays");
     }
-    let error = d.doc.execute_as("line.add", json!({ "points": [[0, 0], [1, 1]], "layer": "Nope" }), &agent()).unwrap_err();
-    assert!(error.contains("no layer `Nope`") && error.contains("layer.add"), "{error}");
-    let error = d.doc.execute_as("circle.add", json!({ "center": [0, 0], "radius": 1, "layout": "Nope" }), &agent()).unwrap_err();
-    assert!(error.contains("no layout `Nope`"), "{error}");
+    let error =
+        d.doc.execute_as("line.add", json!({ "start": { "x": 0, "y": 0 }, "end": { "x": 1, "y": 1 }, "layer": "layer:Nope" }), &agent()).unwrap_err();
+    assert!(error.contains("no layer `layer:Nope`") && error.contains("layer.add"), "{error}");
+    let error = d.doc.execute_as("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "layout": "layout:Nope" }), &agent()).unwrap_err();
+    assert!(error.contains("no layout `layout:Nope`"), "{error}");
 }
 
 #[test]
@@ -199,7 +213,9 @@ fn two_layouts_in_one_run() {
     let saved = d.doc.editor_state();
     for layout in ["Layout1", "Layout2"] {
         d.doc.set_context(&context(&[], Some(json!({ "layout": layout })))).unwrap();
-        d.doc.execute_as("circle.add", json!({ "center": [50, 50], "radius": 5 }), &agent()).unwrap();
+        d.doc
+            .execute_as("circle.add", json!({ "center": { "x": 50, "y": 50 }, "radius": 5, "layout": format!("layout:{layout}") }), &agent())
+            .unwrap();
     }
     d.doc.restore_editor_state(&saved).unwrap();
     assert_eq!((space(&mut d.doc, "Layout1").len(), space(&mut d.doc, "Layout2").len(), space(&mut d.doc, "Model").len()), (2, 1, 2));
@@ -213,7 +229,9 @@ fn an_agents_failing_command_leaves_the_editor_and_the_drawing() {
     let person = d.doc.editor_state();
     d.doc.set_context(&context(&[], Some(json!({ "layout": "Layout1" })))).unwrap();
     let saved = d.doc.editor_state();
-    let error = d.doc.execute_as("object.setProperties", json!({ "ids": [d.c], "layer": "Fresh", "dimStyle": "Nope" }), &agent()).unwrap_err();
+    // A change of two members whose second names a layer the drawing lacks.
+    let error =
+        d.doc.execute_as("object.set", json!({ "ids": [typed(&d.c)], "color": { "index": 1 }, "layer": "layer:Nope" }), &agent()).unwrap_err();
     assert!(error.contains("Nope"), "{error}");
     assert_eq!(d.doc.editor_state(), saved, "the failed command left the editor as the step's context set it");
     d.doc.restore_editor_state(&person).unwrap();
@@ -225,11 +243,12 @@ fn an_agents_failing_command_leaves_the_editor_and_the_drawing() {
 fn create_then_act_in_one_run() {
     let mut d = drawing();
     let saved = d.doc.editor_state();
-    let made = handle(&d.doc.execute_as("rectangle.add", json!({ "p1": [200, 200], "p2": [220, 210] }), &agent()).unwrap());
-    // `select` keeps its effect for the rest of the call; `move` acts on it.
-    d.doc.execute_as("select.set", json!({ "window": [[190, 190], [230, 230]] }), &agent()).unwrap();
-    d.doc.execute_as("object.move", json!({ "delta": [0, 10] }), &agent()).unwrap();
+    // The rectangle (200,200)-(220,210) as a closed polyline, then a move of what the first step made, by its id.
+    let corners = json!([{ "x": 200, "y": 200 }, { "x": 220, "y": 200 }, { "x": 220, "y": 210 }, { "x": 200, "y": 210 }]);
+    let made = handle(&d.doc.execute_as("polyline.add", json!({ "vertices": corners, "closed": true }), &agent()).unwrap());
+    d.doc.execute_as("object.move", json!({ "ids": [made], "delta": { "x": 0, "y": 10 } }), &agent()).unwrap();
     d.doc.restore_editor_state(&saved).unwrap();
+    let made = made.strip_prefix("entity:").unwrap_or(&made).to_owned();
     let extents = d.doc.execute("object.measure", json!({ "extents": [made] })).unwrap();
     assert_eq!(json!([extents["extents"][0]["x"], extents["extents"][0]["y"]]), json!([200.0, 210.0]));
 }
@@ -279,11 +298,14 @@ fn an_agents_zoom_inside_a_layout_viewport_is_refused_and_writes_nothing() {
 fn entities_lists_any_space_by_name_with_paging_without_going_there() {
     let mut d = drawing();
     let before = editor(&d.doc);
-    let listed = d.doc.execute_as("object.query", json!({ "layout": "Layout1" }), &agent()).unwrap();
-    assert_eq!((listed["count"].clone(), listed["entities"][0]["id"].clone()), (json!(1), json!(d.c)));
-    let page = d.doc.execute_as("object.query", json!({ "layout": "Model", "limit": 1, "offset": 1 }), &agent()).unwrap();
-    assert_eq!((page["count"].clone(), page["entities"].as_array().unwrap().len(), page["entities"][0]["id"].clone()), (json!(2), 1, json!(d.b)));
+    let listed = d.doc.execute_as("object.query", json!({ "layout": "layout:Layout1" }), &agent()).unwrap();
+    assert_eq!((listed["count"].clone(), listed["entities"][0]["id"].clone()), (json!(1), json!(typed(&d.c))));
+    let page = d.doc.execute_as("object.query", json!({ "layout": "layout:model", "limit": 1, "offset": 1 }), &agent()).unwrap();
+    assert_eq!(
+        (page["count"].clone(), page["entities"].as_array().unwrap().len(), page["entities"][0]["id"].clone()),
+        (json!(2), 1, json!(typed(&d.b)))
+    );
     assert_eq!(editor(&d.doc), before);
-    let error = d.doc.execute_as("object.query", json!({ "layout": "Nope" }), &agent()).unwrap_err();
+    let error = d.doc.execute_as("object.query", json!({ "layout": "layout:Nope" }), &agent()).unwrap_err();
     assert!(error.contains("no layout"), "{error}");
 }

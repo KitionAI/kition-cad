@@ -35,7 +35,8 @@ fn a_reread_refuses_a_deleted_active_selection() {
 fn an_outside_save_preserves_agent_undo_and_the_colleagues_edit() {
     let mut live = CadDocument::create(FILE, 420, 297).unwrap();
     let h = live.execute("line.add", json!({"points":[[0,0],[10,0]]})).unwrap()["ids"][0].clone();
-    live.execute_as("object.move", json!({"ids":[h],"delta":[3,0]}), &Origin::agent("me")).unwrap();
+    let typed = format!("entity:{}", h.as_str().unwrap());
+    live.execute_as("object.move", json!({"ids":[typed],"delta":{"x":3,"y":0}}), &Origin::agent("me")).unwrap();
     live.mark_saved();
     let mut fresh = CadDocument::open(FILE, &live.save(Some(FILE)).unwrap()).unwrap();
     let other = fresh.execute("circle.add", json!({"center":[50,50],"radius":5})).unwrap()["id"].clone();

@@ -2,7 +2,7 @@ format: 1
 id: cad.agent.context/create-then-act
 feature: cad.agent.context
 intent: >-
-  drawing an entity, selecting it by window and moving it works in one call, since select keeps its effect for the rest of the call.
+  drawing an entity and moving it by the id the step that drew it answered works in one call.
 layer: gate
 source:
   kind: synthetic

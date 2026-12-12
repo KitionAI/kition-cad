@@ -2,7 +2,7 @@ format: 1
 id: cad.agent.context/entities-by-layout
 feature: cad.agent.context
 intent: >-
-  `entities {layout, limit, offset}` lists any space's entities by name, a page at a time, without going there.
+  `object.query {layout, limit, offset}` lists any space's entities by the layout's id, a page at a time, without going there.
 layer: gate
 source:
   kind: synthetic

@@ -2,7 +2,7 @@ format: 1
 id: cad.agent.context/two-layouts
 feature: cad.agent.context
 intent: >-
-  steps naming two layouts as their parts draw in each, and the person is back in Model space after the call.
+  an agent's steps naming two layouts by their `layout:` ids draw in each, and the person is back in Model space after the call.
 layer: gate
 source:
   kind: synthetic

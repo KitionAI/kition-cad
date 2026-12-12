@@ -73,6 +73,17 @@ impl Record {
             Record::Group => "group",
         }
     }
+    /// The kept command that makes a record of this kind, where an agent has one.
+    fn maker(self) -> Option<&'static str> {
+        match self {
+            Record::Layer => Some("layer.add"),
+            Record::Linetype => Some("linetype.add"),
+            Record::Block => Some("block.add"),
+            Record::Layout => Some("layout.add"),
+            Record::Group => Some("arrange.group"),
+            Record::TextStyle | Record::DimStyle => None,
+        }
+    }
     fn example(self) -> &'static str {
         match self {
             Record::Layer => "\"layer:Walls\"",
@@ -138,7 +149,10 @@ pub fn parse_record(d: &Drawing, cmd: &str, key: &str, kind: Record, v: &Value) 
             ),
         ));
     }
-    record_name(d, kind, text).ok_or_else(|| bad(cmd, format!("`{key}`: the drawing has no {} {text}{}", kind.what(), listed())))
+    record_name(d, kind, text).ok_or_else(|| {
+        let make = kind.maker().map(|maker| format!("; {maker} makes one, earlier in the run")).unwrap_or_default();
+        bad(cmd, format!("`{key}`: the drawing has no {} `{text}`{}{make}", kind.what(), listed()))
+    })
 }
 
 /// Reads `v`, given for `key`, as a space: [`MODEL`] or a layout's id.

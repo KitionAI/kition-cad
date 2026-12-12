@@ -2,7 +2,7 @@ format: 1
 id: cad.agent.context/explicit-layer-layout
 feature: cad.agent.context
 intent: >-
-  a drawing command given `layer` and `layout` draws on that layer in that space and leaves the drawing's current layer and the space shown alone, for an agent and a person; an unknown layer or layout is refused by name.
+  a drawing command given `layer` and `layout` (an agent's by their ids) draws on that layer in that space and leaves the drawing's current layer and the space shown alone, for an agent and a person; an unknown layer or layout is refused naming it, an unknown layer also naming layer.add.
 layer: gate
 source:
   kind: synthetic

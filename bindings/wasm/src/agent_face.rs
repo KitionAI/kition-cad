@@ -27,6 +27,19 @@ pub fn agent_face() -> bool {
     AGENT_FACE.load(Ordering::SeqCst)
 }
 
+/// The refusal of a command the agent is not offered, run by an agent in the person's editor:
+/// it names the agent's way (`kit.json` `agent.editorOnly`), as the headless kit's gate does.
+pub fn closed(command: &str) -> String {
+    static WAYS: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let ways = WAYS.get_or_init(|| {
+        serde_json::from_str::<Value>(include_str!("../../../kit.json")).map(|kit| kit["agent"]["editorOnly"].clone()).unwrap_or(Value::Null)
+    });
+    match ways[command].as_str() {
+        Some(way) => format!("unknown-command: `{command}` is a command of the person's editor; an agent's way: {way}"),
+        None => format!("unknown-command: `{command}` is a command of the person's editor; cad_commands lists the commands an agent runs"),
+    }
+}
+
 /// The record prefixes the kit's declarations write, and the schema's.
 const PREFIXES: &[(&str, &str)] = &[
     ("textstyle:", "textStyle:"),
