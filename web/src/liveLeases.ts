@@ -61,7 +61,9 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Str
   useLayoutEffect(() => {
     if (!doc || host.readOnly || !kitLeases(host).available) return
     const execute = doc.execute.bind(doc), tool = doc.tool.bind(doc), live = doc.liveUpdate.bind(doc)
-    const commands = doc.commands().then(all => new Set(all.filter(c => c.mutates).map(c => c.id)))
+    // An agent can write through commands such as object.set that the editor does not list.
+    const commands = Promise.all([doc.commands(), doc.agentCommands()]).then(lists =>
+      new Set(lists.flat().filter(c => c.mutates).map(c => c.id)))
     const gesture = new Grants(host, t)
     const dialog = new Grants(host, t)
     let pressed = false
@@ -108,7 +110,8 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Str
     doc.execute = (command, params = {}, origin, agent) => ordered(async () => {
       const edit = () => execute(command,params,origin,agent)
       // Comments are beside the drawing: a thread's commands hold the thread (App.tsx), never the drawing's leases.
-      if (!(await commands).has(command) && command !== 'grip.edit' || ['edit.undo','edit.redo','file.export'].includes(command) || command.startsWith('comment.')) {
+      const writes = command === 'file.properties' ? params.set !== undefined : command === 'grip.edit' || (await commands).has(command)
+      if (!writes || ['edit.undo','edit.redo','file.export'].includes(command) || command.startsWith('comment.')) {
         try { return await edit() } finally { await finish() }
       }
       const scene = await sceneOf(doc)
@@ -128,7 +131,10 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Str
         scopes.push(...planScopes(scene,diff))
         if (command === 'arrange.bringToFront' || command === 'arrange.sendToBack') {
           const handles = Array.isArray(params.ids) ? params.ids : []
-          for (const o of scene.objects.filter(o => handles.length ? handles.includes(o.handle) : scene.selection.includes(o.id))) scopes.push(page(o.parent))
+          for (const row of scene.objects) {
+            const targeted = row.handle && handles.includes(origin?.kind === 'agent' ? `entity:${row.handle}` : row.handle)
+            if (handles.length ? targeted : scene.selection.includes(row.id)) scopes.push(page(row.parent))
+          }
         }
         await gesture.take(scene,scopes,dialog)
         if (closed) throw new Error('Drawing closed')

@@ -105,13 +105,19 @@ try {
   }
   const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
   const before = await version()
+  // Agent commands name entities and groups by their tool IDs. Presence and leases use replica IDs.
+  const label = `entity:${ids.label}`
+  const circle = `entity:${ids.circle}`
+  const wiring = await page.evaluate(async () =>
+    (await window.devHost.connection().ai.inspect()).details.groups.find(group => group.name === 'Wiring').id)
   for (const [command, params, held] of [
-    ['object.move', {ids:[ids.label,ids.circle], delta:[5,0]}, scope],
-    ['object.delete', {ids:[ids.circle]}, scope],
-    ['arrange.ungroup', {name:'Wiring'}, scope],
-    ['object.move', {ids:[ids.circle],delta:[1,0]}, JSON.stringify({type:'page',page:ids.group})],
-    ['arrange.bringToFront', {ids:[ids.label]}, scope],
-    ['object.move', {ids:[ids.circle], delta:[5,0]}, JSON.stringify({type:'page', page:'model'})],
+    ['object.move', {ids:[label,circle], delta:{x:5,y:0}}, scope],
+    ['object.set', {ids:[circle], radius:12}, scope],
+    ['edit.delete', {ids:[circle]}, scope],
+    ['arrange.ungroup', {ids:[wiring]}, scope],
+    ['object.move', {ids:[circle],delta:{x:1,y:0}}, JSON.stringify({type:'page',page:ids.group})],
+    ['arrange.bringToFront', {ids:[label]}, scope],
+    ['object.move', {ids:[circle], delta:{x:5,y:0}}, JSON.stringify({type:'page', page:'model'})],
   ]) {
     await marks([], held)
     const refusal = await page.evaluate(async step => {

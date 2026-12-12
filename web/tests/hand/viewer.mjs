@@ -143,6 +143,9 @@ try {
       const catalogue = await page.evaluate(() => window.devHost.connection().ai.commands(''))
       assert(catalogue.some(cmd => cmd.id === 'line.add'), 'full engine catalogue')
       assert(catalogue.filter(cmd => cmd.mutates).every(cmd => cmd.enabled === false))
+      const properties = await page.evaluate(async () =>
+        (await window.devHost.connection().ai.run([{ command: 'file.properties', params: {} }], false)).completed[0].result)
+      assert.equal(typeof properties.settings.pointSize, 'number')
       const { entities } = await drawing()
       assert(entities.some(entity => entity.geometry.value === 'Living room'))
       assert.equal((await run('measure.distance', { p1: [0, 0], p2: [3, 4] })).distance, 5)
@@ -154,6 +157,7 @@ try {
           () => conn.ai.run([{ command: 'command.runLine', params: { text: 'line' } }], false),
           () => conn.ai.run([{ command: 'edit.undoStep', params: {} }], false),
           () => conn.ai.run([{ command: 'file.properties', params: { set: { title: 'changed' } } }], false),
+          () => conn.ai.run([{ command: 'file.properties', params: { set: { pointSize: 2 } } }], false),
           () => conn.model.batch({ ops: [{ op: 'delete', target: '104' }] }), () => conn.save(),
         ]
         return Promise.all(calls.map(async call => {

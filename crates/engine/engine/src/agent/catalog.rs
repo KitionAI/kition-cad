@@ -926,7 +926,8 @@ pub fn kept() -> Vec<Kept> {
             "Drawing properties",
             "Reads the drawing's facts and settings; `set` changes settings: {linetypeScale (the drawing's linetype scale), dimensionScale (the overall scale of dimensions), pointMode (how point objects are drawn: 0 a dot, 3 a cross, …), pointSize}. Answers {facts, settings, units, limits}: `settings` as `set` takes them, `units` as file.setUnits and `limits` as file.setLimits take them.",
             vec![("set", json!({ "type": "object", "description": "{linetypeScale?, dimensionScale?, pointMode?, pointSize?}" }))],
-            true,
+            // The default call reads. The host checks the presence of `set` before allowing a write.
+            false,
         ),
         command(
             "file.audit",

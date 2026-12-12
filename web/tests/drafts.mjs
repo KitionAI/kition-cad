@@ -50,9 +50,19 @@ const details = (draft = false) =>
     const answer = await window.devHost.connection().ai.inspect(draft ? { draft: true } : { origin: 'system' })
     return answer.details ?? answer
   }, draft)
-/** The model-space entities of kind `type` (`object.query`), in the drawing or the draft. */
-const query = async (type, draft = false) => (await run('object.query', { kind: type }, draft)).entities
-const objects = async (draft = false) => (await details(draft)).entities
+/** Look up layer names in the same drawing or draft that supplied their IDs. */
+const layers = async (draft = false) => page.evaluate(async draft =>
+  (await window.devHost.connection().ai.inspect({ draft })).details.layers, draft)
+const query = async (type, draft = false) => {
+  const { entities } = await run('object.query', { kind: type }, draft)
+  const names = new Map((await layers(draft)).map(layer => [layer.id, layer.name]))
+  return entities.map(entity => {
+    assert.match(entity.id, /^entity:/)
+    assert.ok(names.has(entity.layer), `unknown layer ${entity.layer}`)
+    return { ...entity, layer: names.get(entity.layer) }
+  })
+}
+const objects = async (draft = false) => draft ? (await run('object.query', {}, true)).count : (await details()).entities
 /** Whether the status bar counts `count` objects: what the person sees. */
 const counted = async (count) => (await kit.getByTestId('cad-status').textContent()) === `${count} objects`
 const layerNames = async () => (await details()).layers.map((layer) => layer.name)
@@ -97,8 +107,8 @@ try {
   await kit.getByTestId('cad-layers').waitFor()
 
   // a. The agent drafts a circle; the drawing does not show it.
-  const isDrafted = (circle) => Math.abs(circle.geometry?.center?.x - 420) < 1e-9 && Math.abs(circle.geometry?.center?.y - 40) < 1e-9
-  await run('circle.add', { center: [420, 40], radius: 9 }, true)
+  const isDrafted = (circle) => Math.abs(circle.center?.x - 420) < 1e-9 && Math.abs(circle.center?.y - 40) < 1e-9
+  await run('circle.add', { center: { x: 420, y: 40 }, radius: 9 }, true)
   assert.equal(await objects(true), start + 1, 'the draft holds the circle')
   assert.ok((await query('circle', true)).some(isDrafted), 'the draft lists the circle')
   assert.equal(await objects(), start, 'the drawing does not, yet')
@@ -142,7 +152,7 @@ try {
   await until(async () => (await details()).currentLayer === 'Doors', 'the new layer Doors is current')
   await kit.getByTestId('cad-layer').selectOption(lineLayer)
   await until(async () => (await details()).currentLayer === lineLayer, `${lineLayer} is current again`)
-  await run('object.setProperties', { ids: [line], layer: 'Doors' }, true)
+  await run('object.set', { ids: [line], layer: (await layers()).find(layer => layer.name === 'Doors').id }, true)
   assert.equal((await query('line', true)).find((listed) => listed.id === line)?.layer, 'Doors', 'the draft puts the line on Doors')
   await kit.getByTestId('cad-layer-Doors-delete').click()
   await until(async () => !(await layerNames()).includes('Doors'), 'the person deletes Doors')
@@ -167,7 +177,7 @@ try {
   // meanwhile (the Properties panel, every object selected): the merge is refused.
   const circle = (await query('circle')).find((listed) => !isDrafted(listed))
   assert.ok(circle && circle.layer !== '0' && circle.layer !== 'Walls', `the sample has a circle on its own layer: ${JSON.stringify(circle)}`)
-  await run('object.setProperties', { ids: [circle.id], layer: 'Walls' }, true)
+  await run('object.set', { ids: [circle.id], layer: (await layers()).find(layer => layer.name === 'Walls').id }, true)
   assert.equal((await query('circle', true)).find((listed) => listed.id === circle.id)?.layer, 'Walls', 'the draft puts the circle on Walls')
   await command('selectall')
   await until(async () => (await details()).selectedObjects.length === start + 2, 'every object is selected')
