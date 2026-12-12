@@ -2,7 +2,7 @@ format: 1
 id: cad.agent.one-way/second-spellings
 feature: cad.agent.one-way
 intent: >-
-  A second spelling of a value (a point as {x, y} or a string, a bare handle or number, a name for a record, a colour by name, `from`/`to`, DXF codes, margins as an array, a step's `on`, a run's `target`) is refused naming the one form, and the file is unchanged.
+  A second spelling of a value (a point as an array [x, y] or a string, a bare handle or number, a name for a record, a colour by name, `from`/`to`, DXF codes, margins as an array, a step's `on`, a run's `target`) is refused naming the one form, and the file is unchanged.
 layer: gate
 source:
   kind: synthetic

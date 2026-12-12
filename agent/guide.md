@@ -15,8 +15,9 @@ One rule: everything has one id and one way to write each value. An entity is `e
 a layer `layer:…`, a linetype `linetype:…`, a text style `textStyle:…`, a dimension style
 `dimStyle:…`, a block `block:…`, a layout `layout:…` and model space `layout:model`. A command
 names what it acts on in its own `ids` (or `id`), never by a name, a number, a point or a
-selection. Points are `[x, y]`, a displacement `delta: [dx, dy]`, angles degrees counter-clockwise,
-colours `{"index": 1}`, `{"rgb": "#FF8000"}`, `{"byLayer": true}` or `{"byBlock": true}`.
+selection. A point is `{"x": 10, "y": 20}` (`z` left out: 0), the form every read gives; a
+displacement `delta` the same, `{"x": 10, "y": 0}`. Angles are degrees counter-clockwise, colours `{"index": 1}`,
+`{"rgb": "#FF8000"}`, `{"byLayer": true}` or `{"byBlock": true}`.
 
 1. `cad_create {"path"}` for a new drawing, or `cad_inspect {"path"}` for one that exists: its
    `layouts`, `layers`, `linetypes`, `textStyles`, `dimStyles`, `blocks` with their ids.
@@ -33,9 +34,9 @@ colours `{"index": 1}`, `{"rgb": "#FF8000"}`, `{"byLayer": true}` or `{"byBlock"
 cad_create {"path": "Plan.dxf"}
 cad_run {"path": "Plan.dxf", "steps": [
   {"command": "layer.add", "as": "walls", "params": {"name": "Walls", "color": {"index": 1}}},
-  {"command": "polyline.add", "as": "room", "params": {"vertices": [[0, 0], [4000, 0], [4000, 3000], [0, 3000]], "closed": true, "layer": "$walls"}},
-  {"command": "circle.add", "params": {"center": [2000, 1500], "radius": 300}},
-  {"command": "dimension.add", "params": {"type": "linear", "p1": [0, 0], "p2": [4000, 0], "at": [2000, -500]}},
+  {"command": "polyline.add", "as": "room", "params": {"vertices": [{"x": 0, "y": 0}, {"x": 4000, "y": 0}, {"x": 4000, "y": 3000}, {"x": 0, "y": 3000}], "closed": true, "layer": "$walls"}},
+  {"command": "circle.add", "params": {"center": {"x": 2000, "y": 1500}, "radius": 300}},
+  {"command": "dimension.add", "params": {"type": "linear", "p1": {"x": 0, "y": 0}, "p2": {"x": 4000, "y": 0}, "at": {"x": 2000, "y": -500}}},
   {"command": "hatch.add", "params": {"boundary": ["$room"], "pattern": "ANSI31", "patternScale": 50}}
 ]}
 cad_check {"path": "Plan.dxf"}
@@ -52,7 +53,7 @@ To change entities, read them with `object.query` and write the members you chan
 |---|---|
 | `is the editor's, not an agent's command` (or `is a command of the person's editor`) | use the command the message names |
 | `` a … is named by its id `` | write the typed id as `cad_inspect` or `object.query` reads it |
-| `a point is an array [x, y]` | write points as arrays, never `{x, y}` or `"10,20"` |
+| `a point {x, y}` | write a point as `{"x": 10, "y": 20}`, never `[10, 20]` or `"10,20"` |
 | `has no parameter` / `is not a member` | write only the parameters the message lists |
 | `conflict` | others changed the drawing: read again and write from what you read |
 <!-- /agent-start -->
@@ -78,8 +79,8 @@ your draft of the drawing and leave the file as it is; only the person merges or
 | Value | Form |
 |---|---|
 | Ids | `entity:<handle>` for every entity, a viewport too (`entity:1A2`); `layer:…`, `linetype:…`, `textStyle:…`, `dimStyle:…`, `block:…`, `group:…`, `layout:…`; model space `layout:model`. A rename keeps the id |
-| Point | `[x, y]` in drawing units; `[x, y, z]` only for a 3D polyline's vertices |
-| Displacement | `delta: [dx, dy]` |
+| Point | `{"x": 10, "y": 20}` in drawing units, `z` left out (0) or 0; a 3D polyline's vertices `{"x", "y", "z"}`. Every read gives a point as the drawing keeps it, `{x, y, z}` (`{x, y}` where it keeps a planar one); write it back as read |
+| Displacement, direction | `{"x": 10, "y": 0}`, as `delta`, an ellipse's `major` and a ray's `direction`; a reference's `scale` `{"x": 2, "y": 2}` |
 | Angle | degrees, counter-clockwise from +x |
 | Colour | `{"index": 1 to 255}`, `{"rgb": "#RRGGBB"}`, `{"byLayer": true}`, `{"byBlock": true}`; a layer's colour is an index or an rgb |
 | Linetype | a `linetype:…` id, `{"byLayer": true}` or `{"byBlock": true}`; a layer's linetype is an id |
@@ -100,8 +101,8 @@ your draft of the drawing and leave the file as it is; only the person merges or
 | Records | `layer.add`, `layer.set {id, …}`, `layer.delete {id}`, `layer.merge {ids, into}`; `linetype.add {name}`; `textStyle.add/set/delete`, `dimensionStyle.add/set/delete`; `block.add {name, base, ids, keep?}`, `block.insert {block, at, scale?, rotation?, attribs?}`, `attribute.define {tag, at, invisible?, …}` |
 | Sheets | `layout.add {name}`, `layout.rename {id, name}`, `layout.delete {id}`, `layout.duplicate {id, name?}`, `plot.pageSetup {layout, paper?, width?, height?, landscape?, margins?, scale?, scaleToFit?, plotStyleTable?, lineweights?}` (a paper or a width and height), `viewport.add {layout, p1, p2}`, `viewport.set {id, scale? or viewHeight?, viewCenter?, locked?, frozenLayers?}` |
 | The drawing | `file.setUnits {lengthFormat?, lengthPrecision?, angleFormat?, anglePrecision?, insertUnits?}`, `file.setLimits {min, max}`, `file.properties {set?: {linetypeScale?, dimensionScale?, pointMode?, pointSize?}}`, `file.audit {fix?}`, `file.purge {kind?}` |
-| Read | `object.query {layout?, kind?, layer?, window?, limit?, offset?}` (every member as `object.set` and `viewport.set` take it), `file.properties {}` (`settings`, `units`, `limits` as `set`, `file.setUnits` and `file.setLimits` take them), `object.measure {extents | distance | intersections}` |
-| Comments | `comment.add {anchor, body}` (an anchor `{"ids": ["entity:…"]}` on entities, or `{"page": "layout:model", "point": [x, y]}` in a space; `label` names the place), `comment.reply {id, body}` and `comment.resolve {id, resolved?}` on a thread (`thread:…`), `comment.edit {id, body}` on one of your comments (`comment:…`), `comment.list {resolved?, author?, space?}` (an anchor reads as it is written, with the space of its entities). `comment.add` answers `{id: "thread:…"}`, `comment.reply` `{id: "comment:…"}`; a comment is written as you, with your name |
+| Read | `object.query {layout?, kind?, layer?, window?, limit?, offset?}` (every member as `object.set` and `viewport.set` take it), `file.properties {}` (`settings`, `units`, `limits` as `set`, `file.setUnits` and `file.setLimits` take them), `object.measure {extents | distance | intersections}` (points as `{x, y}`) |
+| Comments | `comment.add {anchor, body}` (an anchor `{"ids": ["entity:…"]}` on entities, or `{"page": "layout:model", "point": {"x": 20, "y": 30}}` in a space; `label` names the place), `comment.reply {id, body}` and `comment.resolve {id, resolved?}` on a thread (`thread:…`), `comment.edit {id, body}` on one of your comments (`comment:…`), `comment.list {resolved?, author?, space?}` (an anchor reads as it is written, with the space of its entities). `comment.add` answers `{id: "thread:…"}`, `comment.reply` `{id: "comment:…"}`; a comment is written as you, with your name |
 | Undo | `edit.undo`, `edit.redo` (your own steps) |
 
 `dimension.add` takes one set of members per `type`: `linear {p1, p2, at, rotation?}` (rotation 0
@@ -125,19 +126,19 @@ Measure what matters with `object.measure` rather than reading it off pixels.
 ## Stored names
 
 Every read above names a member as the commands write it: read an object, write back what you read,
-and it is unchanged. Only `cad_query` reads the drawing as the file stores it: a dimension's points
-and an attribute definition's `invisible` in the names you write, the rest under the file format's
-names:
+and it is unchanged. `cad_query` reads the drawing as the file stores it, with points in the same
+form and, in the names you write, a dimension's points, an arc's and an ellipse's `startAngle` and
+`endAngle`, and an attribute definition's `invisible`. What it still reads under other names:
 
-| The commands and the reads above | `cad_query` (stored) |
-|---|---|
-| a point `[x, y]`; a polyline's `vertices`, `width` | `{x, y, z}`; `kind.vertices[].p`, `kind.constWidth` |
-| the look `layer`, `color`, `linetype`, `lineweight`, `ltscale`, `opacity`, `hidden` | in `common`; `layer`, `style`, `block` by the record's name; by layer `"ByLayer"` or `{"kind": "byLayer"}` |
-| a line's `start`, `end`; an arc's `startAngle`, `endAngle`; a point's `at` | `kind.a`, `kind.b`; `kind.start`, `kind.end`; `kind.p` |
-| a text's, paragraph's, reference's or table's `at`; a text's or paragraph's `text` | `kind.insert` (a justified text's `at` is `kind.alignPt`); `text`, as rich text (a paragraph's lines joined by `\P`) |
-| a dimension's `textOverride`; a hatch's `patternScale`, `patternAngle` | `kind.text`; `kind.scale`, `kind.angle` |
-| a page's margins `{left, top, right, bottom}` | `[left, bottom, right, top]` |
-| `file.properties` settings `linetypeScale`, `dimensionScale`, `pointMode`, `pointSize` | `header.LTSCALE`, `DIMSCALE`, `PDMODE`, `PDSIZE` |
+| The commands and the reads above | `cad_query` (stored) | Why it differs |
+|---|---|---|
+| the look `layer`, `color`, `linetype`, `lineweight`, `opacity`, `hidden`; a text's or dimension's `style` | in `common`; records by name, by layer `"ByLayer"` or `{"kind": "byLayer"}`; `style` by name | the file keeps a record's name where the commands take its id, and a stored name can be renamed for an agent but its value not converted |
+| a line's `start`, `end`; a point's `at`; a text's, paragraph's, reference's or table's `at` | `kind.a`, `kind.b`; `kind.p`; `kind.insert` (a justified text `kind.alignPt`) | `kind.start` and `kind.end` are an arc's stored angles and `at` stands for a different stored member in each kind: these need names that hold for one kind only |
+| a text's or paragraph's `text` | the object's `text`, as rich text (a paragraph's lines joined by `\P`) | the file keeps rich text, a value an agent name does not convert |
+| a dimension's `textOverride`; a hatch's `patternScale`, `patternAngle`; a polyline's `width` | `kind.text`; `kind.scale`, `kind.angle`; `kind.constWidth` | `kind.text`, `kind.scale`, `kind.angle` and `kind.width` are stored members of other kinds, so these need names that hold for one kind only |
+| a polyline's `vertices` (points) and `bulges`; a 3D polyline's `vertices`; a leader's `points` | `kind.vertices[]` as `{p, bulge, startWidth, endWidth}`; `kind.points`; `kind.vertices` | an agent name stands for whole members, not for a member of each item of a list, and the 3D polyline and the leader each store the name the other reads |
+| a page's margins `{left, top, right, bottom}` | `data.page.margins` `[left, bottom, right, top]` | the file keeps a list, and an agent name stands for members of objects only |
+| `file.properties` settings `linetypeScale`, `dimensionScale`, `pointMode`, `pointSize` | `header.LTSCALE`, `DIMSCALE`, `PDMODE`, `PDSIZE` | the header is a map of variables, and an agent name names a field or a member of a JSON field only |
 
 ## Checks
 

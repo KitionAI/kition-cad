@@ -38,12 +38,36 @@ fn req(mut node: Value) -> Value {
     node
 }
 
+/// A point or vector `{x, y, z?}`, the form cad_query and object.query read (`z` left out: 0). The
+/// kit itself refuses any other member or a missing `x` or `y`, naming the one form.
+fn xyz(description: String, example: Value) -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" },
+            "z": { "type": "number", "description": "left out: 0" },
+        },
+        "description": description,
+        "examples": [example],
+    })
+}
+
 fn point(what: &str) -> Value {
-    json!({ "type": "array", "items": { "type": "number" }, "description": format!("{what}: [x, y]") })
+    xyz(format!("{what}: {{x, y}} (z left out or 0)"), json!({ "x": 10, "y": 20 }))
+}
+
+fn vector(what: &str) -> Value {
+    xyz(format!("{what}: {{x, y}} (z left out or 0)"), json!({ "x": 10, "y": 0 }))
 }
 
 fn points(what: &str) -> Value {
-    json!({ "type": "array", "items": { "type": "array" }, "description": format!("{what}: [[x, y], …]") })
+    json!({
+        "type": "array",
+        "items": point("a point"),
+        "description": format!("{what}: [{{x, y}}, …]"),
+        "examples": [[{ "x": 0, "y": 0 }, { "x": 10, "y": 0 }]],
+    })
 }
 
 fn number(what: &str) -> Value {
@@ -186,11 +210,15 @@ pub fn kept() -> Vec<Kept> {
         create(
             "polyline.add3d",
             "3D polyline",
-            "Draws a 3D polyline through `vertices`, each [x, y, z].",
+            "Draws a 3D polyline through `vertices`, each {x, y, z}.",
             vec![
                 (
                     "vertices",
-                    req(json!({ "type": "array", "items": { "type": "array" }, "description": "its vertices: [[x, y, z], …], at least two" })),
+                    req(json!({
+                        "type": "array",
+                        "items": xyz("a point: {x, y, z}".into(), json!({ "x": 0, "y": 0, "z": 5 })),
+                        "description": "its vertices: [{x, y, z}, …], at least two",
+                    })),
                 ),
                 ("closed", boolean("joins the last vertex to the first (left out: false)")),
             ],
@@ -213,7 +241,7 @@ pub fn kept() -> Vec<Kept> {
             "Draws an ellipse: `major` is the vector from the centre to the end of the major axis, `ratio` the minor axis over the major (0 to 1); `startAngle`/`endAngle` (degrees, left out: 0 and 360) make an elliptical arc.",
             vec![
                 ("center", req(point("its centre"))),
-                ("major", req(json!({ "type": "array", "items": { "type": "number" }, "description": "the major axis from the centre: [dx, dy]" }))),
+                ("major", req(vector("the major axis from the centre"))),
                 ("ratio", req(number("minor over major, above 0 and at most 1"))),
                 ("startAngle", number("start parameter angle, degrees (left out: 0)")),
                 ("endAngle", number("end parameter angle, degrees (left out: 360)")),
@@ -230,19 +258,13 @@ pub fn kept() -> Vec<Kept> {
             "ray.add",
             "Ray",
             "Draws a ray from `base` along `direction`.",
-            vec![
-                ("base", req(point("where it starts"))),
-                ("direction", req(json!({ "type": "array", "items": { "type": "number" }, "description": "its direction: [dx, dy]" }))),
-            ],
+            vec![("base", req(point("where it starts"))), ("direction", req(vector("its direction")))],
         ),
         create(
             "constructionLine.add",
             "Construction line",
             "Draws an infinite construction line through `base` along `direction`.",
-            vec![
-                ("base", req(point("a point on it"))),
-                ("direction", req(json!({ "type": "array", "items": { "type": "number" }, "description": "its direction: [dx, dy]" }))),
-            ],
+            vec![("base", req(point("a point on it"))), ("direction", req(vector("its direction")))],
         ),
         create(
             "text.add",
@@ -327,7 +349,11 @@ pub fn kept() -> Vec<Kept> {
             vec![
                 ("block", req(record_id("the block", "block:"))),
                 ("at", req(point("where its base point goes"))),
-                ("scale", json!({ "type": "array", "items": { "type": "number" }, "description": "[x, y] scale factors (left out: [1, 1])" })),
+                ("scale", {
+                    let mut node = xyz("scale factors: {x, y} (z left out, or equal to x; left out: {x: 1, y: 1})".into(), json!({ "x": 2, "y": 2 }));
+                    node["properties"]["z"]["description"] = json!("left out: x");
+                    node
+                }),
                 ("rotation", number("degrees (left out: 0)")),
                 (
                     "attribs",
@@ -487,10 +513,7 @@ pub fn kept() -> Vec<Kept> {
             "object.move",
             "Move",
             "Moves the entities by `delta`.",
-            vec![
-                ids_of("the entities"),
-                ("delta", req(json!({ "type": "array", "items": { "type": "number" }, "description": "the displacement: [dx, dy]" }))),
-            ],
+            vec![ids_of("the entities"), ("delta", req(vector("the displacement")))],
             true,
         ),
         command(
@@ -522,14 +545,8 @@ pub fn kept() -> Vec<Kept> {
         command(
             "edit.duplicate",
             "Duplicate",
-            "Copies the entities, moved by `delta` (left out: [0, 0]); answers the copies' {ids} in the order given.",
-            vec![
-                ids_of("the entities"),
-                (
-                    "delta",
-                    json!({ "type": "array", "items": { "type": "number" }, "description": "the copies' displacement: [dx, dy] (left out: [0, 0])" }),
-                ),
-            ],
+            "Copies the entities, moved by `delta` (left out: no displacement); answers the copies' {ids} in the order given.",
+            vec![ids_of("the entities"), ("delta", vector("the copies' displacement (left out: none)"))],
             true,
         ),
         command(
@@ -931,7 +948,7 @@ pub fn kept() -> Vec<Kept> {
         command(
             "object.query",
             "Query",
-            "Lists entities with their members as object.set takes them, filtered by `layout` (left out: model space), `kind`, `layer` and `window` ([[x, y], [x, y]], those inside); `limit`/`offset` page them (left out: 200 from 0).",
+            "Lists entities with their members as object.set takes them, filtered by `layout` (left out: model space), `kind`, `layer` and `window` (two corners [{x, y}, {x, y}], those inside); `limit`/`offset` page them (left out: 200 from 0).",
             vec![
                 ("layout", layout()),
                 (
@@ -941,7 +958,10 @@ pub fn kept() -> Vec<Kept> {
                     ),
                 ),
                 ("layer", record_id("only on this layer", "layer:")),
-                ("window", json!({ "type": "array", "description": "[[x, y], [x, y]]: only entities inside" })),
+                (
+                    "window",
+                    json!({ "type": "array", "items": point("a corner"), "description": "two corners [{x, y}, {x, y}]: only entities inside" }),
+                ),
                 ("limit", integer("at most this many (left out: 200)")),
                 ("offset", integer("skip this many (left out: 0)")),
             ],
@@ -950,10 +970,10 @@ pub fn kept() -> Vec<Kept> {
         command(
             "object.measure",
             "Measure",
-            "Computes, without changing anything, one of: extents {extents: [ids]} → {min, max}; distance {distance: [a, b]} (each an `entity:…` id or [x, y]) → {distance, from, to}; intersections {intersections: [id, id]} → {points}.",
+            "Computes, without changing anything, one of: extents {extents: [ids]} → {extents: [{id, x, y, width, height}]}; distance {distance: [a, b]} (each an `entity:…` id or a point {x, y}) → {distance, from, to} (points {x, y}); intersections {intersections: [id, id]} → {points}.",
             vec![
                 ("extents", json!({ "type": "array", "description": "`entity:…` ids" })),
-                ("distance", json!({ "type": "array", "description": "[a, b]: each an `entity:…` id or a point [x, y]" })),
+                ("distance", json!({ "type": "array", "description": "[a, b]: each an `entity:…` id or a point {x, y}" })),
                 ("intersections", json!({ "type": "array", "description": "two `entity:…` ids" })),
             ],
             false,

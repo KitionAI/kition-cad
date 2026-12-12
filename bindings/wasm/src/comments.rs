@@ -16,8 +16,8 @@ use crate::CadDocument;
 const AGENT: &str = "agent";
 
 /// An anchor as an agent writes and reads it: entities by their typed ids, a space by its
-/// layout id, a point as `[x, y]`.
-const AGENT_ANCHOR: &str = r#"{"ids": ["entity:…"], "label"?} on entities (pinned at their upper-right corner; "point": [x, y] from their lower-left corner), or {"page": "layout:model" or a layout's id, "point": [x, y], "label"?} in a space"#;
+/// layout id, a point as `{x, y}` (the shared anchor's point).
+const AGENT_ANCHOR: &str = r#"{"ids": ["entity:…"], "label"?} on entities (pinned at their upper-right corner; "point": {"x": …, "y": …} from their lower-left corner), or {"page": "layout:model" or a layout's id, "point": {"x": 20, "y": 30}, "label"?} in a space"#;
 
 /// The anchor as the agent's face lists it (the drawing's own anchor checks it, once the bindings
 /// put the agent's ids into the drawing's).
@@ -33,7 +33,12 @@ impl Anchors for AgentAnchors {
             "properties": {
                 "ids": { "type": "array", "items": { "type": "string" }, "description": "the entities it is about: `entity:…` ids, as object.query reads them, all in one space" },
                 "page": { "type": "string", "description": "its space: \"layout:model\" or a layout's `layout:…` id, as cad_inspect reads it" },
-                "point": { "type": "array", "items": { "type": "number" }, "description": "[x, y] in drawing units: in the space, or from the entities' lower-left corner" },
+                "point": {
+                    "type": "object",
+                    "properties": { "x": { "type": "number", "required": true }, "y": { "type": "number", "required": true } },
+                    "description": "{x, y} in drawing units: in the space, or from the entities' lower-left corner",
+                    "examples": [{ "x": 20, "y": 30 }]
+                },
                 "label": { "type": "string", "description": "a short name of the place" }
             }
         })
@@ -75,10 +80,7 @@ pub fn commands() -> Vec<KitCommand> {
             .and_then(Value::as_object_mut)
         {
             members.insert("space".into(), json!({ "type": "string", "description": "the space it shows in; absent when orphaned" }));
-            members.insert(
-                "at".into(),
-                json!({ "type": "array", "items": { "type": "number" }, "description": "[x, y] where it shows, in drawing units" }),
-            );
+            members.insert("at".into(), json!({ "type": "object", "description": "{x, y} where it shows, in drawing units" }));
             members.insert("orphaned".into(), json!({ "type": "boolean", "description": "true when its entities or its space are gone" }));
         }
         command.description.push_str(" Each thread says the space it shows in (`space`) and where (`at`); a thread whose entities or space are gone is `orphaned`. `space` lists only the threads shown there.");
@@ -102,7 +104,7 @@ pub fn is_comment(command: &str) -> bool {
 impl CadDocument {
     /// Runs comment command `command` (see [`is_comment`]).
     pub(crate) fn comment_command(&mut self, command: &str, params: &Value) -> Result<Value, String> {
-        // An agent names entities and spaces by their typed ids, a point as [x, y]; the stored
+        // An agent names entities and spaces by their typed ids, a point as {x, y}; the stored
         // anchor keeps the drawing's own references, read back in the agent's form.
         let agent_form = crate::agent_face::agent_face() && self.is_agent();
         if command == "comment.list" {
@@ -207,7 +209,7 @@ impl CadDocument {
     }
 
     /// An agent's anchor in the form the drawing stores: each `entity:…` id as its handle, the
-    /// space's layout id as the space, the point `[x, y]`; any other form is refused with the one.
+    /// space's layout id as the space, the point `{x, y}`; any other form is refused with the one.
     fn agent_anchor(&self, command: &str, anchor: &Value) -> Result<Value, String> {
         use kition_cad_engine::agent::ids;
         let d = self.session.doc().map_err(crate::engine_error)?;
@@ -236,7 +238,8 @@ impl CadDocument {
     }
 
     /// `comment.list`'s threads as an agent reads them: the anchor's entities by their typed ids,
-    /// its space by its layout id, its point `[x, y]`, the space it shows in by its layout id.
+    /// its space by its layout id, its point `{x, y}` as stored, the space it shows in by its layout
+    /// id and where it shows, `at`, as `{x, y}`.
     fn agent_threads(&self, listed: &mut Value) {
         use kition_cad_engine::agent::ids::{self, Record};
         let (Ok(d), Some(kdm)) = (self.session.doc(), self.session.kdm()) else { return };
@@ -263,11 +266,9 @@ impl CadDocument {
                 if let Some(page) = anchor.get("page").and_then(Value::as_str).and_then(layout_of_page) {
                     anchor.insert("page".into(), json!(page));
                 }
-                if let Some(point) = anchor.get("point").cloned()
-                    && let (Some(x), Some(y)) = (point["x"].as_f64(), point["y"].as_f64())
-                {
-                    anchor.insert("point".into(), json!([x, y]));
-                }
+            }
+            if let Some([x, y]) = thread.get("at").and_then(Value::as_array).and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?])) {
+                thread["at"] = ids::point_json(kition_cad_geom::Vec2::new(x, y));
             }
             if let Some(name) = thread.get("space").and_then(Value::as_str).map(str::to_owned) {
                 let id = if name.eq_ignore_ascii_case("Model") { ids::MODEL.to_owned() } else { ids::record(d, Record::Layout, &name) };

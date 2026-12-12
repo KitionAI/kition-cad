@@ -114,8 +114,25 @@ fn message(error: &Value) -> String {
 
 /// The entities object.query reads in model space.
 async fn entities(w: &Workspace, path: &str) -> Vec<Value> {
-    let run = w.run(path, json!([{ "command": "object.query", "params": {} }])).await;
-    result(&run, 0)["entities"].as_array().cloned().unwrap_or_default()
+    every_page(w, path, json!({})).await
+}
+
+/// Every entity object.query reads with `params`, page by page (`limit`, `offset`), so that no
+/// answer is cut to fit.
+async fn every_page(w: &Workspace, path: &str, params: Value) -> Vec<Value> {
+    let mut all: Vec<Value> = Vec::new();
+    loop {
+        let mut page = params.clone();
+        page["limit"] = json!(8);
+        page["offset"] = json!(all.len());
+        let run = w.run(path, json!([{ "command": "object.query", "params": page }])).await;
+        assert!(run["completed"][0].get("truncated").is_none(), "a page of 8 fits: {run}");
+        let read = result(&run, 0);
+        all.extend(read["entities"].as_array().cloned().unwrap_or_default());
+        if read["returned"] == json!(0) || all.len() >= read["count"].as_u64().unwrap() as usize {
+            return all;
+        }
+    }
 }
 
 /// Every kind of thing an agent makes, in one run from a new drawing: layers, lines, a closed
@@ -130,18 +147,18 @@ async fn a_new_drawing_takes_every_kind_of_thing_in_one_way() {
             "Plan.dxf",
             json!([
                 { "command": "layer.add", "params": { "name": "Walls", "color": { "index": 1 } }, "as": "walls" },
-                { "command": "line.add", "params": { "start": [0, 0], "end": [100, 0], "layer": "$walls" }, "as": "base" },
-                { "command": "polyline.add", "params": { "vertices": [[0, 0], [100, 0], [100, 60], [0, 60]], "closed": true, "layer": "$walls" }, "as": "outline" },
-                { "command": "circle.add", "params": { "center": [50, 30], "radius": 10 }, "as": "hole" },
-                { "command": "arc.add", "params": { "center": [0, 0], "radius": 20, "startAngle": 0, "endAngle": 90, "color": { "rgb": "#FF8000" } } },
-                { "command": "text.add", "params": { "at": [10, 70], "text": "Plan", "height": 5 } },
-                { "command": "dimension.add", "params": { "type": "linear", "p1": [0, 0], "p2": [100, 0], "at": [50, -15] } },
+                { "command": "line.add", "params": { "start": { "x": 0, "y": 0 }, "end": { "x": 100, "y": 0 }, "layer": "$walls" }, "as": "base" },
+                { "command": "polyline.add", "params": { "vertices": [{ "x": 0, "y": 0 }, { "x": 100, "y": 0 }, { "x": 100, "y": 60 }, { "x": 0, "y": 60 }], "closed": true, "layer": "$walls" }, "as": "outline" },
+                { "command": "circle.add", "params": { "center": { "x": 50, "y": 30 }, "radius": 10 }, "as": "hole" },
+                { "command": "arc.add", "params": { "center": { "x": 0, "y": 0 }, "radius": 20, "startAngle": 0, "endAngle": 90, "color": { "rgb": "#FF8000" } } },
+                { "command": "text.add", "params": { "at": { "x": 10, "y": 70 }, "text": "Plan", "height": 5 } },
+                { "command": "dimension.add", "params": { "type": "linear", "p1": { "x": 0, "y": 0 }, "p2": { "x": 100, "y": 0 }, "at": { "x": 50, "y": -15 } } },
                 { "command": "hatch.add", "params": { "boundary": ["$outline"], "pattern": "ANSI31" } },
-                { "command": "block.add", "params": { "name": "Mark", "base": [0, 0], "ids": ["$hole"], "keep": "delete" }, "as": "mark" },
-                { "command": "block.insert", "params": { "block": "$mark", "at": [20, 20] } },
-                { "command": "block.insert", "params": { "block": "$mark", "at": [80, 40], "rotation": 45 } },
+                { "command": "block.add", "params": { "name": "Mark", "base": { "x": 0, "y": 0 }, "ids": ["$hole"], "keep": "delete" }, "as": "mark" },
+                { "command": "block.insert", "params": { "block": "$mark", "at": { "x": 20, "y": 20 } } },
+                { "command": "block.insert", "params": { "block": "$mark", "at": { "x": 80, "y": 40 }, "rotation": 45 } },
                 { "command": "layout.add", "params": { "name": "Sheet" }, "as": "sheet" },
-                { "command": "viewport.add", "params": { "layout": "$sheet", "p1": [10, 10], "p2": [200, 150] }, "as": "vp" },
+                { "command": "viewport.add", "params": { "layout": "$sheet", "p1": { "x": 10, "y": 10 }, "p2": { "x": 200, "y": 150 } }, "as": "vp" },
                 { "command": "viewport.set", "params": { "id": "$vp", "scale": 1 } },
             ]),
         )
@@ -160,7 +177,7 @@ async fn a_new_drawing_takes_every_kind_of_thing_in_one_way() {
     let line = all.iter().find(|e| e["kind"] == "line").unwrap();
     assert_eq!(
         (line["start"].clone(), line["end"].clone(), line["layer"].clone()),
-        (json!([0.0, 0.0]), json!([100.0, 0.0]), json!("layer:Walls")),
+        (json!({ "x": 0.0, "y": 0.0, "z": 0.0 }), json!({ "x": 100.0, "y": 0.0, "z": 0.0 }), json!("layer:Walls")),
         "{line}"
     );
     assert_eq!(line["color"], json!({ "byLayer": true }), "a create's colour left out is by layer: {line}");
@@ -273,25 +290,25 @@ async fn fixture(w: &Workspace, path: &str) -> Value {
             path,
             json!([
                 { "command": "layer.add", "params": { "name": "Walls" } },
-                { "command": "line.add", "params": { "start": [0, 0], "end": [100, 0] } },
-                { "command": "circle.add", "params": { "center": [50, 50], "radius": 10 } },
-                { "command": "arc.add", "params": { "center": [0, 0], "radius": 30, "startAngle": 0, "endAngle": 90 } },
-                { "command": "polyline.add", "params": { "vertices": [[200, 0], [300, 0], [300, 100], [200, 100]], "closed": true }, "as": "outline" },
-                { "command": "text.add", "params": { "at": [0, 120], "text": "Note", "height": 5 } },
-                { "command": "dimension.add", "params": { "type": "linear", "p1": [0, 0], "p2": [100, 0], "at": [50, -20] } },
-                { "command": "table.add", "params": { "at": [400, 0], "rows": 2, "cols": 2 } },
+                { "command": "line.add", "params": { "start": { "x": 0, "y": 0 }, "end": { "x": 100, "y": 0 } } },
+                { "command": "circle.add", "params": { "center": { "x": 50, "y": 50 }, "radius": 10 } },
+                { "command": "arc.add", "params": { "center": { "x": 0, "y": 0 }, "radius": 30, "startAngle": 0, "endAngle": 90 } },
+                { "command": "polyline.add", "params": { "vertices": [{ "x": 200, "y": 0 }, { "x": 300, "y": 0 }, { "x": 300, "y": 100 }, { "x": 200, "y": 100 }], "closed": true }, "as": "outline" },
+                { "command": "text.add", "params": { "at": { "x": 0, "y": 120 }, "text": "Note", "height": 5 } },
+                { "command": "dimension.add", "params": { "type": "linear", "p1": { "x": 0, "y": 0 }, "p2": { "x": 100, "y": 0 }, "at": { "x": 50, "y": -20 } } },
+                { "command": "table.add", "params": { "at": { "x": 400, "y": 0 }, "rows": 2, "cols": 2 } },
                 { "command": "hatch.add", "params": { "boundary": ["$outline"] } },
-                { "command": "block.add", "params": { "name": "Mark", "base": [0, 0], "ids": ["$outline"], "keep": "retain" } },
-                { "command": "block.insert", "params": { "block": "block:Mark", "at": [500, 500] } },
+                { "command": "block.add", "params": { "name": "Mark", "base": { "x": 0, "y": 0 }, "ids": ["$outline"], "keep": "retain" } },
+                { "command": "block.insert", "params": { "block": "block:Mark", "at": { "x": 500, "y": 500 } } },
                 { "command": "layout.add", "params": { "name": "Sheet" } },
-                { "command": "viewport.add", "params": { "layout": "layout:Sheet", "p1": [10, 10], "p2": [200, 150] } },
-                { "command": "line.add", "params": { "start": [100, 0], "end": [100, 50] } },
-                { "command": "line.add", "params": { "start": [100, 50], "end": [0, 50] } },
-                { "command": "line.add", "params": { "start": [500, -100], "end": [600, -100] } },
-                { "command": "line.add", "params": { "start": [550, -150], "end": [550, -50] } },
-                { "command": "line.add", "params": { "start": [700, -100], "end": [800, -100] } },
-                { "command": "line.add", "params": { "start": [650, -150], "end": [650, -50] } },
-                { "command": "attribute.define", "params": { "tag": "ROOM", "at": [900, 0] } },
+                { "command": "viewport.add", "params": { "layout": "layout:Sheet", "p1": { "x": 10, "y": 10 }, "p2": { "x": 200, "y": 150 } } },
+                { "command": "line.add", "params": { "start": { "x": 100, "y": 0 }, "end": { "x": 100, "y": 50 } } },
+                { "command": "line.add", "params": { "start": { "x": 100, "y": 50 }, "end": { "x": 0, "y": 50 } } },
+                { "command": "line.add", "params": { "start": { "x": 500, "y": -100 }, "end": { "x": 600, "y": -100 } } },
+                { "command": "line.add", "params": { "start": { "x": 550, "y": -150 }, "end": { "x": 550, "y": -50 } } },
+                { "command": "line.add", "params": { "start": { "x": 700, "y": -100 }, "end": { "x": 800, "y": -100 } } },
+                { "command": "line.add", "params": { "start": { "x": 650, "y": -150 }, "end": { "x": 650, "y": -50 } } },
+                { "command": "attribute.define", "params": { "tag": "ROOM", "at": { "x": 900, "y": 0 } } },
             ]),
         )
         .await;
@@ -307,55 +324,67 @@ fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
     vec![
         (
             "line.add",
-            json!({ "start": [0, 0], "end": [1, 1], "layout": "layout:model", "layer": f["layer"], "color": { "index": 3 }, "linetype": { "byBlock": true }, "lineweight": { "width": 25 }, "ltscale": 2, "opacity": { "amount": 0.5 } }),
+            json!({ "start": { "x": 0, "y": 0 }, "end": { "x": 1, "y": 1 }, "layout": "layout:model", "layer": f["layer"], "color": { "index": 3 }, "linetype": { "byBlock": true }, "lineweight": { "width": 25 }, "ltscale": 2, "opacity": { "amount": 0.5 } }),
         ),
-        ("polyline.add", json!({ "vertices": [[0, 0], [1, 0], [1, 1]], "closed": true, "width": 0.5 })),
-        ("polyline.add3d", json!({ "vertices": [[0, 0, 0], [1, 0, 1]], "closed": false })),
-        ("circle.add", json!({ "center": [0, 0], "radius": 1 })),
-        ("arc.add", json!({ "center": [0, 0], "radius": 1, "startAngle": 10, "endAngle": 80 })),
-        ("ellipse.add", json!({ "center": [0, 0], "major": [10, 0], "ratio": 0.5, "startAngle": 0, "endAngle": 180 })),
-        ("spline.add", json!({ "fit": [[0, 0], [5, 5], [10, 0]], "closed": false })),
-        ("point.add", json!({ "at": [3, 3] })),
-        ("ray.add", json!({ "base": [0, 0], "direction": [1, 1] })),
-        ("constructionLine.add", json!({ "base": [0, 0], "direction": [0, 1] })),
+        ("polyline.add", json!({ "vertices": [{ "x": 0, "y": 0 }, { "x": 1, "y": 0 }, { "x": 1, "y": 1 }], "closed": true, "width": 0.5 })),
+        ("polyline.add3d", json!({ "vertices": [{ "x": 0, "y": 0, "z": 0 }, { "x": 1, "y": 0, "z": 1 }], "closed": false })),
+        ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1 })),
+        ("arc.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "startAngle": 10, "endAngle": 80 })),
+        ("ellipse.add", json!({ "center": { "x": 0, "y": 0 }, "major": { "x": 10, "y": 0 }, "ratio": 0.5, "startAngle": 0, "endAngle": 180 })),
+        ("spline.add", json!({ "fit": [{ "x": 0, "y": 0 }, { "x": 5, "y": 5 }, { "x": 10, "y": 0 }], "closed": false })),
+        ("point.add", json!({ "at": { "x": 3, "y": 3 } })),
+        ("ray.add", json!({ "base": { "x": 0, "y": 0 }, "direction": { "x": 1, "y": 1 } })),
+        ("constructionLine.add", json!({ "base": { "x": 0, "y": 0 }, "direction": { "x": 0, "y": 1 } })),
         (
             "text.add",
-            json!({ "at": [0, 0], "text": "A", "height": 2, "rotation": 15, "align": "center", "verticalAlign": "middle", "style": "textStyle:Standard" }),
+            json!({ "at": { "x": 0, "y": 0 }, "text": "A", "height": 2, "rotation": 15, "align": "center", "verticalAlign": "middle", "style": "textStyle:Standard" }),
         ),
         (
             "multilineText.add",
-            json!({ "at": [0, 0], "text": "A\nB", "height": 2, "width": 30, "attach": "topLeft", "rotation": 0, "style": "textStyle:Standard" }),
+            json!({ "at": { "x": 0, "y": 0 }, "text": "A\nB", "height": 2, "width": 30, "attach": "topLeft", "rotation": 0, "style": "textStyle:Standard" }),
         ),
-        ("dimension.add", json!({ "type": "linear", "p1": [0, 0], "p2": [10, 0], "at": [5, -5], "rotation": 0 })),
-        ("dimension.add", json!({ "type": "aligned", "p1": [0, 0], "p2": [10, 10], "at": [0, 10], "text": "X", "style": "dimStyle:Standard" })),
-        ("dimension.add", json!({ "type": "radius", "id": f["circle"], "at": [70, 70] })),
+        ("dimension.add", json!({ "type": "linear", "p1": { "x": 0, "y": 0 }, "p2": { "x": 10, "y": 0 }, "at": { "x": 5, "y": -5 }, "rotation": 0 })),
+        (
+            "dimension.add",
+            json!({ "type": "aligned", "p1": { "x": 0, "y": 0 }, "p2": { "x": 10, "y": 10 }, "at": { "x": 0, "y": 10 }, "text": "X", "style": "dimStyle:Standard" }),
+        ),
+        ("dimension.add", json!({ "type": "radius", "id": f["circle"], "at": { "x": 70, "y": 70 } })),
         ("dimension.add", json!({ "type": "diameter", "id": f["circle"] })),
-        ("dimension.add", json!({ "type": "arcLength", "id": f["arc"], "at": [40, 40] })),
-        ("dimension.add", json!({ "type": "angular", "vertex": [0, 0], "p1": [10, 0], "p2": [0, 10], "at": [5, 5] })),
-        ("dimension.add", json!({ "type": "ordinate", "feature": [10, 10], "leader": [20, 30], "axis": "x" })),
-        ("leader.add", json!({ "points": [[0, 0], [10, 10]], "text": "L" })),
-        ("multileader.add", json!({ "points": [[0, 0], [10, 10]], "text": "M" })),
+        ("dimension.add", json!({ "type": "arcLength", "id": f["arc"], "at": { "x": 40, "y": 40 } })),
+        (
+            "dimension.add",
+            json!({ "type": "angular", "vertex": { "x": 0, "y": 0 }, "p1": { "x": 10, "y": 0 }, "p2": { "x": 0, "y": 10 }, "at": { "x": 5, "y": 5 } }),
+        ),
+        ("dimension.add", json!({ "type": "ordinate", "feature": { "x": 10, "y": 10 }, "leader": { "x": 20, "y": 30 }, "axis": "x" })),
+        ("leader.add", json!({ "points": [{ "x": 0, "y": 0 }, { "x": 10, "y": 10 }], "text": "L" })),
+        ("multileader.add", json!({ "points": [{ "x": 0, "y": 0 }, { "x": 10, "y": 10 }], "text": "M" })),
         ("hatch.add", json!({ "boundary": [f["circle"]], "pattern": "SOLID", "patternScale": 1, "patternAngle": 0 })),
-        ("block.insert", json!({ "block": "block:Mark", "at": [0, 0], "scale": [2, 2], "rotation": 30, "attribs": {} })),
-        ("attribute.define", json!({ "tag": "T", "at": [0, 0], "prompt": "P", "default": "D", "height": 2, "invisible": false })),
+        ("block.insert", json!({ "block": "block:Mark", "at": { "x": 0, "y": 0 }, "scale": { "x": 2, "y": 2 }, "rotation": 30, "attribs": {} })),
+        ("attribute.define", json!({ "tag": "T", "at": { "x": 0, "y": 0 }, "prompt": "P", "default": "D", "height": 2, "invisible": false })),
         (
             "table.add",
-            json!({ "at": [0, 0], "rows": 1, "cols": 2, "rowHeight": 10, "colWidth": 20, "textHeight": 2, "cells": [["a", "b"]], "title": "T", "header": ["h1", "h2"] }),
+            json!({ "at": { "x": 0, "y": 0 }, "rows": 1, "cols": 2, "rowHeight": 10, "colWidth": 20, "textHeight": 2, "cells": [["a", "b"]], "title": "T", "header": ["h1", "h2"] }),
         ),
-        ("wipeout.add", json!({ "vertices": [[0, 0], [5, 0], [5, 5]] })),
-        ("object.fillet", json!({ "id1": f["t1"], "p1": [580, -100], "id2": f["t2"], "p2": [550, -60], "radius": 5, "trim": true })),
-        ("object.chamfer", json!({ "id1": f["t3"], "p1": [700, -100], "id2": f["t2"], "p2": [550, -70], "d1": 2, "d2": 3, "trim": false })),
-        ("object.extend", json!({ "id": f["t3"], "pick": [705, -100], "edges": [f["t2"]], "edgeMode": "extend" })),
-        ("object.trim", json!({ "id": f["t3"], "pick": [700, -100], "edges": [f["t4"]], "edgeMode": "none" })),
+        ("wipeout.add", json!({ "vertices": [{ "x": 0, "y": 0 }, { "x": 5, "y": 0 }, { "x": 5, "y": 5 }] })),
+        (
+            "object.fillet",
+            json!({ "id1": f["t1"], "p1": { "x": 580, "y": -100 }, "id2": f["t2"], "p2": { "x": 550, "y": -60 }, "radius": 5, "trim": true }),
+        ),
+        (
+            "object.chamfer",
+            json!({ "id1": f["t3"], "p1": { "x": 700, "y": -100 }, "id2": f["t2"], "p2": { "x": 550, "y": -70 }, "d1": 2, "d2": 3, "trim": false }),
+        ),
+        ("object.extend", json!({ "id": f["t3"], "pick": { "x": 705, "y": -100 }, "edges": [f["t2"]], "edgeMode": "extend" })),
+        ("object.trim", json!({ "id": f["t3"], "pick": { "x": 700, "y": -100 }, "edges": [f["t4"]], "edgeMode": "none" })),
         ("object.join", json!({ "ids": [f["line2"], f["line3"]] })),
         (
             "object.set",
-            json!({ "ids": [f["line"]], "layer": f["layer"], "color": { "byLayer": true }, "linetype": { "byLayer": true }, "lineweight": { "default": true }, "ltscale": 1, "opacity": { "byLayer": true }, "hidden": false, "start": [0, 1], "end": [100, 1] }),
+            json!({ "ids": [f["line"]], "layer": f["layer"], "color": { "byLayer": true }, "linetype": { "byLayer": true }, "lineweight": { "default": true }, "ltscale": 1, "opacity": { "byLayer": true }, "hidden": false, "start": { "x": 0, "y": 1 }, "end": { "x": 100, "y": 1 } }),
         ),
-        ("object.set", json!({ "ids": [f["arc"]], "center": [1, 1], "radius": 31, "startAngle": 5, "endAngle": 95 })),
+        ("object.set", json!({ "ids": [f["arc"]], "center": { "x": 1, "y": 1 }, "radius": 31, "startAngle": 5, "endAngle": 95 })),
         (
             "object.set",
-            json!({ "ids": [f["text"]], "at": [0, 121], "text": "Changed", "height": 6, "rotation": 5, "widthFactor": 0.9, "style": "textStyle:Standard" }),
+            json!({ "ids": [f["text"]], "at": { "x": 0, "y": 121 }, "text": "Changed", "height": 6, "rotation": 5, "widthFactor": 0.9, "style": "textStyle:Standard" }),
         ),
         ("object.set", json!({ "ids": [f["polyline"]], "closed": false, "width": 1 })),
         ("object.set", json!({ "ids": [f["hatch"]], "pattern": "ANSI37", "patternScale": 2, "patternAngle": 45 })),
@@ -369,16 +398,16 @@ fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
         ("table.deleteRow", json!({ "id": f["table"], "row": 0 })),
         ("table.deleteColumn", json!({ "id": f["table"], "col": 0 })),
         ("attribute.edit", json!({ "id": f["insert"], "values": {} })),
-        ("object.move", json!({ "ids": [f["line"]], "delta": [1, 0] })),
-        ("object.rotate", json!({ "ids": [f["line"]], "base": [0, 0], "angle": 10 })),
-        ("object.scale", json!({ "ids": [f["line"]], "base": [0, 0], "factor": 2 })),
-        ("object.mirror", json!({ "ids": [f["line"]], "p1": [0, 0], "p2": [0, 1], "erase": false })),
-        ("edit.duplicate", json!({ "ids": [f["circle"]], "delta": [100, 0] })),
-        ("object.offset", json!({ "id": f["circle"], "distance": 2, "side": [0, 0] })),
-        ("object.break", json!({ "id": f["polyline"], "p1": [250, 0], "p2": [260, 0] })),
+        ("object.move", json!({ "ids": [f["line"]], "delta": { "x": 1, "y": 0 } })),
+        ("object.rotate", json!({ "ids": [f["line"]], "base": { "x": 0, "y": 0 }, "angle": 10 })),
+        ("object.scale", json!({ "ids": [f["line"]], "base": { "x": 0, "y": 0 }, "factor": 2 })),
+        ("object.mirror", json!({ "ids": [f["line"]], "p1": { "x": 0, "y": 0 }, "p2": { "x": 0, "y": 1 }, "erase": false })),
+        ("edit.duplicate", json!({ "ids": [f["circle"]], "delta": { "x": 100, "y": 0 } })),
+        ("object.offset", json!({ "id": f["circle"], "distance": 2, "side": { "x": 0, "y": 0 } })),
+        ("object.break", json!({ "id": f["polyline"], "p1": { "x": 250, "y": 0 }, "p2": { "x": 260, "y": 0 } })),
         ("object.explode", json!({ "ids": [f["insert"]] })),
         ("object.array", json!({ "ids": [f["circle"]], "kind": "rectangular", "rows": 2, "cols": 2, "rowSpacing": 30, "colSpacing": 30 })),
-        ("object.array", json!({ "ids": [f["circle"]], "kind": "polar", "center": [0, 0], "count": 3, "angle": 360, "rotate": true })),
+        ("object.array", json!({ "ids": [f["circle"]], "kind": "polar", "center": { "x": 0, "y": 0 }, "count": 3, "angle": 360, "rotate": true })),
         ("object.changeSpace", json!({ "ids": [f["circle"]], "layout": f["layout"] })),
         ("arrange.bringToFront", json!({ "ids": [f["line"]] })),
         ("arrange.sendToBack", json!({ "ids": [f["line"]] })),
@@ -403,7 +432,7 @@ fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
             "dimensionStyle.set",
             json!({ "id": "dimStyle:Plans", "name": "Plans2", "textHeight": 2.5, "arrowSize": 2, "decimals": 2, "scale": 1, "textStyle": "textStyle:Standard" }),
         ),
-        ("block.add", json!({ "name": "Ring", "base": [0, 0], "ids": [f["circle"]], "keep": "convert" })),
+        ("block.add", json!({ "name": "Ring", "base": { "x": 0, "y": 0 }, "ids": [f["circle"]], "keep": "convert" })),
         ("layout.add", json!({ "name": "Sheet2" })),
         ("layout.rename", json!({ "id": f["layout"], "name": "Sheet A" })),
         ("layout.duplicate", json!({ "id": f["layout"], "name": "Sheet B" })),
@@ -411,21 +440,24 @@ fn written_calls(f: &Value) -> Vec<(&'static str, Value)> {
             "plot.pageSetup",
             json!({ "layout": f["layout"], "paper": "A3", "width": 420, "height": 297, "landscape": true, "margins": { "left": 10, "top": 10, "right": 10, "bottom": 10 }, "scale": 1, "scaleToFit": false, "plotStyleTable": "monochrome.ctb", "lineweights": true }),
         ),
-        ("viewport.add", json!({ "layout": f["layout"], "p1": [210, 10], "p2": [300, 100] })),
-        ("viewport.set", json!({ "id": f["viewport"], "viewCenter": [50, 50], "viewHeight": 100, "locked": false, "frozenLayers": [f["layer"]] })),
+        ("viewport.add", json!({ "layout": f["layout"], "p1": { "x": 210, "y": 10 }, "p2": { "x": 300, "y": 100 } })),
+        (
+            "viewport.set",
+            json!({ "id": f["viewport"], "viewCenter": { "x": 50, "y": 50 }, "viewHeight": 100, "locked": false, "frozenLayers": [f["layer"]] }),
+        ),
         ("viewport.set", json!({ "id": f["viewport"], "scale": 0.5, "frozenLayers": [] })),
         (
             "file.setUnits",
             json!({ "lengthFormat": "decimal", "lengthPrecision": 2, "angleFormat": "decimalDegrees", "anglePrecision": 0, "insertUnits": "millimeters" }),
         ),
-        ("file.setLimits", json!({ "min": [0, 0], "max": [420, 297] })),
+        ("file.setLimits", json!({ "min": { "x": 0, "y": 0 }, "max": { "x": 420, "y": 297 } })),
         ("file.properties", json!({ "set": { "linetypeScale": 2, "dimensionScale": 1, "pointMode": 3, "pointSize": 1 } })),
         ("file.audit", json!({ "fix": true })),
         (
             "object.query",
-            json!({ "layout": "layout:model", "kind": "line", "layer": "layer:0", "window": [[-10, -10], [500, 500]], "limit": 5, "offset": 0 }),
+            json!({ "layout": "layout:model", "kind": "line", "layer": "layer:0", "window": [{ "x": -10, "y": -10 }, { "x": 500, "y": 500 }], "limit": 5, "offset": 0 }),
         ),
-        ("object.measure", json!({ "distance": [f["line"], [0, 50]] })),
+        ("object.measure", json!({ "distance": [f["line"], { "x": 0, "y": 50 }] })),
         ("object.measure", json!({ "extents": [f["line"]] })),
         ("object.measure", json!({ "intersections": [f["line"], f["arc"]] })),
         ("layer.merge", json!({ "ids": ["layer:Walls"], "into": "layer:0" })),
@@ -495,22 +527,28 @@ async fn a_second_spelling_of_a_value_is_refused_naming_the_one_form() {
     let line = f["line"].as_str().unwrap().to_owned();
     let handle = line.trim_start_matches("entity:").to_owned();
     let cases = [
-        ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1 }), "[x, y]"),
-        ("circle.add", json!({ "center": "0,0", "radius": 1 }), "[x, y]"),
-        ("circle.add", json!({ "center": [0, 0], "radius": 1, "color": "red" }), "kdm.Color"),
-        ("circle.add", json!({ "center": [0, 0], "radius": 1, "layer": "Walls" }), "layer:"),
-        ("circle.add", json!({ "center": [0, 0], "radius": 1, "lineweight": { "kind": "byLayer" } }), "byLayer"),
-        ("circle.add", json!({ "center": [0, 0], "radius": 1, "linetype": "ByLayer" }), "linetype:"),
-        ("circle.add", json!({ "center": [0, 0], "radius": 1, "layout": "Model" }), "layout:model"),
-        ("object.move", json!({ "ids": [handle], "delta": [1, 0] }), "entity:"),
-        ("object.move", json!({ "ids": [u64::from_str_radix(&handle, 16).unwrap()], "delta": [1, 0] }), "entity:"),
-        ("object.move", json!({ "ids": [line], "from": [0, 0], "to": [1, 0] }), "from"),
-        ("object.move", json!({ "ids": [line], "delta": { "dx": 1, "dy": 0 } }), "[dx, dy]"),
-        ("arc.add", json!({ "center": [0, 0], "radius": 1, "start": 0, "end": 90 }), "start"),
+        ("circle.add", json!({ "center": [0, 0], "radius": 1 }), "{x, y}"),
+        ("circle.add", json!({ "center": "0,0", "radius": 1 }), "{x, y}"),
+        ("circle.add", json!({ "center": { "x": 0, "y": 0, "z": 5 }, "radius": 1 }), "z is 0 or left out"),
+        ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "color": "red" }), "kdm.Color"),
+        ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "layer": "Walls" }), "layer:"),
+        ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "lineweight": { "kind": "byLayer" } }), "byLayer"),
+        ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "linetype": "ByLayer" }), "linetype:"),
+        ("circle.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "layout": "Model" }), "layout:model"),
+        ("object.move", json!({ "ids": [handle], "delta": { "x": 1, "y": 0 } }), "entity:"),
+        ("object.move", json!({ "ids": [u64::from_str_radix(&handle, 16).unwrap()], "delta": { "x": 1, "y": 0 } }), "entity:"),
+        ("object.move", json!({ "ids": [line], "from": { "x": 0, "y": 0 }, "to": { "x": 1, "y": 0 } }), "from"),
+        ("object.move", json!({ "ids": [line], "delta": [1, 0] }), "{x, y}"),
+        ("object.move", json!({ "ids": [line], "delta": { "dx": 1, "dy": 0 } }), "{x, y}"),
+        ("arc.add", json!({ "center": { "x": 0, "y": 0 }, "radius": 1, "start": 0, "end": 90 }), "start"),
         ("layer.set", json!({ "name": "Walls", "color": { "index": 1 } }), "id"),
         ("plot.pageSetup", json!({ "layout": f["layout"], "margins": [10, 10, 10, 10] }), "{left, top, right, bottom}"),
         ("file.setUnits", json!({ "lunits": 2 }), "lunits"),
-        ("dimension.add", json!({ "type": "linear", "p1": [0, 0], "p2": [1, 0], "at": [0, 1], "vertex": [0, 0] }), "rotation?}"),
+        (
+            "dimension.add",
+            json!({ "type": "linear", "p1": { "x": 0, "y": 0 }, "p2": { "x": 1, "y": 0 }, "at": { "x": 0, "y": 1 }, "vertex": { "x": 0, "y": 0 } }),
+            "rotation?}",
+        ),
     ];
     let before = w.read("Spell.dxf");
     for (command, params, says) in cases {
@@ -535,11 +573,11 @@ async fn a_member_an_entitys_kind_lacks_is_refused_naming_what_the_kind_takes() 
     let f = fixture(&w, "Kinds.dxf").await;
     let cases = [
         (json!({ "ids": [f["line"]], "text": "x" }), "line", "start, end"),
-        (json!({ "ids": [f["circle"]], "start": [0, 0] }), "circle", "center, radius"),
+        (json!({ "ids": [f["circle"]], "start": { "x": 0, "y": 0 } }), "circle", "center, radius"),
         (json!({ "ids": [f["hatch"]], "text": "x" }), "hatch", "pattern, patternScale, patternAngle"),
         (json!({ "ids": [f["text"]], "radius": 3 }), "text", "at, text, height, rotation, widthFactor, style"),
         (json!({ "ids": [f["polyline"]], "invisible": true }), "lwPolyline", "closed, width"),
-        (json!({ "ids": [f["table"]], "at": [0, 0] }), "table", "only the look"),
+        (json!({ "ids": [f["table"]], "at": { "x": 0, "y": 0 } }), "table", "only the look"),
         (json!({ "ids": [f["circle"], f["line"]], "radius": 3 }), "line", "start, end"),
     ];
     for (params, kind, takes) in cases {
@@ -572,7 +610,7 @@ async fn an_attribute_definitions_flag_and_its_visibility_have_one_name_each() {
         .run(
             "Flags.dxf",
             json!([
-                { "command": "attribute.define", "params": { "tag": "ROOM", "at": [0, 0], "invisible": true }, "as": "room" },
+                { "command": "attribute.define", "params": { "tag": "ROOM", "at": { "x": 0, "y": 0 }, "invisible": true }, "as": "room" },
                 { "command": "object.set", "params": { "ids": ["$room"], "hidden": true } },
                 { "command": "object.query", "params": { "kind": "attDef" } },
             ]),
@@ -708,7 +746,7 @@ async fn a_comment_anchor_is_written_and_read_by_typed_ids() {
     let w = Workspace::new();
     let f = fixture(&w, "Notes.kcad").await;
     let on_entity = json!({ "ids": [f["line"]], "label": "Wall" });
-    let in_space = json!({ "page": f["layout"], "point": [20.0, 30.0] });
+    let in_space = json!({ "page": f["layout"], "point": { "x": 20, "y": 30 } });
     let run = w
         .run(
             "Notes.kcad",
@@ -748,8 +786,8 @@ async fn a_comment_anchor_is_written_and_read_by_typed_ids() {
     let handle = f["line"].as_str().unwrap().trim_start_matches("entity:").to_owned();
     for (anchor, says) in [
         (json!({ "ids": [handle] }), "entity:"),
-        (json!({ "page": "Model", "point": [0, 0] }), "layout:model"),
-        (json!({ "page": "layout:model", "point": { "x": 0, "y": 0 } }), "`anchor.point`"),
+        (json!({ "page": "Model", "point": { "x": 0, "y": 0 } }), "layout:model"),
+        (json!({ "page": "layout:model", "point": [0, 0] }), "`anchor.point`"),
         (json!({ "space": "layout:model" }), "anchor.space"),
     ] {
         let error = w
@@ -839,11 +877,12 @@ async fn everything(w: &Workspace, path: &str) -> Value {
     if let Some(o) = records.as_object_mut() {
         o.remove("entities");
     }
-    let mut steps: Vec<Value> = spaces.iter().map(|id| json!({ "command": "object.query", "params": { "layout": id } })).collect();
-    steps.push(json!({ "command": "file.properties", "params": {} }));
-    let run = w.run(path, Value::Array(steps.clone())).await;
-    let entities: Vec<Value> = (0..spaces.len()).map(|n| result(&run, n)["entities"].clone()).collect();
-    let mut drawing = result(&run, spaces.len());
+    let mut entities: Vec<Value> = Vec::new();
+    for id in &spaces {
+        entities.push(json!(every_page(w, path, json!({ "layout": id })).await));
+    }
+    let run = w.run(path, json!([{ "command": "file.properties", "params": {} }])).await;
+    let mut drawing = result(&run, 0);
     if let Some(o) = drawing.as_object_mut() {
         o.remove("facts");
     }
@@ -857,18 +896,18 @@ async fn every_kind(w: &Workspace, path: &str) -> Value {
     w.run(
         path,
         json!([
-            { "command": "multilineText.add", "params": { "at": [0, 200], "text": "One\nTwo", "height": 3, "width": 40, "rotation": 10 } },
-            { "command": "attribute.define", "params": { "tag": "ROOM", "at": [0, 220], "prompt": "Room", "default": "Hall", "height": 2.5 } },
-            { "command": "point.add", "params": { "at": [5, 230] } },
-            { "command": "ellipse.add", "params": { "center": [60, 230], "major": [10, 0], "ratio": 0.5 } },
-            { "command": "text.add", "params": { "at": [0, 250], "text": "Centred", "height": 4, "align": "center", "verticalAlign": "middle", "rotation": 30 } },
-            { "command": "spline.add", "params": { "fit": [[0, 300], [10, 310], [20, 300]] } },
-            { "command": "leader.add", "params": { "points": [[0, 320], [10, 330]], "text": "L" } },
+            { "command": "multilineText.add", "params": { "at": { "x": 0, "y": 200 }, "text": "One\nTwo", "height": 3, "width": 40, "rotation": 10 } },
+            { "command": "attribute.define", "params": { "tag": "ROOM", "at": { "x": 0, "y": 220 }, "prompt": "Room", "default": "Hall", "height": 2.5 } },
+            { "command": "point.add", "params": { "at": { "x": 5, "y": 230 } } },
+            { "command": "ellipse.add", "params": { "center": { "x": 60, "y": 230 }, "major": { "x": 10, "y": 0 }, "ratio": 0.5 } },
+            { "command": "text.add", "params": { "at": { "x": 0, "y": 250 }, "text": "Centred", "height": 4, "align": "center", "verticalAlign": "middle", "rotation": 30 } },
+            { "command": "spline.add", "params": { "fit": [{ "x": 0, "y": 300 }, { "x": 10, "y": 310 }, { "x": 20, "y": 300 }] } },
+            { "command": "leader.add", "params": { "points": [{ "x": 0, "y": 320 }, { "x": 10, "y": 330 }], "text": "L" } },
             { "command": "textStyle.add", "params": { "name": "Notes", "fontFamily": "romans.shx", "height": 2, "widthFactor": 0.8, "oblique": 10 } },
             { "command": "dimensionStyle.add", "params": { "name": "Plans", "textHeight": 3, "arrowSize": 2, "decimals": 1, "scale": 50, "textStyle": "textStyle:Notes" } },
             { "command": "layer.set", "params": { "id": f["layer"], "color": { "rgb": "#102030" }, "lineweight": { "width": 30 }, "opacity": 0.5, "plot": false, "description": "outer" } },
             { "command": "plot.pageSetup", "params": { "layout": f["layout"], "paper": "A3", "landscape": true, "margins": { "left": 5, "top": 6, "right": 7, "bottom": 8 } } },
-            { "command": "viewport.set", "params": { "id": f["viewport"], "frozenLayers": [f["layer"]], "viewCenter": [40, 40] } },
+            { "command": "viewport.set", "params": { "id": f["viewport"], "frozenLayers": [f["layer"]], "viewCenter": { "x": 40, "y": 40 } } },
             { "command": "file.setUnits", "params": { "lengthFormat": "architectural", "lengthPrecision": 3, "insertUnits": "meters" } },
             { "command": "file.properties", "params": { "set": { "pointMode": 3, "pointSize": 2 } } },
         ]),
@@ -972,10 +1011,13 @@ async fn every_type_an_agent_writes_reads_back_in_the_names_it_is_written() {
 }
 
 /// The stored members `cad_query` reads in the names the commands write them (the schema's
-/// `agentNames` on `Entity`): a dimension's points and an attribute definition's flag.
+/// `agentNames` on `Entity`): a dimension's points, an attribute definition's flag, and an arc's
+/// and an ellipse's angles.
 const DECLARED: &[(&str, &[(&str, &str)])] = &[
     ("dimension", &[("definitionPoint", "defpt"), ("p1", "p13"), ("p2", "p14"), ("p3", "p15"), ("arcPoint", "p16"), ("textAt", "textMid")]),
     ("attDef", &[("invisible", "hidden")]),
+    ("arc", &[("startAngle", "start"), ("endAngle", "end")]),
+    ("ellipse", &[("startAngle", "start"), ("endAngle", "end")]),
 ];
 
 /// Every entity `cad_query` reads, by id, with all its fields.
@@ -1053,15 +1095,15 @@ async fn a_run_of_two_steps_with_basis_and_as_is_not_refused_on_the_corpus() {
             .call(
                 "cad_run",
                 &json!({ "path": name, "basis": basis, "steps": [
-                    { "command": "circle.add", "params": { "center": [1, 1], "radius": 2 }, "as": "c" },
-                    { "command": "object.move", "params": { "ids": ["$c"], "delta": [3, 0] } },
+                    { "command": "circle.add", "params": { "center": { "x": 1, "y": 1 }, "radius": 2 }, "as": "c" },
+                    { "command": "object.move", "params": { "ids": ["$c"], "delta": { "x": 3, "y": 0 } } },
                 ] }),
             )
             .await;
         assert!(answer.is_ok(), "{name}: {:?}", answer.err().map(|e| e.structured()));
         let run = w.run(&name, json!([{ "command": "object.query", "params": { "kind": "circle", "limit": 100000 } }])).await;
         let circles = result(&run, 0)["entities"].as_array().cloned().unwrap_or_default();
-        assert!(circles.iter().any(|e| e["center"] == json!([4.0, 1.0])), "{name}: the circle drawn and moved");
+        assert!(circles.iter().any(|e| e["center"] == json!({ "x": 4.0, "y": 1.0, "z": 0.0 })), "{name}: the circle drawn and moved");
         w.stop().await;
     }
 }
@@ -1081,7 +1123,7 @@ async fn a_drawing_another_program_made_saves_unchanged_until_it_changes() {
     w.ok("cad_run", json!({ "path": "Other.dxf", "steps": [{ "command": "object.query", "params": {} }] })).await;
     assert_eq!(w.read("Other.dxf"), FOREIGN.as_bytes(), "an unchanged save writes the file as it was");
     // A change writes the kit's file, its identity included, and keeps every id.
-    w.run("Other.dxf", json!([{ "command": "object.move", "params": { "ids": ["entity:2B"], "delta": [5, 0] } }])).await;
+    w.run("Other.dxf", json!([{ "command": "object.move", "params": { "ids": ["entity:2B"], "delta": { "x": 5, "y": 0 } } }])).await;
     let saved = String::from_utf8(w.read("Other.dxf")).unwrap();
     assert!(saved.contains("KITION_CAD_DOCUMENT"), "a changed drawing carries its identity");
     let after: BTreeSet<String> = entities(&w, "Other.dxf").await.iter().map(|e| e["id"].as_str().unwrap().to_owned()).collect();
@@ -1143,21 +1185,21 @@ fn cases(f: &Value) -> Vec<Case> {
         },
         Case {
             outside: None,
-            write: ("object.move", json!({ "ids": [f["line"]], "delta": [5, 0] })),
+            write: ("object.move", json!({ "ids": [f["line"]], "delta": { "x": 5, "y": 0 } })),
             held: f["line"].clone(),
             necessary: other("object.move", json!({ "ids": [bare(&f["line"])], "delta": [0, 5] })),
             unrelated: vec![recolor(&f["circle"], 5)],
         },
         Case {
             outside: None,
-            write: ("object.rotate", json!({ "ids": [f["line"]], "base": [0, 0], "angle": 90 })),
+            write: ("object.rotate", json!({ "ids": [f["line"]], "base": { "x": 0, "y": 0 }, "angle": 90 })),
             held: f["line"].clone(),
             necessary: other("object.move", json!({ "ids": [bare(&f["line"])], "delta": [0, 5] })),
             unrelated: vec![recolor(&f["circle"], 5)],
         },
         Case {
             outside: None,
-            write: ("edit.duplicate", json!({ "ids": [f["circle"]], "delta": [100, 0] })),
+            write: ("edit.duplicate", json!({ "ids": [f["circle"]], "delta": { "x": 100, "y": 0 } })),
             held: f["circle"].clone(),
             necessary: vec![recolor(&f["circle"], 5)],
             unrelated: vec![recolor(&f["line"], 5)],
@@ -1171,42 +1213,48 @@ fn cases(f: &Value) -> Vec<Case> {
         },
         Case {
             outside: None,
-            write: ("object.offset", json!({ "id": f["circle"], "distance": 2, "side": [0, 0] })),
+            write: ("object.offset", json!({ "id": f["circle"], "distance": 2, "side": { "x": 0, "y": 0 } })),
             held: f["circle"].clone(),
             necessary: other("object.setProperties", json!({ "ids": [bare(&f["circle"])], "radius": 30 })),
             unrelated: vec![recolor(&f["line"], 5)],
         },
         Case {
             outside: None,
-            write: ("object.trim", json!({ "id": f["t1"], "pick": [520, -100], "edges": [f["t2"]] })),
+            write: ("object.trim", json!({ "id": f["t1"], "pick": { "x": 520, "y": -100 }, "edges": [f["t2"]] })),
             held: f["t2"].clone(),
             necessary: other("object.move", json!({ "ids": [bare(&f["t2"])], "delta": [5, 0] })),
             unrelated: vec![recolor(&f["line"], 5)],
         },
         Case {
             outside: None,
-            write: ("object.extend", json!({ "id": f["t3"], "pick": [705, -100], "edges": [f["t2"]] })),
+            write: ("object.extend", json!({ "id": f["t3"], "pick": { "x": 705, "y": -100 }, "edges": [f["t2"]] })),
             held: f["t2"].clone(),
             necessary: other("object.move", json!({ "ids": [bare(&f["t2"])], "delta": [5, 0] })),
             unrelated: vec![recolor(&f["line"], 5)],
         },
         Case {
             outside: None,
-            write: ("object.fillet", json!({ "id1": f["t1"], "p1": [580, -100], "id2": f["t2"], "p2": [550, -60], "radius": 5 })),
+            write: (
+                "object.fillet",
+                json!({ "id1": f["t1"], "p1": { "x": 580, "y": -100 }, "id2": f["t2"], "p2": { "x": 550, "y": -60 }, "radius": 5 }),
+            ),
             held: f["t1"].clone(),
             necessary: other("object.move", json!({ "ids": [bare(&f["t1"])], "delta": [0, 5] })),
             unrelated: vec![recolor(&f["line"], 5)],
         },
         Case {
             outside: None,
-            write: ("object.chamfer", json!({ "id1": f["t1"], "p1": [580, -100], "id2": f["t2"], "p2": [550, -60], "d1": 2 })),
+            write: (
+                "object.chamfer",
+                json!({ "id1": f["t1"], "p1": { "x": 580, "y": -100 }, "id2": f["t2"], "p2": { "x": 550, "y": -60 }, "d1": 2 }),
+            ),
             held: f["t2"].clone(),
             necessary: other("object.move", json!({ "ids": [bare(&f["t2"])], "delta": [5, 0] })),
             unrelated: vec![recolor(&f["line"], 5)],
         },
         Case {
             outside: None,
-            write: ("dimension.add", json!({ "type": "radius", "id": f["circle"], "at": [80, 80] })),
+            write: ("dimension.add", json!({ "type": "radius", "id": f["circle"], "at": { "x": 80, "y": 80 } })),
             held: f["circle"].clone(),
             necessary: other("object.setProperties", json!({ "ids": [bare(&f["circle"])], "radius": 30 })),
             unrelated: vec![recolor(&f["line"], 5)],
@@ -1241,7 +1289,7 @@ fn cases(f: &Value) -> Vec<Case> {
         },
         Case {
             outside: Some(|d| std::sync::Arc::make_mut(d.blocks.get_mut("Mark").unwrap()).base.x = 5.0),
-            write: ("block.insert", json!({ "block": "block:Mark", "at": [600, 600] })),
+            write: ("block.insert", json!({ "block": "block:Mark", "at": { "x": 600, "y": 600 } })),
             held: json!("block:Mark"),
             necessary: vec![],
             unrelated: vec![recolor(&f["line"], 5)],

@@ -1,5 +1,5 @@
 //! An entity as an agent reads it (`object.query`): its typed id, its space and records by id,
-//! points as arrays, "by layer" in one form, and its members by the names `object.set`,
+//! points as the drawing keeps them (`{x, y, z}`), "by layer" in one form, and its members by the names `object.set`,
 //! `viewport.set` and the creates take (`start`/`end` of a line, `at` of a text or a reference,
 //! `startAngle`/`endAngle` of an arc, a paragraph's `text` with `\n` between its lines, an
 //! attribute definition's text members beside its tag, its flag "not drawn in references" as
@@ -11,31 +11,6 @@ use kition_cad_doc::{Drawing, Entity, EntityKind};
 use serde_json::{Map, Value, json};
 
 use super::ids::{self, Record};
-
-/// `{x, y, z}` objects as arrays: `[x, y]` where z is 0 (or the kind is planar), else `[x, y, z]`.
-fn arrays(v: &mut Value, spatial: bool) {
-    match v {
-        Value::Object(o) => {
-            let is_point = (o.len() == 2 || o.len() == 3)
-                && o.contains_key("x")
-                && o.contains_key("y")
-                && o.values().all(Value::is_number)
-                && (o.len() == 2 || o.contains_key("z"));
-            if is_point {
-                let x = o["x"].clone();
-                let y = o["y"].clone();
-                let z = o.get("z").and_then(Value::as_f64).unwrap_or(0.0);
-                *v = if spatial || z != 0.0 { json!([x, y, z]) } else { json!([x, y]) };
-                return;
-            }
-            for item in o.values_mut() {
-                arrays(item, spatial);
-            }
-        }
-        Value::Array(a) => a.iter_mut().for_each(|item| arrays(item, spatial)),
-        _ => {}
-    }
-}
 
 fn rename(o: &mut Map<String, Value>, from: &str, to: &str) {
     if let Some(v) = o.remove(from) {
@@ -56,7 +31,7 @@ fn text_members(d: &Drawing, o: &mut Map<String, Value>, t: &kition_cad_doc::Tex
     o.remove("insert");
     o.remove("alignPt");
     let at = t.justify_point();
-    o.insert("at".into(), json!([at.x, at.y]));
+    o.insert("at".into(), ids::point_json(at));
     rename(o, "value", "text");
     if o.get("verticalAlign").and_then(Value::as_str) == Some("center") {
         o.insert("verticalAlign".into(), json!("middle"));
@@ -66,9 +41,9 @@ fn text_members(d: &Drawing, o: &mut Map<String, Value>, t: &kition_cad_doc::Tex
 
 /// The entity `e` of drawing `d` in the agent's form.
 pub fn entity(d: &Drawing, e: &Entity) -> Value {
-    let spatial = matches!(e.kind, EntityKind::Polyline3d(_) | EntityKind::Face3d(_));
-    let mut kind = serde_json::to_value(&e.kind).unwrap_or(Value::Null);
-    arrays(&mut kind, spatial);
+    // Points and vectors read as the drawing keeps them, `{x, y, z}` (`{x, y}` where it keeps a
+    // planar one): the form cad_query reads and every command takes.
+    let kind = serde_json::to_value(&e.kind).unwrap_or(Value::Null);
     let mut o = kind.as_object().cloned().unwrap_or_default();
     o.remove("kind");
     match &e.kind {
@@ -129,7 +104,7 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
             rename(&mut o, "angle", "patternAngle");
         }
         EntityKind::LwPolyline(pl) => {
-            o.insert("vertices".into(), json!(pl.vertices.iter().map(|v| json!([v.p.x, v.p.y])).collect::<Vec<_>>()));
+            o.insert("vertices".into(), json!(pl.vertices.iter().map(|v| ids::point_json(v.p)).collect::<Vec<_>>()));
             if pl.vertices.iter().any(|v| v.bulge != 0.0) {
                 o.insert("bulges".into(), json!(pl.vertices.iter().map(|v| v.bulge).collect::<Vec<_>>()));
             }

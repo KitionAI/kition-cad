@@ -1,7 +1,7 @@
 //! How an agent names the drawing's objects and writes its values (decisions batch 4, E1–E6):
-//! typed id strings only, points as arrays, colours as `kdm.Color`, and one "by layer" form for
-//! every value that has one. Numbers, names, `{x, y}` objects, strings read as points and pick
-//! points name nothing here: each is refused with the one form there is.
+//! typed id strings only, points as `{x, y}` objects (`z` optional), colours as `kdm.Color`, and
+//! one "by layer" form for every value that has one. Numbers, names, arrays and strings read as
+//! points, and pick points name nothing here: each is refused with the one form there is.
 
 use kition_cad_color::Color;
 use kition_cad_doc::{Drawing, Handle, Lineweight, Space, Transparency};
@@ -189,37 +189,67 @@ pub fn number(cmd: &str, key: &str, v: &Value) -> Result<f64> {
     v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write a number")))
 }
 
-/// A point in the plane, `[x, y]`; nothing else is a point here.
-pub fn point2(cmd: &str, key: &str, v: &Value) -> Result<Vec2> {
-    let refuse = || bad(cmd, format!("`{key}` is {v}: a point is an array [x, y] of two numbers, as [10, 20]"));
-    let a = v.as_array().filter(|a| a.len() == 2).ok_or_else(refuse)?;
-    let p = Vec2::new(a[0].as_f64().ok_or_else(refuse)?, a[1].as_f64().ok_or_else(refuse)?);
-    p.is_finite().then_some(p).ok_or_else(refuse)
+/// The one form of a point, as a refusal says it.
+pub const POINT: &str = r#"a point {x, y} ("z" left out: 0), as cad_query and object.query read it, such as {"x": 10, "y": 20}"#;
+
+/// The one form of a displacement or direction, as a refusal says it.
+pub const VECTOR: &str = r#"a displacement {x, y} ("z" left out: 0), such as {"x": 10, "y": 0}"#;
+
+/// `{x, y, z?}`: x and y numbers, z a number when given; no other member, nothing else.
+fn xyz(v: &Value) -> Option<[f64; 3]> {
+    let o = v.as_object()?;
+    if !o.keys().all(|k| matches!(k.as_str(), "x" | "y" | "z")) {
+        return None;
+    }
+    let n = |k: &str| o.get(k).map(|v| v.as_f64().filter(|x| x.is_finite()));
+    let (x, y) = (n("x")??, n("y")??);
+    let z = match n("z") {
+        None => 0.0,
+        Some(z) => z?,
+    };
+    Some([x, y, z])
 }
 
-/// A point in space, `[x, y, z]`.
-pub fn point3(cmd: &str, key: &str, v: &Value) -> Result<[f64; 3]> {
-    let refuse = || bad(cmd, format!("`{key}` is {v}: a point is an array [x, y, z] of three numbers, as [10, 20, 0]"));
-    let a = v.as_array().filter(|a| a.len() == 3).ok_or_else(refuse)?;
-    let mut out = [0.0; 3];
-    for (i, n) in a.iter().enumerate() {
-        out[i] = n.as_f64().filter(|x| x.is_finite()).ok_or_else(refuse)?;
+fn planar(cmd: &str, key: &str, v: &Value, form: &str) -> Result<Vec2> {
+    let [x, y, z] = xyz(v).ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write {form}")))?;
+    if z != 0.0 {
+        return Err(bad(cmd, format!("`{key}` is {v}: it lies in the drawing's plane, so its z is 0 or left out; write {form}")));
     }
-    Ok(out)
+    Ok(Vec2::new(x, y))
+}
+
+/// A point in the plane, `{x, y}` (`z` left out or 0); nothing else is a point here.
+pub fn point2(cmd: &str, key: &str, v: &Value) -> Result<Vec2> {
+    planar(cmd, key, v, POINT)
+}
+
+/// A displacement or a direction in the plane, `{x, y}` (`z` left out or 0).
+pub fn vector2(cmd: &str, key: &str, v: &Value) -> Result<Vec2> {
+    planar(cmd, key, v, VECTOR)
+}
+
+/// A point in space, `{x, y, z}` (`z` left out: 0).
+pub fn point3(cmd: &str, key: &str, v: &Value) -> Result<[f64; 3]> {
+    xyz(v).ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write {POINT}")))
 }
 
 /// A list of at least `min` planar points.
 pub fn points2(cmd: &str, key: &str, v: &Value, min: usize) -> Result<Vec<Vec2>> {
-    let list = v.as_array().ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write an array of points [[x, y], …]")))?;
+    let list = v.as_array().ok_or_else(|| bad(cmd, format!("`{key}` is {v}: write a list of points, each {POINT}")))?;
     if list.len() < min {
         return Err(bad(cmd, format!("`{key}` has {} points: it needs at least {min}", list.len())));
     }
     list.iter().map(|p| point2(cmd, key, p)).collect()
 }
 
-/// A point as JSON: `[x, y]`.
+/// A point for the engine's own commands: `[x, y]`.
 pub fn p2(p: Vec2) -> Value {
     json!([p.x, p.y])
+}
+
+/// A point in the plane as an agent reads it: `{x, y}`, the form it writes and cad_query reads.
+pub fn point_json(p: Vec2) -> Value {
+    json!({ "x": p.x, "y": p.y })
 }
 
 /// The colour forms, as a refusal says them.

@@ -41,7 +41,7 @@ fn need<'a>(cmd: &str, p: &'a Value, key: &str, form: &str) -> Result<&'a Value>
 }
 
 fn pt(cmd: &str, p: &Value, key: &str) -> Result<Vec2> {
-    ids::point2(cmd, key, need(cmd, p, key, "[x, y]")?)
+    ids::point2(cmd, key, need(cmd, p, key, ids::POINT)?)
 }
 
 fn opt_pt(cmd: &str, p: &Value, key: &str) -> Result<Option<Vec2>> {
@@ -83,9 +83,22 @@ fn word<'a>(cmd: &str, p: &'a Value, key: &str, list: &[&str]) -> Result<Option<
     }
 }
 
+/// A reference's `scale`, `{x, y}` factors; `z` left out, or as a reference reads it, equal to
+/// `x` (a reference made here scales z as x).
+fn insert_scale(cmd: &str, v: &Value) -> Result<Vec2> {
+    let form = r#"scale factors {x, y} ("z" left out, or equal to x), such as {"x": 2, "y": 2}"#;
+    let refuse = || bad(cmd, format!("`scale` is {v}: write {form}"));
+    let o = v.as_object().filter(|o| o.keys().all(|k| matches!(k.as_str(), "x" | "y" | "z"))).ok_or_else(refuse)?;
+    let n = |k: &str| o.get(k).and_then(Value::as_f64).filter(|x| x.is_finite() && *x != 0.0).ok_or_else(refuse);
+    let (x, y) = (n("x")?, n("y")?);
+    if o.contains_key("z") && n("z")? != x {
+        return Err(refuse());
+    }
+    Ok(Vec2::new(x, y))
+}
+
 fn delta(cmd: &str, p: &Value, key: &str) -> Result<Vec2> {
-    let v = need(cmd, p, key, "[dx, dy]")?;
-    ids::point2(cmd, key, v).map_err(|_| bad(cmd, format!("`{key}` is {v}: a displacement is an array [dx, dy], as [10, 0]")))
+    ids::vector2(cmd, key, need(cmd, p, key, ids::VECTOR)?)
 }
 
 fn entities(d: &Drawing, cmd: &str, p: &Value, key: &str) -> Result<Vec<Handle>> {
@@ -175,7 +188,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
     match cmd {
         "line.add" => place(d, cmd, p, Step::of("line.add", json!({ "points": [p2(pt(cmd, p, "start")?), p2(pt(cmd, p, "end")?)] }))),
         "polyline.add" => {
-            let vertices = ids::points2(cmd, "vertices", need(cmd, p, "vertices", "[[x, y], …]")?, 2)?;
+            let vertices = ids::points2(cmd, "vertices", need(cmd, p, "vertices", "a list of points")?, 2)?;
             let mut e =
                 json!({ "vertices": vertices.iter().map(|v| p2(*v)).collect::<Vec<_>>(), "closed": opt_bool(cmd, p, "closed")?.unwrap_or(false) });
             if let Some(w) = opt_num(cmd, p, "width")? {
@@ -184,11 +197,11 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             place(d, cmd, p, Step::of("polyline.add", e))
         }
         "polyline.add3d" => {
-            let v = need(cmd, p, "vertices", "[[x, y, z], …]")?;
+            let v = need(cmd, p, "vertices", "a list of points")?;
             let list = v
                 .as_array()
                 .filter(|a| a.len() >= 2)
-                .ok_or_else(|| bad(cmd, format!("`vertices` is {v}: write at least two points [[x, y, z], …]")))?;
+                .ok_or_else(|| bad(cmd, format!("`vertices` is {v}: write at least two points, each {}", ids::POINT)))?;
             let points: Vec<Value> = list.iter().map(|q| ids::point3(cmd, "vertices", q).map(|q| json!(q))).collect::<Result<_>>()?;
             place(d, cmd, p, Step::of("polyline.add3d", json!({ "points": points, "closed": opt_bool(cmd, p, "closed")?.unwrap_or(false) })))
         }
@@ -205,9 +218,9 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             ),
         ),
         "ellipse.add" => {
-            let major = ids::point2(cmd, "major", need(cmd, p, "major", "[dx, dy]")?)?;
+            let major = ids::vector2(cmd, "major", need(cmd, p, "major", ids::VECTOR)?)?;
             if major.len() == 0.0 {
-                return Err(bad(cmd, "`major` is [0, 0]: it is the vector from the centre to the end of the major axis"));
+                return Err(bad(cmd, "`major` is {\"x\": 0, \"y\": 0}: it is the vector from the centre to the end of the major axis"));
             }
             let ratio = num(cmd, p, "ratio")?;
             if !(ratio > 0.0 && ratio <= 1.0) {
@@ -223,7 +236,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             place(d, cmd, p, Step::of("ellipse.add", e))
         }
         "spline.add" => {
-            let fit = ids::points2(cmd, "fit", need(cmd, p, "fit", "[[x, y], …]")?, 2)?;
+            let fit = ids::points2(cmd, "fit", need(cmd, p, "fit", "a list of points")?, 2)?;
             place(
                 d,
                 cmd,
@@ -237,9 +250,9 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
         "point.add" => place(d, cmd, p, Step::of("point.add", json!({ "at": p2(pt(cmd, p, "at")?) }))),
         "ray.add" | "constructionLine.add" => {
             let base = pt(cmd, p, "base")?;
-            let dir = ids::point2(cmd, "direction", need(cmd, p, "direction", "[dx, dy]")?)?;
+            let dir = ids::vector2(cmd, "direction", need(cmd, p, "direction", ids::VECTOR)?)?;
             if dir.len() == 0.0 {
-                return Err(bad(cmd, "`direction` is [0, 0]: give the direction it runs, as [1, 0]"));
+                return Err(bad(cmd, "`direction` is {\"x\": 0, \"y\": 0}: give the direction it runs, as {\"x\": 1, \"y\": 0}"));
             }
             let id: &'static str = if cmd == "ray.add" { "ray.add" } else { "constructionLine.add" };
             place(d, cmd, p, Step::of(id, json!({ "base": p2(base), "through": p2(base + dir) })))
@@ -339,7 +352,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             place(d, cmd, p, step)
         }
         "leader.add" | "multileader.add" => {
-            let points = ids::points2(cmd, "points", need(cmd, p, "points", "[[x, y], …]")?, 2)?;
+            let points = ids::points2(cmd, "points", need(cmd, p, "points", "a list of points")?, 2)?;
             let mut e = json!({ "points": points.iter().map(|v| p2(*v)).collect::<Vec<_>>() });
             if let Some(t) = opt_str(cmd, p, "text")? {
                 e["text"] = json!(t);
@@ -362,9 +375,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             let block = record(d, cmd, p, "block", Record::Block)?;
             let mut e = json!({ "name": block, "at": p2(pt(cmd, p, "at")?) });
             if let Some(scale) = get(p, "scale") {
-                let v =
-                    ids::point2(cmd, "scale", scale).map_err(|_| bad(cmd, format!("`scale` is {scale}: write [x, y] scale factors, as [2, 2]")))?;
-                e["scale"] = p2(v);
+                e["scale"] = p2(insert_scale(cmd, scale)?);
             }
             if let Some(r) = opt_num(cmd, p, "rotation")? {
                 e["rotation"] = json!(r);
@@ -414,7 +425,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             place(d, cmd, p, Step::of("table.add", e))
         }
         "wipeout.add" => {
-            let v = ids::points2(cmd, "vertices", need(cmd, p, "vertices", "[[x, y], …]")?, 3)?;
+            let v = ids::points2(cmd, "vertices", need(cmd, p, "vertices", "a list of points")?, 3)?;
             place(d, cmd, p, Step::of("wipeout.add", json!({ "points": v.iter().map(|q| p2(*q)).collect::<Vec<_>>() })))
         }
         "object.set" => set_step(d, cmd, p),
@@ -932,7 +943,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
                     let pair = v
                         .as_array()
                         .filter(|a| a.len() == 2)
-                        .ok_or_else(|| bad(cmd, format!("`distance` is {v}: write [a, b], each an `entity:…` id or [x, y]")))?;
+                        .ok_or_else(|| bad(cmd, format!("`distance` is {v}: write [a, b], each an `entity:…` id or {}", ids::POINT)))?;
                     let item = |x: &Value| -> Result<Value> {
                         if x.is_string() {
                             Ok(json!(ids::parse_entity(d, cmd, "distance", x)?.hex()))
@@ -1000,7 +1011,7 @@ pub fn set_members_of(kind: &EntityKind) -> &'static [&'static str] {
 /// A value of `member` an agent can copy into object.set for an entity of `kind`.
 fn set_example(kind: &EntityKind, member: &str) -> &'static str {
     match member {
-        "start" | "end" | "center" | "at" => "[0, 0]",
+        "start" | "end" | "center" | "at" => "{\"x\": 0, \"y\": 0}",
         "radius" => "10",
         "text" => "\"Text\"",
         "height" => "2.5",
@@ -1204,8 +1215,18 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
         _ => {
             let answer = engine(s, step.command, &params)?;
             if cmd == "object.measure" {
-                // A read: its answer is what was measured, the entities by their typed ids.
-                return Ok(typed_ids(answer));
+                // A read: its answer is what was measured, the entities by their typed ids and
+                // the points in the form an agent writes them.
+                let mut answer = typed_ids(answer);
+                for key in ["from", "to"] {
+                    if let Some(q) = answer.get_mut(key) {
+                        *q = engine_point(q);
+                    }
+                }
+                if let Some(list) = answer.get_mut("points").and_then(Value::as_array_mut) {
+                    list.iter_mut().for_each(|q| *q = engine_point(q));
+                }
+                return Ok(answer);
             }
             match cmd {
                 "object.trim" => return Ok(typed_ids(json!({ "ids": answer["ids"] }))),
@@ -1280,6 +1301,14 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
         | "viewport.set" => json!({ "done": true }),
         _ => answer_typed(d, json!({ "done": true })),
     })
+}
+
+/// A point of an engine answer (`[x, y]`) as an agent reads it ([`ids::point_json`]).
+fn engine_point(v: &Value) -> Value {
+    match v.as_array().map(Vec::as_slice) {
+        Some([x, y]) => ids::point_json(Vec2::new(x.as_f64().unwrap_or(0.0), y.as_f64().unwrap_or(0.0))),
+        _ => v.clone(),
+    }
 }
 
 /// `v` with every entity handle under an `id` or `ids` key as an agent names it (`entity:<hex>`).
@@ -1393,8 +1422,10 @@ fn query(d: &Drawing, cmd: &str, p: &Value) -> Result<Value> {
     let window = match get(p, "window") {
         None => None,
         Some(w) => {
-            let a =
-                w.as_array().filter(|a| a.len() == 2).ok_or_else(|| bad(cmd, format!("`window` is {w}: write two corners [[x0, y0], [x1, y1]]")))?;
+            let a = w
+                .as_array()
+                .filter(|a| a.len() == 2)
+                .ok_or_else(|| bad(cmd, format!("`window` is {w}: write two corners [a, b], each {}", ids::POINT)))?;
             Some(kition_cad_geom::Bounds2::new(ids::point2(cmd, "window", &a[0])?, ids::point2(cmd, "window", &a[1])?))
         }
     };
@@ -1444,7 +1475,7 @@ fn properties(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some((_, w)) = kition_cad_doc::INSERT_UNIT_WORDS.iter().find(|(c, _)| i64::from(*c) == code) {
         units["insertUnits"] = json!(w);
     }
-    let corner = |name: &str| h.point(name).map_or_else(|| json!([0.0, 0.0]), |p| json!([p.x, p.y]));
+    let corner = |name: &str| serde_json::to_value(h.point(name).unwrap_or_default()).unwrap_or(Value::Null);
     Ok(json!({
         "facts": facts["facts"],
         "settings": {

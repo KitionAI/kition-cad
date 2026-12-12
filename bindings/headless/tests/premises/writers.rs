@@ -242,7 +242,26 @@ pub fn in_served_form(d: &kition_cad_doc::Drawing, command: &str, params: &Value
     if let Some(layout) = o.get("layout").filter(|l| l.as_str().is_some_and(|l| !l.starts_with("layout:"))).cloned() {
         o.insert("layout".into(), if layout == "Model" { json!(ids::MODEL) } else { id(Record::Layout, &layout) });
     }
+    // Points and displacements as an agent writes them, `{x, y}` (`z` for a 3D point).
+    for v in o.values_mut() {
+        if let Some(point) = as_point(v) {
+            *v = point;
+        } else if let Some(list) = v.as_array().and_then(|a| a.iter().map(as_point).collect::<Option<Vec<_>>>()).filter(|l| !l.is_empty()) {
+            *v = json!(list);
+        }
+    }
     p
+}
+
+/// An engine point `[x, y]` or `[x, y, z]` as an agent writes it.
+fn as_point(v: &Value) -> Option<Value> {
+    let a = v.as_array().filter(|a| a.len() == 2 || a.len() == 3)?;
+    let n: Vec<f64> = a.iter().map(Value::as_f64).collect::<Option<_>>()?;
+    Some(match n.as_slice() {
+        [x, y] => json!({ "x": x, "y": y }),
+        [x, y, z] => json!({ "x": x, "y": y, "z": z }),
+        _ => return None,
+    })
 }
 
 /// The id of the record of `kind` named `name` in the file as saved now.
