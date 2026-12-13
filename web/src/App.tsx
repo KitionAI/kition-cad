@@ -29,6 +29,7 @@ import { engineManifest, threadScope } from './engine'
 import manifest from '../../kit.json'
 import { CATALOGS } from './strings'
 import { HOST_FILE_COMMANDS, MENU_TABS, SHARED_FILE_COMMANDS, describe, gripping, kindLabel } from './cad'
+import type { CommentPlace } from './CommentPins'
 import { HomeTab } from './ribbon/HomeTab'
 import { CadCommandTab } from './ribbon/CommandTab'
 import { CatalogProvider, offeredToViewer, startsPrompt, useCatalog, useCatalogLoader, useStartCommand } from './commands'
@@ -246,9 +247,36 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
   // thread goes on the selected objects of the space shown, else at the middle of the view there;
   // the pins are the canvas's (CommentPins.tsx).
+  const commentVisit = useRef(0)
+  const [destination, setDestination] = useState<{ visit: number; place: CommentPlace } | null>(null)
+  useEffect(() => () => { commentVisit.current++ }, [doc])
+  useEffect(() => {
+    if (!destination || !state) return
+    const { place, visit } = destination
+    const view = canvas.current?.view()
+    const units = state.units
+    if (!place.at || visit !== commentVisit.current || place.space?.toLowerCase() !== state.space.toLowerCase()) return
+    if (!view || !(view.zoom > 0) || !units || !(units.perPixel > 0)) return
+    // Wait for the destination space's view and use the same drawing units as its pins.
+    const x = units.origin[0] + place.at[0] / units.perPixel
+    const y = units.origin[1] - place.at[1] / units.perPixel
+    canvas.current?.panTo(x - view.width / (2 * view.zoom), y - view.height / (2 * view.zoom))
+    setDestination(null)
+  }, [destination, state])
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       markerVariant: () => 'pin',
+      onActivate: async ({ id }) => {
+        const visit = ++commentVisit.current
+        const answer = await editor.query<{ threads?: CommentPlace[] }>('comment.list', {})
+        const place = answer?.threads?.find((thread) => String(thread.id) === id)
+        if (visit !== commentVisit.current || !place?.space || !place.at || !doc) return
+        if (place.space.toLowerCase() !== describe(doc.info).space.toLowerCase()) {
+          if (await editor.run('layout.set', { name: place.space }) === null || visit !== commentVisit.current) return
+          tools.refresh()
+        }
+        setDestination({ visit, place })
+      },
       selectionAnchor: () => {
         const now = editor.session.doc ? describe(editor.session.doc.info) : null
         if (!now) return null
@@ -262,7 +290,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         return { page: now.space, point, label: t('commentPoint', { space: now.space === 'Model' ? phrase('Model') : now.space }) }
       },
     }),
-    [editor, phrase, t],
+    [doc, editor, phrase, t, tools],
   )
   const activeTab = tabs.some((item) => item.id === tab) ? tab : readOnly ? (tabs.find((item) => item.id === 'View') ?? tabs[0]).id : 'home'
 

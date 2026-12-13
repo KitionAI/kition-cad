@@ -6,19 +6,19 @@ import type { CadInfo } from './cad'
 const PIN = 24
 
 /** Where `comment.list` says a thread shows: the space's name and the point in drawing units. */
-type Shown = { readonly id: string; readonly space?: string; readonly at?: readonly [number, number] }
+export type CommentPlace = { readonly id: string; readonly space?: string; readonly at?: readonly [number, number] }
 
 /**
  * Where each thread shows now, from the engine's `comment.list` (the frame's threads keep only
  * what its panel needs): read again when the threads or the drawing change.
  */
-function usePlaces(threads: unknown): ReadonlyMap<string, Shown> {
+function usePlaces(threads: unknown): ReadonlyMap<string, CommentPlace> {
   const { query, session } = useKitEditor()
   const revision = session.change?.revision
-  const [places, setPlaces] = useState<ReadonlyMap<string, Shown>>(new Map())
+  const [places, setPlaces] = useState<ReadonlyMap<string, CommentPlace>>(new Map())
   useEffect(() => {
     let current = true
-    void query<{ threads?: Shown[] }>('comment.list', {}).then((answer) => {
+    void query<{ threads?: CommentPlace[] }>('comment.list', {}).then((answer) => {
       if (current) setPlaces(new Map((answer?.threads ?? []).map((thread) => [String(thread.id), thread])))
     }).catch(() => undefined)
     return () => { current = false }
