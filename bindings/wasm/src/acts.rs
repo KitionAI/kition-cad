@@ -444,6 +444,9 @@ pub const BINDING_COMMANDS: &[(&str, &[EditorState], Option<&str>)] = &[
     ("object.describeProperties", SELECTION, Some("ids")),
     // Comment threads (`comments.rs`): beside the drawing, named by their parameters alone.
     ("comment.list", &[], None),
+    ("comment.goto", &[], None),
+    ("comment.next", &[], None),
+    ("comment.previous", &[], None),
     ("comment.add", &[], None),
     ("comment.reply", &[], None),
     ("comment.edit", &[], None),

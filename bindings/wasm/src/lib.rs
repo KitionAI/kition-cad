@@ -1120,6 +1120,7 @@ impl KitDocument for CadDocument {
     fn agent_commands(&self) -> Vec<KitCommand> {
         let mut commands = self.editor_commands();
         agent_face::commands(&mut commands);
+        commands.retain(|command| !kition_kit::comments::NAVIGATION.contains(&command.id.as_str()));
         commands
     }
 
@@ -1603,6 +1604,7 @@ impl CadDocument {
                 .with_kit_schema(),
             );
             commands.extend(comments::commands());
+            commands.extend(kition_kit::comments::navigation_commands());
             commands.push(render::command());
             commands.push(command_line::command());
             commands.push(dynamic_input::command());
@@ -1661,7 +1663,6 @@ impl CadDocument {
             place::declare(command);
             read_fields::declare(command);
         }
-        commands.extend(kition_kit::comments::navigation_commands());
         commands
     }
 
