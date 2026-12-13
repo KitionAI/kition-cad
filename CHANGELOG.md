@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The manifest declares KHP 202612. The document format is unchanged.
 - Activate a comment with Enter or a double-click to return to its drawing space and locate its pin.
 
 ## 0.2.2
