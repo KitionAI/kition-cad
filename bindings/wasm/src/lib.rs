@@ -982,6 +982,10 @@ impl KitDocument for CadDocument {
     /// `layout` draws there and leaves the current layer and the space shown as they were, for
     /// anyone. A person's commands run as they always did.
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
+        if kition_kit::comments::NAVIGATION.contains(&command) && !self.is_agent() {
+            let listed = self.comment_command("comment.list", &json!({}))?;
+            return kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string());
+        }
         // Comments are beside the drawing: no place, no editor state, no undo step.
         if comments::is_comment(command) {
             if let Some(schema) = self.parameter_schemas().get(command) {
@@ -1657,6 +1661,7 @@ impl CadDocument {
             place::declare(command);
             read_fields::declare(command);
         }
+        commands.extend(kition_kit::comments::navigation_commands());
         commands
     }
 

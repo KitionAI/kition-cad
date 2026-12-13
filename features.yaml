@@ -126,7 +126,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, web/src/CommentPins.tsx, web/src/App.tsx, web/src/engine.ts, kit.json]
-    cases: [cad.review.comments/threads, cad.review.comments/editor, regressions/issue-comment-panel-anchor, cad.review.comments/guard-typed-thread]
+    cases: [cad.review.comments/threads, regressions/issue-comment-navigation, cad.review.comments/editor, regressions/issue-comment-panel-anchor, cad.review.comments/guard-typed-thread]
     since: "2026-12-03"
   - id: cad.file.export
     title: "Export the drawing as PDF, SVG or PNG, framed to its extents, from File › Export... (file.export; the agent's cad_export)"

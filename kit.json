@@ -138,6 +138,9 @@
       ]
     },
     "editorOnly": {
+      "comment.goto": "comment.list (each thread with its id and anchor)",
+      "comment.next": "comment.list (each thread with its id and anchor)",
+      "comment.previous": "comment.list (each thread with its id and anchor)",
       "arc.addCenterStartAngle": "arc.add {center, radius, startAngle, endAngle} (degrees): compute them first",
       "arc.addCenterStartEnd": "arc.add {center, radius, startAngle, endAngle} (degrees): compute them first",
       "arc.addCenterStartLength": "arc.add {center, radius, startAngle, endAngle} (degrees): compute them first",
