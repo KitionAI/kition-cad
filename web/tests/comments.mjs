@@ -120,6 +120,17 @@ try {
   await kit.locator('.kui-app').first().press(`${mod}+Shift+KeyZ`)
   step('Redo brings the circle back', await until(async () => (await details()).entities === count))
 
+  // An annotation on an entity belongs to its space even while another layout is open.
+  await kit.getByTestId('cad-layout-Layout1').click()
+  step('another layout hides the model pin', await until(async () => (await details()).space === 'Layout1' && (await pinAt(thread.id)) === null))
+  await panel().locator('[data-thread]').first().press('Enter')
+  step('activating the thread returns to its anchor in model space', await until(async () => {
+    const point = await pinAt(thread.id)
+    const box = await kit.getByTestId('kit-canvas-surface').boundingBox()
+    return (await details()).space === 'Model' && point && box && Math.abs(point.x - box.x - box.width / 2) < 3 && Math.abs(point.y - box.y - box.height / 2) < 3
+  }))
+  step('locating the anchor leaves the drawing intact', (await details()).entities === count)
+
   // Resolve: the pin goes.
   ;[thread] = await threads()
   await kit.getByTestId('cad-comments-panel-thread-body').first().click().catch(() => undefined)
