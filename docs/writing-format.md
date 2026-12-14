@@ -21,8 +21,7 @@ cad_run { "path": "<file>", "steps": [{ "command": "<command id>", "params": { �
 A run is one step in the document's history. `cad_commands` finds commands by words; the
 lists below are the whole catalogue. A parameter marked required must be given; a parameter left out
 takes the engine's default (listed where the engine states one). Commands marked (reads) answer
-without changing the document. Every time and duration is a number of seconds (`1.5`), as the
-parameters marked seconds below say; Kition converts it to the kit's own ticks.
+without changing the document.
 
 ## Value lists
 
@@ -437,7 +436,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `id` string, required, the style: a `textStyle:…` id, as cad_inspect reads it
 - `dimensionStyle.delete` (writes): Deletes a dimension style that nothing uses (not Standard).
   - `id` string, required, the style: a `dimStyle:…` id, as cad_inspect reads it
-- `file.properties` (writes): Reads the drawing's facts and settings; `set` changes settings: {linetypeScale (the drawing's linetype scale), dimensionScale (the overall scale of dimensions), pointMode (how point objects are drawn: 0 a dot, 3 a cross, …), pointSize}. Answers {facts, settings, units, limits}: `settings` as `set` takes them, `units` as file.setUnits and `limits` as file.setLimits take them.
+- `file.properties` (reads, writes with `set`): Reads the drawing's facts and settings; `set` changes settings: {linetypeScale (the drawing's linetype scale), dimensionScale (the overall scale of dimensions), pointMode (how point objects are drawn: 0 a dot, 3 a cross, …), pointSize}. Answers {facts, settings, units, limits}: `settings` as `set` takes them, `units` as file.setUnits and `limits` as file.setLimits take them.
   - `set` object, {linetypeScale?, dimensionScale?, pointMode?, pointSize?}
 - `object.query` (reads): Lists entities with their members as object.set takes them, filtered by `layout` (left out: model space), `kind`, `layer` and `window` (two corners [{x, y}, {x, y}], those inside); `limit`/`offset` page them (left out: 200 from 0).
   - `kind` string, a stored kind: line, circle, arc, ellipse, lwPolyline, polyline3d, spline, point, ray, xLine, text, mText, attDef, insert, dimension, leader, mLeader, hatch, solid, viewport, wipeout, table, …
