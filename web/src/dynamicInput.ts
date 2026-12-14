@@ -99,10 +99,9 @@ export class DynamicInput {
   fromCanvas = false
   /**
    * The command line has the keyboard because typing on the canvas moved it there (not a click in
-   * it): what is typed next still belongs to the boxes. `focusFromCanvas` marks the focus it gets.
+   * it): what is typed next still belongs to the boxes.
    */
   canvasTyping = false
-  focusFromCanvas = false
   /** Tab moved back to the first box (the text it did so at), and Tab locked the second value. */
   firstActive: string | null = null
   secondLocked: string | null = null
@@ -183,11 +182,6 @@ export class DynamicInput {
     if (this.menu) this.menu = null
     this.sync()
     this.notify()
-  }
-  /** The command line got the keyboard: by typing on the canvas, or otherwise (a click in it). */
-  focused() {
-    this.canvasTyping = this.focusFromCanvas
-    this.focusFromCanvas = false
   }
   /** The entry is sent, used up by a click, or thrown away: the boxes are empty again. */
   reset() {

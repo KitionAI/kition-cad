@@ -15,6 +15,7 @@ await page.addInitScript(() => window.localStorage.setItem('kit.cad.autosave', '
 const kit = page.frameLocator('#kit')
 const input = kit.getByTestId('cad-command-line')
 const errors = []
+let handoff
 page.on('pageerror', (error) => errors.push(error.message))
 const inspect = () => page.evaluate(async () => window.devHost.connection().ai.inspect({ origin: 'system' }))
 const details = async () => (await inspect()).details
@@ -76,11 +77,26 @@ try {
   await kit.getByTestId('cad-undo').click()
   await until('mouse grip edit is a single undo step', async () => !(await inspect()).dirty)
 
+  // A screenshot only shows the final value. Keep the keyboard target and selection at
+  // each handoff too, so a lost character can be traced to the event that dropped it.
+  handoff = await input.evaluateHandle((line) => {
+    const events = []
+    const record = (event) => events.push([event.type, event.key, event.target.className, line.value, line.selectionStart, line.selectionEnd])
+    const types = ['keydown', 'focusin', 'input', 'keyup']
+    for (const type of types) document.addEventListener(type, record, true)
+    return () => {
+      for (const type of types) document.removeEventListener(type, record, true)
+      return events
+    }
+  })
   await input.press('Escape')
   await page.mouse.click(1100, 300)
   await page.keyboard.press('Escape')
   await page.keyboard.type('line')
   assert.equal(await input.inputValue(), 'line', 'the first character must not be lost when focus moves')
+  await handoff.evaluate((finish) => finish())
+  await handoff.dispose()
+  handoff = null
   await page.keyboard.press('Enter')
   await until('canvas typing starts LINE', async () => (await details()).running === 'line.add')
   await command('10,10', '100,10', '')
@@ -162,6 +178,7 @@ try {
   console.log('PASS new input routes cannot edit a view-only drawing')
   assert.deepEqual(errors, [], 'no browser errors')
 } catch (error) {
+  if (handoff) console.error('Command line handoff', await handoff.evaluate((finish) => finish()).catch(() => []))
   await mkdir(new URL('../test-results/interactions/', import.meta.url), { recursive: true })
   await page.screenshot({ path: new URL(`../test-results/interactions/${which}.png`, import.meta.url).pathname }).catch(() => {})
   throw error

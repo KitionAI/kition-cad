@@ -157,6 +157,17 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // Drafting Settings (the status bar's gear, Tools › Drafting Settings...).
   const [settings, setSettings] = useState(false)
   const commandInput = useRef<HTMLInputElement>(null)
+  // Write the entry before handing the keyboard over. Focus may restore the field's old
+  // selection, so place the caret explicitly after the handoff, even if it already had focus.
+  const typeFromCanvas = (input: HTMLInputElement, text: string) => {
+    const dynamic = cursor.dynamic
+    input.value = text
+    input.focus({ preventScroll: true })
+    dynamic.canvasTyping = true
+    input.setSelectionRange(text.length, text.length)
+    dynamic.fromCanvas = true
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
   const [history, setHistory] = useState<string[]>([])
   useEffect(() => setHistory([]), [doc])
   // The keyboard goes back to the drawing after a button is clicked or a dialog closes.
@@ -316,12 +327,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
             event.preventDefault()
             event.stopPropagation()
             if (typeof taken === 'string' && commandInput.current) {
-              dynamic.focusFromCanvas = true
-              commandInput.current.focus()
-              dynamic.focusFromCanvas = false
-              commandInput.current.value = taken
-              dynamic.fromCanvas = true
-              commandInput.current.dispatchEvent(new Event('input', { bubbles: true }))
+              typeFromCanvas(commandInput.current, taken)
             }
             return
           }
@@ -347,14 +353,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         // Focus can return to the canvas between keys. Continue a command started there,
         // but replace a draft left behind by someone editing the command line directly.
         const input = commandInput.current
-        const start = dynamic.canvasTyping ? input.value.length : 0
-        dynamic.focusFromCanvas = true
-        input.focus({ preventScroll: true })
-        dynamic.focusFromCanvas = false
-        input.setRangeText(event.key, start, input.value.length, 'end')
-        // Typed on the canvas, it is typed in the dynamic input boxes beside the cursor.
-        dynamic.fromCanvas = true
-        input.dispatchEvent(new Event('input', { bubbles: true }))
+        typeFromCanvas(input, (dynamic.canvasTyping ? input.value : '') + event.key)
       }}>
         <EditorFrame
           tabs={tabs}

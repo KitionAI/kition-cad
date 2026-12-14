@@ -325,8 +325,8 @@ export function CommandLine({ line, running, input, history, onCommand, expanded
         aria-label={t('commandLine')}
         spellCheck={false}
         disabled={disabled}
-        onFocus={() => dynamic.focused()}
-        onChange={(event) => { setHistoryIndex(null); setTyped(event.currentTarget.value); dynamic.setText(event.currentTarget.value) }}
+        onFocus={() => { dynamic.canvasTyping = false }}
+        onInput={(event) => { setHistoryIndex(null); setTyped(event.currentTarget.value); dynamic.setText(event.currentTarget.value) }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
           // The dynamic input's keys first: its options list (Down Arrow), Tab between its boxes,
