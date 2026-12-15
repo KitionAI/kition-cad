@@ -74,11 +74,13 @@ fn scaled(mut lt: Linetype, k: f64) -> Linetype {
     lt
 }
 
-/// A hatch pattern line family: angle (degrees), origin, offset (shift along, spacing), dashes.
+/// A hatch pattern line family: angle (degrees), origin, offset (shift along, spacing; stored as
+/// `{"shift","spacing"}`), dashes.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PatternLine {
     pub angle: f64,
     pub origin: (f64, f64),
+    #[serde(with = "crate::stored::pattern_step")]
     pub delta: (f64, f64),
     pub dashes: Vec<f64>,
 }

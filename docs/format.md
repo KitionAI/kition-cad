@@ -76,7 +76,7 @@ beyond ±2^53 in decimal, a real that is not finite as `NaN`, `inf` or `-inf`:
 ```json
 "LTSCALE":  { "kind": "real", "value": 2.5 }
 "INSUNITS": { "kind": "integer", "value": 4 }
-"INSBASE":  { "kind": "point", "value": [1, 2, 0] }
+"INSBASE":  { "kind": "point", "value": { "x": 1, "y": 2, "z": 0 } }
 "CLAYER":   { "kind": "string", "value": "0" }
 ```
 
@@ -87,7 +87,7 @@ grid is keyed by row and then column index, each cell's text in its `TableCell` 
 (`Drawing.tableCells`, keyed `<table entity's id>:<cell id>`):
 
 ```json
-"cells": { "0": { "0": { "id": 1, "merged": [1, 2] }, "1": { "id": 2 } } }
+"cells": { "0": { "0": { "id": 1, "merged": { "rowSpan": 1, "columnSpan": 2 } }, "1": { "id": 2 } } }
 ```
 
 A **constraint** (`Constraint`) has a type told apart by `kind` and references to entity parts:
@@ -450,9 +450,9 @@ Told apart by `kind`:
 - `leader`: `vertices`: array of [`Point3`](#point3); `arrow`: boolean; `spline`: boolean; `style`: string
 - `mLeader`: `leaders`: array of array of [`Point3`](#point3); `landing`: [`Point3`](#point3); `dogleg`: number; `text`: [`MText`](#mtext) (optional); `style`: string; `arrowSize`: number; `spline`: boolean; `block`: [`Insert`](#insert) (optional)
 - `hatch`: [`Hatch`](#hatch)
-- `solid`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]
-- `trace`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]
-- `face3d`: `corners`: [[`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3), [`Point3`](#point3)]; `hiddenEdges`: array of one of `first`, `second`, `third`, `fourth`
+- `solid`: `corners`: object: `first`, `second`, `third`, `fourth`
+- `trace`: `corners`: object: `first`, `second`, `third`, `fourth`
+- `face3d`: `corners`: object: `first`, `second`, `third`, `fourth`; `hiddenEdges`: array of one of `first`, `second`, `third`, `fourth`
 - `viewport`: `center`: [`Point3`](#point3); `width`: number; `height`: number; `viewCenter`: [`Point2`](#point2); `viewHeight`: number; `number`: integer (≥ 0); `locked`: boolean; `frozenLayers`: array of string; `layerColors`: array of object: `layer`, `color` (optional)
 - `image`: `insert`: [`Point3`](#point3); `u`: [`Point3`](#point3); `v`: [`Point3`](#point3); `size`: [`Point2`](#point2); `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `name`: string (optional); `clip`: array of [`Point2`](#point2) (optional); `clipping`: boolean; `display`: array of one of `shown`, `shownWhenNotAligned`, `clipped`, `transparent`; `brightness`: number (≥ 0, ≤ 1); `contrast`: number (≥ 0, ≤ 1); `fade`: number (≥ 0, ≤ 1); `pixelSize`: [`Point2`](#point2); `resolutionUnits`: one of `none`, `centimeters`, `inches`
 - `wipeout`: `boundary`: array of [`Point2`](#point2)
@@ -467,6 +467,33 @@ Told apart by `kind`:
 | `startTangent` | [`Point2`](#point2) |  |  | A unit vector. |
 | `endTangent` | [`Point2`](#point2) |  |  | A unit vector. |
 | `tolerance` | number |  | required | The largest distance between the curve and a fit point; 0 passes through them. |
+
+`Entity.kind.corners` members (variant `solid`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `first` | [`Point3`](#point3) |  | required |  |
+| `second` | [`Point3`](#point3) |  | required |  |
+| `third` | [`Point3`](#point3) |  | required |  |
+| `fourth` | [`Point3`](#point3) |  | required |  |
+
+`Entity.kind.corners` members (variant `trace`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `first` | [`Point3`](#point3) |  | required |  |
+| `second` | [`Point3`](#point3) |  | required |  |
+| `third` | [`Point3`](#point3) |  | required |  |
+| `fourth` | [`Point3`](#point3) |  | required |  |
+
+`Entity.kind.corners` members (variant `face3d`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `first` | [`Point3`](#point3) |  | required |  |
+| `second` | [`Point3`](#point3) |  | required |  |
+| `third` | [`Point3`](#point3) |  | required |  |
+| `fourth` | [`Point3`](#point3) |  | required |  |
 
 `Entity.kind.layerColors[]` members (variant `viewport`):
 
@@ -873,7 +900,14 @@ A table cell's place in the grid; its text is its `TableCell` object's.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | integer (≥ 0) |  | required | The cell's id in the table, which keys its `TableCell`. |
-| `merged` | [integer (≥ 1), integer (≥ 1)] |  |  | `[rows, columns]` a merged cell spans. |
+| `merged` | object: `rowSpan`, `columnSpan` |  |  | The rows and columns a merged cell spans. |
+
+`GridCell.merged` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `rowSpan` | integer (≥ 1) |  | required |  |
+| `columnSpan` | integer (≥ 1) |  | required |  |
 
 ### `Hatch`
 
@@ -917,7 +951,7 @@ A hatch; lengths in drawing units, angles in degrees, positive from x+ toward y+
 | --- | --- | --- | --- | --- |
 | `angle` | number | degrees | required | Positive from x+ toward y+, as pattern files give it. |
 | `origin` | [number, number] |  | required | `[x, y]`. |
-| `delta` | [number, number] |  | required | `[shift along the line, spacing]`. |
+| `delta` | object: `shift`, `spacing` |  | required | The step from one line of the family to the next. |
 | `dashes` | array of number |  | required | Dashes (positive), gaps (negative) and dots (0). |
 
 ### `HeaderValue`
@@ -931,7 +965,15 @@ Told apart by `kind`:
 - `integer`: `value`: integer, or string
 - `real`: `value`: number, or one of `NaN`, `inf`, `-inf`
 - `string`: `value`: string
-- `point`: `value`: [number, or one of `NaN`, `inf`, `-inf`, number, or one of `NaN`, `inf`, `-inf`, number, or one of `NaN`, `inf`, `-inf`]
+- `point`: `value`: object: `x`, `y`, `z`
+
+`HeaderValue.value` members (variant `point`):
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | number, or one of `NaN`, `inf`, `-inf` |  | required |  |
+| `y` | number, or one of `NaN`, `inf`, `-inf` |  | required |  |
+| `z` | number, or one of `NaN`, `inf`, `-inf` |  | required |  |
 
 ### `Insert`
 
@@ -996,7 +1038,7 @@ A layout's settings.
 | `paper` | string |  | required | The paper's name. |
 | `width` | number | [`mm`](#domain-units) | required | The paper's width, portrait (before `landscape` turns it). |
 | `height` | number | [`mm`](#domain-units) | required | The paper's height, portrait. |
-| `margins` | [number, number, number, number] |  | required | `[left, bottom, right, top]`. |
+| `margins` | object: `left`, `top`, `right`, `bottom` |  | required | The space from each edge of the paper. |
 | `landscape` | boolean |  | required |  |
 | `plotArea` | one of `layout`, `extents`, `display`, `window`, `limits` |  | required |  |
 | `scaleToFit` | boolean |  | required |  |

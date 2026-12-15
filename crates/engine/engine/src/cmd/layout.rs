@@ -60,7 +60,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("plot.pageSetup", "Page Setup Manager...", run_pagesetup)
             .menu(&["File", "Page Setup Manager..."])
             .params(
-                "{layout?: current, paper?: \"A4\"|\"A3\"|\"Letter\"|\"ANSI B\"|…, width?, height? (mm), landscape?, margins?: [l,b,r,t] mm, lineweights?, plotArea?, scale?, scaleToFit?, center?, plotStyleTable?: \"monochrome.ctb\"|\"grayscale.ctb\"|\"default.ctb\"|\"None\"|…, displayPlotStyles?: bool}",
+                "{layout?: current, paper?: \"A4\"|\"A3\"|\"Letter\"|\"ANSI B\"|…, width?, height? (mm), landscape?, margins?: {left?, top?, right?, bottom?} mm, lineweights?, plotArea?, scale?, scaleToFit?, center?, plotStyleTable?: \"monochrome.ctb\"|\"grayscale.ctb\"|\"default.ctb\"|\"None\"|…, displayPlotStyles?: bool}",
             ),
         CommandSpec::new("file.print", "Print...", |s, p| run_plot(s, p, "file.print"))
             .menu(&["File", "Print..."])
@@ -757,10 +757,19 @@ fn run_pagesetup(s: &mut Session, p: &Value) -> Result<Value> {
         page.landscape = l;
     }
     if let Some(m) = p.get("margins") {
-        let a: Vec<f64> = m.as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
-        match a[..] {
-            [l, b, r, t] if a.iter().all(|v| v.is_finite() && (0.0..=1000.0).contains(v)) => page.margins_mm = [l, b, r, t],
-            _ => return Err(bad(cmd, "`margins` must be [left, bottom, right, top] in mm")),
+        const FORM: &str = "`margins` must be {left, top, right, bottom} in mm, each 0 to 1000 (a side left out keeps its value)";
+        let o = m.as_object().ok_or_else(|| bad(cmd, FORM))?;
+        if o.keys().any(|k| !["left", "top", "right", "bottom"].contains(&k.as_str())) {
+            return Err(bad(cmd, FORM));
+        }
+        // The page keeps them in DXF's order: left, bottom, right, top.
+        for (key, i) in [("left", 0), ("bottom", 1), ("right", 2), ("top", 3)] {
+            if let Some(v) = o.get(key) {
+                match v.as_f64() {
+                    Some(v) if v.is_finite() && (0.0..=1000.0).contains(&v) => page.margins_mm[i] = v,
+                    _ => return Err(bad(cmd, FORM)),
+                }
+            }
         }
     }
     if let Some(v) = p.get("lineweights").and_then(Value::as_bool) {
@@ -995,7 +1004,12 @@ mod tests {
     #[test]
     fn pagesetup_paper_table() {
         let mut s = Session::new();
-        let r = s.execute("plot.pageSetup", &json!({"layout": "Layout1", "paper": "A3", "landscape": true, "margins": [5, 5, 5, 5]})).unwrap();
+        let r = s
+            .execute(
+                "plot.pageSetup",
+                &json!({"layout": "Layout1", "paper": "A3", "landscape": true, "margins": {"left": 5, "top": 5, "right": 5, "bottom": 5}}),
+            )
+            .unwrap();
         assert_eq!(r["page"]["width"], 297.0);
         let sheet = kition_cad_render::sheet(s.doc().unwrap(), "Layout1").unwrap();
         // Imperial drawing: paper units are inches.

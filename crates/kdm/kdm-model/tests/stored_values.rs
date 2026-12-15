@@ -95,14 +95,14 @@ fn drawing() -> (Drawing, Handle) {
         json!({"kind": "leader", "vertices": [O, [5.0, 5.0, 0.0]]}),
         json!({"kind": "mLeader", "leaders": [[O, [5.0, 5.0, 0.0]]], "landing": [10.0, 5.0, 0.0], "dogleg": 2.0,
             "text": {"insert": [11.0, 5.0, 0.0], "height": 2.5, "contents": "Note"}}),
-        json!({"kind": "solid", "corners": [O, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]]}),
-        json!({"kind": "trace", "corners": [O, [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0]]}),
-        json!({"kind": "face3d", "corners": [O, [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]], "hiddenEdges": ["second"]}),
+        json!({"kind": "solid", "corners": {"first": O, "second": [1.0, 0.0, 0.0], "third": [0.0, 1.0, 0.0], "fourth": [1.0, 1.0, 0.0]}}),
+        json!({"kind": "trace", "corners": {"first": O, "second": [1.0, 0.0, 0.0], "third": [0.0, 1.0, 0.0], "fourth": [1.0, 1.0, 0.0]}}),
+        json!({"kind": "face3d", "corners": {"first": O, "second": [1.0, 0.0, 0.0], "third": [1.0, 1.0, 0.0], "fourth": [0.0, 1.0, 0.0]}, "hiddenEdges": ["second"]}),
         json!({"kind": "image", "insert": O, "u": [0.1, 0.0, 0.0], "v": [0.0, 0.1, 0.0], "size": [640.0, 480.0],
             "file": {"kind": "media", "target": {"path": "images/site.png"}}, "brightness": 0.6, "contrast": 0.4, "fade": 0.1}),
         json!({"kind": "wipeout", "boundary": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]}),
         json!({"kind": "table", "insert": [50.0, 50.0, 0.0], "colWidths": [10.0, 10.0], "rowHeights": [5.0],
-            "cells": [[{"text": "A", "merged": [1, 2]}, {"text": ""}]]}),
+            "cells": [[{"text": "A", "merged": {"rowSpan": 1, "columnSpan": 2}}, {"text": ""}]]}),
         json!({"kind": "unknown", "dxfType": "MLINE", "tags": [{"code": 2, "value": "STANDARD"}]}),
     ] {
         add(&mut d, &Space::Model, on("0"), v);
@@ -384,7 +384,7 @@ fn values_are_written_as_the_file_holds_them() {
     let header = &objects(&content, "Drawing")[0]["header"];
     assert_eq!(header["LTSCALE"], json!({"kind": "real", "value": 2.5}));
     assert_eq!(header["INSUNITS"], json!({"kind": "integer", "value": 4}));
-    assert_eq!(header["INSBASE"], json!({"kind": "point", "value": [1, 2, 0]}));
+    assert_eq!(header["INSBASE"], json!({"kind": "point", "value": {"x": 1, "y": 2, "z": 0}}));
     assert_eq!(header["PROJECTNAME"], json!({"kind": "string", "value": "Plan"}));
     let constraints = objects(&content, "Constraint");
     let distance = constraints.iter().find(|c| c["id"] == 2).unwrap();
@@ -438,7 +438,7 @@ fn every_feature() -> (Drawing, Handle) {
                 "props": {"layer": "Walls", "linetype": "Fence", "lineweight": {"kind": "width", "width": 50}}}]}),
         json!({"kind": "hatch", "pattern": "BRICKS", "solid": false, "loops": [{"vertices": [{"p": [0.0, 0.0], "bulge": 0.3}, {"p": [10.0, 0.0]}, {"p": [10.0, 10.0]}]}],
             "scale": 2.0, "angle": 0.25, "associative": true, "style": "outer", "background": {"byLayer": true},
-            "patternLines": [{"angle": 0.0, "origin": [0.0, 0.0], "delta": [0.0, 0.25], "dashes": [0.5, -0.5]}, {"angle": 90.0, "origin": [0.0, 0.0], "delta": [0.25, 0.5], "dashes": []}]}),
+            "patternLines": [{"angle": 0.0, "origin": [0.0, 0.0], "delta": {"shift": 0.0, "spacing": 0.25}, "dashes": [0.5, -0.5]}, {"angle": 90.0, "origin": [0.0, 0.0], "delta": {"shift": 0.25, "spacing": 0.5}, "dashes": []}]}),
         json!({"kind": "image", "insert": O, "u": [0.1, 0.0, 0.0], "v": [0.0, 0.1, 0.0], "size": [64.0, 48.0], "name": "logo",
             "clip": [[0.0, 0.0], [32.0, 24.0]], "clipping": true, "display": ["shown", "shownWhenNotAligned", "clipped", "transparent"], "pixelSize": [0.5, 0.5], "resolutionUnits": "centimeters"}),
         json!({"kind": "point", "p": [5.0, 5.0, 0.0], "angle": 0.5}),

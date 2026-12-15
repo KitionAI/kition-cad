@@ -209,7 +209,7 @@ kind for them.
   `{"kind":"width","width":25}`), an opacity (`byLayer`, `byBlock`,
   `{"kind":"amount","amount":0.5}`), an association snap (`{"kind":"onCircle","angle":0.5}`), a
   constraint type (`{"kind":"distance","axis":"horizontal"}`) and a header variable
-  (`{"kind":"real","value":2.5}`, `integer`, `string`, `point` with `[x, y, z]`). A lineweight and
+  (`{"kind":"real","value":2.5}`, `integer`, `string`, `point` with `{x, y, z}`). A lineweight and
   an opacity are objects in every case, the logical values too, so one member never holds a
   word in one drawing and a number in another.
 - A colour is the shared `kdm.Color`: one member naming its base, `{"index":7}`,
@@ -217,9 +217,11 @@ kind for them.
   answer it in the same form.
 - A member that is not set is left out, never `null`; a text, dimension or attribute definition's
   label is the entity's `text` field, not a member of its geometry.
-- A pair is an object with named members (a viewport's layer colours `[{"layer","color"}]`, a
-  layout's saved view `{"center","height"}`); a table cell's span `merged` is `[rows, columns]`
-  and a hatch pattern line's `origin` and `delta` are `[x, y]`.
+- A value of fixed parts other than a point is an object with named members (a viewport's layer colours `[{"layer","color"}]`, a
+  layout's saved view `{"center","height"}`, a table cell's span `merged`
+  `{"rowSpan","columnSpan"}`, a page's `margins` `{"left","top","right","bottom"}`, a hatch pattern
+  line's `delta` `{"shift","spacing"}`, the corners of a solid, trace or 3D face
+  `{"first","second","third","fourth"}`); a hatch pattern line's `origin` is a point `[x, y]`.
 
 Units. A drawing keeps its domain's units, not points and clockwise degrees (M29):
 

@@ -320,12 +320,12 @@
               }
             },
             "hatch": { "type": "Hatch" },
-            "solid": { "members": { "corners": { "tuple": [{ "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }], "description": "Four corners, drawn in the order 1, 2, 4, 3." } } },
-            "trace": { "members": { "corners": { "tuple": [{ "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }], "description": "Four corners, drawn in the order 1, 2, 4, 3." } } },
+            "solid": { "members": { "corners": { "members": { "first": { "type": "Point3" }, "second": { "type": "Point3" }, "third": { "type": "Point3" }, "fourth": { "type": "Point3" } }, "description": "Four corners, drawn in the order `first`, `second`, `fourth`, `third`." } } },
+            "trace": { "members": { "corners": { "members": { "first": { "type": "Point3" }, "second": { "type": "Point3" }, "third": { "type": "Point3" }, "fourth": { "type": "Point3" } }, "description": "Four corners, drawn in the order `first`, `second`, `fourth`, `third`." } } },
             "face3d": {
               "members": {
-                "corners": { "tuple": [{ "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }, { "type": "Point3" }] },
-                "hiddenEdges": { "items": { "values": ["first", "second", "third", "fourth"] }, "description": "The edges that are not drawn, by their place among the corners: `first` from the first corner to the second, and so on to `fourth` from the fourth back to the first." }
+                "corners": { "members": { "first": { "type": "Point3" }, "second": { "type": "Point3" }, "third": { "type": "Point3" }, "fourth": { "type": "Point3" } } },
+                "hiddenEdges": { "items": { "values": ["first", "second", "third", "fourth"] }, "description": "The edges that are not drawn, by the corner they start from: `first` from the `first` corner to the `second`, and so on to `fourth` from the `fourth` back to the `first`." }
               }
             },
             "viewport": {
@@ -707,7 +707,7 @@
             "members": {
               "angle": { "unit": "deg", "description": "Positive from x+ toward y+, as pattern files give it." },
               "origin": { "tuple": [{ "kind": "number" }, { "kind": "number" }], "description": "`[x, y]`." },
-              "delta": { "tuple": [{ "kind": "number" }, { "kind": "number" }], "description": "`[shift along the line, spacing]`." },
+              "delta": { "members": { "shift": { "kind": "number", "description": "Along the line." }, "spacing": { "kind": "number", "description": "Across the line." } }, "description": "The step from one line of the family to the next." },
               "dashes": { "items": { "kind": "number" }, "description": "Dashes (positive), gaps (negative) and dots (0)." }
             }
           }
@@ -718,7 +718,7 @@
       "description": "A table cell's place in the grid; its text is its `TableCell` object's.",
       "members": {
         "id": { "kind": "integer", "minimum": 0, "description": "The cell's id in the table, which keys its `TableCell`." },
-        "merged": { "tuple": [{ "kind": "integer", "minimum": 1 }, { "kind": "integer", "minimum": 1 }], "optional": true, "description": "`[rows, columns]` a merged cell spans." }
+        "merged": { "members": { "rowSpan": { "kind": "integer", "minimum": 1 }, "columnSpan": { "kind": "integer", "minimum": 1 } }, "optional": true, "description": "The rows and columns a merged cell spans." }
       }
     },
     "ConstraintType": {
@@ -766,12 +766,12 @@
         "point": {
           "members": {
             "value": {
-              "description": "`[x, y, z]`.",
-              "tuple": [
-                { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] },
-                { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] },
-                { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] }
-              ]
+              "description": "A point, as a `Point3`, whose coordinates may also be `NaN`, `inf` or `-inf`.",
+              "members": {
+                "x": { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] },
+                "y": { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] },
+                "z": { "oneOf": [{ "kind": "number" }, { "values": ["NaN", "inf", "-inf"] }] }
+              }
             }
           }
         }
@@ -936,7 +936,7 @@
             "paper": { "kind": "string", "description": "The paper's name." },
             "width": { "kind": "number", "unit": "mm", "description": "The paper's width, portrait (before `landscape` turns it)." },
             "height": { "kind": "number", "unit": "mm", "description": "The paper's height, portrait." },
-            "margins": { "tuple": [{ "kind": "number", "unit": "mm" }, { "kind": "number", "unit": "mm" }, { "kind": "number", "unit": "mm" }, { "kind": "number", "unit": "mm" }], "description": "`[left, bottom, right, top]`." },
+            "margins": { "members": { "left": { "kind": "number", "unit": "mm" }, "top": { "kind": "number", "unit": "mm" }, "right": { "kind": "number", "unit": "mm" }, "bottom": { "kind": "number", "unit": "mm" } }, "description": "The space from each edge of the paper." },
             "landscape": { "kind": "boolean" },
             "plotArea": { "values": ["layout", "extents", "display", "window", "limits"] },
             "scaleToFit": { "kind": "boolean" },

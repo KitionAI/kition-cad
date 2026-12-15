@@ -140,7 +140,6 @@ reference's `at`; a dimension's points; a hatch's `patternScale`; a polyline's
 | a text's or an attribute definition's `verticalAlign` `middle` | `center` | the file keeps its own word for it |
 | a text's or paragraph's `text`; a dimension's `textOverride` | the object's `text`, as rich text runs (a paragraph's lines joined by `\P`) | the file keeps rich text |
 | a polyline's `vertices` (points) and `bulges` | `kind.vertices[]` as `{p, bulge, startWidth, endWidth}` | the file keeps one record per vertex |
-| a page's margins `{left, top, right, bottom}` | `data.page.margins` `[left, bottom, right, top]` | the file keeps a list |
 | `file.properties` settings `linetypeScale`, `dimensionScale`, `pointMode`, `pointSize` | `header.LTSCALE`, `DIMSCALE`, `PDMODE`, `PDSIZE` | the file keeps the header as a map of variables |
 
 ## Checks

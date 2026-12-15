@@ -637,14 +637,18 @@ pub struct Gradient {
     #[serde(default)]
     pub centered: bool,
 }
-/// SOLID / TRACE: up to four corners (DXF order 1,2,4,3 when drawn).
+/// SOLID / TRACE: up to four corners (DXF order 1,2,4,3 when drawn), stored as
+/// `{"first","second","third","fourth"}`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Solid {
+    #[serde(with = "crate::stored::corners")]
     pub corners: [Vec3; 4],
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Face3d {
+    /// Stored as `{"first","second","third","fourth"}`.
+    #[serde(with = "crate::stored::corners")]
     pub corners: [Vec3; 4],
     /// The hidden edges as their DXF bits (1 the first ... 8 the fourth), stored as an array of
     /// words ([`crate::HIDDEN_EDGE_WORDS`]).
@@ -756,8 +760,8 @@ pub struct TableCell {
     #[serde(default)]
     pub id: u32,
     pub text: String,
-    /// The rows and columns a merged cell spans, `[rows, columns]`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The rows and columns a merged cell spans, stored as `{"rowSpan","columnSpan"}`.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::stored::cell_span")]
     pub merged: Option<(u32, u32)>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

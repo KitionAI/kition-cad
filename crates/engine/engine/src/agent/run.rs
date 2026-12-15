@@ -787,10 +787,11 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
                 if let Some(k) = o.keys().find(|k| !["left", "top", "right", "bottom"].contains(&k.as_str())) {
                     return Err(bad(cmd, format!("`margins` has `{k}`: write {form}")));
                 }
-                let current = d.layout(e["layout"].as_str().unwrap_or_default()).map(|l| l.page.margins_mm).unwrap_or_default();
-                let side = |k: &str, i: usize| -> Result<f64> { o.get(k).map_or(Ok(current[i]), |v| ids::number(cmd, &format!("margins.{k}"), v)) };
-                // The engine's order: left, bottom, right, top.
-                e["margins"] = json!([side("left", 0)?, side("bottom", 1)?, side("right", 2)?, side("top", 3)?]);
+                let mut sides = Map::new();
+                for (k, v) in o {
+                    sides.insert(k.clone(), json!(ids::number(cmd, &format!("margins.{k}"), v)?));
+                }
+                e["margins"] = Value::Object(sides);
             }
             s("plot.pageSetup", e)
         }

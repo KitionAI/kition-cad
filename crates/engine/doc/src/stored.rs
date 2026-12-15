@@ -1,6 +1,7 @@
 //! How values whose Rust form is not their stored form are written (`KitModel` M28, M29; KitLinks
 //! LR-S1): ratios kept as whole percentages are written as fractions, file paths as stored links,
-//! pairs as objects with named members, constraint type names as lower camelCase words.
+//! pairs, corners, sides and spans as objects with named members, constraint type names as lower
+//! camelCase words.
 
 use kition_cad_color::Color;
 use kition_cad_geom::Vec2;
@@ -397,6 +398,99 @@ pub(crate) mod layout_view {
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<(Vec2, f64)>, D::Error> {
         let v = View::deserialize(d)?;
         Ok(Some((v.center, v.height)))
+    }
+}
+
+/// Values the Rust model keeps in a fixed order written as an object whose members are `names`, in
+/// that order.
+fn named_out<S: Serializer, T: Serialize>(names: &[&str], values: &[&T], s: S) -> Result<S::Ok, S::Error> {
+    use serde::ser::SerializeMap;
+    let mut m = s.serialize_map(Some(names.len()))?;
+    for (name, value) in names.iter().zip(values) {
+        m.serialize_entry(name, value)?;
+    }
+    m.end()
+}
+
+/// The members `names` of an object, in that order: every one is required and no other is read.
+fn named_in<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(names: [&str; N], d: D) -> Result<[T; N], D::Error> {
+    let mut m = std::collections::BTreeMap::<String, T>::deserialize(d)?;
+    if let Some(k) = m.keys().find(|k| !names.contains(&k.as_str())) {
+        return Err(serde::de::Error::custom(format!("`{k}` is not one of the members {}", names.join(", "))));
+    }
+    let values: Vec<T> = names
+        .iter()
+        .map(|n| m.remove(*n).ok_or_else(|| serde::de::Error::custom(format!("the member `{n}` is missing (write {})", names.join(", ")))))
+        .collect::<Result<_, D::Error>>()?;
+    values.try_into().map_err(|_| serde::de::Error::custom("wrong number of members"))
+}
+
+/// A solid's, trace's or 3D face's four corners: `{"first","second","third","fourth"}`.
+pub(crate) mod corners {
+    use super::*;
+    use kition_cad_geom::Vec3;
+
+    const NAMES: [&str; 4] = ["first", "second", "third", "fourth"];
+
+    pub fn serialize<S: Serializer>(c: &[Vec3; 4], s: S) -> Result<S::Ok, S::Error> {
+        named_out(&NAMES, &[&c[0], &c[1], &c[2], &c[3]], s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[Vec3; 4], D::Error> {
+        named_in(NAMES, d)
+    }
+}
+
+/// A page's margins the Rust model keeps as `[left, bottom, right, top]` (DXF's order), written as
+/// `{"left","top","right","bottom"}`.
+pub(crate) mod margins {
+    use super::*;
+
+    const NAMES: [&str; 4] = ["left", "top", "right", "bottom"];
+
+    pub fn serialize<S: Serializer>(m: &[f64; 4], s: S) -> Result<S::Ok, S::Error> {
+        named_out(&NAMES, &[&m[0], &m[3], &m[2], &m[1]], s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[f64; 4], D::Error> {
+        let [left, top, right, bottom] = named_in(NAMES, d)?;
+        Ok([left, bottom, right, top])
+    }
+}
+
+/// The rows and columns a merged table cell spans: `{"rowSpan","columnSpan"}`.
+pub(crate) mod cell_span {
+    use super::*;
+
+    const NAMES: [&str; 2] = ["rowSpan", "columnSpan"];
+
+    pub fn serialize<S: Serializer>(v: &Option<(u32, u32)>, s: S) -> Result<S::Ok, S::Error> {
+        match v {
+            Some((rows, columns)) => named_out(&NAMES, &[rows, columns], s),
+            None => s.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<(u32, u32)>, D::Error> {
+        let [rows, columns] = named_in(NAMES, d)?;
+        Ok(Some((rows, columns)))
+    }
+}
+
+/// A hatch pattern line's step from one line of its family to the next: `{"shift","spacing"}`,
+/// the shift along the line and the spacing across it.
+pub(crate) mod pattern_step {
+    use super::*;
+
+    const NAMES: [&str; 2] = ["shift", "spacing"];
+
+    pub fn serialize<S: Serializer>(v: &(f64, f64), s: S) -> Result<S::Ok, S::Error> {
+        named_out(&NAMES, &[&v.0, &v.1], s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<(f64, f64), D::Error> {
+        let [shift, spacing] = named_in(NAMES, d)?;
+        Ok((shift, spacing))
     }
 }
 

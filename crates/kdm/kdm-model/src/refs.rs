@@ -371,7 +371,7 @@ pub(crate) fn hval_out(v: &HVal) -> Value {
         HVal::Int(i) => json!({ "kind": "integer", "value": i.to_string() }),
         HVal::Real(r) => json!({ "kind": "real", "value": num_out(*r) }),
         HVal::Str(s) => json!({ "kind": "string", "value": s }),
-        HVal::Point(p) => json!({ "kind": "point", "value": [num_out(p.x), num_out(p.y), num_out(p.z)] }),
+        HVal::Point(p) => json!({ "kind": "point", "value": { "x": num_out(p.x), "y": num_out(p.y), "z": num_out(p.z) } }),
     }
 }
 
@@ -386,9 +386,9 @@ pub(crate) fn hval_in(v: Value) -> Option<HVal> {
         Some("real") => num_in(value?).map(HVal::Real),
         Some("string") => value?.as_str().map(|s| HVal::Str(s.to_owned())),
         Some("point") => {
-            let p = value?.as_array()?;
-            let c = |i: usize| p.get(i).and_then(num_in);
-            Some(HVal::Point(Vec3::new(c(0)?, c(1)?, c(2)?)))
+            let p = value?.as_object()?;
+            let c = |k: &str| p.get(k).and_then(num_in);
+            Some(HVal::Point(Vec3::new(c("x")?, c("y")?, c("z")?)))
         }
         Some(_) => None,
         None => serde_json::from_value(v).ok(),

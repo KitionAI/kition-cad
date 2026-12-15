@@ -268,7 +268,7 @@ async fn an_agents_path_array_of_the_selection_is_refused_naming_the_kept_way() 
 async fn page_setup_holds_the_page_it_copies() {
     check(
         |_| ("plot.pageSetup", json!({"layout":"layout:Layout1","paper":"A3"})),
-        |_| vec![("plot.pageSetup", json!({"layout":"Layout1","margins":[9,8,7,6]}))],
+        |_| vec![("plot.pageSetup", json!({"layout":"Layout1","margins":{"left":9,"bottom":8,"right":7,"top":6}}))],
         |f| vec![("object.move", json!({"ids":[f.other],"delta":[0,5]}))],
     )
     .await;

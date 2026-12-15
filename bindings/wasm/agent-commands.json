@@ -3866,7 +3866,7 @@
         "type": "boolean"
        },
        "margins": {
-        "type": "array"
+        "type": "object"
        },
        "paper": {
         "type": "string"
@@ -5456,11 +5456,22 @@
     "unit": "mm"
    },
    "margins": {
-    "description": "[left, bottom, right, top] in millimetres, each 0 to 1000.",
-    "items": {
-     "type": "number"
+    "description": "{left, top, right, bottom} in millimetres, each 0 to 1000; a side left out keeps its value.",
+    "properties": {
+     "bottom": {
+      "type": "number"
+     },
+     "left": {
+      "type": "number"
+     },
+     "right": {
+      "type": "number"
+     },
+     "top": {
+      "type": "number"
+     }
     },
-    "type": "array",
+    "type": "object",
     "unit": "mm"
    },
    "paper": {
