@@ -773,7 +773,7 @@ dependencies = [
 
 [[package]]
 name = "kdm-model"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "kition-cad-constraints",
  "kition-cad-doc",
@@ -786,7 +786,7 @@ dependencies = [
 
 [[package]]
 name = "kition-cad"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "image",
  "kdm-model",
@@ -806,14 +806,14 @@ dependencies = [
 
 [[package]]
 name = "kition-cad-color"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "kition-cad-constraints"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "kition-cad-doc",
  "kition-cad-geom",
@@ -824,7 +824,7 @@ dependencies = [
 
 [[package]]
 name = "kition-cad-doc"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "kition-cad-color",
  "kition-cad-geom",
@@ -835,21 +835,21 @@ dependencies = [
 
 [[package]]
 name = "kition-cad-dwg"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "acadrust",
 ]
 
 [[package]]
 name = "kition-cad-dxf"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "kition-cad-engine"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "kdm-model",
  "kition-cad-color",
@@ -868,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "kition-cad-fonts"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "kition-cad-geom",
  "skrifa",
@@ -876,14 +876,14 @@ dependencies = [
 
 [[package]]
 name = "kition-cad-geom"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "kition-cad-io"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "kition-cad-color",
  "kition-cad-doc",
@@ -899,7 +899,7 @@ dependencies = [
 
 [[package]]
 name = "kition-cad-kcad"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "kition-container",
  "serde_json",
@@ -908,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "kition-cad-kit"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "image",
  "js-sys",
@@ -928,7 +928,7 @@ dependencies = [
 
 [[package]]
 name = "kition-cad-render"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "kition-cad-color",
  "kition-cad-doc",
@@ -2143,7 +2143,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xtask"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde_json",
 ]
