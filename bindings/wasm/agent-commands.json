@@ -3866,6 +3866,21 @@
         "type": "boolean"
        },
        "margins": {
+        "additionalProperties": false,
+        "properties": {
+         "bottom": {
+          "type": "number"
+         },
+         "left": {
+          "type": "number"
+         },
+         "right": {
+          "type": "number"
+         },
+         "top": {
+          "type": "number"
+         }
+        },
         "type": "object"
        },
        "paper": {
@@ -5456,23 +5471,27 @@
     "unit": "mm"
    },
    "margins": {
+    "additionalProperties": false,
     "description": "{left, top, right, bottom} in millimetres, each 0 to 1000; a side left out keeps its value.",
     "properties": {
      "bottom": {
-      "type": "number"
+      "type": "number",
+      "unit": "mm"
      },
      "left": {
-      "type": "number"
+      "type": "number",
+      "unit": "mm"
      },
      "right": {
-      "type": "number"
+      "type": "number",
+      "unit": "mm"
      },
      "top": {
-      "type": "number"
+      "type": "number",
+      "unit": "mm"
      }
     },
-    "type": "object",
-    "unit": "mm"
+    "type": "object"
    },
    "paper": {
     "type": "string"
