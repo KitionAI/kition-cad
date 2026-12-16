@@ -163,6 +163,20 @@ const pinAt = async (thread) => {
   const box = await boxOf(marker(thread))
   return box ? { x: box.x, y: box.y + box.height } : null
 }
+/**
+ * Whether the thread has a pin: its own, or the one it shares with the other open threads at the
+ * same place (an SDK that draws threads at one place as one pin with their number).
+ */
+const hasPin = async (thread) => {
+  if (await visible(marker(thread))) return true
+  const at = (await threadOf(thread))?.at
+  for (const pin of await kit.locator('.cad-comment-pin').all()) {
+    if (!(await pin.isVisible()) || !/^\d+$/.test(((await pin.textContent()) ?? '').trim())) continue
+    const lead = await threadOf(await pin.getAttribute('data-thread'))
+    if (lead && at && atPoint(lead.at, at)) return true
+  }
+  return false
+}
 /** Whether the thread's pin is at the drawing point `[x, y]`. */
 const pinOn = async (thread, [x, y]) => {
   const pin = await pinAt(thread)
@@ -464,7 +478,7 @@ try {
     await showPanel(false)
     check(mine && mine.anchor.ids?.length === 1 && atPoint(mine.at, CIRCLE.corner), `the thread is not on the circle: ${JSON.stringify(mine)}`)
     check(mine.comments[0].author === 'dev-commenter', `the thread is not written as the commenter: ${mine.comments[0].author}`)
-    check(await until(async () => visible(marker(mine.id)), 30), "the commenter's thread has no pin")
+    check(await until(async () => hasPin(mine.id), 30), "the commenter's thread has no pin")
     await snap('posted', true)
     // With nothing selected, New Comment asks a commenter for a place too, and Escape cancels it.
     await clearSelection()
