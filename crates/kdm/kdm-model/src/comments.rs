@@ -3,11 +3,13 @@
 //! points at a thread). They live in the replica, so in a `.kcad` file too; a DXF has none.
 //!
 //! A CAD anchor is KitCommon's anchor (CM-C3) with two forms:
-//! - on entities: `{ ids: [entity, ...], page, point?, label? }`; the entities are in one space,
-//!   model space or a layout (`page`, filled in from them: `model` or the layout's object id), and
-//!   `point` is relative to the first entity's extents (their lower-left corner, drawing units), so
-//!   the thread follows the entity when it moves. Without `point` the pin sits at the extents'
-//!   upper-right corner.
+//! - on entities: `{ ids: [entity, ...], page, point?, quote?, label? }`; the entities are in one
+//!   space, model space or a layout (`page`, filled in from them: `model` or the layout's object
+//!   id), and `point` is relative to the first entity's extents (their lower-left corner, drawing
+//!   units), so the thread follows the entity when it moves. Without `point` the pin sits at the
+//!   extents' upper-right corner. `quote` is the words of the first entity's text (a text, a
+//!   paragraph text) that were selected when the thread was made: the thread is on the entity and
+//!   carries them; a drawing anchors no thread to a range of an entity's text.
 //! - in a space: `{ page, point, label? }`, `point` in drawing units of that space.
 //!
 //! An entity is named by its object id or by its handle; the anchor keeps the object id.
@@ -37,6 +39,8 @@ pub use kition_kit::comments::{Caller, WRITES};
 pub const MAX_LABEL: usize = 200;
 /// The most entities one anchor names.
 pub const MAX_ANCHOR_IDS: usize = 100;
+/// The longest quote, in characters.
+pub const MAX_QUOTE: usize = 2000;
 /// The anchor `page` of model space.
 pub const MODEL: &str = "model";
 
@@ -51,7 +55,7 @@ fn not_found(message: impl std::fmt::Display) -> String {
 }
 
 /// The anchor as the drawing's editor writes it, which [`anchor`] reads.
-pub const NOTATION: &str = "{ ids?: string[], page?: string, point?: [x, y], label?: string }";
+pub const NOTATION: &str = "{ ids?: string[], page?: string, point?: [x, y], quote?: string, label?: string }";
 
 /// Where a thread may sit on a drawing (see the module): what the comment commands take as their
 /// `anchor`. `model` is the drawing the anchor is checked against; the catalogue's has none.
@@ -71,6 +75,7 @@ impl Anchors for DrawingAnchors<'_> {
                 "ids": { "type": "array", "items": { "type": "string" }, "description": "the entities it is about, all in one space" },
                 "page": { "type": "string", "description": "its space: `model` or a layout" },
                 "point": { "type": "array", "items": { "type": "number" }, "description": "[x, y] in drawing units: in the space, or from the entities' lower-left corner" },
+                "quote": { "type": "string", "description": "the words of the first entity's text the thread is about, as they were when it was made (with `ids` only)" },
                 "label": { "type": "string", "description": "a short name of the place" }
             }
         })
@@ -138,11 +143,11 @@ fn point(value: &Value) -> Result<AnchorPoint> {
 /// A CAD anchor (see the module): entities of one space, or a space and a point.
 pub fn anchor(model: &CadModel, value: Option<&Value>) -> Result<CommentAnchor> {
     let Some(Value::Object(fields)) = value else {
-        return Err(invalid("`anchor` must be { ids, page?, point?, label? } or { page, point, label? }"));
+        return Err(invalid("`anchor` must be { ids, page?, point?, quote?, label? } or { page, point, label? }"));
     };
     for key in fields.keys() {
-        if !matches!(key.as_str(), "ids" | "page" | "point" | "label") {
-            return Err(invalid(format!("`anchor.{key}` is not part of a drawing anchor (ids, page, point, label)")));
+        if !matches!(key.as_str(), "ids" | "page" | "point" | "quote" | "label") {
+            return Err(invalid(format!("`anchor.{key}` is not part of a drawing anchor (ids, page, point, quote, label)")));
         }
     }
     let mut ids: Vec<ObjectId> = Vec::new();
@@ -192,10 +197,22 @@ pub fn anchor(model: &CadModel, value: Option<&Value>) -> Result<CommentAnchor> 
         Some(Value::String(label)) => Some(label.clone()).filter(|label| !label.trim().is_empty()),
         Some(_) => return Err(invalid("`anchor.label` must be a string")),
     };
+    let quote = match fields.get("quote") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(_)) if ids.is_empty() => {
+            return Err(invalid("`anchor.quote` is the words of an entity's text: it needs `anchor.ids`"));
+        }
+        Some(Value::String(quote)) if quote.chars().count() > MAX_QUOTE => {
+            return Err(invalid(format!("`anchor.quote` is longer than {MAX_QUOTE} characters")));
+        }
+        Some(Value::String(quote)) => Some(quote.clone()).filter(|quote| !quote.trim().is_empty()),
+        Some(_) => return Err(invalid("`anchor.quote` must be a string")),
+    };
     Ok(CommentAnchor {
         ids: ids.iter().map(|id| id.as_str().to_owned()).collect(),
         point,
         page: page_of(model, &space),
+        quote,
         label,
         ..CommentAnchor::default()
     })

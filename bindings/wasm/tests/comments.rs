@@ -92,6 +92,41 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
 }
 
 #[test]
+fn a_thread_on_words_of_a_text_carries_them_as_its_quote() {
+    // comments-by-hand-1216, H1: the person selected words of a text typed in place; the thread is
+    // on the text and carries those words, and keeps them as the text moves and is saved.
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let text = run(&mut doc, "text.add", json!({ "at": [10, 80], "height": 5, "text": "Living room" }))["id"].as_str().unwrap().to_owned();
+    let thread = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [text], "quote": "room", "label": "Text" }, "body": "Or lounge?" }))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let listed = threads(&mut doc);
+    assert_eq!(listed[0]["anchor"]["quote"], "room");
+    assert_eq!(listed[0]["anchor"]["label"], "Text");
+    run(&mut doc, "object.move", json!({ "ids": [text], "from": [0, 0], "to": [5, 0] }));
+    assert_eq!(threads(&mut doc)[0]["anchor"]["quote"], "room");
+    let saved = doc.save(Some("Plan.kcad")).unwrap();
+    let mut reopened = CadDocument::open("Plan.kcad", &saved).unwrap();
+    assert_eq!(threads(&mut reopened)[0]["anchor"]["quote"], "room");
+    // Moved to other entities, a thread takes the quote it is given (none: none).
+    run(&mut doc, "comment.move", json!({ "id": thread, "anchor": { "ids": [text] } }));
+    assert_eq!(threads(&mut doc)[0]["anchor"].get("quote"), None);
+    // A quote is words of an entity's text: not at a point of a space, a string, not too long.
+    for (anchor, says) in [
+        (json!({ "page": "Model", "point": [0, 0], "quote": "room" }), "needs `anchor.ids`"),
+        (json!({ "ids": [text], "quote": 7 }), "must be a string"),
+        (json!({ "ids": [text], "quote": "x".repeat(2001) }), "longer than"),
+    ] {
+        let error = doc.execute("comment.add", json!({ "anchor": anchor, "body": "Here" })).unwrap_err();
+        assert!(error.contains(says), "{anchor}: {error}");
+    }
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [text], "quote": "  " }, "body": "Blank" }));
+    let blank = threads(&mut doc).into_iter().find(|t| t["comments"][0]["body"] == "Blank").unwrap();
+    assert_eq!(blank["anchor"].get("quote"), None);
+}
+
+#[test]
 fn undo_takes_back_the_drawing_change_never_the_comment() {
     let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
     let first = line(&mut doc, [0.0, 0.0], [10.0, 0.0]);

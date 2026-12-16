@@ -17,7 +17,7 @@ const AGENT: &str = "agent";
 
 /// An anchor as an agent writes and reads it: entities by their typed ids, a space by its
 /// layout id, a point as `{x, y}` (the shared anchor's point).
-const AGENT_ANCHOR: &str = r#"{"ids": ["entity:…"], "label"?} on entities (pinned at their upper-right corner; "point": {"x": …, "y": …} from their lower-left corner), or {"page": "layout:model" or a layout's id, "point": {"x": 20, "y": 30}, "label"?} in a space"#;
+const AGENT_ANCHOR: &str = r#"{"ids": ["entity:…"], "quote"?, "label"?} on entities (pinned at their upper-right corner; "point": {"x": …, "y": …} from their lower-left corner), or {"page": "layout:model" or a layout's id, "point": {"x": 20, "y": 30}, "label"?} in a space"#;
 
 /// The anchor as the agent's face lists it (the drawing's own anchor checks it, once the bindings
 /// put the agent's ids into the drawing's).
@@ -39,6 +39,7 @@ impl Anchors for AgentAnchors {
                     "description": "{x, y} in drawing units: in the space, or from the entities' lower-left corner",
                     "examples": [{ "x": 20, "y": 30 }]
                 },
+                "quote": { "type": "string", "description": "the words of the first entity's text the thread is about, as they were when it was made (with `ids` only)" },
                 "label": { "type": "string", "description": "a short name of the place" }
             }
         })
@@ -237,7 +238,7 @@ impl CadDocument {
                 }
                 "page" => json!(space_name(&ids::parse_space(d, command, "anchor.page", value).map_err(|e| refuse(e.to_string()))?)),
                 "point" => ids::p2(ids::point2(command, "anchor.point", value).map_err(|e| refuse(e.to_string()))?),
-                "label" => value.clone(),
+                "quote" | "label" => value.clone(),
                 other => return Err(refuse(format!("`anchor.{other}` is no part of a drawing's anchor"))),
             };
             out.insert(key.clone(), stored);

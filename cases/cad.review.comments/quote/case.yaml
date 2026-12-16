@@ -1,0 +1,22 @@
+format: 1
+id: cad.review.comments/quote
+feature: cad.review.comments
+intent: >-
+  A thread made on words selected in a text typed in place is on the text entity and carries those
+  words as the anchor's `quote` (the shared `kdm.CommentAnchor` member): `comment.list` gives it
+  back, it stays as the text moves and in the saved `.kcad`, and a move to other entities takes the
+  quote it is given. A quote needs `ids` (not a point of a space), is a string of at most 2,000
+  characters, and a blank one is left out (comments-by-hand-1216, H1).
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/comments.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: comments, filter: a_thread_on_words_of_a_text_carries_them_as_its_quote }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-16"
