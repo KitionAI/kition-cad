@@ -41,6 +41,11 @@ const enUS: Catalog = {
   // A comment thread's place, shown with it (the selected objects, a point of a space).
   commentObject: 'Object ({type})',
   commentPoint: 'A point in {space}',
+  // New Comment (the drawing's menu, View › Comments, the comment button of a text typed in place)
+  // and the hint while it asks for a place.
+  commentNew: 'New Comment',
+  commentsGroup: 'Comments',
+  commentPlace: 'Click a place in the drawing to comment on it · Esc cancels',
   drawingWritten: 'Saved as {name}',
   drawingWriteFailed: 'The drawing could not be saved as a Kition drawing',
   'layoutName.reserved': 'Model is the model tab\'s name',
@@ -87,6 +92,9 @@ const zhCN: Catalog = {
   saveAsDrawing: '另存为 Kition 图纸…',
   commentObject: '对象（{type}）',
   commentPoint: '{space}中的一点',
+  commentNew: '新建批注',
+  commentsGroup: '批注',
+  commentPlace: '点击图纸上的位置来批注 · Esc 取消',
   drawingWritten: '已另存为 {name}',
   drawingWriteFailed: '没能另存为 Kition 图纸',
   'layoutName.reserved': 'Model 是模型选项卡的名称',

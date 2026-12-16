@@ -15,6 +15,7 @@ import {
   useKitSession,
   useKitEditor,
   withObjectLease,
+  type CommentAnchor,
   type CommentsOptions,
   type ExportOptions,
   type FileMenuRow,
@@ -29,9 +30,9 @@ import { engineManifest, threadScope } from './engine'
 import manifest from '../../kit.json'
 import { CATALOGS } from './strings'
 import { HOST_FILE_COMMANDS, MENU_TABS, SHARED_FILE_COMMANDS, describe, gripping, kindLabel } from './cad'
-import type { CommentPlace } from './CommentPins'
+import { useCommentDraft, type CommentPlace } from './CommentPins'
 import { HomeTab } from './ribbon/HomeTab'
-import { CadCommandTab } from './ribbon/CommandTab'
+import { CadCommandTab, CommentGroup } from './ribbon/CommandTab'
 import { CatalogProvider, offeredToViewer, startsPrompt, useCatalog, useCatalogLoader, useStartCommand } from './commands'
 import { LayersPanel, type PanelPart } from './LayersPanel'
 import { HatchDialog, type HatchEdit } from './HatchDialog'
@@ -230,7 +231,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const tabs: FrameTab[] = [
     ...(readOnly ? [] : [{ id: 'home', label: phrase('Home'), ribbon: state ? <HomeTab info={state} onFit={fitExtents} onLayers={() => showPanel('layers')} onInsert={() => setInserting(true)} onHatch={() => setHatch({ mode: 'new' })} /> : null }]),
     fileTabOf,
-    ...MENU_TABS.filter((menu) => !readOnly || shown.commands.some((command) => command.menu?.[0] === menu)).map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} /> })),
+    ...MENU_TABS.filter((menu) => !readOnly || shown.commands.some((command) => command.menu?.[0] === menu)).map((menu) => ({ id: menu, label: phrase(menu), view: menu === 'View', ribbon: <CadCommandTab menu={menu} onHatch={() => setHatch({ mode: 'new' })} onDraftingSettings={() => setSettings(true)} extra={menu === 'View' ? <CommentGroup /> : null} /> })),
   ]
   // The export dialog (KitCommon CM-F8): its scope is a space of the drawing, Model or a layout
   // (`file.export`'s `layout`), the space shown first. The suggested name includes the chosen layout. A PDF's
@@ -255,9 +256,27 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
     }),
     [host, phrase, shownSpace, spaces],
   )
-  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
-  // thread goes on the selected objects of the space shown, else at the middle of the view there;
-  // the pins are the canvas's (CommentPins.tsx).
+  // Comments (KitCommon CM-C; comments-by-hand-1216): the frame's button and panel over the
+  // engine's `comment.*`; the marks are the canvas's (CommentPins.tsx), and a press on a pin shows
+  // its thread beside it. A new thread goes on what the person points at: the place the drawing's
+  // menu opened at, a point clicked, or words of a text typed in place (the draft's `next`); else
+  // the selected objects of the space shown (all of them); with nothing selected the drawing asks
+  // for a click (CommentPins.tsx), and until then the thread would be at the middle of the view
+  // (tests/comments.mjs: a commenter who sends at once gets a thread at a point of model space).
+  // The anchor is answered at once: the field opens before an answer that waits.
+  const spaceLabel = (space: string) => t('commentPoint', { space: space === 'Model' ? phrase('Model') : space })
+  const pointAnchor = useCallback((at: readonly [number, number]): CommentAnchor | null => {
+    const now = editor.session.doc ? describe(editor.session.doc.info) : null
+    if (!now) return null
+    const round = (value: number) => Math.round(value * 1000) / 1000
+    return { page: now.space, point: { x: round(at[0]), y: round(at[1]) }, label: spaceLabel(now.space) }
+  }, [editor, t, phrase])
+  const quoteAnchor = useCallback((handle: string, kind: string, quote: string): CommentAnchor => (
+    { ids: [handle], quote, label: t('commentObject', { type: kindLabel(kind === 'paragraphs' ? 'mText' : kind) }) }
+  ), [t])
+  const commentDraft = useCommentDraft(pointAnchor, quoteAnchor, t('commentPlace'))
+  const draftNow = useRef(commentDraft)
+  draftNow.current = commentDraft
   const commentVisit = useRef(0)
   const [destination, setDestination] = useState<{ visit: number; place: CommentPlace } | null>(null)
   useEffect(() => () => { commentVisit.current++ }, [doc])
@@ -277,6 +296,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       markerVariant: () => 'pin',
+      markers: 'kit',
       onActivate: async ({ id }) => {
         const visit = ++commentVisit.current
         const answer = await editor.query<{ threads?: CommentPlace[] }>('comment.list', {})
@@ -289,19 +309,26 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         setDestination({ visit, place })
       },
       selectionAnchor: () => {
+        const draft = draftNow.current
+        const next = draft.next.current
+        draft.next.current = null
+        if (next) return next
         const now = editor.session.doc ? describe(editor.session.doc.info) : null
         if (!now) return null
         const ids = now.selectedObjects.map((object) => object.id).slice(0, 100)
         if (ids.length) return { ids, label: t('commentObject', { type: now.selectedObjects[0] ? kindLabel(now.selectedObjects[0].kind) : '' }) }
+        // Nothing selected: a click on the drawing places the comment (CommentPins.tsx).
+        draft.setAsking(true)
         const view = canvas.current?.view()
         const units = now.units
         if (!view || !units || !(units.perPixel > 0)) return null
         const middle = [view.x + view.width / view.zoom / 2, view.y + view.height / view.zoom / 2]
-        const point = { x: Math.round((middle[0] - units.origin[0]) * units.perPixel * 1000) / 1000, y: Math.round((units.origin[1] - middle[1]) * units.perPixel * 1000) / 1000 }
-        return { page: now.space, point, label: t('commentPoint', { space: now.space === 'Model' ? phrase('Model') : now.space }) }
+        const anchor = pointAnchor([(middle[0] - units.origin[0]) * units.perPixel, (units.origin[1] - middle[1]) * units.perPixel])
+        draft.fallback.current = anchor
+        return anchor
       },
     }),
-    [doc, editor, phrase, t, tools],
+    [doc, editor, pointAnchor, t, tools],
   )
   const activeTab = tabs.some((item) => item.id === tab) ? tab : readOnly ? (tabs.find((item) => item.id === 'View') ?? tabs[0]).id : 'home'
 
@@ -387,7 +414,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           statusEnd={state ? <DraftingStatus info={state} readOnly={readOnly} onSettings={() => setSettings(true)} /> : null}
           panels={panel && state ? <LayersPanel info={state} focus={panelFocus} onClose={() => setPanel(false)} /> : null}
         >
-          <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={(value) => { setZoom(value); setLaidOut(true); keptView.moved() }} onProperties={() => showPanel('properties')} onHatch={edit => edit.mode === 'edit' ? drawingLeases.open(edit.handles, () => setHatch(edit)) : setHatch(edit)} />
+          <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={(value) => { setZoom(value); setLaidOut(true); keptView.moved() }} onProperties={() => showPanel('properties')} onHatch={edit => edit.mode === 'edit' ? drawingLeases.open(edit.handles, () => setHatch(edit)) : setHatch(edit)} draft={commentDraft} />
           {hatch ? <HatchDialog edit={hatch} onClose={() => { setHatch(null); drawingLeases.close() }} start={startHatch} /> : null}
           {settings && state ? <DraftingSettings info={state} onClose={() => setSettings(false)} /> : null}
           {inserting ? <InsertDialog last={lastInsert} onClose={() => setInserting(false)} onChosen={setLastInsert} /> : null}

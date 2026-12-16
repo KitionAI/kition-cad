@@ -133,13 +133,28 @@ Comment threads are the shared `CommentThread` and `Comment` objects of the repl
 (`kdm_model::comments`), beside the drawing: nothing in it points at a thread. A thread is on
 entities of one space (by object id; `point` from the first entity's lower-left extents corner, so
 it follows the entity, the upper-right corner without one) or at a point of model space or a
-layout. `comment.list` answers where each shows now (`space`, `at`) or `orphaned`. Comments are not
-part of undo: a comment write is one transaction of the caller's principal with a `system` origin
-(`CadSession::write_comments`), never a step of anyone's undo history, so Undo and Redo take back
-drawing changes only. A thread's commands hold `thread:<id>` with the comment permission (a new
+layout; a thread on a text made from words selected in it carries them as `quote` (it is on the
+entity, never on a range of its text). `comment.list` answers where each shows now (`space`,
+`at`) or `orphaned`. Comments are not part of undo: a comment write is one transaction of the
+caller's principal with a `system` origin (`CadSession::write_comments`), never a step of anyone's
+undo history, so Undo and Redo take back drawing changes only. A thread's commands hold `thread:<id>` with the comment permission (a new
 thread takes no lease, never the drawing's leases). A `.kcad` keeps the threads (they are in its
-content); a DXF has none. The editor uses the frame's comments panel; the pins
+content); a DXF has none, and stays as it was. The editor uses the frame's comments panel; the pins
 (`web/src/CommentPins.tsx`) are page elements over the canvas, never in the drawing's pixels.
+
+By hand (`web/tests/comments-by-hand.mjs`): New Comment comes from the panel, Cmd/Ctrl+Alt+M,
+View › Comments, the drawing menu (also for a person who may only comment) and, with words of a
+text selected where it is typed in place, the comment button beside the box (or Cmd/Ctrl+Alt+M
+there). It goes, in this order: at the point the drawing menu opened at when nothing is selected;
+on the text typed in place, carrying the words selected; on every selected entity; else the
+drawing asks for a click (a crosshair and a hint; Escape cancels) and the thread goes to the point
+clicked. Until a place is clicked the field holds the middle of the view, so a comment sent at once
+still has a place (`web/tests/comments.mjs`). While the comment is written its entities are
+outlined, or its point marked. A press on a pin shows its thread beside the pin, on its right, and
+selects it in the panel; closing it lets the selection go. Selecting a thread in the panel switches
+to its space and centres its pin, drawn stronger. A resolved thread has no pin unless it is
+selected in the panel after it was resolved. After sending or Escape the keyboard is the drawing's
+(`useKeyboardHome`).
 
 ## View state
 

@@ -1,0 +1,36 @@
+format: 1
+id: cad.review.comments/by-hand
+feature: cad.review.comments
+intent: >-
+  A person comments on exactly what they point at, with the real mouse and keyboard
+  (web/tests/comments-by-hand.mjs, comments-by-hand-1216): a circle pressed and the drawing menu's
+  New Comment make a thread on the circle, outlined while the comment is written; the pin at its
+  upper-right corner shows the thread beside it, not over the circle; the thread selected in the
+  panel brings the circle back into view with the pin drawn stronger; the pin follows a grip move, a
+  deleted circle leaves the thread marked as having lost its place and Undo brings it back; New
+  Comment comes from the panel, Mod+Alt+M, View › Comments, the drawing menu on objects (all the
+  objects selected) and on empty space (the point pressed), and the comment button of a text typed
+  in place (the words selected are the quote); with nothing selected it asks for a click on the
+  drawing (Escape cancels), and a resolved thread has no pin until it is selected; after sending or
+  Escape the next key goes to the drawing; a person who may only comment selects by clicking and
+  has the menu row and the place; a viewer opens a thread from its pin and has no New Comment.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/comments-by-hand.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments-by-hand.mjs, chromium]
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/comments-by-hand.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+since: "2026-12-16"
+timeout_s: 300
+requires: [chromium, webkit]

@@ -100,7 +100,9 @@ A **constraint** (`Constraint`) has a type told apart by `kind` and references t
 A **comment thread**'s anchor is the shared `kdm.CommentAnchor` in two forms: on entities (`ids`,
 `page` the space they are in, `model` or the layout's object id, and an optional `point` relative
 to the first entity's lower-left extents corner, so the pin follows the entity), or a point in a
-space (`page` and `point`, in that space's drawing units); `label` is optional:
+space (`page` and `point`, in that space's drawing units); `label` is optional, and a thread on
+entities may carry `quote`, the words of the first entity's text it is about (at most 2,000
+characters):
 
 ```json
 { "ids": ["<entity id>"], "page": "model", "point": { "x": 1, "y": 2 }, "label": "Wall" }

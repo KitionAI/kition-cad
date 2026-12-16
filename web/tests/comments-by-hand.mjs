@@ -132,6 +132,12 @@ const screenBox = async ([x0, y0], [x1, y1]) => {
 }
 /** The sample's circle: centre 235,130, radius 30; its extents' upper-right corner is where its pin goes. */
 const CIRCLE = { center: [235, 130], radius: 30, corner: [265, 160] }
+/** The circle's centre now, `[x, y]` (read for a check), or null when there is none. */
+const circleCenter = async () => {
+  const found = await page.evaluate(async () => (await window.devHost.connection().ai.run([{ command: 'object.query', params: { kind: 'circle' } }], false, { origin: 'system' })).completed[0]?.result?.entities ?? [])
+  const center = found[0]?.geometry?.center
+  return center ? [center.x, center.y] : null
+}
 const circleBox = () => screenBox([205, 100], [265, 160])
 const near = (a, b, by = 3) => Math.abs(a - b) <= by
 /** Whether a thread's `at` is the drawing point `[x, y]` (to a thousandth of a unit). */
@@ -214,15 +220,24 @@ async function closeMenu() {
   if (await visible(contextMenu)) await page.keyboard.press('Escape')
   await until(async () => !(await visible(contextMenu)), 10)
 }
-/** A point of the drawing where nothing is drawn (between the room and the circle). */
-const EMPTY = [140, 60]
+/** A point of the drawing where nothing is drawn (in the room, below the circle). */
+const EMPTY = [185, 60]
+/** Another such point, for the comment placed by a click (step 10). */
+const EMPTY_CLICKED = [185, 30]
 /** Escape twice on the drawing: no command, nothing selected. */
 async function clearSelection() {
+  const none = async () => ((await details()).selectedObjects ?? []).length === 0
   await focusDrawing()
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
-  await until(async () => ((await details()).selectedObjects ?? []).length === 0, 20)
+  if (await until(none, 10)) return
+  // A read-only drawing: a click where nothing is drawn selects nothing.
+  const blank = await toScreen(...EMPTY)
+  await page.mouse.click(blank.x, blank.y)
+  await until(none, 20)
 }
+/** A point on the circle that is no grip (a right-click on a grip opens the grip's menu). */
+const onCircle = () => toScreen(CIRCLE.center[0] + CIRCLE.radius * Math.SQRT1_2, CIRCLE.center[1] + CIRCLE.radius * Math.SQRT1_2)
 /** Presses the circle's top: it alone is selected. */
 async function pressCircle() {
   await clearSelection()
@@ -284,8 +299,7 @@ try {
   })
 
   await step('2-start', ['H3', 'H4', 'H1'], "Right-click the selected circle and choose New Comment in the drawing's menu", async () => {
-    const spot = await toScreen(CIRCLE.center[0] + CIRCLE.radius, CIRCLE.center[1])
-    const row = await contextRow(spot)
+    const row = await contextRow(await onCircle())
     await snap('menu')
     let missing = null
     if (row) await row.click()
@@ -392,13 +406,20 @@ try {
     await page.waitForTimeout(300)
     await page.mouse.move(to.x, to.y, { steps: 6 })
     await page.mouse.click(to.x, to.y)
-    check(await until(async () => atPoint((await threadOf(posted.id))?.at, [CIRCLE.corner[0] + 40, CIRCLE.corner[1]]), 30), `the thread does not follow the circle: ${JSON.stringify((await threadOf(posted.id))?.at)}`)
-    check(await until(async () => pinOn(posted.id, [CIRCLE.corner[0] + 40, CIRCLE.corner[1]]), 30), 'the pin does not follow the circle when it is moved')
+    // Where the click put it (a pixel's worth from 40 units on, as the browser rounds the click).
+    let center = null
+    check(await until(async () => {
+      center = await circleCenter()
+      return center && center[0] > CIRCLE.center[0] + 30
+    }, 30), `the circle was not moved: ${JSON.stringify(center)}`)
+    const corner = [center[0] + CIRCLE.radius, center[1] + CIRCLE.radius]
+    check(await until(async () => atPoint((await threadOf(posted.id))?.at, corner), 30), `the thread does not follow the circle: ${JSON.stringify((await threadOf(posted.id))?.at)} != ${JSON.stringify(corner)}`)
+    check(await until(async () => pinOn(posted.id, corner), 30), 'the pin does not follow the circle when it is moved')
     await snap('moved')
     // Deleted: the thread stays, marked as having lost its place.
     await focusDrawing()
     await page.keyboard.press('Escape')
-    const moved = await toScreen(CIRCLE.center[0] + 40, CIRCLE.center[1] + CIRCLE.radius)
+    const moved = await toScreen(center[0], center[1] + CIRCLE.radius)
     await page.mouse.click(moved.x + 2, moved.y)
     check(await until(async () => (await selectedKinds()).join() === 'circle', 30), 'the moved circle could not be selected')
     await focusDrawing()
@@ -448,7 +469,7 @@ try {
     // With nothing selected, New Comment asks a commenter for a place too, and Escape cancels it.
     await clearSelection()
     await panelNew()
-    check(await until(async () => visible(placeMode), 20), 'New Comment with nothing selected does not ask a commenter for a place')
+    check(await until(async () => visible(placeMode), 20), `New Comment with nothing selected does not ask a commenter for a place (selected: ${(await selectedKinds()).join() || 'nothing'}; field: ${JSON.stringify(await fieldLabel())})`)
     await page.keyboard.press('Escape')
     check(await until(async () => !(await visible(placeMode)) && !(await visible(composer)), 20), "Escape does not cancel a commenter's place")
     await showPanel(false)
@@ -493,8 +514,8 @@ try {
     await cancelField()
     // The menu on the selected circle.
     await showPanel(false)
-    const spot = await pressCircle()
-    let row = await contextRow(spot)
+    await pressCircle()
+    let row = await contextRow(await onCircle())
     await snap('menu', true)
     if (row) await row.click()
     entries.push(["the circle's menu", row && (await opened()) ? null : "the drawing's menu on the circle has no New Comment"])
@@ -551,7 +572,8 @@ try {
     let textNote = null
     if (!(await until(async () => visible(box), 20))) textNote = 'a double-click does not open the text in place'
     else {
-      await page.keyboard.press('End')
+      // The box opens with its text selected: the right arrow goes to its end, then four letters back.
+      await page.keyboard.press('ArrowRight')
       for (let i = 0; i < 4; i += 1) await page.keyboard.press('Shift+ArrowLeft')
       const button = kit.getByTestId('cad-in-place-comment')
       if (!(await until(async () => visible(button), 10))) {
@@ -609,7 +631,7 @@ try {
     await focusDrawing()
     await page.keyboard.press(NEW_COMMENT_KEY)
     check(await until(async () => visible(placeMode), 20), 'New Comment does not ask for a place again')
-    const spot = await toScreen(...EMPTY)
+    const spot = await toScreen(...EMPTY_CLICKED)
     await page.mouse.click(spot.x, spot.y)
     check(await until(async () => (await fieldLabel()) === 'A point in Model', 30), `clicking the drawing does not put the comment there (${JSON.stringify(await fieldLabel())})`)
     check(!(await visible(placeMode)), 'the place is still asked for after the click')
@@ -622,8 +644,8 @@ try {
     const pointed = (await threads()).at(-1)
     const point = pointed.anchor.point
     const [px, py] = Array.isArray(point) ? point : [point?.x, point?.y]
-    check(!pointed.anchor.ids?.length && near(px, EMPTY[0], 2) && near(py, EMPTY[1], 2), `the thread is not at the point clicked: ${JSON.stringify(pointed.anchor)}`)
-    check(await until(async () => pinOn(pointed.id, EMPTY), 30), 'no pin at the point clicked')
+    check(!pointed.anchor.ids?.length && near(px, EMPTY_CLICKED[0], 2) && near(py, EMPTY_CLICKED[1], 2), `the thread is not at the point clicked: ${JSON.stringify(pointed.anchor)}`)
+    check(await until(async () => pinOn(pointed.id, EMPTY_CLICKED), 30), 'no pin at the point clicked')
     await showPanel(false)
     await snap('posted', true)
     // Resolved: no pin, unless it is the thread selected in the panel.

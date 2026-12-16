@@ -1,7 +1,7 @@
 import { CadCollaboration, useScene, type FieldSelection } from './Collaboration'
-import { CommentPins } from './CommentPins'
+import { CommentPins, type CommentDraft } from './CommentPins'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { COMMAND_FALLBACK_ICON, ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, commandIcon, useKitEditor, useKitTools, useReadOnly, type IconComponent, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
+import { COMMAND_FALLBACK_ICON, ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, commandIcon, useFrameComments, useKitEditor, useKitTools, useReadOnly, type IconComponent, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
 import * as T from '@kition/tessera/icons/react'
 import { describe, gripping as isGripping, type CadInfo } from './cad'
 import { cursorState, gridDecoration, ucsDecoration, type CadCursor, type GripUnder } from './cursor'
@@ -111,8 +111,9 @@ type Press = { time: number; x: number; y: number; shift: boolean; running: bool
 const dashed = (text: string) => text.replace(/\s+/g, '-')
 
 /** CAD keeps its model view and the raster viewport in agreement without changing other kits. */
-export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, onZoom, onProperties, onHatch }: { canvas: RefObject<KitCanvasHandle | null>; viewMemory: RefObject<RasterView | null>; info: CadInfo | null; cursor: CadCursor; history: string[]; input: RefObject<HTMLInputElement | null>; onZoom: (zoom: number) => void; onProperties: () => void; onHatch: (edit: HatchEdit) => void }) {
+export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, onZoom, onProperties, onHatch, draft }: { canvas: RefObject<KitCanvasHandle | null>; viewMemory: RefObject<RasterView | null>; info: CadInfo | null; cursor: CadCursor; history: string[]; input: RefObject<HTMLInputElement | null>; onZoom: (zoom: number) => void; onProperties: () => void; onHatch: (edit: HatchEdit) => void; draft: CommentDraft }) {
   const editor = useKitEditor()
+  const comments = useFrameComments()
   const readOnly = useReadOnly()
   const tools = useKitTools()
   const catalog = useCatalog()
@@ -191,16 +192,35 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
    * nothing there clears the selection.
    */
   const pick = (clientX: number, clientY: number, add: boolean) => {
+    const at = drawingPoint(clientX, clientY)
+    if (at) void editor.run('select.set', { at, ...(add ? { add: true } : {}) }).then(refresh)
+  }
+  /** The drawing point (drawing units) under page point (clientX, clientY), or null. */
+  const drawingPoint = (clientX: number, clientY: number): [number, number] | null => {
     const view = canvas.current?.view()
     const units = fresh()?.units
     const surface = region.current?.querySelector('[data-testid="kit-canvas-surface"]') ?? region.current?.querySelector('canvas')
-    if (!view || !units || !surface || !(units.perPixel > 0)) return
+    if (!view || !units || !surface || !(units.perPixel > 0)) return null
     const bounds = surface.getBoundingClientRect()
     const x = view.x + (clientX - bounds.left) / view.zoom
     const y = view.y + (clientY - bounds.top) / view.zoom
-    const at = [(x - units.origin[0]) * units.perPixel, (units.origin[1] - y) * units.perPixel]
-    void editor.run('select.set', { at, ...(add ? { add: true } : {}) }).then(refresh)
+    return [(x - units.origin[0]) * units.perPixel, (units.origin[1] - y) * units.perPixel]
   }
+  // New Comment (comments-by-hand-1216, H3): on the selected objects, or with nothing selected at
+  // the point the drawing's menu opened at; for a person who may comment, on a read-only drawing too.
+  const canComment = comments?.canComment === true
+  const commentHere = () => {
+    if (!comments) return
+    const at = menu && !(fresh()?.selectedObjects.length) ? drawingPoint(menu.x, menu.y) : null
+    draft.next.current = at ? draft.pointAnchor(at) : null
+    comments.startNew()
+  }
+  const commentRow = canComment ? (
+    <>
+      <MenuSeparator />
+      <MenuItem icon={T.MessageSquarePlusIcon} label={editor.t('commentNew')} onSelect={commentHere} testId="cad-context-comment" />
+    </>
+  ) : null
   const typeLine = (text: string) => { void editor.run('command.runLine', { text }).then(refresh) }
   /** Enter, as the Enter key gives it: what was typed on the command line, or Enter. */
   const enter = () => {
@@ -424,10 +444,13 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
       }}
     >
       <KitDocumentCanvas canvas={canvas} viewMemory={viewMemory} framed={false} onView={synchronize} decorateUnder={grid} decorate={ucs} />
-      <CommentPins info={info} view={pinView} region={region} />
+      <CommentPins info={info} view={pinView} region={region} draft={draft} />
       {scene && <CadCollaboration scene={scene} viewport={viewport} canvas={canvas} region={region} field={editing ? field : null} />}
       <DynamicTooltip dynamic={dynamic} />
-      {inPlace && info ? <InPlaceText key={inPlace.source === 'object' ? inPlace.handle : inPlace.key} liveText={inPlace.source === 'object' && editor.host.init.capabilities.includes('live-editing') ? scene?.objects.find(o => o.handle === inPlace.handle)?.edit?.text : undefined} onSelection={setField} edit={inPlace} info={info} canvas={canvas} region={region} onDone={() => setEditing(null)} /> : null}
+      {inPlace && info ? <InPlaceText key={inPlace.source === 'object' ? inPlace.handle : inPlace.key} liveText={inPlace.source === 'object' && editor.host.init.capabilities.includes('live-editing') ? scene?.objects.find(o => o.handle === inPlace.handle)?.edit?.text : undefined} onSelection={setField} edit={inPlace} info={info} canvas={canvas} region={region} onDone={() => setEditing(null)} onComment={canComment && inPlace.source === 'object' ? (quote) => {
+        draft.next.current = draft.quoteAnchor(inPlace.handle, inPlace.kind, quote)
+        comments?.startNew()
+      } : undefined} /> : null}
       <ContextMenu at={menu?.kind === 'drawing' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Drawing')} testId="cad-context-menu">
         {/* A read-only drawing's menu only selects, copies, shows the properties and the view. */}
         {readOnly ? (
@@ -439,6 +462,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
             {selected.length ? <MenuItem icon={T.SlidersHorizontalIcon} label={editor.phrase('Properties')} onSelect={onProperties} testId="cad-context-properties" /> : null}
             <MenuSeparator />
             <MenuItem icon={T.ZoomInIcon} label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
+            {commentRow}
           </>
         ) : <>
         {/* Selected objects can be cut and copied: Cut, Copy and Delete come first (KitCommon CM-S4).
@@ -470,6 +494,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
         <MenuSeparator />
         <MenuItem icon={T.HandIcon} label={editor.phrase('Pan')} onSelect={() => tools?.select('hand')} testId="cad-context-pan" />
         <MenuItem icon={T.ZoomInIcon} label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
+        {commentRow}
         </>}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'recent' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Recent Commands')} testId="cad-recent-menu">

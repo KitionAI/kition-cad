@@ -1,4 +1,6 @@
-import { COMMAND_FALLBACK_ICON, CommandButton, RibbonButton, commandGroups, commandIcon, useFrameMode, useKitEditor, useReadOnly, useUi, type IconComponent, type KitCommand } from '@kition/sdk/editor'
+import type { ReactNode } from 'react'
+import { COMMAND_FALLBACK_ICON, CommandButton, RibbonButton, commandGroups, commandIcon, useFrameComments, useFrameMode, useKitEditor, useReadOnly, useUi, type IconComponent, type KitCommand } from '@kition/sdk/editor'
+import { MessageSquarePlusIcon } from '@kition/tessera/icons/react'
 import { startsPrompt, useCatalog, useStartCommand } from '../commands'
 import { FitGroup } from './FitGroup'
 
@@ -89,7 +91,7 @@ function MenuCommand({ command, primary, onHatch, onDraftingSettings }: { comman
  * `CommandTab` groups it, where a command that asks for its input in prompts starts them
  * ([`PromptButton`]). `primary` lists the commands Single line's row shows.
  */
-export function CadCommandTab({ menu, exclude = [], primary = [], onHatch, onDraftingSettings }: { menu: string; exclude?: readonly string[]; primary?: readonly string[]; onHatch?: () => void; onDraftingSettings?: () => void }) {
+export function CadCommandTab({ menu, exclude = [], primary = [], onHatch, onDraftingSettings, extra }: { menu: string; exclude?: readonly string[]; primary?: readonly string[]; onHatch?: () => void; onDraftingSettings?: () => void; extra?: ReactNode }) {
   const { commands, phrase } = useKitEditor()
   const ui = useUi()
   const classic = useFrameMode() === 'classic'
@@ -108,6 +110,26 @@ export function CadCommandTab({ menu, exclude = [], primary = [], onHatch, onDra
           </FitGroup>
         )
       })}
+      {extra}
     </>
+  )
+}
+
+/**
+ * View › Comments: New Comment (comments-by-hand-1216, H3), on the selected objects or, with
+ * nothing selected, at a point the person clicks; for a person who may comment, on a read-only
+ * drawing too. The frame's comments button and panel are beside it.
+ */
+export function CommentGroup() {
+  const { t } = useKitEditor()
+  const comments = useFrameComments()
+  if (!comments?.canComment) return null
+  const label = t('commentNew')
+  return (
+    <FitGroup id="comments" label={t('commentsGroup')} icon={MessageSquarePlusIcon} name="comments" collapse shown={[<RibbonButton key="new" icon={MessageSquarePlusIcon} label={label} size="small" onClick={() => comments.startNew()} data-testid="cad-ribbon-comment-new" />]}>
+      <div className="kui-command-grid">
+        <RibbonButton icon={MessageSquarePlusIcon} label={label} size="small" onClick={() => comments.startNew()} data-testid="cad-ribbon-comment-new" />
+      </div>
+    </FitGroup>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { useKitEditor, useKitTools, type KitCanvasHandle } from '@kition/sdk/editor'
+import { IconButton, useKitEditor, useKitTools, type KitCanvasHandle } from '@kition/sdk/editor'
+import { MessageSquarePlusIcon } from '@kition/tessera/icons/react'
 import type { FieldSelection } from './Collaboration'
 import type { CadInfo, EditRequest, TextBox } from './cad'
 
@@ -40,8 +41,12 @@ function place(box: TextBox, info: CadInfo, canvas: KitCanvasHandle | null, surf
  * old value and a dimension gets its measurement back (`<>`). At TEXT's prompt Enter sends the line
  * (the box moves to the next one) and Enter on an empty box ends TEXT; at MTEXT's, the lines go as one
  * paragraph text (`\P` between them), then Enter. Escape there cancels the command.
+ *
+ * With words of an object's text selected, a person who may comment gets a comment button beside
+ * the box (`onComment`, comments-by-hand-1216): the box is written and closed, and a new comment
+ * on the object starts with those words as its quote; Cmd/Ctrl+Alt+M in the box does the same.
  */
-export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSelection }: { liveText?: string; onSelection: (value: FieldSelection) => void; edit: InPlace; info: CadInfo; canvas: RefObject<KitCanvasHandle | null>; region: RefObject<HTMLDivElement | null>; onDone: () => void }) {
+export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSelection, onComment }: { liveText?: string; onSelection: (value: FieldSelection) => void; edit: InPlace; info: CadInfo; canvas: RefObject<KitCanvasHandle | null>; region: RefObject<HTMLDivElement | null>; onDone: () => void; onComment?: (quote: string) => void }) {
   const editor = useKitEditor()
   const tools = useKitTools()
   const initial = edit.source === 'object' ? edit.text : ''
@@ -52,9 +57,12 @@ export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSe
   const sent = useRef(initial)
   const composing = useRef(false)
   const pending = useRef(0)
+  // The words selected in the box, for a comment's quote.
+  const [chosen, setChosen] = useState('')
   const select = () => {
     const el = field.current
     if (!el || edit.source !== 'object') return
+    setChosen(el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0))
     const start = [...el.value.slice(0,el.selectionStart ?? 0)].length
     const end = [...el.value.slice(0,el.selectionEnd ?? 0)].length
     const backwards = el.selectionDirection === 'backward'
@@ -161,10 +169,19 @@ export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSe
     transform: `${edit.box.centered ? 'translateX(-50%) ' : ''}rotate(${-where.rotation}deg)`,
     transformOrigin: edit.box.centered ? 'center' : paragraphs ? 'top left' : 'bottom left',
   }
+  /** A comment on the object, carrying the words selected: the box is written first. */
+  const comment = () => {
+    const el = field.current
+    const quote = (el ? el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0) : chosen).trim()
+    if (!onComment || !quote) return
+    void commit()
+    onComment(quote)
+  }
   const keys = (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     // Every key is the box's: none reaches the canvas, the command line or the editor's shortcuts.
     event.stopPropagation()
     if (event.nativeEvent.isComposing) return
+    if (onComment && event.code === 'KeyM' && event.altKey && (event.metaKey || event.ctrlKey)) { event.preventDefault(); comment(); return }
     if (event.key === 'Escape') { event.preventDefault(); cancel(); return }
     if (event.key === 'Enter' && (!paragraphs || event.metaKey || event.ctrlKey)) { event.preventDefault(); void commit() }
   }
@@ -177,6 +194,9 @@ export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSe
     'aria-label': editor.phrase(edit.source === 'prompt' ? 'Enter text' : 'Edit Text'),
     onKeyDown: keys,
     onSelect: select,
+    // Some browsers fire no select event for a selection changed with the keyboard.
+    onKeyUp: select,
+    onMouseUp: select,
     onCompositionStart: () => { composing.current = true },
     onCompositionEnd: (ev: React.CompositionEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       composing.current = false
@@ -195,9 +215,27 @@ export function InPlaceText({ edit, info, canvas, region, onDone, liveText, onSe
     'data-kind': edit.source === 'object' ? edit.kind : paragraphs ? 'paragraphs' : 'text',
   }
   // Native: the box is part of the drawing, at the text's own place, size and rotation.
-  return paragraphs
+  const box = paragraphs
     ? <textarea {...props} rows={Math.max(2, text.split('\n').length)} />
     : <input {...props} type="text" size={Math.max(4, text.length + 1)} />
+  const shown = field.current?.getBoundingClientRect()
+  if (!onComment || !chosen.trim() || !shown) return box
+  return (
+    <>
+      {box}
+      {/* Pressed without taking the keyboard from the box, so its selection is still the words. */}
+      <IconButton
+        className="cad-in-place-comment"
+        style={{ left: shown.right + 6, top: shown.top }}
+        icon={MessageSquarePlusIcon}
+        label={editor.t('commentNew')}
+        onPointerDown={(event) => event.preventDefault()}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={comment}
+        data-testid="cad-in-place-comment"
+      />
+    </>
+  )
 }
 
 /** The in-place edit a double-click asked for, from `/drafting/edit`: new ones only (by serial). */

@@ -588,3 +588,60 @@ textarea.cad-in-place {
   pointer-events: auto;
   transform: translateY(-100%);
 }
+
+/* The selected thread's pin (selected in the panel, or open beside it) is drawn stronger. */
+.cad-comment-pin .kui-comment-marker[data-selected] {
+  transform: scale(1.15);
+  transform-origin: 0 100%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kit-primary) 35%, transparent);
+}
+
+/* The place of the comment being written: its entities outlined, or its point. */
+.cad-comment-pending {
+  position: absolute;
+  pointer-events: none;
+}
+
+.cad-comment-pending-entity {
+  border: 2px dashed var(--kit-primary);
+  border-radius: var(--kui-radius-sm);
+  background: color-mix(in srgb, var(--kit-primary) 8%, transparent);
+}
+
+.cad-comment-pending-spot {
+  width: 14px;
+  height: 14px;
+  border: 2px dashed var(--kit-primary);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--kit-primary) 20%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+/* New Comment with nothing selected: a click on the drawing places it (Escape cancels). */
+.cad-comment-place {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: crosshair;
+}
+
+.cad-comment-place-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: var(--kui-radius-sm);
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
+  color: var(--kit-text);
+  font-size: var(--kui-font-size-sm);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* The comment button beside a text typed in place, for the words selected in it. */
+.cad-in-place-comment {
+  position: fixed;
+  z-index: 4;
+}
