@@ -215,12 +215,8 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
     draft.next.current = at ? draft.pointAnchor(at) : null
     comments.startNew()
   }
-  const commentRow = canComment ? (
-    <>
-      <MenuSeparator />
-      <MenuItem icon={T.MessageSquarePlusIcon} label={editor.t('commentNew')} onSelect={commentHere} testId="cad-context-comment" />
-    </>
-  ) : null
+  // Near the top of the editor's long menu (it would open below the window's edge at its end).
+  const commentItem = canComment ? <MenuItem icon={T.MessageSquarePlusIcon} label={editor.t('commentNew')} onSelect={commentHere} testId="cad-context-comment" /> : null
   const typeLine = (text: string) => { void editor.run('command.runLine', { text }).then(refresh) }
   /** Enter, as the Enter key gives it: what was typed on the command line, or Enter. */
   const enter = () => {
@@ -462,7 +458,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
             {selected.length ? <MenuItem icon={T.SlidersHorizontalIcon} label={editor.phrase('Properties')} onSelect={onProperties} testId="cad-context-properties" /> : null}
             <MenuSeparator />
             <MenuItem icon={T.ZoomInIcon} label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
-            {commentRow}
+            {commentItem ? <><MenuSeparator />{commentItem}</> : null}
           </>
         ) : <>
         {/* Selected objects can be cut and copied: Cut, Copy and Delete come first (KitCommon CM-S4).
@@ -470,6 +466,7 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
         {selected.length ? clipboardItems({ paste: false }) : null}
         <MenuItem icon={T.RepeatIcon} label={recent[0] ? `${editor.phrase('Repeat')} ${recent[0]}` : editor.phrase('Repeat last command')} disabled={!editor.enabled('command.runLine')} onSelect={() => typeLine('')} testId="cad-context-repeat" />
         <MenuItem icon={T.ClockIcon} label={editor.phrase('Recent Commands')} disabled={!recent.length || !editor.enabled('command.runLine')} onSelect={() => open('recent')} testId="cad-context-recent" submenu />
+        {commentItem}
         <MenuSeparator />
         {selected.length ? (
           <>
@@ -494,7 +491,6 @@ export function CadCanvas({ canvas, viewMemory, info, cursor, history, input, on
         <MenuSeparator />
         <MenuItem icon={T.HandIcon} label={editor.phrase('Pan')} onSelect={() => tools?.select('hand')} testId="cad-context-pan" />
         <MenuItem icon={T.ZoomInIcon} label={editor.phrase('Zoom')} onSelect={() => open('viewZoom')} testId="cad-context-zoom" submenu />
-        {commentRow}
         </>}
       </ContextMenu>
       <ContextMenu at={menu?.kind === 'recent' ? menu : null} onClose={() => setMenu(null)} label={editor.phrase('Recent Commands')} testId="cad-recent-menu">

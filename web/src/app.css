@@ -644,4 +644,6 @@ textarea.cad-in-place {
 .cad-in-place-comment {
   position: fixed;
   z-index: 4;
+  background: var(--kit-surface);
+  box-shadow: var(--kit-shadow-card);
 }
