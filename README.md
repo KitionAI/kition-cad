@@ -174,7 +174,7 @@ circuits, one in the legend). The check found nothing wrong. The agent's guide i
 
 ## Maturity
 
-Version 0.2.3 · KHP 202612, conformance level `basic`.
+Version 0.2.4 · KHP 202612, conformance level `basic`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |
