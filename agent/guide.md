@@ -119,7 +119,8 @@ command of their own for an agent: compute the geometry and use the create of th
 `cad_inspect {preview: true, target: …}` draws a space (`{"layout": "layout:…"}`; model space when
 left out) fitted to its extents, a `window` (two corners `[{"x": 0, "y": 0}, {"x": 100, "y": 50}]`
 in drawing units of that space, as `object.query`'s window), an entity framed with a margin
-(`{"id": "entity:1A2"}`) or a named view (`{"view": "Front"}`).
+(`{"id": "entity:1A2"}`, or a diagnostic's `target` as `cad_check` gives it,
+`{"path": "entity:1A2"}`) or a named view (`{"view": "Front"}`).
 The answer's `preview` gives `window` (its lower left and upper right corners, in the same form) and
 `unitsPerPixel`: the pixel `px` from the left and `py` from the top is the point
 `x = window[0].x + px * unitsPerPixel`, `y = window[1].y - py * unitsPerPixel`.

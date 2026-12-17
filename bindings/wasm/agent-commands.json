@@ -6256,6 +6256,13 @@
      },
      {
       "type": "boolean"
+     },
+     {
+      "description": "a point variable's [x, y] or [x, y, z] (SNAPUNIT, GRIDUNIT, LIMMIN, ...)",
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
      }
     ]
    }

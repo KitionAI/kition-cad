@@ -217,11 +217,14 @@ fn properties_set_circle_size_and_dim_style() {
     assert!((radius(&s) - 2.0).abs() < 1e-12);
     s.execute("object.setProperties", &json!({"ids": [c.hex()], "area": 9.0 * std::f64::consts::PI})).unwrap();
     assert!((radius(&s) - 3.0).abs() < 1e-12);
-    // Zero, negative or non-numeric sizes are ignored.
-    for v in [json!(0), json!(-5), json!("NaN"), json!(null)] {
-        s.execute("object.setProperties", &json!({"ids": [c.hex()], "circumference": v, "area": v})).unwrap();
+    // Zero, negative or non-numeric sizes are refused, and change nothing; null is left out.
+    for v in [json!(0), json!(-5), json!("NaN")] {
+        let error = s.execute("object.setProperties", &json!({"ids": [c.hex()], "circumference": v, "area": v})).unwrap_err();
+        assert!(error.to_string().contains("above 0"), "{v}: {error}");
         assert!((radius(&s) - 3.0).abs() < 1e-12, "{v}");
     }
+    s.execute("object.setProperties", &json!({"ids": [c.hex()], "circumference": null, "area": null})).unwrap();
+    assert!((radius(&s) - 3.0).abs() < 1e-12, "null");
     s.execute("object.setProperties", &json!({"ids": [c.hex()], "area": 1e308})).unwrap();
     assert!(radius(&s).is_finite());
 

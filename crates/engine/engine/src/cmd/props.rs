@@ -152,6 +152,72 @@ fn set_xy(p: &mut Vec3, v: &Value) {
     }
 }
 
+/// The members `object.setProperties` writes on an object of `kind` besides the look every object
+/// has; a member none of the objects has is refused ([`check_set`]).
+fn members_of(kind: &EntityKind) -> &'static [&'static str] {
+    match kind {
+        EntityKind::Line(_) => &["start", "end", "length", "angle"],
+        EntityKind::Circle(_) => &["center", "radius", "diameter", "circumference", "area"],
+        EntityKind::Arc(_) => &["center", "radius", "startAngle", "endAngle"],
+        EntityKind::Text(_) | EntityKind::AttDef(_) => &["text", "height", "rotation", "widthFactor", "position"],
+        EntityKind::MText(_) => &["text", "height", "width", "rotation", "position"],
+        EntityKind::LwPolyline(_) => &["width", "closed", "vertex", "vertexAt"],
+        EntityKind::Ellipse(_) => &["center"],
+        EntityKind::Point(_) => &["position"],
+        EntityKind::Insert(_) => &["position", "rotation", "scale"],
+        EntityKind::Dimension(_) => &["textOverride", "dimStyle"],
+        EntityKind::Hatch(_) => &["pattern", "scale", "angle"],
+        _ => &[],
+    }
+}
+
+/// The members every object takes, and the call's own (`ids`, `id`).
+const LOOK: &[&str] = &["ids", "id", "layer", "color", "linetype", "lineweight", "ltscale", "opacity", "hidden"];
+
+/// Refuses, before anything changes, a member of an `object.setProperties` call that would not be
+/// written as given: a value in another form (`start: [7]`, `height: "2"`), one out of its range
+/// (`ltscale: -2`, `radius: 0`), or a member none of the objects `kinds` has (`radius` for a
+/// line). Each refusal names the member, what it received and what to write.
+fn check_set(p: &Value, kinds: &[&EntityKind]) -> Result<()> {
+    const CMD: &str = "object.setProperties";
+    let Some(members) = p.as_object() else { return Ok(()) };
+    for (key, v) in members.iter().filter(|(_, v)| !v.is_null()) {
+        let key = key.as_str();
+        let number = || v.as_f64().filter(|x| x.is_finite());
+        let wrong = |write: &str| Err(bad(CMD, format!("`{key}` is {v}: write {write}")));
+        let hatch = kinds.iter().any(|k| matches!(k, EntityKind::Hatch(_)));
+        match key {
+            "start" | "end" | "center" | "position" | "vertexAt" if point_value(v).is_none() => return wrong("a point [x, y], such as [10, 20]"),
+            "ltscale" | "radius" | "diameter" | "circumference" | "area" | "height" | "widthFactor" if !number().is_some_and(|x| x > 0.0) => {
+                return wrong("a number above 0");
+            }
+            "length" if !number().is_some_and(|x| x > 0.0 && x < 1e15) => return wrong("a length above 0"),
+            "width" if !number().is_some_and(|x| x >= 0.0) => return wrong("a number, 0 or above"),
+            "scale" if hatch && !number().is_some_and(|x| x > 0.0) => return wrong("a number above 0 (a hatch pattern's scale)"),
+            "scale" if !number().is_some_and(|x| x != 0.0) => {
+                return wrong("a number other than 0 (a block reference's scale; below 0 mirrors it)");
+            }
+            "angle" | "startAngle" | "endAngle" | "rotation" if number().is_none() => return wrong("a number of degrees"),
+            "text" | "textOverride" | "pattern" | "layer" | "linetype" | "dimStyle" if !v.is_string() => return wrong("a string"),
+            "closed" if !v.is_boolean() => return wrong("true or false"),
+            _ => {}
+        }
+        if !kinds.is_empty() && !LOOK.contains(&key) && !kinds.iter().any(|kind| members_of(kind).contains(&key)) {
+            let mut names: Vec<&str> = kinds.iter().map(|kind| kind.type_name()).collect();
+            names.sort_unstable();
+            names.dedup();
+            return Err(bad(
+                CMD,
+                format!(
+                    "`{key}` is not a property of the objects given ({}): nothing was changed; object.describeProperties lists what they take",
+                    names.join(", ")
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
     let hs = targets(s, p)?;
     if hs.is_empty() {
@@ -177,6 +243,9 @@ fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
     let dim_style = str_param(p, "dimStyle")
         .map(|n| d.dim_style(n).map(|st| st.name.clone()).ok_or_else(|| bad("object.setProperties", format!("dimension style `{n}` not found"))))
         .transpose()?;
+    // A failed command leaves the drawing as it was (`Session::execute`), the layer made above too.
+    let kinds: Vec<&EntityKind> = hs.iter().filter_map(|h| d.entity(*h)).map(|e| &e.kind).collect();
+    check_set(p, &kinds)?;
     // `vertex` with `vertexAt` moves one polyline vertex; one without the other is refused.
     let vertex = match (p.get("vertex"), p.get("vertexAt")) {
         (None, None) => None,
@@ -276,7 +345,8 @@ fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
                         a.end = kition_cad_geom::norm_angle(x.to_radians());
                     }
                 }
-                EntityKind::Text(t) => {
+                // An attribute definition's text as a text's.
+                EntityKind::Text(t) | EntityKind::AttDef(kition_cad_doc::Attrib { text: t, .. }) => {
                     if let Some(v) = str_param(p, "text") {
                         t.value = v.to_string();
                     }

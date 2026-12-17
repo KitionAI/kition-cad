@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-wrong-form-refused
+feature: cad.agent.recover
+intent: >-
+  A command never answers OK for what it did not do. object.setProperties refuses, before anything
+  changes, a point with one number (start [7]), a size or linetype scale of 0 or below, a number
+  given as a string and a property none of the objects has (radius for a line), naming the member,
+  what it received and what to write; before, each answered changed 1 and left the object as it
+  was. A command run in the editor refuses a value in another form than its declared parameter
+  (layout.add viewport "no", layer.add current "yes"), as the headless kit's gate does, instead of
+  running with the default; a parameter left out still takes its default.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: object.setProperties {start [7]} and {ltscale -2} answered changed 1 on the released headless kit
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: wrong_forms }
+  - cargo-test: { package: kition-cad-engine, filter: properties_set_circle_size_and_dim_style }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-16"

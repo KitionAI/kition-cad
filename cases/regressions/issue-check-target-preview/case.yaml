@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-check-target-preview
+feature: cad.agent.preview
+intent: >-
+  A diagnostic's target, given to file.render as cad_check answers it ({path: "entity:<handle>"}),
+  draws the entity it names, the same picture as that entity's id; a path that names no entity
+  (a layer, a style, a block, an AUDIT location), or a target that names its view twice, is
+  refused naming target.path.
+layer: gate
+dimension: ai
+source:
+  kind: issue
+  from: file.render declared {layout, window, id, view}, so the SDK refused the {path} target cad_check gives
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: render, filter: a_checks_target_draws_what_it_names }
+  - cargo-test: { package: kition-cad-kit, test: render, filter: a_path_with_another_view_or_naming_no_entity_is_refused }
+  - cargo-test: { package: kition-cad-kit, test: render, filter: the_render_command_declares_a_checks_target }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-16"

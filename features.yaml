@@ -43,7 +43,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [cad.agent.recover/dangling-group, regressions/issue-unknown-params]
+    cases: [cad.agent.recover/dangling-group, regressions/issue-unknown-params, regressions/issue-wrong-form-refused]
     since: "2026-11-17"
   - id: cad.agent.draft
     title: An agent works in a draft over a conversation
@@ -97,7 +97,7 @@ features:
     requirements: [AX13]
     commands: [file.render]
     paths: [bindings/wasm/src/render.rs]
-    cases: [cad.agent.preview/default-view, cad.agent.preview/deterministic, cad.agent.preview/explicit-view, cad.agent.preview/object-view-layers, cad.agent.preview/pixel-to-drawing, cad.agent.preview/scale-size, cad.agent.preview/typed-refusals]
+    cases: [cad.agent.preview/default-view, cad.agent.preview/deterministic, cad.agent.preview/explicit-view, cad.agent.preview/object-view-layers, cad.agent.preview/pixel-to-drawing, cad.agent.preview/scale-size, cad.agent.preview/typed-refusals, regressions/issue-check-target-preview]
     since: "2026-11-17"
   - id: cad.file.drawings
     title: "New, open, save, close drawings, and audit or recover them"

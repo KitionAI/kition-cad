@@ -186,3 +186,82 @@ fn a_window_in_another_form_is_refused_naming_the_one_form() {
         );
     }
 }
+
+/// A check's `target`, given to `file.render` as the check answers it (`{path: "entity:<handle>"}`),
+/// draws what it names: the same picture as the entity's `id`, or the same refusal (an entity
+/// that draws nothing, one in a block definition), naming `target.path`. A path that names no
+/// entity (`layer:…`, `style:…`, `block:…`, an AUDIT location) is refused naming `target.path`.
+#[test]
+fn a_checks_target_draws_what_it_names() {
+    let repo = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let (mut drawn, mut refused) = (0, 0);
+    for entry in kition_cad_kit::check::CATALOGUE {
+        let fixture = format!("check-{}.dxf", entry.code.trim_start_matches("cad."));
+        let bytes = std::fs::read(repo.join("conformance").join(&fixture)).unwrap();
+        let mut doc = CadDocument::open(&fixture, &bytes).unwrap();
+        for diagnostic in doc.check() {
+            let target = serde_json::to_value(&diagnostic.target).unwrap();
+            if target.as_object().is_none_or(serde_json::Map::is_empty) {
+                continue;
+            }
+            let call = json!({ "target": target });
+            let path = target["path"].as_str().unwrap_or_else(|| panic!("{fixture}: a cad target is a path: {target}")).to_owned();
+            let by_path = doc.execute("file.render", call.clone());
+            let Some(handle) = path.strip_prefix("entity:") else {
+                let error = by_path.unwrap_err();
+                assert!(error.starts_with("invalid-params:") && error.contains("target.path"), "{fixture} {}: {call}: {error}", diagnostic.code);
+                refused += 1;
+                continue;
+            };
+            match (by_path, doc.execute("file.render", json!({ "target": { "id": handle } }))) {
+                (Ok(answer), Ok(by_id)) => {
+                    assert_eq!(
+                        (&answer["png"], &answer["window"]),
+                        (&by_id["png"], &by_id["window"]),
+                        "{fixture} {}: {call} draws what its id draws",
+                        diagnostic.code
+                    );
+                    assert_eq!(answer["drew"], "object", "{call}");
+                    drawn += 1;
+                }
+                (Err(error), Err(by_id)) => {
+                    assert_eq!(error.split(':').next(), by_id.split(':').next(), "{fixture}: {call}: {error} / {by_id}");
+                    assert!(error.contains("target.path"), "{fixture}: {call}: {error}");
+                    refused += 1;
+                }
+                other => panic!("{fixture} {}: {call} and its id answer differently: {other:?}", diagnostic.code),
+            }
+        }
+    }
+    assert!(drawn >= 5 && refused >= 2, "the fixtures report entities drawn ({drawn}) and paths refused ({refused})");
+}
+
+/// `path` is one way to name the entity: with `id`, `window` or `view` it is refused; a path that
+/// is not a string, or a layer's path, too.
+#[test]
+fn a_path_with_another_view_or_naming_no_entity_is_refused() {
+    let (mut doc, circle) = drawing();
+    for (params, says) in [
+        (json!({ "target": { "path": format!("entity:{circle}"), "id": circle } }), "invalid-params"),
+        (json!({ "target": { "path": format!("entity:{circle}"), "view": "Detail" } }), "invalid-params"),
+        (json!({ "target": { "path": "layer:Marks" } }), "invalid-params"),
+        (json!({ "target": { "path": 7 } }), "invalid-params"),
+        (json!({ "target": { "path": "entity:FFFFFF" } }), "not-found"),
+    ] {
+        let error = doc.execute("file.render", params.clone()).unwrap_err();
+        assert!(error.starts_with(says) && error.contains("path"), "{params}: {error}");
+    }
+    let answer = render(&mut doc, json!({ "target": { "path": format!("entity:{circle}") } }));
+    assert_eq!(answer["png"], render(&mut doc, json!({ "target": { "id": circle } }))["png"]);
+}
+
+#[test]
+fn the_render_command_declares_a_checks_target() {
+    let commands = CadDocument::create("Plan.dxf", 420, 297).unwrap().commands();
+    let command = commands.into_iter().find(|command| command.id == "file.render").unwrap();
+    let schema = command.schema.unwrap();
+    let members: Vec<&String> = schema["target"]["properties"].as_object().unwrap().keys().collect();
+    for member in ["layout", "window", "id", "path", "view"] {
+        assert!(members.iter().any(|m| *m == member), "target takes {member}: {members:?}");
+    }
+}

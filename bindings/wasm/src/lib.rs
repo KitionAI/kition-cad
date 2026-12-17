@@ -415,6 +415,32 @@ fn export_param<'a, T>(params: &'a Value, key: &str, read: fn(&'a Value) -> Opti
 /// its schema does not name (platform rule E7a).
 const OPEN_PARAMETERS: &[&str] = &["dimensionStyle.open", "dimensionStyle.openManager", "dimensionStyle.override", "dimension.override"];
 
+/// The binding's own commands, which refuse a value in another form themselves, typed and naming
+/// the one form (`render.rs`, [`CadDocument::export_bytes`]).
+const SELF_CHECKED: &[&str] = &[render::RENDER, "file.export"];
+
+/// Refuses, before the command runs, a call its parameter schema does not take: a key the schema
+/// does not name (platform rule E7a), and a value given in another form than its key's (`"2"` for
+/// a number, `"yes"` for true or false, a list for a name), in the words kition-headless's gate
+/// answers, so the editor (a person's call, a script, an agent in the editor) is told what the
+/// headless kit tells, instead of the command running with the value dropped or replaced by a
+/// default. A key left out is not asked for here: a command started without its parameters
+/// prompts for them, and one that needs a key says so itself.
+fn refuse_call(command: &str, schema: &Value, params: &Value) -> Result<(), String> {
+    kition_kit::schema::refuse_unknown(command, schema, params)?;
+    if SELF_CHECKED.contains(&command) {
+        return Ok(());
+    }
+    let (Some(members), Some(given)) = (schema.as_object(), params.as_object()) else { return Ok(()) };
+    let present: serde_json::Map<String, Value> = members
+        .iter()
+        .filter(|(key, _)| given.get(key.as_str()).is_some_and(|value| !value.is_null()))
+        .map(|(key, node)| (key.clone(), node.clone()))
+        .collect();
+    let errors = kition_kit::schema::param_errors(&Value::Object(present), given);
+    if errors.is_empty() { Ok(()) } else { Err(kition_kit::schema::refusal(&errors)) }
+}
+
 impl CadDocument {
     /// Each command's parameter schema, as the catalogue offers it to agents; read once, since a
     /// command's parameters do not change with the drawing.
@@ -1015,7 +1041,7 @@ impl KitDocument for CadDocument {
         if !OPEN_PARAMETERS.contains(&command)
             && let Some(schema) = self.parameter_schemas().get(command)
         {
-            kition_kit::schema::refuse_unknown(command, schema, &params)?;
+            refuse_call(command, schema, &params)?;
         }
         if !self.is_agent() {
             return self.run_placed(command, params);
