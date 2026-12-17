@@ -15,12 +15,10 @@ export type CommentPlace = { readonly id: string; readonly space?: string; reado
  * A new comment's place as the person gives it (comments-by-hand-1216), shared by the editor's
  * `selectionAnchor` (App.tsx) and the canvas: the anchor the next New Comment takes (`next`: a
  * point the drawing's menu opened at, the point clicked while a place was asked for, words of a
- * text), the anchor given while a place is asked for (`fallback`, not marked), and whether a place
- * is asked for (`asking`).
+ * text) and whether a place is asked for (`asking`).
  */
 export type CommentDraft = {
   readonly next: MutableRefObject<CommentAnchor | null>
-  readonly fallback: MutableRefObject<CommentAnchor | null>
   readonly asking: boolean
   readonly setAsking: (asking: boolean) => void
   /** The anchor of a point of the space shown, `[x, y]` in drawing units. */
@@ -33,9 +31,48 @@ export type CommentDraft = {
 
 export function useCommentDraft(pointAnchor: CommentDraft['pointAnchor'], quoteAnchor: CommentDraft['quoteAnchor'], hint: string): CommentDraft {
   const next = useRef<CommentAnchor | null>(null)
-  const fallback = useRef<CommentAnchor | null>(null)
   const [asking, setAsking] = useState(false)
-  return { next, fallback, asking, setAsking, pointAnchor, quoteAnchor, hint }
+  return { next, asking, setAsking, pointAnchor, quoteAnchor, hint }
+}
+
+/** Whether a new thread's anchor names no place yet: no entities, no space, no point. */
+const unplaced = (anchor: CommentAnchor | null): boolean => anchor !== null && !anchor.ids?.length && anchor.page === undefined && anchor.point === undefined
+
+/** The new thread's field in the comments panel and its Send button. */
+const NEW_THREAD = '[data-testid="cad-comments-panel-new-thread"]'
+const NEW_SEND = `${NEW_THREAD} [data-testid$="-composer-send"]`
+
+/**
+ * While the new thread's field has no place, its Send is held: disabled (again whenever the panel
+ * draws it enabled, as typing does), and Cmd/Ctrl+Enter in the field sends nothing. Once a place
+ * is chosen, Send is as the field's text says. The panel has no prop for this, so the kit holds
+ * the button itself.
+ */
+function useHoldSend(hold: boolean) {
+  useEffect(() => {
+    if (!hold) return undefined
+    const disable = () => {
+      const send = document.querySelector<HTMLButtonElement>(NEW_SEND)
+      if (send && !send.disabled) send.disabled = true
+    }
+    disable()
+    const watch = new MutationObserver(disable)
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] })
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && event.target instanceof Element && event.target.closest(NEW_THREAD)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.addEventListener('keydown', keys, true)
+    return () => {
+      watch.disconnect()
+      window.removeEventListener('keydown', keys, true)
+      const send = document.querySelector<HTMLButtonElement>(NEW_SEND)
+      const field = document.querySelector<HTMLTextAreaElement>(`${NEW_THREAD} textarea`)
+      if (send) send.disabled = !field?.value.trim()
+    }
+  }, [hold])
 }
 
 /** The field of the panel's new thread, which takes the keyboard once its place is chosen. */
@@ -98,8 +135,11 @@ function useExtents(handles: readonly string[] | null): ReadonlyMap<string, Exte
  *   closing it lets go of the selection, so selecting it in the panel later goes to its place.
  * - While a new comment is written its place stays marked: its entities outlined, or a pending
  *   spot at its point.
- * - New Comment with nothing selected asks for a place: a click on the drawing answers it, Escape
- *   cancels it (and the new comment with it); the pointer is a crosshair and a hint says so.
+ * - New Comment with nothing selected opens the field without a place (it says to click the
+ *   drawing, its Send is held) and asks for a place: a click on the drawing answers it, selecting
+ *   entities gives it them, Escape cancels it (and the new comment with it); the pointer is a
+ *   crosshair and a hint says so. A thread is never put where the person did not point (plan 5.2
+ *   D5, D10).
  *
  * The marks are page elements over the canvas: never in the drawing's pixels, so exports and
  * prints have none.
@@ -110,16 +150,24 @@ export function CommentPins({ info, view, region, draft }: { info: CadInfo | nul
   const writing = (comments?.panelProps.newThread ?? null) as CommentAnchor | null
   const cancelNew = comments?.panelProps.onCancelNew
   const extents = useExtents(writing?.ids?.length ? writing.ids : null)
-  const { asking, setAsking, fallback, next } = draft
+  const { asking, setAsking, next } = draft
   // The new comment's field closed (sent or cancelled): a place still asked for is not any more.
   const wasWriting = useRef(writing !== null)
   useEffect(() => {
-    if (wasWriting.current && writing === null) {
-      setAsking(false)
-      fallback.current = null
-    }
+    if (wasWriting.current && writing === null) setAsking(false)
     wasWriting.current = writing !== null
-  }, [writing, setAsking, fallback])
+  }, [writing, setAsking])
+  // A field without a place: Send is held until a click on the drawing or a selection gives one.
+  const placeless = unplaced(writing)
+  useHoldSend(placeless)
+  const startNew = comments?.startNew
+  const selection = (info?.selectedObjects ?? []).map((object) => object.id).join(' ')
+  const chosen = useRef(selection)
+  useEffect(() => {
+    const was = chosen.current
+    chosen.current = selection
+    if (placeless && selection && selection !== was) startNew?.()
+  }, [selection, placeless, startNew])
   // Escape while a place is asked for cancels it, and the new comment with it.
   useEffect(() => {
     if (!asking) return undefined
@@ -128,12 +176,11 @@ export function CommentPins({ info, view, region, draft }: { info: CadInfo | nul
       event.preventDefault()
       event.stopPropagation()
       setAsking(false)
-      fallback.current = null
       cancelNew?.()
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
-  }, [asking, cancelNew, setAsking, fallback])
+  }, [asking, cancelNew, setAsking])
   // The resolved thread the person selected (in the panel or by a pin), whose pin shows while it
   // stays selected and resolved.
   const selected = comments?.selected ?? null
@@ -169,15 +216,14 @@ export function CommentPins({ info, view, region, draft }: { info: CadInfo | nul
     taken.set(key, stack + 1)
     return [{ thread: thread.id, x: x + stack * (PIN + 2), y }]
   })
-  // The place of the comment being written: its entities, or its point (not the one given only
-  // until the person clicks a place).
+  // The place of the comment being written: its entities, or its point.
   const outlines = writing?.ids?.length
     ? writing.ids.flatMap((handle) => {
         const box = extents.get(handle)
         return box ? [{ handle, x: left + (box.x - view.x) * view.zoom - PENDING_GAP, y: top + (box.y - view.y) * view.zoom - PENDING_GAP, width: box.width * view.zoom + 2 * PENDING_GAP, height: box.height * view.zoom + 2 * PENDING_GAP }] : []
       })
     : []
-  const point = writing && !writing.ids?.length && writing !== fallback.current && writing.point ? writing.point : null
+  const point = writing && !writing.ids?.length && writing.point ? writing.point : null
   const spaceName = space === 'Model' ? 'model' : space.toLowerCase()
   const pendingSpot = point && (writing?.page ?? '').toLowerCase() === spaceName ? toLayer(point.x, point.y) : null
   // The thread beside its pin closed: it is not the selected one any more.
@@ -195,7 +241,6 @@ export function CommentPins({ info, view, region, draft }: { info: CadInfo | nul
     const anchor = draft.pointAnchor([(x - units.origin[0]) * units.perPixel, (units.origin[1] - y) * units.perPixel])
     if (!anchor) return
     next.current = anchor
-    fallback.current = null
     setAsking(false)
     comments.startNew()
     focusComposer()

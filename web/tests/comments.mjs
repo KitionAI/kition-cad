@@ -4,7 +4,9 @@
 // anchored to the circle (its pin at the circle's upper-right extents corner) and its pin follows
 // the circle when it moves; a reply; Cmd/Ctrl+Z after the comment takes back the drawing change
 // before it and never the comment; resolving takes the pin away. A person who may only comment
-// (`?role=commenter`) starts a thread on the read-only drawing, written as them.
+// (`?role=commenter`) starts a thread on the read-only drawing with nothing selected: the field
+// says to click the drawing and its Send stays disabled until a click there gives the thread that
+// point, written as them.
 // Needs the engine built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
@@ -142,11 +144,30 @@ try {
   step('opens as a commenter', await opened('&role=commenter'))
   const entities = (await details()).entities
   step('the commenter has the comments panel', await openPanel())
-  step('the commenter starts a thread', await startThread('A commenter\'s question'))
+  // Nothing selected (plan 5.2 D5, D10): no thread where the person did not point. The field opens
+  // saying to click the drawing, Send stays disabled until the click, the thread is at that point.
+  await kit.getByTestId('cad-comments-panel-new').or(kit.getByTestId('cad-comments-panel-empty-new')).first().click()
+  const field = kit.getByTestId('cad-comments-panel-composer-input')
+  const sendButton = kit.getByTestId('cad-comments-panel-composer-send')
+  step('the commenter starts a thread', await until(async () => (await field.count()) === 1))
+  const newThread = async () => (await kit.getByTestId('cad-comments-panel-new-thread').textContent()) ?? ''
+  step('it says to click the drawing', /Click the drawing/.test(await newThread()), await newThread())
+  await field.fill('A commenter\'s question')
+  step('Send stays disabled until a place is clicked', await sendButton.isDisabled())
+  const surface = await kit.getByTestId('kit-canvas-surface').boundingBox()
+  const spot = { x: Math.round(surface.x + surface.width * 0.3), y: Math.round(surface.y + surface.height * 0.4) }
+  await page.mouse.click(spot.x, spot.y)
+  step('a click on the drawing enables Send', await until(async () => !(await sendButton.isDisabled())))
+  await sendButton.click()
+  const theirs = async () => (await threads()).find((item) => item.comments[0]?.body === 'A commenter\'s question')
   step('written as the commenter, at a point of model space', await until(async () => {
-    const theirs = (await threads()).find((item) => item.comments[0]?.body === 'A commenter\'s question')
-    return theirs && theirs.comments[0].author === 'dev-commenter' && theirs.space === 'Model' && Array.isArray(theirs.at)
+    const made = await theirs()
+    return made && made.comments[0].author === 'dev-commenter' && made.space === 'Model' && Array.isArray(made.at) && !made.anchor.ids?.length
   }), JSON.stringify(await threads()))
+  step('at the point clicked', await until(async () => {
+    const at = await pinAt((await theirs()).id)
+    return at && Math.abs(at.x - spot.x) < 3 && Math.abs(at.y - spot.y) < 3
+  }), JSON.stringify({ spot, pin: await pinAt((await theirs())?.id) }))
   step('the drawing itself stays as it was', (await details()).entities === entities)
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {

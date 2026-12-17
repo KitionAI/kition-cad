@@ -46,6 +46,8 @@ const enUS: Catalog = {
   commentNew: 'New Comment',
   commentsGroup: 'Comments',
   commentPlace: 'Click a place in the drawing to comment on it · Esc cancels',
+  // The new comment's field while it has no place yet (its Send is held until a click gives one).
+  commentPlaceField: 'Click the drawing to place the comment',
   drawingWritten: 'Saved as {name}',
   drawingWriteFailed: 'The drawing could not be saved as a Kition drawing',
   'layoutName.reserved': 'Model is the model tab\'s name',
@@ -95,6 +97,7 @@ const zhCN: Catalog = {
   commentNew: '新建批注',
   commentsGroup: '批注',
   commentPlace: '点击图纸上的位置来批注 · Esc 取消',
+  commentPlaceField: '在图纸上点一下放批注',
   drawingWritten: '已另存为 {name}',
   drawingWriteFailed: '没能另存为 Kition 图纸',
   'layoutName.reserved': 'Model 是模型选项卡的名称',

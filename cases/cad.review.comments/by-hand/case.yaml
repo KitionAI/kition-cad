@@ -10,8 +10,8 @@ intent: >-
   deleted circle leaves the thread marked as having lost its place and Undo brings it back; New
   Comment comes from the panel, Mod+Alt+M, View › Comments, the drawing menu on objects (all the
   objects selected) and on empty space (the point pressed), and the comment button of a text typed
-  in place (the words selected are the quote); with nothing selected it asks for a click on the
-  drawing (Escape cancels), and a resolved thread has no pin until it is selected; after sending or
+  in place (the words selected are the quote); with nothing selected the field opens saying to click
+  the drawing, its Send held until a click gives it a place (Escape cancels), and a resolved thread has no pin until it is selected; after sending or
   Escape the next key goes to the drawing; a person who may only comment selects by clicking and
   has the menu row and the place; a viewer opens a thread from its pin and has no New Comment.
 layer: gate

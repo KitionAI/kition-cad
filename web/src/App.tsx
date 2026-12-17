@@ -260,9 +260,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // engine's `comment.*`; the marks are the canvas's (CommentPins.tsx), and a press on a pin shows
   // its thread beside it. A new thread goes on what the person points at: the place the drawing's
   // menu opened at, a point clicked, or words of a text typed in place (the draft's `next`); else
-  // the selected objects of the space shown (all of them); with nothing selected the drawing asks
-  // for a click (CommentPins.tsx), and until then the thread would be at the middle of the view
-  // (tests/comments.mjs: a commenter who sends at once gets a thread at a point of model space).
+  // the selected objects of the space shown (all of them); with nothing selected the field opens
+  // without a place, its Send held, and the drawing asks for a click (CommentPins.tsx): a thread is
+  // never put where the person did not point (no middle of the view; plan 5.2 D5, D10).
   // The anchor is answered at once: the field opens before an answer that waits.
   const spaceLabel = (space: string) => t('commentPoint', { space: space === 'Model' ? phrase('Model') : space })
   const pointAnchor = useCallback((at: readonly [number, number]): CommentAnchor | null => {
@@ -316,19 +316,17 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         const now = editor.session.doc ? describe(editor.session.doc.info) : null
         if (!now) return null
         const ids = now.selectedObjects.map((object) => object.id).slice(0, 100)
-        if (ids.length) return { ids, label: t('commentObject', { type: now.selectedObjects[0] ? kindLabel(now.selectedObjects[0].kind) : '' }) }
-        // Nothing selected: a click on the drawing places the comment (CommentPins.tsx).
+        if (ids.length) {
+          draft.setAsking(false)
+          return { ids, label: t('commentObject', { type: now.selectedObjects[0] ? kindLabel(now.selectedObjects[0].kind) : '' }) }
+        }
+        // Nothing selected: the field opens without a place and says so; a click on the drawing or
+        // a selection gives it one (CommentPins.tsx), and until then it cannot be sent.
         draft.setAsking(true)
-        const view = canvas.current?.view()
-        const units = now.units
-        if (!view || !units || !(units.perPixel > 0)) return null
-        const middle = [view.x + view.width / view.zoom / 2, view.y + view.height / view.zoom / 2]
-        const anchor = pointAnchor([(middle[0] - units.origin[0]) * units.perPixel, (units.origin[1] - middle[1]) * units.perPixel])
-        draft.fallback.current = anchor
-        return anchor
+        return { label: t('commentPlaceField') }
       },
     }),
-    [doc, editor, pointAnchor, t, tools],
+    [doc, editor, t, tools],
   )
   const activeTab = tabs.some((item) => item.id === tab) ? tab : readOnly ? (tabs.find((item) => item.id === 'View') ?? tabs[0]).id : 'home'
 

@@ -148,9 +148,10 @@ text selected where it is typed in place, the comment button beside the box (or 
 there). It goes, in this order: at the point the drawing menu opened at when nothing is selected;
 on the text typed in place, carrying the words selected; on every selected entity; else the
 drawing asks for a click (a crosshair and a hint; Escape cancels) and the thread goes to the point
-clicked. Until a place is clicked the field holds the middle of the view, so a comment sent at once
-still has a place (`web/tests/comments.mjs`). While the comment is written its entities are
-outlined, or its point marked. A press on a pin shows its thread beside the pin, on its right, and
+clicked. Until a place is clicked (or entities are selected) the field says to click the drawing
+and its Send is held: a thread never goes where the person did not point (`web/tests/comments.mjs`).
+While the comment is written its entities are outlined, or its point marked. A press on a pin
+shows its thread beside the pin, on its right, and
 selects it in the panel; closing it lets the selection go. Selecting a thread in the panel switches
 to its space and centres its pin, drawn stronger. A resolved thread has no pin unless it is
 selected in the panel after it was resolved. After sending or Escape the keyboard is the drawing's

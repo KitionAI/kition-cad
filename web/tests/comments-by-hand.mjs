@@ -636,6 +636,16 @@ try {
       }
       throw new Check('New Comment with nothing selected does nothing')
     }
+    // The field opens at once without a place (plan 5.2 D5, D10): it says to click the drawing,
+    // and nothing sends it until a place is chosen.
+    check(await until(async () => visible(composer), 20), 'New Comment with nothing selected opens no field')
+    check(await until(async () => (await fieldLabel()) === 'Click the drawing to place the comment', 20), `the field does not say to click the drawing (${JSON.stringify(await fieldLabel())})`)
+    await composer.click()
+    await page.keyboard.type('Nowhere yet.')
+    check(await kit.getByTestId('cad-comments-panel-composer-send').isDisabled(), 'Send is enabled before a place is chosen')
+    await page.keyboard.press(`${mod}+Enter`)
+    await page.waitForTimeout(300)
+    check((await threads()).length === before, 'a thread was sent before a place was chosen')
     await page.keyboard.press('Escape')
     check(await until(async () => !(await visible(placeMode)), 20), 'Escape does not cancel clicking a place')
     check(!(await visible(composer)), 'Escape leaves the comment field open')

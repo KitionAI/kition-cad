@@ -6,8 +6,9 @@ intent: >-
   to the circle, its pin at the circle's upper-right extents corner, and the pin follows the circle
   when the person moves it; a reply; Cmd/Ctrl+Z after the comments takes back the move, then the
   circle, never a comment (the thread on the gone circle is orphaned); resolving takes the pin away.
-  A person who may only comment starts a thread on the read-only drawing, written as them, and the
-  drawing stays as it was.
+  A person who may only comment starts a thread on the read-only drawing with nothing selected: the
+  field says to click the drawing and its Send stays disabled until a click there gives the thread
+  that point, written as them, and the drawing stays as it was.
 layer: gate
 source:
   kind: synthetic

@@ -126,7 +126,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, bindings/wasm/tests/comments.rs, web/src/CommentPins.tsx, web/src/CadCanvas.tsx, web/src/InPlaceText.tsx, web/src/ribbon/CommandTab.tsx, web/src/App.tsx, web/src/engine.ts, web/tests/comments.mjs, web/tests/comments-by-hand.mjs, kit.json]
-    gap: "A thread is on entities or a point of a space, not on a range of an entity's text (words selected in a text typed in place are its quote); New Comment sent before a place is clicked, with nothing selected, still goes to the middle of the view (web/tests/comments.mjs fixes it for a commenter); pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it)."
+    gap: "A thread is on entities or a point of a space, not on a range of an entity's text (words selected in a text typed in place are its quote); pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it)."
     cases: [cad.review.comments/threads, regressions/issue-comment-navigation, cad.review.comments/editor, regressions/issue-comment-panel-anchor, cad.review.comments/guard-typed-thread, cad.review.comments/by-hand, cad.review.comments/quote]
     since: "2026-12-03"
   - id: cad.file.export
