@@ -30,11 +30,22 @@ impl CadDocument {
     /// Empty `bytes` mean there is no file yet, only the replica (a host opening a shared drawing
     /// for the first time from its sync room's snapshot, to save it as a new file): the drawing
     /// is the replica's alone.
+    ///
+    /// A `.kcad` file holds its comments: its comment threads replace the replica's (the file
+    /// wins), as [`CadDocument::open_with_replica_keeping`] with `file_unchanged` false.
     pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_with_replica_keeping(name, bytes, snapshot, blobs, false)
+    }
+
+    /// [`CadDocument::open_with_replica`] told whether the file is unchanged since the replica was
+    /// stored (the frame's `fileUnchanged`, the fifth argument of `openWithReplica`): when it is,
+    /// the replica's comments stay (a commenter's live there alone); when it is not, a `.kcad`
+    /// file's comment threads replace them. A DXF has no place for comments: they always stay.
+    pub fn open_with_replica_keeping(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8], file_unchanged: bool) -> Result<Self, String> {
         let restored = (|| -> Result<Session, String> {
             check_blobs(blobs)?;
             let mut session = Session::empty();
-            session.open_with_replica(bytes, snapshot).map_err(engine_error)?;
+            session.open_with_replica_keeping(bytes, snapshot, file_unchanged).map_err(engine_error)?;
             // The drawing is the active one, as after `open`, and is saved to `name`.
             let state = session.state_mut().map_err(engine_error)?;
             state.path = Some(name.to_owned());

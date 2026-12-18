@@ -2072,9 +2072,17 @@ pub mod web {
 
         /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
         /// capability); a replica that does not open is ignored and the file opens plainly.
+        /// `file_unchanged` is the frame's `fileUnchanged`: the file is the one the replica was
+        /// stored with, so the replica's comments stay; otherwise a `.kcad` file's comments win.
         #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {
-            crate::CadDocument::open_with_replica(name, bytes, snapshot, blobs).map(Self).map_err(error)
+        pub fn open_with_replica(
+            name: &str,
+            bytes: &[u8],
+            snapshot: &[u8],
+            blobs: &[u8],
+            file_unchanged: Option<bool>,
+        ) -> Result<WebDocument, JsError> {
+            crate::CadDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
         }
 
         /// Whether the drawing has made its replica yet (it makes one on the first shared edit).

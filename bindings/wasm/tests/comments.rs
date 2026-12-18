@@ -216,3 +216,49 @@ fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), St
     assert_eq!(doc.execute("comment.list", json!({}))?, before);
     Ok(())
 }
+
+fn bodies(doc: &mut CadDocument) -> Vec<String> {
+    let mut all: Vec<String> = threads(doc).iter().map(|t| t["comments"][0]["body"].as_str().unwrap().to_owned()).collect();
+    all.sort();
+    all
+}
+
+/// regressions/issue-changed-kcad-brings-its-comments: a `.kcad` holds its comments, so when the
+/// file changed since the host stored its replica (saved by another copy with other comments), the
+/// file's threads replace the replica's; while the file is unchanged, the replica's stay, a
+/// commenter's (which lives in the replica alone) among them. A DXF has no comments: the
+/// replica's always stay.
+#[test]
+fn a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_replicas() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [wall] }, "body": "In the file" }));
+    let saved = doc.save(Some("Plan.kcad")).unwrap();
+    doc.mark_saved();
+    // A commenter's thread: written to the replica the host stores, never to the file.
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": [50, 50] }, "body": "From the commenter" }));
+    let stored = doc.snapshot().unwrap();
+
+    // The file is the one the replica was stored with: the commenter's thread stays.
+    let mut same = CadDocument::open_with_replica_keeping("Plan.kcad", &saved, &stored, &[], true).unwrap();
+    assert_eq!(bodies(&mut same), ["From the commenter", "In the file"]);
+
+    // Another copy changed the file's comments and saved it.
+    let mut other = CadDocument::open("Plan.kcad", &saved).unwrap();
+    let first = threads(&mut other)[0]["id"].as_str().unwrap().to_owned();
+    run(&mut other, "comment.delete", json!({ "id": first }));
+    run(&mut other, "comment.add", json!({ "anchor": { "page": "Model", "point": [10, 10] }, "body": "Saved elsewhere" }));
+    let changed = other.save(Some("Plan.kcad")).unwrap();
+    for mut reopened in [
+        CadDocument::open_with_replica_keeping("Plan.kcad", &changed, &stored, &[], false).unwrap(),
+        CadDocument::open_with_replica("Plan.kcad", &changed, &stored, &[]).unwrap(),
+    ] {
+        assert_eq!(bodies(&mut reopened), ["Saved elsewhere"], "the changed file's comments win");
+        assert_eq!(entities(&mut reopened), 1);
+    }
+
+    // A DXF has no place for comments: the replica's stay, changed file or not.
+    let dxf = doc.save(Some("Plan.dxf")).unwrap();
+    let mut from_dxf = CadDocument::open_with_replica_keeping("Plan.dxf", &dxf, &stored, &[], false).unwrap();
+    assert_eq!(bodies(&mut from_dxf), ["From the commenter", "In the file"]);
+}

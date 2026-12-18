@@ -662,10 +662,40 @@ impl Session {
     /// its content (id-blind, as DXF keeps it: [`CadSession::holds_file`]), the file wins, recorded onto the replica as one `import`
     /// transaction (not an undo step) under the replica's own identity, so collaborators get it as
     /// ordinary changes. The drawing opens clean either way.
+    ///
+    /// A `.kcad` file holds its comments, and the file wins: its comment threads replace the
+    /// replica's ([`Session::open_with_replica_keeping`] with `file_unchanged` false).
     pub fn open_with_replica(&mut self, file: &[u8], snapshot: &[u8]) -> Result<usize> {
-        let loaded = if file.is_empty() { None } else { Some(kdm_model::decode("", file).map_err(kdm_error)?) };
+        self.open_with_replica_keeping(file, snapshot, false)
+    }
+
+    /// [`Session::open_with_replica`] told whether the file is unchanged since the replica was
+    /// stored (the frame's `fileUnchanged`: the file's stamp is the stored replica's). When it is,
+    /// the replica's comments stay, a commenter's among them (they live in the replica alone: a
+    /// read-only document's file is never written). When it is not, a `.kcad` file's comment
+    /// threads replace the replica's (the file, changed elsewhere, wins). A DXF has no place for
+    /// comments: the replica's always stay.
+    pub fn open_with_replica_keeping(&mut self, file: &[u8], snapshot: &[u8], file_unchanged: bool) -> Result<usize> {
+        // A `.kcad` file is a replica's content: opened once, for its drawing and its comments.
+        let native = if kdm_model::file::is_file(file) {
+            let opened = kdm_model::file::open_file(file).map_err(kdm_error)?;
+            Some(CadSession::open_snapshot(&opened.content).map_err(kdm_error)?)
+        } else {
+            None
+        };
+        let loaded = match &native {
+            Some(theirs) => Some(theirs.drawing().clone()),
+            None if file.is_empty() => None,
+            None => Some(kdm_model::decode("", file).map_err(kdm_error)?),
+        };
         let index = self.open_snapshot(snapshot)?;
         let st = self.state_mut()?;
+        if let Some(theirs) = native.as_ref().filter(|_| !file_unchanged) {
+            let kdm = st.link.kdm.as_mut().ok_or_else(no_replica)?;
+            if kdm.doc_id() == theirs.doc_id() {
+                kdm.take_comments(theirs.replica()).map_err(kdm_error)?;
+            }
+        }
         if let Some(mut drawing) = loaded {
             let kdm = st.link.kdm.as_mut().ok_or_else(no_replica)?;
             if kdm.holds_file(&drawing).map_err(kdm_error)? {

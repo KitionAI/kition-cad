@@ -134,6 +134,25 @@ impl CadSession {
         result.map(|(value, _)| value).map_err(|error| failed.unwrap_or_else(|| error.to_string()))
     }
 
+    /// Makes this replica's comment threads and comments those of `file` (a `.kcad` file's
+    /// content, opened as a replica of the same document): the threads `file` lacks are deleted,
+    /// its own are written, as one `system` transaction labelled `import` that is no undo step.
+    /// The drawing is untouched. What a host's reopen does when the file changed since the replica
+    /// was stored: a `.kcad` file holds its comments, and the file wins (data model 7.3). Answers
+    /// whether anything changed.
+    pub fn take_comments(&mut self, file: &Replica) -> Result<bool> {
+        use kition_kit::session::{keep_comments, state, write_state};
+        let before = state(self.inner.replica())?;
+        let mut after = before.clone();
+        keep_comments(&state(file)?, &mut after);
+        if before == after {
+            return Ok(false);
+        }
+        let schema = CadModel::schema();
+        self.inner.execute(&Origin::system("import"), |_, tx| write_state(tx, &schema, &before, &after))?;
+        Ok(true)
+    }
+
     /// Import only the file difference, without adding or replacing either undo history.
     /// `before` is the saved-file form, so regenerated DXF caches do not become outside edits.
     /// The file's entities pair with the replica's by handle (the ids map), never by object id.
