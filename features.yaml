@@ -396,6 +396,7 @@ features:
     paths: [crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/src/cmd/layer/prompts.rs, crates/engine/engine/src/cmd/layout.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.properties): the Layers list makes current, turns on and off, freezes, locks, sets colour, linetype and lineweight, renames and deletes with a reason; the ribbon's layer field. Layer tools (isolate, match, merge, states) run from the Format tab as commands with prompts or parameter dialogs; no case yet proves them end to end in the editor and through save and reopen."
+    cases: [cad.layer.manage/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.layout.paper
     title: "Layouts, viewports, model and paper space"
@@ -406,6 +407,7 @@ features:
     paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/layout/prompts.rs, crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/modify2.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.layout-tabs): Model and layout tabs switch spaces and a line drawn in a layout goes into it. \"+\" adds a layout and a tab's menu renames (in place), copies and deletes it; viewports run as commands; no case yet proves layouts through save and reopen in the editor."
+    cases: [cad.layout.paper/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.output.plot
     title: "Page setup, plot, export to PDF and plot styles"
@@ -426,6 +428,7 @@ features:
     paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/qselect.rs, crates/engine/engine/src/cmd/inquiry.rs, crates/engine/engine/src/cmd/layer.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.properties): the Properties panel describes and edits colour, layer, linetype, linetype scale, lineweight and each kind's geometry, text and pattern in one undo step. Match Properties runs as a command with prompts; no case yet proves the edited properties through save and reopen."
+    cases: [cad.properties.edit/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.drawing.settings
     title: "Units, limits, drafting settings, object snaps and status-bar modes"
@@ -436,6 +439,7 @@ features:
     paths: [crates/engine/engine/src/cmd/settings.rs, crates/engine/engine/src/cmd/props.rs, crates/engine/doc/src/tables.rs, crates/engine/engine/src/cmd/array.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.status-bar, cad.editor.drafting-input): the status bar's modes with their keys, the running object snap modes and the polar angle from their menus, F-keys inside commands. Lineweight and Transparency are drawn while they are on, and the gear opens the Drafting Settings dialog (snap and grid, polar, object snap, dynamic input). Units and limits are parameter dialogs; no case yet proves the settings through save and reopen."
+    cases: [cad.drawing.settings/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.tools.inquiry
     title: "Inquiry: distance, ID point, list, area, mass properties, time, status, count, calculator and system variables"
@@ -467,6 +471,7 @@ features:
     paths: [crates/engine/engine/src/cmd/constraints.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.constraint.parametric/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.app.command-line
     title: "Command line"

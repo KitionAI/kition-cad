@@ -1,0 +1,17 @@
+format: 1
+id: cad.constraint.parametric/dxf-save-reopen
+feature: cad.constraint.parametric
+intent: >-
+  Geometric constraints of every kind, constraints added automatically, dimensional constraints of every kind by value and by expression, user parameters, deleted constraints and parameters, constraint bar and dynamic dimension display and the constraint settings, all made with commands, come back unchanged (id-blind canonical drawing) after SAVEAS and OPEN of a DXF file through the real reader and writer, and saving the reopened drawing again reproduces them exactly. The constraint inspection, the parameter table and the settings answer the same after the reopen.
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/tests/roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-engine", filter: "geometric_and_dimensional_constraints_survive_save_and_reopen", test: "roundtrip" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

@@ -1,0 +1,18 @@
+format: 1
+id: cad.layer.manage/dxf-save-reopen
+feature: cad.layer.manage
+intent: >-
+  Layers added, set, renamed, deleted, merged and deleted with their objects, objects moved between layers, the current layer, isolated and unisolated layers, layers turned off and on, frozen and thawed, locked and unlocked, the previous layer state, saved, restored, renamed and deleted layer states, and layers frozen and coloured in a new layout's viewport, all made with commands, come back unchanged (id-blind canonical drawing) after SAVEAS and OPEN of a DXF file through the real reader and writer, and saving the reopened drawing again reproduces them exactly. The layer list and the layer state list answer the same after the reopen.
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/tests/roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-engine", filter: "layers_layer_tools_and_layer_states_survive_save_and_reopen", test: "roundtrip" }
+  - cargo-test: { package: "kition-cad-engine", filter: "layers_survive_save_and_reopen", test: "roundtrip" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

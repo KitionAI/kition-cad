@@ -818,6 +818,468 @@ fn draw_order_and_groups_survive_save_and_reopen() {
     assert_eq!(ok(&mut reopened(&mut s, "order-groups"), "group.list", json!({})), groups);
 }
 
+#[test]
+fn layers_layer_tools_and_layer_states_survive_save_and_reopen() {
+    use kition_cad_doc::Handle;
+    let layer_of = |s: &Session, id: &Value| {
+        let h = id.as_str().and_then(Handle::parse_hex).unwrap_or_else(|| panic!("{id} is not an object id"));
+        s.doc().unwrap().entity(h).unwrap_or_else(|| panic!("no object {id}")).common.layer.clone()
+    };
+    let layer = |list: &Value, name: &str| {
+        list["layers"].as_array().unwrap().iter().find(|l| l["name"] == name).cloned().unwrap_or_else(|| panic!("no layer {name} in {list}"))
+    };
+    // Whether a layer is on, frozen and locked.
+    let state = |s: &Session, name: &str| {
+        let l = s.doc().unwrap().layer(name).unwrap_or_else(|| panic!("no layer {name}")).clone();
+        (l.on, l.frozen, l.locked)
+    };
+    let mut s = Session::new();
+    ok(&mut s, "layer.add", json!({ "name": "Walls", "color": {"index": 1}, "lineweight": {"kind": "width", "width": 35}, "current": true }));
+    let wall = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 0], [50, 0]] })));
+    for name in ["Doors", "Furniture", "Old", "Temp", "Empty", "Notes"] {
+        ok(&mut s, "layer.add", json!({ "name": name }));
+    }
+    ok(
+        &mut s,
+        "layer.set",
+        json!({ "name": "Doors", "color": {"rgb": "#336699"}, "opacity": 0.5, "description": "Door leaves", "plot": false, "newVpFreeze": true }),
+    );
+    ok(&mut s, "layer.set", json!({ "name": "Doors", "plotStyle": "Thick" }));
+    ok(&mut s, "layer.set", json!({ "name": "Notes", "newName": "Annotation" }));
+    let list = ok(&mut s, "layer.open", json!({}));
+    let walls = layer(&list, "Walls");
+    assert!(
+        walls["current"] == true && walls["color"] == json!({"index": 1}) && walls["lineweight"] == json!({"kind": "width", "width": 35}),
+        "{walls}"
+    );
+    let doors = layer(&list, "Doors");
+    assert!(
+        doors["color"] == json!({"rgb": "#336699"})
+            && doors["opacity"] == 0.5
+            && doors["description"] == "Door leaves"
+            && doors["plot"] == false
+            && doors["newVpFreeze"] == true
+            && doors["plotStyle"] == "Thick",
+        "{doors}"
+    );
+    assert!(s.doc().unwrap().layer("Annotation").is_some() && s.doc().unwrap().layer("Notes").is_none());
+    ok(&mut s, "layer.delete", json!({ "name": "Empty" }));
+    assert!(s.doc().unwrap().layer("Empty").is_none());
+    // Objects moved to a named layer, to the layer of a picked object and to the current layer.
+    ok(&mut s, "layer.setCurrent", json!({ "name": "0" }));
+    let door = handle(&ok(&mut s, "circle.add", json!({ "center": [10, 10], "radius": 4 })));
+    let chair = handle(&ok(&mut s, "circle.add", json!({ "center": [30, 10], "radius": 2 })));
+    let old = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 20], [50, 20]] })));
+    let scrap = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 30], [50, 30]] })));
+    let frame = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 40], [50, 40]] })));
+    assert_eq!(layer_of(&s, &frame), "0");
+    for (id, name) in [(&door, "Doors"), (&chair, "Furniture"), (&old, "Old"), (&scrap, "Temp")] {
+        assert_eq!(ok(&mut s, "layer.match", json!({ "ids": [id], "layer": name }))["changed"], 1);
+        assert_eq!(layer_of(&s, id), name);
+    }
+    ok(&mut s, "layer.makeObjectCurrent", json!({ "ids": [door] }));
+    assert_eq!(s.doc().unwrap().header.str("CLAYER", "0"), "Doors");
+    assert_eq!(ok(&mut s, "layer.changeToCurrent", json!({ "ids": [frame] }))["changed"], 1);
+    assert_eq!(layer_of(&s, &frame), "Doors");
+    // A layer merged into another, and a layer deleted with its objects.
+    assert_eq!(ok(&mut s, "layer.merge", json!({ "from": ["Old"], "to": "Walls" }))["moved"], 1);
+    assert!(layer_of(&s, &old) == "Walls" && s.doc().unwrap().layer("Old").is_none());
+    assert_eq!(ok(&mut s, "layer.deleteWithObjects", json!({ "names": ["Temp"] }))["erased"], 1);
+    let gone = Handle::parse_hex(scrap.as_str().unwrap()).unwrap();
+    assert!(s.doc().unwrap().layer("Temp").is_none() && s.doc().unwrap().entity(gone).is_none());
+    // Isolate and unisolate.
+    ok(&mut s, "layer.isolate", json!({ "ids": [wall] }));
+    let on = |s: &Session| s.doc().unwrap().layers.iter().filter(|l| l.on).map(|l| l.name.clone()).collect::<Vec<_>>();
+    assert_eq!(on(&s), ["Walls"]);
+    assert_eq!(s.doc().unwrap().header.str("CLAYER", "0"), "Walls");
+    ok(&mut s, "layer.unisolate", json!({}));
+    assert_eq!(on(&s).len(), s.doc().unwrap().layers.len());
+    // The layer tools that act on the layer of a picked object, and on every layer.
+    assert_eq!(ok(&mut s, "layer.off", json!({ "ids": [door] }))["layers"], json!(["Doors"]));
+    assert_eq!(state(&s, "Doors"), (false, false, false));
+    ok(&mut s, "layer.allOn", json!({}));
+    assert_eq!(state(&s, "Doors"), (true, false, false));
+    ok(&mut s, "layer.freeze", json!({ "ids": [chair] }));
+    assert_eq!(state(&s, "Furniture"), (true, true, false));
+    ok(&mut s, "layer.thawAll", json!({}));
+    assert_eq!(state(&s, "Furniture"), (true, false, false));
+    // layer.previous gives back the layers as they were before layer.thawAll.
+    ok(&mut s, "layer.previous", json!({}));
+    assert_eq!(state(&s, "Furniture"), (true, true, false));
+    // Layer states.
+    ok(&mut s, "layerState.save", json!({ "name": "Furniture frozen" }));
+    ok(&mut s, "layer.set", json!({ "name": "Walls", "color": {"index": 2} }));
+    ok(&mut s, "layerState.save", json!({ "name": "Yellow walls" }));
+    ok(&mut s, "layerState.restore", json!({ "name": "Furniture frozen" }));
+    assert_eq!(layer(&ok(&mut s, "layer.open", json!({})), "Walls")["color"], json!({"index": 1}));
+    ok(&mut s, "layerState.rename", json!({ "from": "Yellow walls", "to": "Walls in yellow" }));
+    ok(&mut s, "layerState.save", json!({ "name": "Scratch" }));
+    ok(&mut s, "layerState.delete", json!({ "name": "Scratch" }));
+    let states = ok(&mut s, "layerState.list", json!({}));
+    assert_eq!(states["states"], json!([{ "name": "Furniture frozen", "layers": 6 }, { "name": "Walls in yellow", "layers": 6 }]));
+    // A new layout's viewport starts with Doors frozen (`newVpFreeze`); one more layer is frozen in it
+    // and Walls gets a colour of its own there.
+    let plan = ok(&mut s, "layout.manage", json!({ "option": "new", "name": "Plan" }));
+    assert!(plan["name"] == "Plan" && plan["viewport"].is_string(), "{plan}");
+    let vp = ok(&mut s, "viewport.freezeLayer", json!({ "id": plan["viewport"], "freeze": ["Furniture"], "colors": { "Walls": {"index": 3} } }));
+    assert_eq!(vp[0]["frozenLayers"], json!(["Doors", "Furniture"]));
+    assert_eq!(vp[0]["layerColors"], json!([{ "layer": "Walls", "color": {"index": 3} }]));
+    // Lock and unlock; Doors stays locked.
+    ok(&mut s, "layer.lock", json!({ "ids": [chair] }));
+    assert_eq!(state(&s, "Furniture"), (true, true, true));
+    ok(&mut s, "layer.unlock", json!({ "ids": [chair] }));
+    assert_eq!(state(&s, "Furniture"), (true, true, false));
+    ok(&mut s, "layer.lock", json!({ "ids": [door] }));
+    assert_eq!(state(&s, "Doors"), (true, false, true));
+    let list = ok(&mut s, "layer.open", json!({}));
+    survives_save_and_reopen(&mut s, "layer-manage");
+    let mut again = reopened(&mut s, "layer-manage");
+    assert_eq!(ok(&mut again, "layer.open", json!({})), list);
+    assert_eq!(ok(&mut again, "layerState.list", json!({})), states);
+}
+
+#[test]
+fn layouts_viewports_and_space_changes_survive_save_and_reopen() {
+    use kition_cad_doc::{EntityKind, Handle, Space};
+    let viewport = |s: &Session, id: &Value| match entity(s, id) {
+        EntityKind::Viewport(v) => v,
+        k => panic!("{id}: {k:?}"),
+    };
+    let space_of = |s: &Session, id: &Value| s.doc().unwrap().space_of(id.as_str().and_then(Handle::parse_hex).unwrap());
+    let viewports = |r: &Value| r["viewports"].as_array().unwrap_or_else(|| panic!("no viewports in {r}")).clone();
+    let size = |s: &Session, id: &Value| {
+        let v = viewport(s, id);
+        (v.center.x, v.center.y, v.width, v.height)
+    };
+    let mut s = Session::new();
+    let disc = handle(&ok(&mut s, "circle.add", json!({ "center": [20, 10], "radius": 4 })));
+    ok(&mut s, "line.add", json!({ "points": [[-50, -40], [50, 40]] }));
+    // Layouts added, renamed, copied and deleted.
+    assert_eq!(ok(&mut s, "layout.add", json!({ "name": "Sheet A", "viewport": false })), json!({ "name": "Sheet A", "viewport": null }));
+    let sheet = ok(&mut s, "layout.add", json!({ "name": "Sheet B" }));
+    assert!(sheet["viewport"].is_string(), "{sheet}");
+    assert_eq!(ok(&mut s, "layout.rename", json!({ "from": "Sheet A", "to": "Plan" })), json!({ "from": "Sheet A", "to": "Plan" }));
+    assert_eq!(ok(&mut s, "layout.duplicate", json!({ "from": "Sheet B", "to": "Sheet C" })), json!({ "name": "Sheet C" }));
+    assert_eq!(ok(&mut s, "layout.delete", json!({ "name": "Layout2" })), json!({ "deleted": "Layout2" }));
+    let names = |list: &Value| list.as_array().unwrap().iter().map(|l| l["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(names(&ok(&mut s, "layout.list", json!({}))), ["Layout1", "Plan", "Sheet B", "Sheet C"]);
+    // One viewport, zoomed by 2 and locked.
+    let main = viewports(&ok(&mut s, "viewport.one", json!({ "layout": "Plan", "p1": [10, 10], "p2": [110, 80] })))[0].clone();
+    assert_eq!(size(&s, &main), (60.0, 45.0, 100.0, 70.0));
+    let set = ok(&mut s, "viewport.set", json!({ "id": main, "viewHeight": 140, "center": [0, 0], "locked": true }));
+    assert!(set[0]["viewHeight"] == 140.0 && set[0]["viewCenter"] == json!([0.0, 0.0]) && set[0]["locked"] == true, "{set}");
+    // A circle in model space moves onto the sheet through that viewport, and a line drawn on the
+    // sheet moves into model space through it.
+    assert_eq!(ok(&mut s, "object.changeSpace", json!({ "ids": [disc], "to": "Plan", "viewport": main })), json!({ "moved": 1, "to": "Plan" }));
+    assert_eq!(space_of(&s, &disc), Some(Space::Paper("Plan".into())));
+    match entity(&s, &disc) {
+        EntityKind::Circle(c) => assert!(near(c.center.x, 70.0) && near(c.center.y, 50.0) && near(c.radius, 2.0), "{c:?}"),
+        k => panic!("{k:?}"),
+    }
+    ok(&mut s, "layout.set", json!({ "name": "Plan" }));
+    let note = handle(&ok(&mut s, "line.add", json!({ "points": [[70, 60], [80, 60]] })));
+    assert_eq!(space_of(&s, &note), Some(Space::Paper("Plan".into())));
+    assert_eq!(ok(&mut s, "object.changeSpace", json!({ "ids": [note], "to": "model", "viewport": main }))["moved"], 1);
+    ok(&mut s, "layout.set", json!({ "name": "Model" }));
+    assert_eq!(space_of(&s, &note), Some(Space::Model));
+    match entity(&s, &note) {
+        EntityKind::Line(l) => assert!(near(l.a.x, 20.0) && near(l.a.y, 30.0) && near(l.b.x, 40.0) && near(l.b.y, 30.0), "{l:?}"),
+        k => panic!("{k:?}"),
+    }
+    // Two, three and four viewports in their arrangements, and a viewport scale.
+    let two = viewports(&ok(&mut s, "viewport.two", json!({ "layout": "Plan", "p1": [120, 10], "p2": [200, 80], "arrangement": "horizontal" })));
+    assert_eq!([size(&s, &two[0]), size(&s, &two[1])], [(160.0, 62.5, 80.0, 35.0), (160.0, 27.5, 80.0, 35.0)]);
+    let three = viewports(&ok(&mut s, "viewport.three", json!({ "layout": "Sheet C", "p1": [0, 100], "p2": [90, 160], "arrangement": "above" })));
+    assert_eq!(
+        three.iter().map(|v| size(&s, v)).collect::<Vec<_>>(),
+        [(45.0, 145.0, 90.0, 30.0), (22.5, 115.0, 45.0, 30.0), (67.5, 115.0, 45.0, 30.0)]
+    );
+    let four = viewports(&ok(&mut s, "viewport.four", json!({ "layout": "Sheet C", "p1": [100, 100], "p2": [180, 160] })));
+    assert_eq!(
+        four.iter().map(|v| size(&s, v)).collect::<Vec<_>>(),
+        [(120.0, 145.0, 40.0, 30.0), (160.0, 145.0, 40.0, 30.0), (120.0, 115.0, 40.0, 30.0), (160.0, 115.0, 40.0, 30.0)]
+    );
+    let scaled = ok(&mut s, "viewport.set", json!({ "id": four[0], "scale": "1:2" }));
+    assert_eq!(scaled[0]["viewHeight"], 60.0);
+    let pair =
+        viewports(&ok(&mut s, "viewport.add", json!({ "layout": "Sheet C", "p1": [0, 0], "p2": [80, 60], "count": 2, "arrangement": "vertical" })));
+    assert_eq!([size(&s, &pair[0]), size(&s, &pair[1])], [(20.0, 30.0, 40.0, 60.0), (60.0, 30.0, 40.0, 60.0)]);
+    let left =
+        viewports(&ok(&mut s, "viewport.new", json!({ "layout": "Sheet B", "count": 3, "arrangement": "left", "p1": [0, 0], "p2": [120, 80] })));
+    assert_eq!(left.iter().map(|v| size(&s, v)).collect::<Vec<_>>(), [(30.0, 40.0, 60.0, 80.0), (90.0, 60.0, 60.0, 40.0), (90.0, 20.0, 60.0, 40.0)]);
+    let layouts = ok(&mut s, "layout.list", json!({}));
+    let count = |name: &str| layouts.as_array().unwrap().iter().find(|l| l["name"] == name).map(|l| l["viewports"].as_array().unwrap().len());
+    assert_eq!([count("Plan"), count("Sheet B"), count("Sheet C")], [Some(3), Some(4), Some(10)]);
+    survives_save_and_reopen(&mut s, "layout-paper");
+    assert_eq!(ok(&mut reopened(&mut s, "layout-paper"), "layout.list", json!({})), layouts);
+}
+
+#[test]
+fn object_properties_and_current_properties_survive_save_and_reopen() {
+    use kition_cad_doc::EntityKind;
+    let props = |s: &mut Session, id: &Value| ok(s, "object.properties", json!({ "ids": [id] }))["objects"][0].clone();
+    let look = json!({
+        "layer": "Walls", "color": {"index": 5}, "linetype": "DASHED", "lineweight": {"kind": "width", "width": 50},
+        "ltscale": 2.0, "opacity": {"kind": "amount", "amount": 0.5},
+    });
+    let looks_like = |o: &Value, look: &Value| {
+        for k in ["layer", "color", "linetype", "lineweight", "ltscale", "opacity"] {
+            assert_eq!(o[k], look[k], "{k}: {o}");
+        }
+    };
+    let mut s = Session::new();
+    let loaded = ok(&mut s, "property.linetype", json!({ "load": "DASHED" }));
+    assert!(loaded["loaded"].as_array().unwrap().iter().any(|l| l["name"] == "DASHED"), "{loaded}");
+    ok(&mut s, "layer.add", json!({ "name": "Walls" }));
+    let edge = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 0], [10, 0]] })));
+    let hole = handle(&ok(&mut s, "circle.add", json!({ "center": [30, 0], "radius": 2 })));
+    let label = handle(&ok(&mut s, "text.add", json!({ "at": [0, 20], "text": "Note", "height": 2.5 })));
+    let copy = handle(&ok(&mut s, "circle.add", json!({ "center": [50, 0], "radius": 2 })));
+    // Every object's look and a line's end point; a circle's radius, hidden; a text's contents and form.
+    let mut p = look.clone();
+    p["ids"] = json!([edge]);
+    p["end"] = json!([0, 20]);
+    assert_eq!(ok(&mut s, "object.setProperties", p)["changed"], 1);
+    let e = props(&mut s, &edge);
+    looks_like(&e, &look);
+    assert!(near(e["length"].as_f64().unwrap(), 20.0) && near(e["angle"].as_f64().unwrap(), 90.0), "{e}");
+    ok(&mut s, "object.setProperties", json!({ "ids": [hole], "radius": 3, "hidden": true }));
+    let h = props(&mut s, &hole);
+    assert!(h["hidden"] == true && near(h["diameter"].as_f64().unwrap(), 6.0), "{h}");
+    ok(&mut s, "object.setProperties", json!({ "ids": [label], "text": "Revised", "height": 3.5, "rotation": 30, "widthFactor": 0.8 }));
+    match entity(&s, &label) {
+        EntityKind::Text(t) => {
+            assert!(t.value == "Revised" && near(t.height, 3.5) && near(t.rotation, 30f64.to_radians()) && near(t.width_factor, 0.8), "{t:?}")
+        }
+        k => panic!("{k:?}"),
+    }
+    assert_eq!(ok(&mut s, "object.matchProperties", json!({ "source": edge, "ids": [copy] }))["changed"], 1);
+    looks_like(&props(&mut s, &copy), &look);
+    // The current colour, linetype and lineweight, which new objects take, and the global linetype scale.
+    ok(&mut s, "property.color", json!({ "color": {"index": 3} }));
+    ok(&mut s, "property.linetype", json!({ "load": "HIDDEN", "current": "HIDDEN" }));
+    ok(&mut s, "property.lineweight", json!({ "lineweight": {"kind": "width", "width": 35} }));
+    let current = ok(&mut s, "object.properties", json!({}));
+    assert!(
+        current["color"] == json!({"index": 3}) && current["linetype"] == "HIDDEN" && current["lineweight"] == json!({"kind": "width", "width": 35}),
+        "{current}"
+    );
+    let fresh = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 50], [10, 50]] })));
+    let f = props(&mut s, &fresh);
+    assert!(f["color"] == json!({"index": 3}) && f["linetype"] == "HIDDEN" && f["lineweight"] == json!({"kind": "width", "width": 35}), "{f}");
+    ok(&mut s, "property.linetypeScale", json!({ "scale": 2.5 }));
+    assert!(near(s.doc().unwrap().header.f64("LTSCALE", 1.0), 2.5));
+    // A linetype and a layer renamed; their objects follow.
+    ok(&mut s, "namedObject.rename", json!({ "table": "linetype", "from": "DASHED", "to": "Dash" }));
+    ok(&mut s, "namedObject.rename", json!({ "table": "layer", "from": "Walls", "to": "Outline" }));
+    for id in [&edge, &copy] {
+        let o = props(&mut s, id);
+        assert!(o["linetype"] == "Dash" && o["layer"] == "Outline", "{o}");
+    }
+    assert!(s.doc().unwrap().linetype("DASHED").is_none() && s.doc().unwrap().layer("Walls").is_none());
+    let all = json!({ "ids": [edge, hole, label, copy, fresh] });
+    let objects = ok(&mut s, "object.properties", all.clone());
+    let current = ok(&mut s, "object.properties", json!({}));
+    survives_save_and_reopen(&mut s, "properties");
+    let mut again = reopened(&mut s, "properties");
+    assert_eq!(ok(&mut again, "object.properties", all), objects);
+    assert_eq!(ok(&mut again, "object.properties", json!({})), current);
+}
+
+#[test]
+fn drawing_units_and_limits_survive_save_and_reopen() {
+    let mut s = Session::new();
+    let units = ok(&mut s, "file.setUnits", json!({ "lunits": 4, "luprec": 3, "aunits": 1, "auprec": 2, "insunits": 6 }));
+    assert_eq!(units, json!({ "lunits": 4, "luprec": 3, "aunits": 1, "auprec": 2, "insunits": 6 }));
+    ok(&mut s, "file.setLimits", json!({ "min": [-10, -5], "max": [420, 297] }));
+    let limits = |s: &Session| {
+        let h = &s.doc().unwrap().header;
+        (h.point("LIMMIN").map(|p| (p.x, p.y)), h.point("LIMMAX").map(|p| (p.x, p.y)))
+    };
+    assert_eq!(limits(&s), (Some((-10.0, -5.0)), Some((420.0, 297.0))));
+    survives_save_and_reopen(&mut s, "units-limits");
+    let mut again = reopened(&mut s, "units-limits");
+    // file.setUnits without values only reads them.
+    assert_eq!(ok(&mut again, "file.setUnits", json!({})), units);
+    assert_eq!(limits(&again), limits(&s));
+}
+
+#[test]
+fn geometric_and_dimensional_constraints_survive_save_and_reopen() {
+    use kition_cad_doc::EntityKind;
+    type Segment = ((f64, f64), (f64, f64));
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let ends = |s: &Session, id: &Value| -> Segment {
+        match entity(s, id) {
+            EntityKind::Line(l) => ((l.a.x, l.a.y), (l.b.x, l.b.y)),
+            k => panic!("{id}: {k:?}"),
+        }
+    };
+    let round = |s: &Session, id: &Value| match entity(s, id) {
+        EntityKind::Circle(c) => (c.center.x, c.center.y, c.radius),
+        EntityKind::Arc(a) => (a.center.x, a.center.y, a.radius),
+        k => panic!("{id}: {k:?}"),
+    };
+    let length = |((ax, ay), (bx, by)): Segment| (bx - ax).hypot(by - ay);
+    let dir = |seg: Segment| {
+        let ((ax, ay), (bx, by)) = seg;
+        ((bx - ax) / length(seg), (by - ay) / length(seg))
+    };
+    // The distance from a point to the line through a segment.
+    let off = |seg: Segment, (px, py): (f64, f64)| {
+        let ((ax, ay), (bx, by)) = seg;
+        ((bx - ax) * (py - ay) - (by - ay) * (px - ax)).abs() / length(seg)
+    };
+    let line = |s: &mut Session, a: [f64; 2], b: [f64; 2]| handle(&ok(s, "line.add", json!({ "points": [a, b] })));
+    let circle = |s: &mut Session, c: [f64; 2], r: f64| handle(&ok(s, "circle.add", json!({ "center": c, "radius": r })));
+    let arc = |s: &mut Session, c: [f64; 2], r: f64, end: f64| handle(&ok(s, "arc.add", json!({ "center": c, "radius": r, "start": 0, "end": end })));
+    let mut s = Session::new();
+    // Geometric constraints, one group of objects each.
+    let flat = line(&mut s, [0.0, 0.0], [10.0, 0.5]);
+    assert_eq!(ok(&mut s, "constraint.horizontal", json!({ "id1": flat }))["kind"], "horizontal");
+    let ((_, ay), (_, by)) = ends(&s, &flat);
+    assert!(close(ay, by), "{:?}", ends(&s, &flat));
+    let post = line(&mut s, [20.0, 0.0], [20.5, 10.0]);
+    ok(&mut s, "constraint.vertical", json!({ "id1": post }));
+    let ((ax, _), (bx, _)) = ends(&s, &post);
+    assert!(close(ax, bx), "{:?}", ends(&s, &post));
+    let first = line(&mut s, [40.0, 0.0], [50.0, 0.0]);
+    let second = line(&mut s, [50.3, 0.2], [50.0, 9.0]);
+    ok(&mut s, "constraint.coincident", json!({ "id1": first, "p1": "end", "id2": second, "p2": "start" }));
+    let ((ex, ey), (sx, sy)) = (ends(&s, &first).1, ends(&s, &second).0);
+    assert!(close(ex, sx) && close(ey, sy));
+    let base = line(&mut s, [60.0, 0.0], [70.0, 0.0]);
+    let leg = line(&mut s, [60.0, 0.0], [61.0, 9.0]);
+    ok(&mut s, "constraint.perpendicular", json!({ "id1": base, "id2": leg }));
+    let (u, v) = (dir(ends(&s, &base)), dir(ends(&s, &leg)));
+    assert!(close(u.0 * v.0 + u.1 * v.1, 0.0));
+    let rail = line(&mut s, [80.0, 0.0], [90.0, 0.0]);
+    let tilt = line(&mut s, [80.0, 5.0], [90.0, 6.0]);
+    ok(&mut s, "constraint.parallel", json!({ "id1": rail, "id2": tilt }));
+    let (u, v) = (dir(ends(&s, &rail)), dir(ends(&s, &tilt)));
+    assert!(close(u.0 * v.1 - u.1 * v.0, 0.0));
+    let left = line(&mut s, [0.0, 20.0], [10.0, 20.0]);
+    let right = line(&mut s, [12.0, 20.5], [20.0, 21.0]);
+    ok(&mut s, "constraint.collinear", json!({ "id1": left, "id2": right }));
+    let (p, q) = ends(&s, &right);
+    assert!(close(off(ends(&s, &left), p), 0.0) && close(off(ends(&s, &left), q), 0.0));
+    let ring = circle(&mut s, [40.0, 25.0], 3.0);
+    let bend = arc(&mut s, [40.5, 25.4], 5.0, 120.0);
+    ok(&mut s, "constraint.concentric", json!({ "id1": ring, "id2": bend }));
+    let (a, b) = (round(&s, &ring), round(&s, &bend));
+    assert!(close(a.0, b.0) && close(a.1, b.1), "{a:?} {b:?}");
+    let ground = line(&mut s, [60.0, 20.0], [80.0, 20.0]);
+    let wheel = circle(&mut s, [70.0, 23.5], 3.0);
+    ok(&mut s, "constraint.tangent", json!({ "id1": ground, "id2": wheel }));
+    let w = round(&s, &wheel);
+    assert!(close(off(ends(&s, &ground), (w.0, w.1)), w.2));
+    let ramp = line(&mut s, [90.0, 20.0], [100.0, 21.0]);
+    let hump = arc(&mut s, [95.0, 23.0], 2.5, 170.0);
+    ok(&mut s, "constraint.smooth", json!({ "id1": ramp, "id2": hump }));
+    let h = round(&s, &hump);
+    assert!(close(off(ends(&s, &ramp), (h.0, h.1)), h.2));
+    let small = circle(&mut s, [20.0, 40.0], 2.0);
+    let large = circle(&mut s, [30.0, 40.0], 3.0);
+    ok(&mut s, "constraint.equal", json!({ "id1": small, "id2": large }));
+    assert!(close(round(&s, &small).2, round(&s, &large).2));
+    let axis = line(&mut s, [0.0, 40.0], [0.0, 60.0]);
+    ok(&mut s, "constraint.fix", json!({ "id1": axis }));
+    let west = line(&mut s, [-5.0, 45.0], [-3.0, 49.0]);
+    let east = line(&mut s, [5.5, 45.3], [2.0, 49.5]);
+    ok(&mut s, "constraint.symmetric", json!({ "id1": west, "id2": east, "id3": axis }));
+    assert_eq!(ends(&s, &axis), ((0.0, 40.0), (0.0, 60.0)));
+    let ((w0, w1), (e0, e1)) = (ends(&s, &west), ends(&s, &east));
+    assert!(close(w0.0, -e0.0) && close(w0.1, e0.1) && close(w1.0, -e1.0) && close(w1.1, e1.1), "{:?} {:?}", (w0, w1), (e0, e1));
+    let top = line(&mut s, [40.0, 40.0], [50.0, 40.0]);
+    let slope = line(&mut s, [40.0, 45.0], [50.0, 47.0]);
+    assert_eq!(ok(&mut s, "constraint.addGeometric", json!({ "kind": "parallel", "id1": top, "id2": slope }))["kind"], "parallel");
+    let (u, v) = (dir(ends(&s, &top)), dir(ends(&s, &slope)));
+    assert!(close(u.0 * v.1 - u.1 * v.0, 0.0));
+    let shelf = line(&mut s, [60.0, 40.0], [70.0, 40.01]);
+    let auto = ok(&mut s, "constraint.auto", json!({ "ids": [shelf] }));
+    let added = auto["added"].as_u64().unwrap_or(0);
+    assert!(added >= 1, "{auto}");
+    let ((_, ay), (_, by)) = ends(&s, &shelf);
+    assert!(close(ay, by), "{:?}", ends(&s, &shelf));
+    // Dimensional constraints, by value and by expression.
+    assert_eq!(ok(&mut s, "constraint.dimensionAligned", json!({ "id1": flat, "expr": "8" }))["name"], "d1");
+    assert!(close(length(ends(&s, &flat)), 8.0));
+    ok(&mut s, "constraint.dimensionHorizontal", json!({ "id1": rail, "value": 12 }));
+    let ((ax, _), (bx, _)) = ends(&s, &rail);
+    assert!(close((bx - ax).abs(), 12.0));
+    ok(&mut s, "constraint.dimensionVertical", json!({ "id1": post, "expr": "d1*1.5" }));
+    let ((_, ay), (_, by)) = ends(&s, &post);
+    assert!(close((by - ay).abs(), 12.0));
+    let arm = line(&mut s, [80.0, 40.0], [90.0, 40.0]);
+    let brace = line(&mut s, [80.0, 40.0], [87.0, 47.0]);
+    let r = ok(&mut s, "constraint.dimensionAngular", json!({ "id1": arm, "id2": brace, "value": 30 }));
+    let (u, v) = (dir(ends(&s, &arm)), dir(ends(&s, &brace)));
+    let angle = (u.0 * v.0 + u.1 * v.1).clamp(-1.0, 1.0).acos().to_degrees();
+    // The solver meets an angle to within its tolerance, a few millionths of a degree here.
+    let near_angle = |deg: f64| (angle - deg).abs() < 1e-4;
+    assert!(close(r["value"].as_f64().unwrap(), 30.0) && (near_angle(30.0) || near_angle(150.0)), "{r} {angle}");
+    ok(&mut s, "constraint.dimensionRadius", json!({ "id1": small, "value": 2.5 }));
+    assert!(close(round(&s, &small).2, 2.5) && close(round(&s, &large).2, 2.5));
+    ok(&mut s, "constraint.dimensionDiameter", json!({ "id1": ring, "name": "bore", "expr": "8" }));
+    assert!(close(round(&s, &ring).2, 4.0));
+    ok(&mut s, "constraint.dimensionLinear", json!({ "id1": left, "value": 9 }));
+    let ((ax, _), (bx, _)) = ends(&s, &left);
+    assert!(close((bx - ax).abs(), 9.0));
+    assert_eq!(ok(&mut s, "constraint.addDimensional", json!({ "kind": "aligned", "id1": slope, "name": "width", "expr": "d1+2" }))["name"], "width");
+    assert!(close(length(ends(&s, &slope)), 10.0));
+    // Parameters: a user parameter that a dimension follows, and one deleted.
+    ok(&mut s, "constraint.parameters", json!({ "name": "len", "expr": "20", "description": "Overall length" }));
+    ok(&mut s, "constraint.parameters", json!({ "name": "d1", "expr": "len/2" }));
+    let ((_, ay), (_, by)) = ends(&s, &post);
+    assert!(close(length(ends(&s, &flat)), 10.0) && close(length(ends(&s, &slope)), 12.0) && close((by - ay).abs(), 15.0));
+    ok(&mut s, "constraint.parameters", json!({ "name": "spare", "value": 3 }));
+    ok(&mut s, "constraint.parameters", json!({ "delete": "spare" }));
+    let parameters = ok(&mut s, "constraint.parameters", json!({}));
+    let rows = parameters["parameters"].as_array().unwrap();
+    assert!(
+        rows.iter().any(|r| r["name"] == "len" && r["kind"] == "user" && r["description"] == "Overall length")
+            && !rows.iter().any(|r| r["name"] == "spare"),
+        "{parameters}"
+    );
+    // Constraints deleted by their ids and by their objects.
+    let loose = line(&mut s, [0.0, 80.0], [10.0, 81.0]);
+    let id = ok(&mut s, "constraint.horizontal", json!({ "id1": loose }))["id"].clone();
+    assert_eq!(ok(&mut s, "constraint.delete", json!({ "ids": [id] }))["removed"], 1);
+    ok(&mut s, "constraint.fix", json!({ "id1": loose }));
+    assert_eq!(ok(&mut s, "constraint.delete", json!({ "entityIds": [loose] }))["removed"], 1);
+    assert!(s.doc().unwrap().constraints.iter().all(|c| c.refs.iter().all(|r| loose != r.handle.hex().as_str())));
+    // Constraint bars and dynamic dimensions, shown and hidden for all and for one object.
+    assert_eq!(ok(&mut s, "constraint.hideAllBars", json!({}))["visible"], false);
+    assert_eq!(ok(&mut s, "constraint.showAllBars", json!({}))["visible"], true);
+    let bars = ok(&mut s, "constraint.bars", json!({ "mode": "hide", "ids": [flat] }));
+    assert!(bars["visible"] == true && bars["exceptions"] == json!([flat]), "{bars}");
+    assert_eq!(ok(&mut s, "constraint.showAllDynamicDimensions", json!({}))["visible"], true);
+    assert_eq!(ok(&mut s, "constraint.hideAllDynamicDimensions", json!({}))["visible"], false);
+    let dims = ok(&mut s, "constraint.dynamicDimensions", json!({ "mode": "show", "ids": [post] }));
+    assert!(dims["visible"] == false && dims["exceptions"] == json!([post]), "{dims}");
+    let settings = ok(
+        &mut s,
+        "constraint.settings",
+        json!({ "infer": true, "distanceTolerance": 0.5, "angleTolerance": 2.5, "autoTypes": ["horizontal", "vertical"], "barOpacity": 0.8 }),
+    );
+    assert!(
+        settings["infer"] == true
+            && settings["distanceTolerance"] == 0.5
+            && settings["angleTolerance"] == 2.5
+            && settings["autoTypes"] == json!(["horizontal", "vertical"])
+            && near(settings["barOpacity"].as_f64().unwrap_or(0.0), 0.8),
+        "{settings}"
+    );
+    let inspect = ok(&mut s, "constraint.inspect", json!({}));
+    assert_eq!(inspect["satisfied"], true, "{inspect}");
+    assert_eq!(inspect["constraints"].as_array().map(Vec::len), Some(21 + added as usize));
+    survives_save_and_reopen(&mut s, "constraints");
+    let mut again = reopened(&mut s, "constraints");
+    assert_eq!(ok(&mut again, "constraint.inspect", json!({})), inspect);
+    assert_eq!(ok(&mut again, "constraint.parameters", json!({})), parameters);
+    assert_eq!(ok(&mut again, "constraint.settings", json!({})), settings);
+}
+
 /// `$EXTMIN`/`$EXTMAX` of a saved DXF: (x, y) pairs after the variable's name.
 fn saved_extents(path: &str) -> [(f64, f64); 2] {
     let text = std::fs::read_to_string(path).unwrap();
