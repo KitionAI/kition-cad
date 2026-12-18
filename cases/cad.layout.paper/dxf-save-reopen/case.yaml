@@ -1,0 +1,17 @@
+format: 1
+id: cad.layout.paper/dxf-save-reopen
+feature: cad.layout.paper
+intent: >-
+  Layouts added, renamed, copied and deleted, viewports added one to four at a time in their arrangements, zoomed, scaled and locked, and objects moved between model space and a layout through a viewport, all made with commands, come back unchanged (id-blind canonical drawing) after SAVEAS and OPEN of a DXF file through the real reader and writer, and saving the reopened drawing again reproduces them exactly. The layout list answers the same after the reopen.
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/tests/roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-engine", filter: "layouts_viewports_and_space_changes_survive_save_and_reopen", test: "roundtrip" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

@@ -220,6 +220,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/draw2.rs, crates/kdm/kdm-model/src/repair.rs, web/src/ribbon/HomeTab.tsx]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.lines/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.curves
     title: "Circles, arcs, ellipses, splines, donuts and helices"
@@ -230,6 +231,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/draw.rs, crates/kdm/kdm-model/src/repair.rs, web/src/ribbon/HomeTab.tsx]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.curves/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.shapes
     title: "Rectangles, polygons, revision clouds and wipeouts"
@@ -240,6 +242,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/src/cmd/hatch.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.shapes/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.points
     title: "Points, divide and measure"
@@ -250,6 +253,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/props.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.points/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.text
     title: "Single-line and multiline text, and text styles"
@@ -260,7 +264,7 @@ features:
     paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/layout/plotstyle.rs, crates/support/fonts/src/mtext.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-1]
+    cases: [regressions/issue-1, cad.draw.text/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.centers
     title: "Center marks and center lines"
@@ -271,6 +275,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw2.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.centers/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.hatch
     title: "Hatch, gradient fill, boundary and region"
@@ -281,7 +286,7 @@ features:
     paths: [crates/engine/engine/src/cmd/hatch.rs, bindings/wasm/src/conformance.rs, crates/engine/engine/src/cmd/machines.rs, crates/kdm/kdm-model/src/repair.rs, crates/engine/doc/src/library.rs, crates/render/render/src/hatch.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-2]
+    cases: [regressions/issue-2, cad.draw.hatch/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.dimension.create
     title: "Linear, aligned, radius, diameter, angular, arc, ordinate, continue, baseline and quick dimensions"
@@ -292,7 +297,7 @@ features:
     paths: [crates/engine/engine/src/cmd/annotate.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-3]
+    cases: [regressions/issue-3, cad.dimension.create/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.dimension.edit
     title: "Dimension text, spacing, overrides and association"
@@ -303,6 +308,7 @@ features:
     paths: [crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/props.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.dimension.edit/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.dimension.styles
     title: "Dimension styles"
@@ -311,7 +317,7 @@ features:
     status: partial
     commands: [dimension.updateStyle, dimensionStyle.open, dimensionStyle.openManager, dimensionStyle.list, dimensionStyle.rename, dimensionStyle.delete, dimensionStyle.setCurrent, dimensionStyle.override]
     paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/props/rename.rs]
-    cases: [regressions/issue-cad-own-dimscale]
+    cases: [regressions/issue-cad-own-dimscale, cad.dimension.styles/dxf-save-reopen]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -324,6 +330,7 @@ features:
     paths: [crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/mleader_content.rs, crates/engine/engine/src/cmd/props.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.dimension.leaders/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.block.manage
     title: "Blocks, attributes, insert, write block and purge"
@@ -334,6 +341,7 @@ features:
     paths: [crates/engine/engine/src/cmd/blocks.rs, crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/blocks/attedit.rs, crates/engine/engine/src/cmd/blocks/attribs.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.block.manage/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.modify.transform
     title: "Move, copy, rotate, scale, mirror, stretch and align"
@@ -344,6 +352,7 @@ features:
     paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/gripcmds.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.modify.transform/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.modify.shape
     title: "Offset, trim, extend, fillet, chamfer, break, join, lengthen, blend and reverse"
@@ -354,6 +363,7 @@ features:
     paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/machines.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.modify.shape/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.modify.array
     title: "Rectangular, polar and path arrays"
@@ -364,6 +374,7 @@ features:
     paths: [crates/engine/engine/src/cmd/array.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/modify2.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.modify.array/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.modify.order-groups
     title: "Draw order and groups"
@@ -374,6 +385,7 @@ features:
     paths: [crates/engine/engine/src/cmd/groups.rs, crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/machines.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.modify.order-groups/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.layer.manage
     title: "Layers, layer tools and layer states"
@@ -384,6 +396,7 @@ features:
     paths: [crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/src/cmd/layer/prompts.rs, crates/engine/engine/src/cmd/layout.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.properties): the Layers list makes current, turns on and off, freezes, locks, sets colour, linetype and lineweight, renames and deletes with a reason; the ribbon's layer field. Layer tools (isolate, match, merge, states) run from the Format tab as commands with prompts or parameter dialogs; no case yet proves them end to end in the editor and through save and reopen."
+    cases: [cad.layer.manage/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.layout.paper
     title: "Layouts, viewports, model and paper space"
@@ -394,6 +407,7 @@ features:
     paths: [crates/engine/engine/src/cmd/layout.rs, crates/engine/engine/src/cmd/layout/prompts.rs, crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/modify2.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.layout-tabs): Model and layout tabs switch spaces and a line drawn in a layout goes into it. \"+\" adds a layout and a tab's menu renames (in place), copies and deletes it; viewports run as commands; no case yet proves layouts through save and reopen in the editor."
+    cases: [cad.layout.paper/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.output.plot
     title: "Page setup, plot, export to PDF and plot styles"
@@ -414,6 +428,7 @@ features:
     paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/qselect.rs, crates/engine/engine/src/cmd/inquiry.rs, crates/engine/engine/src/cmd/layer.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.properties): the Properties panel describes and edits colour, layer, linetype, linetype scale, lineweight and each kind's geometry, text and pattern in one undo step. Match Properties runs as a command with prompts; no case yet proves the edited properties through save and reopen."
+    cases: [cad.properties.edit/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.drawing.settings
     title: "Units, limits, drafting settings, object snaps and status-bar modes"
@@ -424,6 +439,7 @@ features:
     paths: [crates/engine/engine/src/cmd/settings.rs, crates/engine/engine/src/cmd/props.rs, crates/engine/doc/src/tables.rs, crates/engine/engine/src/cmd/array.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.status-bar, cad.editor.drafting-input): the status bar's modes with their keys, the running object snap modes and the polar angle from their menus, F-keys inside commands. Lineweight and Transparency are drawn while they are on, and the gear opens the Drafting Settings dialog (snap and grid, polar, object snap, dynamic input). Units and limits are parameter dialogs; no case yet proves the settings through save and reopen."
+    cases: [cad.drawing.settings/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.tools.inquiry
     title: "Inquiry: distance, ID point, list, area, mass properties, time, status, count, calculator and system variables"
@@ -444,6 +460,7 @@ features:
     paths: [crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/props/rename.rs, crates/engine/engine/src/cmd/blocks/purge.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.table.edit/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.constraint.parametric
     title: "Geometric and dimensional constraints, parameters and constraint display"
@@ -454,6 +471,7 @@ features:
     paths: [crates/engine/engine/src/cmd/constraints.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.constraint.parametric/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.app.command-line
     title: "Command line"

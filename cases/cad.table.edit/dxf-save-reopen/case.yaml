@@ -1,0 +1,17 @@
+format: 1
+id: cad.table.edit/dxf-save-reopen
+feature: cad.table.edit
+intent: >-
+  A table style and a table with a title, a header, edited cells, inserted and deleted rows and columns, and merged and unmerged cells made with commands come back unchanged (id-blind canonical drawing) after SAVEAS and OPEN of a DXF file through the real reader and writer, and saving the reopened drawing again reproduces them exactly.
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/tests/roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-engine", filter: "tables_and_table_styles_survive_save_and_reopen", test: "roundtrip" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

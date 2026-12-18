@@ -1,0 +1,17 @@
+format: 1
+id: cad.dimension.leaders/dxf-save-reopen
+feature: cad.dimension.leaders
+intent: >-
+  A multileader style and a leader with its text made with commands come back unchanged (id-blind canonical drawing) after SAVEAS and OPEN of a DXF file through the real reader and writer, and saving the reopened drawing again reproduces them exactly.
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/tests/roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-engine", filter: "leaders_and_multileader_styles_survive_save_and_reopen", test: "roundtrip" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
