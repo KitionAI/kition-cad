@@ -117,10 +117,25 @@ const threads = async () => (await page.evaluate(async () => window.devHost.conn
 const threadOf = async (id) => (await threads()).find((t) => t.id === id) ?? null
 const selectedKinds = async () => ((await details()).selectedObjects ?? []).map((object) => object.kind).sort()
 const surface = kit.getByTestId('kit-canvas-surface')
+/**
+ * The drawing's view and the canvas's box once they agree. The box changes as soon as the page
+ * lays out again (the comments panel opening or closing resizes the canvas), the engine's view one
+ * `viewport.sync` later: a pair read in between maps a point to the wrong place. Read until two
+ * reads a couple of frames apart are the same.
+ */
+const steadyView = async () => {
+  let last = null
+  for (let i = 0; i < 60; i += 1) {
+    const now = { view: (await details()).view, box: await surface.boundingBox() }
+    if (last && JSON.stringify(now) === JSON.stringify(last)) return now
+    last = now
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  }
+  throw new Check(`the drawing's view does not settle: ${JSON.stringify(last)}`)
+}
 /** A point of the drawing (drawing units) in page pixels. */
 const toScreen = async (x, y) => {
-  const { view } = await details()
-  const box = await surface.boundingBox()
+  const { view, box } = await steadyView()
   const perPixel = view.height / box.height
   return { x: box.x + box.width / 2 + (x - view.center[0]) / perPixel, y: box.y + box.height / 2 - (y - view.center[1]) / perPixel }
 }
@@ -655,6 +670,8 @@ try {
     await focusDrawing()
     await page.keyboard.press(NEW_COMMENT_KEY)
     check(await until(async () => visible(placeMode), 20), 'New Comment does not ask for a place again')
+    // The field opens with the panel, which narrows the canvas: the point is found after that.
+    check(await until(async () => visible(composer), 20), 'New Comment with nothing selected opens no field again')
     const spot = await toScreen(...EMPTY_CLICKED)
     await page.mouse.click(spot.x, spot.y)
     check(await until(async () => (await fieldLabel()) === 'A point in Model', 30), `clicking the drawing does not put the comment there (${JSON.stringify(await fieldLabel())})`)
