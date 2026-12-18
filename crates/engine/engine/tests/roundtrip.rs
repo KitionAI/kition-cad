@@ -241,3 +241,146 @@ fn saved_extents_cover_dimensions_as_drawn_on_every_save() {
     }
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn construction_lines_rays_3d_polylines_and_multilines_survive_save_and_reopen() {
+    let mut s = Session::new();
+    let x = handle(&ok(&mut s, "constructionLine.add", json!({ "base": [0, 0], "through": [10, 5] })));
+    ok(&mut s, "constructionLine.add", json!({ "base": [0, 20], "angle": 30 }));
+    ok(&mut s, "constructionLine.add", json!({ "base": [0, 40], "hor": true }));
+    ok(&mut s, "constructionLine.add", json!({ "base": [50, 0], "ver": true }));
+    ok(&mut s, "constructionLine.add", json!({ "vertex": [60, 60], "start": [70, 60], "end": [60, 70] }));
+    ok(&mut s, "constructionLine.add", json!({ "id": x, "distance": 4, "side": [0, 10] }));
+    ok(&mut s, "constructionLine.add", json!({ "id": x, "through": [5, 20] }));
+    ok(&mut s, "ray.add", json!({ "base": [100, 0], "through": [110, 10] }));
+    ok(&mut s, "polyline.add3d", json!({ "points": [[0, -20, 0], [20, -20, 5], [20, -40, 10]] }));
+    ok(&mut s, "polyline.add3d", json!({ "points": [[30, -20, 0], [50, -20, 0], [40, -35, 8]], "closed": true }));
+    ok(&mut s, "multiline.add", json!({ "points": [[0, 80], [40, 80], [40, 110]], "scale": 2, "justification": "zero" }));
+    ok(&mut s, "multiline.add", json!({ "points": [[60, 80], [90, 80], [90, 100], [60, 100]], "scale": 3, "justification": "top", "closed": true }));
+    let k = kinds(&s);
+    let count = |w: &str| k.iter().filter(|k| *k == w).count();
+    assert_eq!((count("XLine"), count("Ray"), count("Polyline3d"), count("LwPolyline")), (7, 1, 2, 4), "{k:?}");
+    survives_save_and_reopen(&mut s, "lines");
+}
+
+#[test]
+fn ellipses_splines_donuts_and_helices_survive_save_and_reopen() {
+    let mut s = Session::new();
+    ok(&mut s, "ellipse.add", json!({ "center": [0, 0], "major": [10, 0], "ratio": 0.5 }));
+    ok(&mut s, "ellipse.add", json!({ "center": [30, 0], "major": [6, 6], "ratio": 0.4, "start": 30, "end": 200 }));
+    ok(&mut s, "ellipse.addAxisEnd", json!({ "p1": [50, 0], "p2": [70, 0], "distance": 4 }));
+    ok(&mut s, "ellipse.addAxisEnd", json!({ "p1": [80, 0], "p2": [84, 0], "p3": [82, 7] }));
+    ok(&mut s, "ellipse.addArc", json!({ "center": [0, 30], "major": [8, 0], "ratio": 0.5, "start": 0, "end": 270 }));
+    ok(&mut s, "ellipse.addArc", json!({ "p1": [20, 30], "p2": [36, 30], "distance": 3, "start": 45, "end": 180 }));
+    ok(&mut s, "spline.add", json!({ "fit": [[0, 60], [10, 70], [20, 60], [30, 72]] }));
+    // Not here: `knots` other than chord, which comes back from DXF as chord.
+    ok(&mut s, "spline.add", json!({ "fit": [[40, 60], [50, 70], [60, 60]], "startTangent": [1, 1], "endTangent": [1, -1] }));
+    ok(&mut s, "spline.add", json!({ "fit": [[70, 60], [80, 70], [90, 60], [80, 50]], "closed": true }));
+    ok(&mut s, "spline.add", json!({ "control": [[0, 90], [5, 100], [15, 100], [20, 90]], "degree": 3 }));
+    let p = handle(&ok(&mut s, "polyline.add", json!({ "vertices": [[100, 60], [110, 70], [120, 60]] })));
+    ok(&mut s, "spline.add", json!({ "convert": true, "ids": [p] }));
+    ok(&mut s, "spline.addControlVertices", json!({ "control": [[30, 90], [35, 100], [45, 100], [50, 90]], "degree": 2 }));
+    ok(&mut s, "spline.addControlVertices", json!({ "control": [[60, 90], [70, 100], [80, 90], [70, 80]], "closed": true }));
+    ok(&mut s, "donut.add", json!({ "center": [0, 120], "inside": 2, "outside": 5 }));
+    ok(&mut s, "donut.add", json!({ "center": [20, 120], "inside": 0, "outside": 4 }));
+    ok(&mut s, "helix.add", json!({ "center": [50, 120], "baseRadius": 5, "topRadius": 2, "height": 10, "turns": 2.5 }));
+    ok(&mut s, "helix.add", json!({ "center": [70, 120], "baseRadius": 3, "ccw": false }));
+    let k = kinds(&s);
+    let count = |w: &str| k.iter().filter(|k| *k == w).count();
+    assert_eq!((count("Ellipse"), count("Spline"), count("LwPolyline"), count("Polyline3d")), (6, 7, 2, 2), "{k:?}");
+    survives_save_and_reopen(&mut s, "curves");
+}
+
+#[test]
+fn arc_variants_survive_save_and_reopen() {
+    let mut s = Session::new();
+    ok(&mut s, "arc.addStartCenterEnd", json!({ "start": [10, 0], "center": [0, 0], "end": [0, 5] }));
+    ok(&mut s, "arc.addStartCenterAngle", json!({ "start": [30, 0], "center": [20, 0], "angle": 120 }));
+    ok(&mut s, "arc.addStartCenterLength", json!({ "start": [50, 0], "center": [40, 0], "length": 12 }));
+    ok(&mut s, "arc.addStartEndAngle", json!({ "start": [70, 0], "end": [60, 10], "angle": 90 }));
+    ok(&mut s, "arc.addStartEndDirection", json!({ "start": [90, 0], "end": [80, 10], "direction": 90 }));
+    ok(&mut s, "arc.addStartEndRadius", json!({ "start": [110, 0], "end": [100, 10], "radius": 10 }));
+    ok(&mut s, "arc.addCenterStartEnd", json!({ "center": [0, 30], "start": [10, 30], "end": [0, 45] }));
+    ok(&mut s, "arc.addCenterStartAngle", json!({ "center": [20, 30], "start": [30, 30], "angle": 200 }));
+    ok(&mut s, "arc.addCenterStartLength", json!({ "center": [40, 30], "start": [50, 30], "length": 8 }));
+    ok(&mut s, "line.add", json!({ "points": [[60, 30], [70, 30]] }));
+    ok(&mut s, "arc.addContinue", json!({ "end": [70, 40] }));
+    ok(&mut s, "arc.addContinue", json!({ "start": [80, 30], "direction": [1, 1], "end": [90, 30] }));
+    let k = kinds(&s);
+    assert_eq!(k.iter().filter(|k| *k == "Arc").count(), 11, "{k:?}");
+    survives_save_and_reopen(&mut s, "arc-variants");
+}
+
+#[test]
+fn circle_variants_survive_save_and_reopen() {
+    let mut s = Session::new();
+    ok(&mut s, "circle.addCenterDiameter", json!({ "center": [0, 0], "diameter": 9 }));
+    ok(&mut s, "circle.addTwoPoints", json!({ "p1": [20, 0], "p2": [30, 4] }));
+    ok(&mut s, "circle.addThreePoints", json!({ "p1": [60, 0], "p2": [50, 10], "p3": [40, 0] }));
+    let a = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 30], [20, 30]] })));
+    let b = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 30], [0, 50]] })));
+    ok(&mut s, "circle.addTanTanRadius", json!({ "id1": a, "p1": [6, 30], "id2": b, "p2": [0, 36], "radius": 3 }));
+    let c = handle(&ok(&mut s, "line.add", json!({ "points": [[16, 30], [0, 42]] })));
+    ok(&mut s, "circle.addTanTanTan", json!({ "id1": a, "p1": [8, 30], "id2": b, "p2": [0, 34], "id3": c, "p3": [8, 36] }));
+    let k = kinds(&s);
+    assert_eq!(k.iter().filter(|k| *k == "Circle").count(), 5, "{k:?}");
+    survives_save_and_reopen(&mut s, "circle-variants");
+}
+
+#[test]
+fn polygons_and_revision_clouds_survive_save_and_reopen() {
+    let mut s = Session::new();
+    ok(&mut s, "polygon.add", json!({ "sides": 6, "center": [0, 0], "radius": 10 }));
+    ok(&mut s, "polygon.add", json!({ "sides": 5, "center": [30, 0], "radius": 8, "inscribed": false, "angle": 18 }));
+    ok(&mut s, "polygon.add", json!({ "sides": 4, "edge": [[50, 0], [60, 0]] }));
+    ok(&mut s, "revisionCloud.add", json!({ "p1": [0, 30], "p2": [20, 40], "arcLength": 4 }));
+    let c = handle(&ok(&mut s, "circle.add", json!({ "center": [40, 35], "radius": 5 })));
+    ok(&mut s, "revisionCloud.add", json!({ "id": c, "arcLength": 3 }));
+    ok(&mut s, "revisionCloud.addPolygonal", json!({ "points": [[60, 30], [80, 30], [70, 45]], "arcLength": 3, "reverse": true }));
+    ok(&mut s, "revisionCloud.addFreehand", json!({ "freehand": [[0, 60], [20, 60], [20, 80], [0, 80]], "arcLength": 5, "style": "calligraphy" }));
+    // Not here: wipeout.add, whose boundary comes back from DXF with its first vertex repeated at the end.
+    let k = kinds(&s);
+    let count = |w: &str| k.iter().filter(|k| *k == w).count();
+    // The cloud made from the circle replaces it.
+    assert_eq!((count("LwPolyline"), count("Circle")), (7, 0), "{k:?}");
+    survives_save_and_reopen(&mut s, "shapes");
+}
+
+#[test]
+fn points_divide_measure_and_point_style_survive_save_and_reopen() {
+    let mut s = Session::new();
+    ok(&mut s, "point.style", json!({ "pdmode": 35, "pdsize": 2.5 }));
+    ok(&mut s, "point.add", json!({ "at": [0, 0] }));
+    ok(&mut s, "point.add", json!({ "points": [[5, 0], [10, 0]] }));
+    ok(&mut s, "point.addMultiple", json!({ "points": [[0, 10], [5, 10], [10, 10]] }));
+    ok(&mut s, "point.addMultiple", json!({ "at": [15, 10] }));
+    let l = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 20], [30, 20]] })));
+    ok(&mut s, "point.divide", json!({ "id": l, "segments": 5 }));
+    let c = handle(&ok(&mut s, "circle.add", json!({ "center": [50, 20], "radius": 5 })));
+    ok(&mut s, "point.divide", json!({ "id": c, "segments": 6 }));
+    let p = handle(&ok(&mut s, "polyline.add", json!({ "vertices": [[0, 40], [20, 40], [20, 60]] })));
+    ok(&mut s, "point.measure", json!({ "id": p, "length": 7 }));
+    ok(&mut s, "point.measure", json!({ "id": l, "length": 4, "from": [30, 20] }));
+    let k = kinds(&s);
+    assert_eq!(k.iter().filter(|k| *k == "Point").count(), 29, "{k:?}");
+    assert_eq!(s.doc().unwrap().header.i64("PDMODE", 0), 35);
+    survives_save_and_reopen(&mut s, "points");
+}
+
+#[test]
+fn center_marks_and_center_lines_survive_save_and_reopen() {
+    let mut s = Session::new();
+    let c = handle(&ok(&mut s, "circle.add", json!({ "center": [0, 0], "radius": 5 })));
+    let a = handle(&ok(&mut s, "arc.add", json!({ "center": [20, 0], "radius": 4, "start": 0, "end": 180 })));
+    ok(&mut s, "centerMark.add", json!({ "id": c }));
+    ok(&mut s, "centerMark.add", json!({ "ids": [a] }));
+    let l1 = handle(&ok(&mut s, "line.add", json!({ "points": [[40, 0], [60, 0]] })));
+    let l2 = handle(&ok(&mut s, "line.add", json!({ "points": [[60, 6], [40, 6]] })));
+    ok(&mut s, "centerLine.add", json!({ "id1": l1, "id2": l2 }));
+    let k = kinds(&s);
+    assert_eq!(k.iter().filter(|k| *k == "Line").count(), 7, "{k:?}");
+    let d = s.doc().unwrap();
+    assert_eq!(d.model.iter().filter(|e| e.common.linetype == "CENTER").count(), 5);
+    assert!(d.linetype("CENTER").is_some());
+    survives_save_and_reopen(&mut s, "centers");
+}

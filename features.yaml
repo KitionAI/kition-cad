@@ -220,6 +220,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/draw2.rs, crates/kdm/kdm-model/src/repair.rs, web/src/ribbon/HomeTab.tsx]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.lines/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.curves
     title: "Circles, arcs, ellipses, splines, donuts and helices"
@@ -230,6 +231,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/draw.rs, crates/kdm/kdm-model/src/repair.rs, web/src/ribbon/HomeTab.tsx]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.curves/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.shapes
     title: "Rectangles, polygons, revision clouds and wipeouts"
@@ -240,6 +242,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/src/cmd/hatch.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.shapes/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.points
     title: "Points, divide and measure"
@@ -250,6 +253,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/props.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.points/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.text
     title: "Single-line and multiline text, and text styles"
@@ -271,6 +275,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw2.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.draw.centers/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.hatch
     title: "Hatch, gradient fill, boundary and region"
