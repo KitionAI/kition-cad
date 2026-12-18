@@ -1,0 +1,18 @@
+format: 1
+id: cad.draw.text/dxf-save-reopen
+feature: cad.draw.text
+intent: >-
+  Text styles made, renamed, deleted and made current, single-line and multiline text written in them and edited with commands come back unchanged (id-blind canonical drawing) after SAVEAS and OPEN of a DXF file through the real reader and writer, saving the reopened drawing again reproduces them exactly, and the text style list reads the same after the reopen.
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/tests/roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-engine", filter: "text_styles_and_edited_text_survive_save_and_reopen", test: "roundtrip" }
+  - cargo-test: { package: "kition-cad-engine", filter: "text_and_mtext_survive_save_and_reopen", test: "roundtrip" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
