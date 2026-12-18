@@ -469,6 +469,355 @@ fn leaders_and_multileader_styles_survive_save_and_reopen() {
     survives_save_and_reopen(&mut s, "leaders");
 }
 
+/// The tag and value of each attribute of the block reference `id`.
+fn attribute_values(s: &Session, id: &Value) -> Vec<(String, String)> {
+    match entity(s, id) {
+        kition_cad_doc::EntityKind::Insert(i) => i.attribs.iter().map(|a| (a.tag.clone(), a.text.value.clone())).collect(),
+        k => panic!("{id} is not a block reference: {k:?}"),
+    }
+}
+
+fn pairs(v: &[(&str, &str)]) -> Vec<(String, String)> {
+    v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+}
+
+/// The ids in a command's `ids` answer.
+fn ids(r: &Value) -> Vec<Value> {
+    r["ids"].as_array().unwrap_or_else(|| panic!("no ids in {r}")).clone()
+}
+
+#[test]
+fn blocks_attributes_and_purge_survive_save_and_reopen() {
+    use kition_cad_doc::EntityKind;
+    real_files();
+    let mut s = Session::new();
+    let mark = handle(&ok(&mut s, "attribute.define", json!({ "tag": "mark", "prompt": "Door mark", "default": "D1", "at": [2, 2], "height": 2.5 })));
+    let fire = handle(&ok(
+        &mut s,
+        "attribute.define",
+        json!({ "tag": "FIRE", "prompt": "Fire rating", "default": "30 min", "at": [2, -2], "height": 2, "hidden": true }),
+    ));
+    match entity(&s, &mark) {
+        EntityKind::AttDef(a) => {
+            assert!(a.tag == "MARK" && a.prompt == "Door mark" && a.text.value == "D1" && near(a.text.height, 2.5) && !a.hidden, "{a:?}")
+        }
+        k => panic!("{k:?}"),
+    }
+    assert!(matches!(entity(&s, &fire), EntityKind::AttDef(a) if a.hidden));
+    let leaf = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 0], [10, 0]] })));
+    let door = ok(&mut s, "block.add", json!({ "name": "Door", "base": [0, 0], "ids": [mark, fire, leaf], "description": "Door with its mark" }));
+    // block.add deletes the objects it made the block of.
+    assert!(door["insert"].is_null() && kinds(&s).is_empty(), "{door} {:?}", kinds(&s));
+    let d7 = handle(&ok(&mut s, "block.insert", json!({ "name": "Door", "at": [50, 0], "attribs": { "MARK": "D7" } })));
+    let d8 = handle(&ok(&mut s, "block.insert", json!({ "name": "Door", "at": [80, 0], "scale": [2, 1], "rotation": 90 })));
+    match entity(&s, &d8) {
+        EntityKind::Insert(i) => {
+            assert!(i.block == "Door" && near(i.scale.x, 2.0) && near(i.scale.y, 1.0) && near(i.rotation, 90f64.to_radians()), "{i:?}")
+        }
+        k => panic!("{k:?}"),
+    }
+    assert_eq!(ok(&mut s, "attribute.edit", json!({ "id": d8, "values": { "mark": "D8" } }))["changed"], 1);
+    let global = ok(&mut s, "attribute.editGlobal", json!({ "find": "D", "replace": "DR-", "block": "Door", "tag": "MARK" }));
+    assert_eq!(global["changed"], 2, "{global}");
+    assert_eq!(attribute_values(&s, &d7), pairs(&[("MARK", "DR-7"), ("FIRE", "30 min")]));
+    assert_eq!(attribute_values(&s, &d8), pairs(&[("MARK", "DR-8"), ("FIRE", "30 min")]));
+    // A block redefined with one more attribute definition; attribute.sync gives its reference the new
+    // attribute and keeps the value of the old one.
+    fn room(s: &mut Session, tags: &[(&str, f64)]) {
+        let mut parts: Vec<Value> = tags
+            .iter()
+            .map(|(tag, y)| handle(&ok(s, "attribute.define", json!({ "tag": tag, "default": "-", "at": [0.0, *y], "height": 2 }))))
+            .collect();
+        parts.push(handle(&ok(s, "rectangle.add", json!({ "p1": [-5, -8], "p2": [20, 5] }))));
+        ok(s, "block.add", json!({ "name": "Room", "base": [0, 0], "ids": parts }));
+    }
+    room(&mut s, &[("NAME", 0.0)]);
+    let kitchen = handle(&ok(&mut s, "block.insert", json!({ "name": "Room", "at": [0, 50], "attribs": { "NAME": "Kitchen" } })));
+    room(&mut s, &[("NAME", 0.0), ("AREA", -4.0)]);
+    assert_eq!(attribute_values(&s, &kitchen), pairs(&[("NAME", "Kitchen")]));
+    let sync = ok(&mut s, "attribute.sync", json!({ "name": "Room" }));
+    assert_eq!(sync["references"], 1, "{sync}");
+    assert_eq!(attribute_values(&s, &kitchen), pairs(&[("NAME", "Kitchen"), ("AREA", "-")]));
+    // A block kept beside its objects, written to a file of its own, and inserted from that file.
+    let bolt = [
+        handle(&ok(&mut s, "line.add", json!({ "points": [[100, 0], [110, 0]] }))),
+        handle(&ok(&mut s, "circle.add", json!({ "center": [105, 3], "radius": 2 }))),
+    ];
+    let kept = ok(&mut s, "block.addDialog", json!({ "name": "Bolt", "base": [105, 0], "ids": bolt, "keep": "retain" }));
+    assert!(kept["insert"].is_null() && kinds(&s).len() == 5, "{kept} {:?}", kinds(&s));
+    let dir = std::env::temp_dir().join(format!("kition-cad-write-block-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("bolt.dxf").to_string_lossy().into_owned();
+    assert_eq!(ok(&mut s, "block.write", json!({ "path": path, "name": "Bolt" }))["entities"], 2);
+    let copy = handle(&ok(&mut s, "block.insert", json!({ "name": "BoltFromFile", "file": path, "at": [100, 40] })));
+    std::fs::remove_dir_all(&dir).ok();
+    assert!(matches!(entity(&s, &copy), EntityKind::Insert(i) if i.block == "BoltFromFile"));
+    assert_eq!(s.doc().unwrap().block("BoltFromFile").map(|b| b.entities.len()), Some(2));
+    // An unused block, purged by name.
+    let scrap = handle(&ok(&mut s, "circle.add", json!({ "center": [150, 0], "radius": 1 })));
+    ok(&mut s, "block.addDialog", json!({ "name": "Scrap", "base": [150, 0], "ids": [scrap], "keep": "retain" }));
+    ok(&mut s, "file.purge", json!({ "kind": "blocks", "names": "Scrap" }));
+    assert!(s.doc().unwrap().block("Scrap").is_none() && s.doc().unwrap().block("Bolt").is_some());
+    ok(&mut s, "block.setBase", json!({ "at": [10, 5] }));
+    assert_eq!(ok(&mut s, "attribute.display", json!({ "mode": "on" }))["attmode"], 2);
+    // The insertion base point and the attribute display mode, read from the drawing's header.
+    let header = |s: &Session| {
+        let h = &s.doc().unwrap().header;
+        (h.point("INSBASE").map(|p| (p.x, p.y)), h.i64("ATTMODE", 1))
+    };
+    assert_eq!(header(&s), (Some((10.0, 5.0)), 2));
+    let blocks = ok(&mut s, "block.list", json!({}));
+    let names: Vec<&str> = blocks["blocks"].as_array().unwrap().iter().filter_map(|b| b["name"].as_str()).collect();
+    assert!(["Bolt", "BoltFromFile", "Door", "Room"].iter().all(|n| names.contains(n)) && !names.contains(&"Scrap"), "{blocks}");
+    let attributes = ok(&mut s, "attribute.manage", json!({ "name": "Door" }));
+    assert_eq!(
+        attributes["attributes"],
+        json!([
+            { "tag": "MARK", "prompt": "Door mark", "default": "D1", "hidden": false },
+            { "tag": "FIRE", "prompt": "Fire rating", "default": "30 min", "hidden": true },
+        ])
+    );
+    survives_save_and_reopen(&mut s, "block-manage");
+    let mut again = reopened(&mut s, "block-manage");
+    assert_eq!(ok(&mut again, "block.list", json!({})), blocks);
+    assert_eq!(ok(&mut again, "attribute.manage", json!({ "name": "Door" })), attributes);
+    assert_eq!(header(&again), (Some((10.0, 5.0)), 2));
+}
+
+#[test]
+fn moved_copied_stretched_and_aligned_objects_survive_save_and_reopen() {
+    use kition_cad_doc::EntityKind;
+    let line_at = |s: &Session, id: &Value, a: (f64, f64), b: (f64, f64)| match entity(s, id) {
+        EntityKind::Line(l) => assert!(near(l.a.x, a.0) && near(l.a.y, a.1) && near(l.b.x, b.0) && near(l.b.y, b.1), "{id}: {l:?}"),
+        k => panic!("{id}: {k:?}"),
+    };
+    let vertices = |s: &Session, id: &Value| match entity(s, id) {
+        EntityKind::LwPolyline(p) => p.vertices.iter().map(|v| ((v.p.x * 1e6).round() / 1e6, (v.p.y * 1e6).round() / 1e6)).collect::<Vec<_>>(),
+        k => panic!("{id}: {k:?}"),
+    };
+    let mut s = Session::new();
+    let l = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 0], [10, 0]] })));
+    assert_eq!(ok(&mut s, "object.move", json!({ "ids": [l], "from": [0, 0], "to": [5, 5] }))["moved"], 1);
+    line_at(&s, &l, (5.0, 5.0), (15.0, 5.0));
+    let turned = handle(&ok(&mut s, "object.rotate", json!({ "ids": [l], "base": [5, 5], "angle": 90, "copy": true })));
+    line_at(&s, &turned, (5.0, 5.0), (5.0, 15.0));
+    line_at(&s, &l, (5.0, 5.0), (15.0, 5.0));
+    let c = handle(&ok(&mut s, "circle.add", json!({ "center": [30, 0], "radius": 2 })));
+    let copies = ids(&ok(&mut s, "object.copy", json!({ "ids": [c], "delta": [0, 10], "count": 2 })));
+    ok(&mut s, "object.scale", json!({ "ids": [c], "base": [30, 0], "factor": 1.5 }));
+    let circle = |s: &Session, id: &Value| match entity(s, id) {
+        EntityKind::Circle(c) => (c.center.x, c.center.y, c.radius),
+        k => panic!("{id}: {k:?}"),
+    };
+    assert_eq!([circle(&s, &c), circle(&s, &copies[0]), circle(&s, &copies[1])], [(30.0, 0.0, 3.0), (30.0, 10.0, 2.0), (30.0, 20.0, 2.0)]);
+    let arrow = handle(&ok(&mut s, "polyline.add", json!({ "vertices": [[0, 20], [10, 20], [10, 25]] })));
+    let mirrored = handle(&ok(&mut s, "object.mirror", json!({ "ids": [arrow], "p1": [20, 0], "p2": [20, 10], "erase": true })));
+    assert_eq!(vertices(&s, &mirrored), [(40.0, 20.0), (30.0, 20.0), (30.0, 25.0)]);
+    assert_eq!(kinds(&s).iter().filter(|k| *k == "LwPolyline").count(), 1, "{:?}", kinds(&s));
+    let frame = handle(&ok(&mut s, "polyline.add", json!({ "vertices": [[80, 0], [100, 0], [100, 10], [80, 10]], "closed": true })));
+    assert_eq!(ok(&mut s, "object.stretch", json!({ "window": [[95, -1], [101, 11]], "delta": [10, 0] }))["stretched"], 1);
+    assert_eq!(vertices(&s, &frame), [(80.0, 0.0), (110.0, 0.0), (110.0, 10.0), (80.0, 10.0)]);
+    let bar = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 50], [10, 50]] })));
+    ok(&mut s, "object.align", json!({ "ids": [bar], "s1": [0, 50], "d1": [50, 50], "s2": [10, 50], "d2": [50, 70], "scale": true }));
+    line_at(&s, &bar, (50.0, 50.0), (50.0, 70.0));
+    let parts = [
+        handle(&ok(&mut s, "line.add", json!({ "points": [[0, -20], [10, -20]] }))),
+        handle(&ok(&mut s, "circle.add", json!({ "center": [5, -15], "radius": 2 }))),
+    ];
+    let bracket = ok(&mut s, "block.addDialog", json!({ "name": "Bracket", "base": [0, -20], "ids": parts }))["insert"].clone();
+    let nested = ids(&ok(&mut s, "object.copyNested", json!({ "id": bracket, "delta": [0, -30] })));
+    assert_eq!(nested.len(), 2);
+    line_at(&s, &nested[0], (0.0, -50.0), (10.0, -50.0));
+    assert_eq!(circle(&s, &nested[1]), (5.0, -45.0, 2.0));
+    let picked = ids(&ok(&mut s, "object.copyNested", json!({ "id": bracket, "pick": [5, -13], "from": [0, 0], "to": [30, 0] })));
+    assert_eq!(picked.len(), 1);
+    assert_eq!(circle(&s, &picked[0]), (35.0, -15.0, 2.0));
+    survives_save_and_reopen(&mut s, "transform");
+}
+
+#[test]
+fn offset_trimmed_filleted_and_edited_objects_survive_save_and_reopen() {
+    use kition_cad_doc::EntityKind;
+    let line = |s: &Session, id: &Value| match entity(s, id) {
+        EntityKind::Line(l) => ((l.a.x, l.a.y), (l.b.x, l.b.y)),
+        k => panic!("{id}: {k:?}"),
+    };
+    let length = |((ax, ay), (bx, by)): ((f64, f64), (f64, f64))| (bx - ax).hypot(by - ay);
+    let mut s = Session::new();
+    // Offset, trim and extend.
+    let base = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 0], [20, 0]] })));
+    let offset = handle(&ok(&mut s, "object.offset", json!({ "id": base, "distance": 5, "side": [10, 10] })));
+    let ((_, ay), (_, by)) = line(&s, &offset);
+    assert!(near(ay, 5.0) && near(by, 5.0), "{:?}", line(&s, &offset));
+    let cut = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 40], [40, 40]] })));
+    let edge = handle(&ok(&mut s, "line.add", json!({ "points": [[20, 30], [20, 50]] })));
+    let kept = ids(&ok(&mut s, "object.trim", json!({ "id": cut, "pick": [30, 40], "edges": [edge] })));
+    assert_eq!(kept.len(), 1);
+    let ((ax, _), (bx, _)) = line(&s, &kept[0]);
+    assert!(near(ax.min(bx), 0.0) && near(ax.max(bx), 20.0), "{:?}", line(&s, &kept[0]));
+    let short = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 60], [10, 60]] })));
+    let wall = handle(&ok(&mut s, "line.add", json!({ "points": [[30, 50], [30, 70]] })));
+    ok(&mut s, "object.extend", json!({ "id": short, "pick": [9, 60], "edges": [wall] }));
+    assert!(near(line(&s, &short).1.0, 30.0), "{:?}", line(&s, &short));
+    // Fillet and chamfer of two lines meeting at a corner.
+    let corner = |s: &mut Session, x: f64| {
+        let a = handle(&ok(s, "line.add", json!({ "points": [[x, 100], [x + 20.0, 100]] })));
+        let b = handle(&ok(s, "line.add", json!({ "points": [[x + 20.0, 100], [x + 20.0, 120]] })));
+        json!({ "id1": a, "p1": [x + 5.0, 100], "id2": b, "p2": [x + 20.0, 115] })
+    };
+    let mut p = corner(&mut s, 0.0);
+    p["radius"] = json!(3);
+    let arc = ok(&mut s, "object.fillet", p)["arc"].clone();
+    match entity(&s, &arc) {
+        EntityKind::Arc(a) => assert!(near(a.radius, 3.0) && near(a.center.x, 17.0) && near(a.center.y, 103.0), "{a:?}"),
+        k => panic!("{k:?}"),
+    }
+    let mut p = corner(&mut s, 40.0);
+    p["d1"] = json!(2);
+    p["d2"] = json!(3);
+    let bevel = ok(&mut s, "object.chamfer", p)["line"].clone();
+    assert!(near(length(line(&s, &bevel)), 13f64.sqrt()), "{:?}", line(&s, &bevel));
+    // Explode, break, break at a point, join and delete duplicates.
+    let rect = handle(&ok(&mut s, "rectangle.add", json!({ "p1": [0, 150], "p2": [20, 160] })));
+    let pieces = ids(&ok(&mut s, "object.explode", json!({ "ids": [rect] })));
+    assert!(pieces.len() == 4 && pieces.iter().all(|id| matches!(entity(&s, id), EntityKind::Line(_))), "{pieces:?}");
+    let long = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 200], [30, 200]] })));
+    let broken = ids(&ok(&mut s, "object.break", json!({ "id": long, "p1": [10, 200], "p2": [15, 200] })));
+    assert!(broken.len() == 2 && near(broken.iter().map(|id| length(line(&s, id))).sum::<f64>(), 25.0), "{broken:?}");
+    let split = handle(&ok(&mut s, "line.add", json!({ "points": [[40, 200], [70, 200]] })));
+    let halves = ids(&ok(&mut s, "object.breakAtPoint", json!({ "id": split, "at": [52, 200] })));
+    let mut lengths: Vec<f64> = halves.iter().map(|id| length(line(&s, id))).collect();
+    lengths.sort_by(f64::total_cmp);
+    assert!(lengths.len() == 2 && near(lengths[0], 12.0) && near(lengths[1], 18.0), "{lengths:?}");
+    let first = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 250], [10, 250]] })));
+    let second = handle(&ok(&mut s, "line.add", json!({ "points": [[10, 250], [10, 260]] })));
+    let joined = ok(&mut s, "object.join", json!({ "ids": [first, second] }))["id"].clone();
+    assert!(matches!(entity(&s, &joined), EntityKind::LwPolyline(p) if p.vertices.len() == 3 && !p.closed));
+    let twins = [
+        handle(&ok(&mut s, "circle.add", json!({ "center": [40, 250], "radius": 3 }))),
+        handle(&ok(&mut s, "circle.add", json!({ "center": [40, 250], "radius": 3 }))),
+    ];
+    assert_eq!(ok(&mut s, "object.deleteDuplicates", json!({ "ids": twins }))["deleted"], 1);
+    assert_eq!(kinds(&s).iter().filter(|k| *k == "Circle").count(), 1, "{:?}", kinds(&s));
+    // Polyline and spline edits.
+    let pl = handle(&ok(&mut s, "polyline.add", json!({ "vertices": [[0, 300], [20, 300], [20, 310], [0, 315]] })));
+    ok(&mut s, "polyline.edit", json!({ "id": pl, "option": "close" }));
+    ok(&mut s, "polyline.edit", json!({ "id": pl, "option": "width", "width": 0.5 }));
+    ok(&mut s, "polyline.edit", json!({ "id": pl, "option": "vertex", "index": 1, "action": "move", "to": [25, 295] }));
+    match entity(&s, &pl) {
+        EntityKind::LwPolyline(p) => {
+            assert!(p.closed && near(p.const_width, 0.5) && near(p.vertices[1].p.x, 25.0) && near(p.vertices[1].p.y, 295.0), "{p:?}")
+        }
+        k => panic!("{k:?}"),
+    }
+    let sp = handle(&ok(&mut s, "spline.add", json!({ "fit": [[40, 300], [50, 310], [60, 300], [70, 310]] })));
+    ok(&mut s, "spline.edit", json!({ "id": sp, "option": "move", "index": 1, "to": [50, 315] }));
+    match entity(&s, &sp) {
+        EntityKind::Spline(sp) => assert!(near(sp.fit[1].x, 50.0) && near(sp.fit[1].y, 315.0), "{sp:?}"),
+        k => panic!("{k:?}"),
+    }
+    // Lengthen (its answer without a change only reads), blend, reverse and flatten.
+    let rod = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 350], [10, 350]] })));
+    let r = ok(&mut s, "object.lengthen", json!({ "id": rod, "pick": [9, 350], "delta": 5 }));
+    assert!(near(r["length"].as_f64().unwrap(), 15.0) && near(length(line(&s, &rod)), 15.0), "{r}");
+    let measured = ok(&mut s, "object.lengthen", json!({ "id": rod }));
+    let gap = [
+        handle(&ok(&mut s, "line.add", json!({ "points": [[40, 350], [50, 350]] }))),
+        handle(&ok(&mut s, "line.add", json!({ "points": [[60, 355], [70, 355]] }))),
+    ];
+    let blend = handle(&ok(&mut s, "object.blend", json!({ "id1": gap[0], "p1": [49, 350], "id2": gap[1], "p2": [61, 355] })));
+    assert!(matches!(entity(&s, &blend), EntityKind::Spline(_)));
+    let back = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 400], [10, 400]] })));
+    assert_eq!(ok(&mut s, "object.reverse", json!({ "ids": [back] }))["reversed"], 1);
+    assert_eq!(line(&s, &back), ((10.0, 400.0), (0.0, 400.0)));
+    let raised = handle(&ok(&mut s, "polyline.add3d", json!({ "points": [[40, 400, 0], [60, 400, 5], [60, 420, 10]] })));
+    assert_eq!(ok(&mut s, "object.flatten", json!({ "ids": [raised] }))["flattened"], 1);
+    assert!(matches!(entity(&s, &raised), EntityKind::LwPolyline(p) if p.vertices.len() == 3));
+    survives_save_and_reopen(&mut s, "shape");
+    assert_eq!(ok(&mut reopened(&mut s, "shape"), "object.lengthen", json!({ "id": rod })), measured);
+}
+
+#[test]
+fn rectangular_polar_and_path_arrays_survive_save_and_reopen() {
+    use kition_cad_doc::EntityKind;
+    let circles = |s: &Session, r: f64| {
+        let mut c: Vec<(f64, f64)> = s
+            .doc()
+            .unwrap()
+            .model
+            .iter()
+            .filter_map(|e| match &e.kind {
+                EntityKind::Circle(c) if near(c.radius, r) => Some(((c.center.x * 1e6).round() / 1e6, (c.center.y * 1e6).round() / 1e6)),
+                _ => None,
+            })
+            .collect();
+        c.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        c
+    };
+    let mut s = Session::new();
+    let c = handle(&ok(&mut s, "circle.add", json!({ "center": [0, 0], "radius": 1 })));
+    let r = ok(&mut s, "object.arrayRectangular", json!({ "ids": [c], "rows": 2, "cols": 3, "rowSpacing": 10, "colSpacing": 15 }));
+    assert_eq!(r["created"], 5, "{r}");
+    assert_eq!(circles(&s, 1.0), [(0.0, 0.0), (0.0, 10.0), (15.0, 0.0), (15.0, 10.0), (30.0, 0.0), (30.0, 10.0)]);
+    let spoke = handle(&ok(&mut s, "line.add", json!({ "points": [[60, 0], [65, 0]] })));
+    let r = ok(&mut s, "object.arrayPolar", json!({ "ids": [spoke], "center": [50, 0], "count": 4, "angle": 180, "rotate": true }));
+    assert_eq!(r["created"], 3, "{r}");
+    // The spokes point at 0°, 60°, 120° and 180° around the centre.
+    let mut ends: Vec<(f64, f64)> = s
+        .doc()
+        .unwrap()
+        .model
+        .iter()
+        .filter_map(|e| match &e.kind {
+            EntityKind::Line(l) => Some(((l.b.x * 1e6).round() / 1e6, (l.b.y * 1e6).round() / 1e6)),
+            _ => None,
+        })
+        .collect();
+    ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let at = |deg: f64| (((50.0 + 15.0 * deg.to_radians().cos()) * 1e6).round() / 1e6, ((15.0 * deg.to_radians().sin()) * 1e6).round() / 1e6);
+    assert_eq!(ends, [at(180.0), at(120.0), at(60.0), at(0.0)]);
+    let bead = handle(&ok(&mut s, "circle.add", json!({ "center": [0, 55], "radius": 0.5 })));
+    let path = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 50], [60, 50]] })));
+    let r = ok(&mut s, "object.arrayPath", json!({ "ids": [bead], "path": path, "count": 4 }));
+    assert_eq!(ids(&r).len(), 3, "{r}");
+    assert_eq!(circles(&s, 0.5), [(0.0, 55.0), (20.0, 55.0), (40.0, 55.0), (60.0, 55.0)]);
+    let tile = handle(&ok(&mut s, "circle.add", json!({ "center": [0, 80], "radius": 2 })));
+    let r = ok(&mut s, "object.array", json!({ "ids": [tile], "rows": 1, "cols": 3, "colSpacing": 5 }));
+    assert_eq!(r["created"], 2, "{r}");
+    assert_eq!(circles(&s, 2.0), [(0.0, 80.0), (5.0, 80.0), (10.0, 80.0)]);
+    survives_save_and_reopen(&mut s, "arrays");
+}
+
+#[test]
+fn draw_order_and_groups_survive_save_and_reopen() {
+    let mut s = Session::new();
+    let a = handle(&ok(&mut s, "circle.add", json!({ "center": [0, 0], "radius": 1 })));
+    let b = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 0], [10, 0]] })));
+    let c = handle(&ok(&mut s, "rectangle.add", json!({ "p1": [0, 0], "p2": [5, 5] })));
+    let d = handle(&ok(&mut s, "line.add", json!({ "points": [[0, 5], [10, 5]] })));
+    ok(&mut s, "arrange.sendToBack", json!({ "ids": [c] }));
+    ok(&mut s, "arrange.bringToFront", json!({ "ids": [a] }));
+    let order: Vec<Value> = s.doc().unwrap().model.iter().map(|e| json!(e.handle.hex())).collect();
+    assert_eq!(order, [c.clone(), b.clone(), d.clone(), a.clone()]);
+    let doors = ok(&mut s, "arrange.group", json!({ "name": "Doors", "description": "Front doors", "ids": [a, b], "selectable": false }));
+    assert_eq!(doors, json!({ "name": "Doors", "members": 2 }));
+    assert_eq!(ok(&mut s, "arrange.group", json!({ "ids": [c] }))["name"], "*A1");
+    ok(&mut s, "arrange.group", json!({ "name": "Scratch", "ids": [d] }));
+    assert_eq!(ok(&mut s, "arrange.ungroup", json!({ "name": "Scratch" }))["ungrouped"], json!(["Scratch"]));
+    let edited = ok(&mut s, "group.edit", json!({ "name": "Doors", "add": [d], "remove": [a], "rename": "Entry" }));
+    assert_eq!(edited, json!({ "name": "Entry", "members": 2 }));
+    let groups = ok(&mut s, "group.list", json!({}));
+    assert_eq!(
+        groups["groups"],
+        json!([
+            { "name": "Entry", "description": "Front doors", "selectable": false, "unnamed": false, "members": [b, d] },
+            { "name": "*A1", "description": "", "selectable": true, "unnamed": true, "members": [c] },
+        ])
+    );
+    survives_save_and_reopen(&mut s, "order-groups");
+    assert_eq!(ok(&mut reopened(&mut s, "order-groups"), "group.list", json!({})), groups);
+}
+
 /// `$EXTMIN`/`$EXTMAX` of a saved DXF: (x, y) pairs after the variable's name.
 fn saved_extents(path: &str) -> [(f64, f64); 2] {
     let text = std::fs::read_to_string(path).unwrap();

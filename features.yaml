@@ -341,6 +341,7 @@ features:
     paths: [crates/engine/engine/src/cmd/blocks.rs, crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/blocks/attedit.rs, crates/engine/engine/src/cmd/blocks/attribs.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.block.manage/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.modify.transform
     title: "Move, copy, rotate, scale, mirror, stretch and align"
@@ -351,6 +352,7 @@ features:
     paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/gripcmds.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.modify.transform/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.modify.shape
     title: "Offset, trim, extend, fillet, chamfer, break, join, lengthen, blend and reverse"
@@ -361,6 +363,7 @@ features:
     paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/machines.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.modify.shape/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.modify.array
     title: "Rectangular, polar and path arrays"
@@ -371,6 +374,7 @@ features:
     paths: [crates/engine/engine/src/cmd/array.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/modify2.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.modify.array/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.modify.order-groups
     title: "Draw order and groups"
@@ -381,6 +385,7 @@ features:
     paths: [crates/engine/engine/src/cmd/groups.rs, crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/machines.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.modify.order-groups/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.layer.manage
     title: "Layers, layer tools and layer states"

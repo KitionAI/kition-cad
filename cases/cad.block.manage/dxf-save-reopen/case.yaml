@@ -1,0 +1,18 @@
+format: 1
+id: cad.block.manage/dxf-save-reopen
+feature: cad.block.manage
+intent: >-
+  Attribute definitions, blocks made with and without keeping their objects, block references with attribute values, scale and rotation, attribute values edited one by one and by find and replace, attributes synchronized with a redefined block, a block written to a file and inserted from it, the insertion base point and the attribute display mode, all made with commands, come back unchanged (id-blind canonical drawing) after SAVEAS and OPEN of a DXF file through the real reader and writer, a block purged by name stays gone, saving the reopened drawing again reproduces them exactly, and the block list and the attribute list of a block read the same after the reopen.
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/tests/roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-engine", filter: "blocks_attributes_and_purge_survive_save_and_reopen", test: "roundtrip" }
+  - cargo-test: { package: "kition-cad-engine", filter: "blocks_and_inserts_survive_save_and_reopen", test: "roundtrip" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
