@@ -264,7 +264,7 @@ features:
     paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/layout/plotstyle.rs, crates/support/fonts/src/mtext.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-1]
+    cases: [regressions/issue-1, cad.draw.text/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.draw.centers
     title: "Center marks and center lines"
@@ -286,7 +286,7 @@ features:
     paths: [crates/engine/engine/src/cmd/hatch.rs, bindings/wasm/src/conformance.rs, crates/engine/engine/src/cmd/machines.rs, crates/kdm/kdm-model/src/repair.rs, crates/engine/doc/src/library.rs, crates/render/render/src/hatch.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-2]
+    cases: [regressions/issue-2, cad.draw.hatch/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.dimension.create
     title: "Linear, aligned, radius, diameter, angular, arc, ordinate, continue, baseline and quick dimensions"
@@ -297,7 +297,7 @@ features:
     paths: [crates/engine/engine/src/cmd/annotate.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-3]
+    cases: [regressions/issue-3, cad.dimension.create/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.dimension.edit
     title: "Dimension text, spacing, overrides and association"
@@ -308,6 +308,7 @@ features:
     paths: [crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/props.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.dimension.edit/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.dimension.styles
     title: "Dimension styles"
@@ -316,7 +317,7 @@ features:
     status: partial
     commands: [dimension.updateStyle, dimensionStyle.open, dimensionStyle.openManager, dimensionStyle.list, dimensionStyle.rename, dimensionStyle.delete, dimensionStyle.setCurrent, dimensionStyle.override]
     paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/props/rename.rs]
-    cases: [regressions/issue-cad-own-dimscale]
+    cases: [regressions/issue-cad-own-dimscale, cad.dimension.styles/dxf-save-reopen]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -329,6 +330,7 @@ features:
     paths: [crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/mleader_content.rs, crates/engine/engine/src/cmd/props.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.dimension.leaders/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.block.manage
     title: "Blocks, attributes, insert, write block and purge"
@@ -449,6 +451,7 @@ features:
     paths: [crates/engine/engine/src/cmd/table.rs, crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/props/rename.rs, crates/engine/engine/src/cmd/blocks/purge.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [cad.table.edit/dxf-save-reopen]
     since: "2026-11-17"
   - id: cad.constraint.parametric
     title: "Geometric and dimensional constraints, parameters and constraint display"
