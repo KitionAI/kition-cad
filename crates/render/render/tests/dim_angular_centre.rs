@@ -18,7 +18,7 @@ fn dim(kind: DimKind) -> Dimension {
         style: "Standard".into(),
         measurement: 0.0,
         text_rotation: 0.0,
-        user_text_pos: false,
+        user_text_position: false,
         block: None,
         overrides: Default::default(),
         assoc: Vec::new(),
@@ -65,7 +65,7 @@ fn centre_mark_only_when_the_dimension_line_is_outside_the_circle() {
     rad.p15 = Vec3::new(5.0, 0.0, 0.0);
     assert_eq!(ext_lines(&rad, &st).len(), 2, "centre mark of an outside radius dimension");
     // Text moved inside the circle: the dimension line is inside, no mark.
-    rad.user_text_pos = true;
+    rad.user_text_position = true;
     rad.text_mid = Vec3::new(2.0, 0.0, 0.0);
     assert!(ext_lines(&rad, &st).is_empty());
     // A diameter line runs through the centre: no mark, nor centre lines (negative DIMCEN).

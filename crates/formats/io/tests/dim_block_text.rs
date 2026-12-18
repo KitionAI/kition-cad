@@ -28,7 +28,7 @@ fn height_written(style_scale: f64, overrides: serde_json::Value) -> f64 {
         style: "Standard".into(),
         measurement: 0.0,
         text_rotation: 0.0,
-        user_text_pos: false,
+        user_text_position: false,
         block: None,
         overrides: overrides.as_object().cloned().unwrap_or_default(),
         assoc: Vec::new(),

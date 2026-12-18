@@ -103,9 +103,10 @@ fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String,
                 }
             };
             let mut b = if inner.is_empty() { Bounds2::EMPTY } else { Bounds2::from_points(inner.corners().map(|c| m.apply(c))) };
-            if ins.cols > 1 || ins.rows > 1 {
-                let off = Vec2::new(ins.col_spacing * f64::from(ins.cols.saturating_sub(1)), ins.row_spacing * f64::from(ins.rows.saturating_sub(1)))
-                    .rotate(ins.rotation);
+            if ins.columns > 1 || ins.rows > 1 {
+                let off =
+                    Vec2::new(ins.column_spacing * f64::from(ins.columns.saturating_sub(1)), ins.row_spacing * f64::from(ins.rows.saturating_sub(1)))
+                        .rotate(ins.rotation);
                 b = b.union(&Bounds2::from_points(b.corners().map(|c| c + off)));
             }
             for a in &ins.attribs {
@@ -124,7 +125,7 @@ fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String,
                 crate::DimKind::Ordinate { .. } => vec![dm.p13.xy(), dm.p14.xy()],
             };
             let mut b = Bounds2::from_points(pts);
-            if dm.user_text_pos {
+            if dm.user_text_position {
                 b.add(dm.text_mid.xy());
             }
             // Room for text and arrows.
@@ -158,7 +159,7 @@ fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String,
             b
         }
         EntityKind::Table(t) => {
-            let w: f64 = t.col_widths.iter().sum();
+            let w: f64 = t.column_widths.iter().sum();
             let h: f64 = t.row_heights.iter().sum();
             Bounds2::new(t.insert.xy(), t.insert.xy() + Vec2::new(w, -h))
         }

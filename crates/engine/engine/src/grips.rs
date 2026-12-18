@@ -387,12 +387,12 @@ pub fn stretch_grip(kind: &EntityKind, index: usize, to: Vec2) -> Option<EntityK
                 2 => {
                     set_xy(&mut d.defpt, to);
                     if matches!(d.kind, DimKind::Radius | DimKind::Diameter) {
-                        d.user_text_pos = false;
+                        d.user_text_position = false;
                     }
                 }
                 _ => {
                     set_xy(&mut d.text_mid, to);
-                    d.user_text_pos = true;
+                    d.user_text_position = true;
                 }
             }
             d.block = None;

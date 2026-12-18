@@ -135,9 +135,9 @@ fn insert_entity(blk: &Block, at: Vec2, scale: Vec2, rotation: f64, base: Option
         scale: Vec3::new(scale.x, scale.y, scale.x),
         rotation,
         attribs: Vec::new(),
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     };
     if let Some(b) = base {

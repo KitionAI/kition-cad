@@ -149,13 +149,13 @@ pub(crate) fn target_fields(command: &str, p: &Value, e: &Entity) -> Option<Vec<
             let mut f = fields(&["kind.kind"]);
             if matches!(e.kind, EntityKind::Dimension(_)) {
                 if p.get("at").is_some() {
-                    f.extend(fields(&["kind.textMid", "kind.userTextPos"]));
+                    f.extend(fields(&["kind.textMid", "kind.userTextPosition"]));
                 }
                 let mode = crate::acts::dimension_text_mode(id).or_else(|| p.get("mode").and_then(Value::as_str)).unwrap_or("").to_ascii_lowercase();
                 match mode.as_str() {
-                    "home" => f.extend(fields(&["kind.userTextPos", "kind.textRotation", "~dimOverrideTextJust"])),
+                    "home" => f.extend(fields(&["kind.userTextPosition", "kind.textRotation", "~dimOverrideTextJust"])),
                     "angle" => f.push("kind.textRotation".into()),
-                    "left" | "center" | "right" => f.extend(fields(&["kind.userTextPos", "~dimOverrideTextJust"])),
+                    "left" | "center" | "right" => f.extend(fields(&["kind.userTextPosition", "~dimOverrideTextJust"])),
                     _ => {}
                 }
             }
@@ -406,7 +406,7 @@ pub(crate) fn table_fields(command: &str, p: &Value, t: &kition_cad_doc::Table) 
     let mut texts = Vec::new();
     let id_at = |row: usize, col: usize| t.cells.get(row).and_then(|r| r.get(col)).map(|c| c.id);
     let index = |key: &str| p.get(key).and_then(Value::as_u64).and_then(|n| usize::try_from(n).ok());
-    let (rows, cols) = (t.row_heights.len(), t.col_widths.len());
+    let (rows, cols) = (t.row_heights.len(), t.column_widths.len());
     let (r, c) = (index("row").unwrap_or(rows), index("col").unwrap_or(cols));
     if matches!(command, "table.set" | "table.unmerge") {
         f.push(format!("kind.cells.{r}.{c}.id"));
@@ -446,7 +446,7 @@ pub(crate) fn table_fields(command: &str, p: &Value, t: &kition_cad_doc::Table) 
         }
     }
     if command == "table.insertColumn" && !p.get("width").and_then(Value::as_f64).is_some_and(|w| w.is_finite() && w > 0.0) && cols > 0 {
-        f.push(format!("kind.colWidths.{}", cols - 1));
+        f.push(format!("kind.columnWidths.{}", cols - 1));
     }
     if command == "table.merge" {
         let rs = index("rows").unwrap_or(1).max(1).min(rows.saturating_sub(r));

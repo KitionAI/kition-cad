@@ -30,7 +30,7 @@ fn radial_text_goes_inside_when_the_location_is_inside() {
     s.script("dimradius 10,0 4,0\n").unwrap();
     assert!(s.running.is_none());
     let (dm, g) = last_dim(&s);
-    assert!(dm.user_text_pos);
+    assert!(dm.user_text_position);
     assert!(g.text_pos.dist(Vec2::new(4.0, 0.0)) < 1e-9, "{:?}", g.text_pos);
     // The dimension line runs from beyond the text to the arrowhead and stays inside the circle.
     assert!(covers(&g, 9.0) && !covers(&g, 4.0) && !covers(&g, 1.0));
@@ -40,7 +40,7 @@ fn radial_text_goes_inside_when_the_location_is_inside() {
     s.script("dimradius 0,10 0,15\n").unwrap();
     assert!(s.running.is_none());
     let (dm, g) = last_dim(&s);
-    assert!(dm.user_text_pos);
+    assert!(dm.user_text_position);
     assert!(g.text_pos.dist(Vec2::new(0.0, 15.0)) < 1e-9, "{:?}", g.text_pos);
 
     // JSON form, diameter: the line spans the circle, broken around the text.

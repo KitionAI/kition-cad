@@ -24,9 +24,9 @@ fn spline_leader_and_block_content_are_written() {
             scale: Vec3::new(1.0, 1.0, 1.0),
             rotation: 0.0,
             attribs: Vec::new(),
-            cols: 1,
+            columns: 1,
             rows: 1,
-            col_spacing: 0.0,
+            column_spacing: 0.0,
             row_spacing: 0.0,
         }),
     };

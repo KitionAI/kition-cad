@@ -311,7 +311,7 @@ fn lin_dim() -> kition_cad_doc::Dimension {
         style: "Standard".into(),
         measurement: 0.0,
         text_rotation: 0.0,
-        user_text_pos: false,
+        user_text_position: false,
         block: None,
         overrides: Default::default(),
         assoc: Vec::new(),
@@ -348,7 +348,7 @@ fn table_title_is_centred_and_merged() {
     let t = kition_cad_doc::Table {
         cell_seed: 0,
         insert: Vec3::new(0.0, 0.0, 0.0),
-        col_widths: vec![2.0, 2.0, 2.0],
+        column_widths: vec![2.0, 2.0, 2.0],
         row_heights: vec![1.0, 1.0],
         cells: vec![title, vec![cell("a"), cell("b"), cell("c")]],
         style: "Standard".into(),

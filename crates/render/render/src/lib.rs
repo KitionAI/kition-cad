@@ -930,7 +930,7 @@ fn dimension(b: &mut Builder, ctx: &Ctx, e: &Entity, dm: &kition_cad_doc::Dimens
 /// Covered cells of a table (inside another cell's merge, not its anchor).
 pub fn table_covered(t: &kition_cad_doc::Table) -> Vec<Vec<bool>> {
     let rows = t.row_heights.len().min(10_000);
-    let cols = t.col_widths.len().min(10_000);
+    let cols = t.column_widths.len().min(10_000);
     let mut cov = vec![vec![false; cols]; rows];
     for (r, row) in t.cells.iter().enumerate().take(rows) {
         for (c, cell) in row.iter().enumerate().take(cols) {
@@ -953,9 +953,9 @@ pub fn table_covered(t: &kition_cad_doc::Table) -> Vec<Vec<bool>> {
 fn table(b: &mut Builder, ctx: &Ctx, t: &kition_cad_doc::Table, rgb: Ink, lw: f32) {
     let o = t.insert.xy();
     let rows = t.row_heights.len().min(10_000);
-    let cols = t.col_widths.len().min(10_000);
+    let cols = t.column_widths.len().min(10_000);
     let xs: Vec<f64> = std::iter::once(0.0)
-        .chain(t.col_widths.iter().take(cols).scan(0.0, |a, w| {
+        .chain(t.column_widths.iter().take(cols).scan(0.0, |a, w| {
             *a += w;
             Some(*a)
         }))
@@ -1069,14 +1069,14 @@ fn insert(b: &mut Builder, ctx: &Ctx, e: &Entity, ins: &kition_cad_doc::Insert, 
         return;
     }
     if let Some(blk) = ctx.d.block(&ins.block) {
-        let cols = ins.cols.clamp(1, 10_000);
+        let cols = ins.columns.clamp(1, 10_000);
         let rows = ins.rows.clamp(1, 10_000);
         'copies: for r in 0..rows {
             for c in 0..cols {
                 if !b.expand() {
                     break 'copies;
                 }
-                let off = Vec2::new(ins.col_spacing * f64::from(c), ins.row_spacing * f64::from(r)).rotate(ins.rotation);
+                let off = Vec2::new(ins.column_spacing * f64::from(c), ins.row_spacing * f64::from(r)).rotate(ins.rotation);
                 let m = Mat3::translate(off).then_before(ins.transform(blk.base.xy()));
                 let sub = Ctx { block_pstyle: b.named, ..sub_ctx(ctx, e, m) };
                 for be in blk.entities.iter() {

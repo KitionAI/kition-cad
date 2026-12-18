@@ -53,9 +53,9 @@ fn drawing(attribs: Vec<Attrib>) -> (Drawing, Handle) {
         scale: Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs,
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     };
     let h = d.add(&Space::Model, Common { layer: "INS".into(), ..Common::default() }, EntityKind::Insert(ins)).expect("add");

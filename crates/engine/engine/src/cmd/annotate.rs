@@ -125,7 +125,7 @@ fn dim(s: &Session, kind: DimKind, defpt: Vec2, p13: Vec2, p14: Vec2, p15: Vec2,
         style: style(s),
         measurement: 0.0,
         text_rotation: 0.0,
-        user_text_pos: false,
+        user_text_position: false,
         block: None,
         overrides: s.doc().map(|d| d.dim_overrides()).unwrap_or_default(),
         assoc: Vec::new(),
@@ -300,7 +300,7 @@ fn text_at(mut k: EntityKind, c: Vec2, at: Vec2) -> EntityKind {
         && !at.near(c, 1e-9)
     {
         d.text_mid = v3(at);
-        d.user_text_pos = true;
+        d.user_text_position = true;
     }
     k
 }
@@ -406,7 +406,7 @@ fn chained(s: &Session, prev: &Dimension, next: Vec2, baseline: bool) -> EntityK
         text: String::new(),
         block: None,
         assoc: Vec::new(),
-        user_text_pos: false,
+        user_text_position: false,
         ..prev.clone()
     })
 }
@@ -714,17 +714,17 @@ fn run_dimtedit(s: &mut Session, p: &Value) -> Result<Value> {
             dm.block = None;
             if let Some(q) = at {
                 dm.text_mid = v3(q);
-                dm.user_text_pos = true;
+                dm.user_text_position = true;
             }
             match mode.as_str() {
                 "home" => {
-                    dm.user_text_pos = false;
+                    dm.user_text_position = false;
                     dm.text_rotation = 0.0;
                     dm.overrides.remove("textJust");
                 }
                 "angle" => dm.text_rotation = angle.unwrap_or(0.0),
                 "left" | "center" | "right" => {
-                    dm.user_text_pos = false;
+                    dm.user_text_position = false;
                     let j = match mode.as_str() {
                         "left" => "nearFirstExtensionLine",
                         "right" => "nearSecondExtensionLine",
@@ -781,7 +781,7 @@ fn run_dimspace(s: &mut Session, p: &Value) -> Result<Value> {
                 let cur = o.defpt.xy();
                 let moved = cur + n * (target - cur).dot(n);
                 o.defpt = v3(moved);
-                o.user_text_pos = false;
+                o.user_text_position = false;
                 o.block = None;
             }
         })?;

@@ -348,7 +348,7 @@ fn table_create_edit_merge() {
     };
     let tb = get(&s);
     assert_eq!(tb.row_heights.len(), 4);
-    assert_eq!(tb.col_widths.len(), 3);
+    assert_eq!(tb.column_widths.len(), 3);
     assert_eq!(tb.cells[0][0].merged, Some((1, 3)));
     assert_eq!(tb.cells[2][1].text, "Bolt");
     s.execute("table.set", &json!({ "id": t.hex(), "row": 3, "col": 1, "text": "Nut" })).unwrap();
@@ -358,7 +358,7 @@ fn table_create_edit_merge() {
     assert_eq!(get(&s).cells[0][0].text, "Bill of materials");
     s.execute("table.insertColumn", &json!({ "id": t.hex(), "col": 1 })).unwrap();
     let tb = get(&s);
-    assert_eq!(tb.col_widths.len(), 4);
+    assert_eq!(tb.column_widths.len(), 4);
     assert_eq!(tb.cells[0][0].merged, Some((1, 4)), "title merge grows");
     assert_eq!(tb.cells[2][2].text, "Bolt");
     s.execute("table.deleteColumn", &json!({ "id": t.hex(), "col": 1 })).unwrap();
@@ -388,7 +388,7 @@ fn table_interactive() {
     assert!(s.running.is_none());
     match &s.doc().unwrap().model.last().unwrap().kind {
         EntityKind::Table(t) => {
-            assert_eq!(t.col_widths.len(), 3);
+            assert_eq!(t.column_widths.len(), 3);
             assert_eq!(t.row_heights.len(), 4, "title + header + 2 data rows");
         }
         other => panic!("{other:?}"),
@@ -542,7 +542,7 @@ fn issue_1_multileader_and_table_text_in_a_metric_drawing() {
     };
     let t = table(&mut s, json!({ "at": [0, 0], "cols": 2, "rows": 2, "rowHeight": 8, "cells": [["Module", "4"], ["Pressure angle", "20"]] }));
     assert_eq!(t.text_height, 4.5, "metric Standard table text height");
-    assert_eq!(t.col_widths, vec![63.5, 63.5], "metric default column width");
+    assert_eq!(t.column_widths, vec![63.5, 63.5], "metric default column width");
     assert!(t.row_heights.iter().all(|r| *r == 8.0), "{:?}", t.row_heights);
     let t = table(&mut s, json!({ "at": [0, 0], "cols": 2, "rows": 1, "rowHeight": 6, "textHeight": 2.5, "cells": [["A", "B"]] }));
     assert_eq!(t.text_height, 2.5);
@@ -568,13 +568,13 @@ fn issue_3_radial_dimension_text_goes_where_at_says() {
     ] {
         let d = h(&s.execute(id, &json!({ "id": c.hex(), "at": at })).unwrap());
         let d = dim(&s, d);
-        assert!(d.user_text_pos, "{id} at {at:?}");
+        assert!(d.user_text_position, "{id} at {at:?}");
         assert!(near(d.text_mid.xy(), Vec2::new(at[0], at[1])), "{id} at {at:?}: text at {:?}", d.text_mid);
     }
     // From a centre and a point: the location turns the dimension towards it and places the text.
     let d = h(&s.execute("dimension.addRadius", &json!({ "center": [0, 0], "point": [2, 0], "at": [0, 7] })).unwrap());
     let d = dim(&s, d);
-    assert!(d.user_text_pos && near(d.text_mid.xy(), Vec2::new(0.0, 7.0)), "{:?}", d.text_mid);
+    assert!(d.user_text_position && near(d.text_mid.xy(), Vec2::new(0.0, 7.0)), "{:?}", d.text_mid);
     let g = kition_cad_render::dimension_in(s.doc().unwrap(), &d);
     assert_eq!(g.value, "R2.0000");
 }

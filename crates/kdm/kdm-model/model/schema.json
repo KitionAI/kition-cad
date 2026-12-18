@@ -368,7 +368,7 @@
               "members": {
                 "cellSeed": { "kind": "integer", "minimum": 0, "description": "The largest cell id issued." },
                 "insert": { "type": "Point3" },
-                "colWidths": { "items": { "kind": "number" } },
+                "columnWidths": { "items": { "kind": "number" } },
                 "rowHeights": { "items": { "kind": "number" } },
                 "cells": {
                   "description": "The grid, by row index and then column index (`\"0\"`, `\"1\"`, ...); each cell's text is its `TableCell` object's.",
@@ -554,9 +554,9 @@
         "scale": { "type": "Point3", "description": "The scale factors along x, y and z." },
         "rotation": { "unit": "deg" },
         "attribs": { "items": { "type": "Attrib" } },
-        "cols": { "kind": "integer", "minimum": 1, "description": "Columns of a block array." },
+        "columns": { "kind": "integer", "minimum": 1, "description": "Columns of a block array." },
         "rows": { "kind": "integer", "minimum": 1, "description": "Rows of a block array." },
-        "colSpacing": { "kind": "number" },
+        "columnSpacing": { "kind": "number" },
         "rowSpacing": { "kind": "number" }
       }
     },
@@ -655,7 +655,7 @@
         "style": { "kind": "string", "description": "The dimension style, by name." },
         "measurement": { "kind": "number" },
         "textRotation": { "unit": "deg", "description": "Positive from x+ toward y+." },
-        "userTextPos": { "kind": "boolean", "description": "The text was moved: `textMid` places it." },
+        "userTextPosition": { "kind": "boolean", "description": "The text was moved: `textMid` places it." },
         "block": { "kind": "string", "optional": true, "description": "The anonymous block holding the drawn dimension, as a file gave it; regenerated when the dimension changes." },
         "overrides": { "type": "DimStyleRecord", "optional": true, "description": "The dimension's own style settings, over its style's." },
         "assoc": {

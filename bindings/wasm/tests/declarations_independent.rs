@@ -1399,27 +1399,32 @@ const ROWS: &[Row] = &[
     r("dimension.disassociate", r##"{"ids":["$Dim"]}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.assoc", "-")]),
     // dimdisassociate: selection fallback ([$Circ]): not a dimension, nothing written
     r("dimension.disassociate", r##"{}"##, "selection", &[("$Circ", "kind.kind", "-")]),
-    // dimtedit: move text: kind.textMid, kind.userTextPos, kind.block written
+    // dimtedit: move text: kind.textMid, kind.userTextPosition, kind.block written
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
-    r("dimension.editText", r##"{"ids":["$Dim"],"at":[26,-8]}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textMid,kind.userTextPos", "-")]),
+    r(
+        "dimension.editText",
+        r##"{"ids":["$Dim"],"at":[26,-8]}"##,
+        "",
+        &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textMid,kind.userTextPosition", "-")],
+    ),
     // dimtedit: justify: textJust inserted into kind.overrides (map read-modify-write)
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.editText",
         r##"{"ids":["$Dim"],"mode":"left"}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,~dimOverrideTextJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPosition,~dimOverrideTextJust", "-")],
     ),
     // dimtedit: angle: kind.textRotation
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r("dimension.editText", r##"{"ids":["$Dim"],"mode":"angle","angle":30}"##, "", &[("$Dim", "kind.kind", "-"), ("$Dim", "kind.textRotation", "-")]),
-    // dimension.textHome: home: run_dimtedit mode home; userTextPos/textRotation reset, textJust removed from kind.overrides
+    // dimension.textHome: home: run_dimtedit mode home; userTextPosition/textRotation reset, textJust removed from kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
     r(
         "dimension.textHome",
         r##"{"ids":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,kind.textRotation,~dimOverrideTextJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPosition,kind.textRotation,~dimOverrideTextJust", "-")],
     ),
     // dimension.textLeft: left: run_dimtedit mode left; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1427,7 +1432,7 @@ const ROWS: &[Row] = &[
         "dimension.textLeft",
         r##"{"ids":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,~dimOverrideTextJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPosition,~dimOverrideTextJust", "-")],
     ),
     // dimension.textCenter: center: run_dimtedit mode center; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1435,7 +1440,7 @@ const ROWS: &[Row] = &[
         "dimension.textCenter",
         r##"{"ids":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,~dimOverrideTextJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPosition,~dimOverrideTextJust", "-")],
     ),
     // dimension.textRight: right: run_dimtedit mode right; textJust set in kind.overrides
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -1443,7 +1448,7 @@ const ROWS: &[Row] = &[
         "dimension.textRight",
         r##"{"ids":["$Dim"]}"##,
         "",
-        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPos,~dimOverrideTextJust", "-")],
+        &[("$Dim", "kind.kind,~dimOverrideTextJust", "-"), ("$Dim", "kind.userTextPosition,~dimOverrideTextJust", "-")],
     ),
     // dimension.textAngle: angle: kind.textRotation
     // same-field decision; props.rs:810-829 / annotate.rs:714-737: only assigned dimension fields.
@@ -2045,7 +2050,7 @@ const ROWS: &[Row] = &[
         "",
         &[(
             "$Tab",
-            "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols,kind.colWidths.1",
+            "kind.kind,kind.cells.0.0.id,kind.cells.0.1.id,kind.cells.1.0.id,kind.cells.1.1.id,kind.cells.0.0.merged,kind.cells.0.1.merged,kind.cells.1.0.merged,kind.cells.1.1.merged,~grid.rows,~grid.cols,kind.columnWidths.1",
             "-",
         )],
     ),

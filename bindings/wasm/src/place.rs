@@ -374,9 +374,9 @@ fn definition(d: &Drawing, name: &str, out: &mut Vec<Premise>) {
         scale: Default::default(),
         rotation: 0.0,
         attribs: vec![],
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     });
     for b in blocks(d, &kind).values() {
@@ -411,9 +411,9 @@ fn block_center(d: &Drawing, name: &str) -> Value {
             scale: kition_cad_geom::Vec3::new(1.0, 1.0, 1.0),
             rotation: 0.0,
             attribs: vec![],
-            cols: 1,
+            columns: 1,
             rows: 1,
-            col_spacing: 0.0,
+            column_spacing: 0.0,
             row_spacing: 0.0,
         }),
     };
@@ -2341,7 +2341,7 @@ pub fn derived(d: &Drawing, ids: &[Value], names: &[String]) -> Result<Vec<Deriv
             values.insert("boundaryOutline".into(), json!(outline));
         }
         if wanted("grid") {
-            let grid = if let EntityKind::Table(t) = &e.kind { json!({"rows":t.row_heights.len(),"cols":t.col_widths.len(),"merges":t.cells.iter().map(|r| r.iter().map(|c| c.merged).collect::<Vec<_>>()).collect::<Vec<_>>()}) } else {Value::Null};
+            let grid = if let EntityKind::Table(t) = &e.kind { json!({"rows":t.row_heights.len(),"cols":t.column_widths.len(),"merges":t.cells.iter().map(|r| r.iter().map(|c| c.merged).collect::<Vec<_>>()).collect::<Vec<_>>()}) } else {Value::Null};
             values.insert("grid".into(),grid);
         }
         Ok(DerivedValues { id:json!(e.handle.hex()),values })

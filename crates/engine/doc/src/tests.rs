@@ -60,9 +60,9 @@ fn inserts_of_missing_or_empty_blocks_do_not_stretch_extents() {
             scale: Vec3::new(1.0, 1.0, 1.0),
             rotation: 0.0,
             attribs: vec![],
-            cols: 1,
+            columns: 1,
             rows: 1,
-            col_spacing: 0.0,
+            column_spacing: 0.0,
             row_spacing: 0.0,
         })
     };
@@ -103,9 +103,9 @@ fn insert_bounds_with_cyclic_block_terminate() {
             scale: Vec3::new(1.0, 1.0, 1.0),
             rotation: 0.0,
             attribs: vec![],
-            cols: 1,
+            columns: 1,
             rows: 1,
-            col_spacing: 0.0,
+            column_spacing: 0.0,
             row_spacing: 0.0,
         }),
     ));
@@ -121,9 +121,9 @@ fn insert_bounds_with_cyclic_block_terminate() {
                 scale: Vec3::new(2.0, 2.0, 1.0),
                 rotation: 0.0,
                 attribs: vec![],
-                cols: 1,
+                columns: 1,
                 rows: 1,
-                col_spacing: 0.0,
+                column_spacing: 0.0,
                 row_spacing: 0.0,
             }),
         )
@@ -238,9 +238,9 @@ fn plain_insert(block: &str) -> EntityKind {
         scale: Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: vec![],
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     })
 }
@@ -438,7 +438,7 @@ fn invisible_dimblock_entity_is_ignored_in_dimension_extents() {
                 style: "Standard".into(),
                 measurement: 1.0,
                 text_rotation: 0.0,
-                user_text_pos: false,
+                user_text_position: false,
                 block: Some("*D1".into()),
                 overrides: Default::default(),
                 assoc: vec![],

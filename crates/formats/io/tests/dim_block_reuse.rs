@@ -17,7 +17,7 @@ fn dimension() -> Dimension {
         style: "Standard".into(),
         measurement: 0.0,
         text_rotation: 0.0,
-        user_text_pos: false,
+        user_text_position: false,
         block: None,
         overrides: Default::default(),
         assoc: Vec::new(),

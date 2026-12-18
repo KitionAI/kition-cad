@@ -420,11 +420,11 @@ pub struct Insert {
     #[serde(default)]
     pub attribs: Vec<Attrib>,
     #[serde(default = "one_u")]
-    pub cols: u32,
+    pub columns: u32,
     #[serde(default = "one_u")]
     pub rows: u32,
     #[serde(default)]
-    pub col_spacing: f64,
+    pub column_spacing: f64,
     #[serde(default)]
     pub row_spacing: f64,
 }
@@ -492,7 +492,7 @@ pub struct Dimension {
     pub text_rotation: f64,
     /// User moved the text (text_mid is authoritative).
     #[serde(default)]
-    pub user_text_pos: bool,
+    pub user_text_position: bool,
     /// Anonymous block with the rendered geometry (from files); regenerated when edited.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block: Option<String>,
@@ -770,7 +770,7 @@ pub struct Table {
     #[serde(default)]
     pub cell_seed: u32,
     pub insert: Vec3,
-    pub col_widths: Vec<f64>,
+    pub column_widths: Vec<f64>,
     pub row_heights: Vec<f64>,
     pub cells: Vec<Vec<TableCell>>,
     #[serde(default = "standard")]
@@ -1157,7 +1157,7 @@ impl EntityKind {
                 for a in &mut i.attribs {
                     transform_text(&mut a.text, m, s, rot, false);
                 }
-                i.col_spacing *= s;
+                i.column_spacing *= s;
                 i.row_spacing *= s;
             }
             EntityKind::Dimension(d) => {
@@ -1216,7 +1216,7 @@ impl EntityKind {
             EntityKind::Wipeout(w) => w.boundary.iter_mut().for_each(|p| *p = m.apply(*p)),
             EntityKind::Table(t) => {
                 t3(&mut t.insert);
-                t.col_widths.iter_mut().for_each(|w| *w *= s);
+                t.column_widths.iter_mut().for_each(|w| *w *= s);
                 t.row_heights.iter_mut().for_each(|h| *h *= s);
                 t.text_height *= s;
             }

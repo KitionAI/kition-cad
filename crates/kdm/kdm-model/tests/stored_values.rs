@@ -101,7 +101,7 @@ fn drawing() -> (Drawing, Handle) {
         json!({"kind": "image", "insert": O, "u": [0.1, 0.0, 0.0], "v": [0.0, 0.1, 0.0], "size": [640.0, 480.0],
             "file": {"kind": "media", "target": {"path": "images/site.png"}}, "brightness": 0.6, "contrast": 0.4, "fade": 0.1}),
         json!({"kind": "wipeout", "boundary": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]}),
-        json!({"kind": "table", "insert": [50.0, 50.0, 0.0], "colWidths": [10.0, 10.0], "rowHeights": [5.0],
+        json!({"kind": "table", "insert": [50.0, 50.0, 0.0], "columnWidths": [10.0, 10.0], "rowHeights": [5.0],
             "cells": [[{"text": "A", "merged": {"rowSpan": 1, "columnSpan": 2}}, {"text": ""}]]}),
         json!({"kind": "unknown", "dxfType": "MLINE", "tags": [{"code": 2, "value": "STANDARD"}]}),
     ] {
@@ -346,7 +346,7 @@ fn values_are_written_as_the_file_holds_them() {
             "kind": "dimension", "dimensionType": {"kind": "linear", "rotation": 90},
             "defpt": {"x": 10, "y": 20, "z": 0}, "textMid": {"x": 10, "y": 10, "z": 0},
             "p13": zero, "p14": {"x": 0, "y": 20, "z": 0}, "p15": zero, "p16": zero,
-            "style": "Standard", "measurement": 0, "textRotation": 0, "userTextPos": false
+            "style": "Standard", "measurement": 0, "textRotation": 0, "userTextPosition": false
         }),
         "the dimension's text is its entity's `text` field, not a member of the register"
     );
@@ -433,7 +433,7 @@ fn every_feature() -> (Drawing, Handle) {
             "prompt": "Room", "hidden": true, "constant": true}),
         json!({"kind": "mLeader", "leaders": [], "landing": [0.0, 0.0, 0.0], "dogleg": 2.0, "style": "Callout", "spline": true,
             "block": {"block": "Door", "insert": [0.0, 0.0, 0.0], "rotation": 0.5}}),
-        json!({"kind": "insert", "block": "Door", "insert": [0.0, 50.0, 0.0], "scale": [2.0, 2.0, 1.0], "cols": 3, "rows": 2, "colSpacing": 10.0, "rowSpacing": 12.0,
+        json!({"kind": "insert", "block": "Door", "insert": [0.0, 50.0, 0.0], "scale": [2.0, 2.0, 1.0], "columns": 3, "rows": 2, "columnSpacing": 10.0, "rowSpacing": 12.0,
             "attribs": [{"tag": "NO", "text": {"insert": O, "height": 2.5, "value": "8"},
                 "props": {"layer": "Walls", "linetype": "Fence", "lineweight": {"kind": "width", "width": 50}}}]}),
         json!({"kind": "hatch", "pattern": "BRICKS", "solid": false, "loops": [{"vertices": [{"p": [0.0, 0.0], "bulge": 0.3}, {"p": [10.0, 0.0]}, {"p": [10.0, 10.0]}]}],
@@ -447,7 +447,7 @@ fn every_feature() -> (Drawing, Handle) {
         add(&mut d, &Space::Model, on("0"), v);
     }
     let mut dim = kind(json!({"kind": "dimension", "dimensionType": {"kind": "aligned"}, "defpt": [5.0, 5.0, 0.0], "textMid": [6.0, 6.0, 0.0],
-        "p13": [1.0, 0.0, 0.0], "p14": [0.0, 1.0, 0.0], "p15": O, "style": "ISO-25", "userTextPos": true, "textRotation": 0.1, "block": "*D1"}));
+        "p13": [1.0, 0.0, 0.0], "p14": [0.0, 1.0, 0.0], "p15": O, "style": "ISO-25", "userTextPosition": true, "textRotation": 0.1, "block": "*D1"}));
     if let EntityKind::Dimension(dm) = &mut dim {
         dm.kind = DimKind::Angular3P;
         let style = serde_json::to_value(DimStyle {
@@ -685,4 +685,42 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     let pretty = serde_json::to_string_pretty(&stored).unwrap_or_default();
     assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
     assert_conforms("the minimal file", session.replica());
+}
+
+#[test]
+fn grid_columns_and_moved_dimension_text_are_stored_in_whole_words() {
+    let mut d = Drawing::new_metric();
+    let line = add(&mut d, &Space::Model, on("0"), json!({"kind": "line", "a": O, "b": [1.0, 0.0, 0.0]}));
+    let mut door = Block::new("Door");
+    door.entities.push(kition_cad_doc::Entity::new(Handle(d.handseed), kind(json!({"kind": "line", "a": O, "b": [0.0, 9.0, 0.0]}))));
+    d.handseed += 1;
+    d.blocks.insert("Door".into(), std::sync::Arc::new(door));
+    let written = [
+        json!({"kind": "insert", "block": "Door", "insert": O, "columns": 3, "rows": 2, "columnSpacing": 10.0, "rowSpacing": 12.0}),
+        json!({"kind": "table", "insert": O, "columnWidths": [10.0, 20.0], "rowHeights": [5.0], "cells": [[{"text": "A"}, {"text": "B"}]]}),
+        json!({"kind": "dimension", "dimensionType": {"kind": "aligned"}, "defpt": [5.0, 5.0, 0.0], "textMid": [6.0, 6.0, 0.0],
+            "p13": [1.0, 0.0, 0.0], "p14": [0.0, 1.0, 0.0], "p15": O, "style": "Standard", "userTextPosition": true}),
+    ];
+    for v in &written {
+        let read = kind(v.clone());
+        assert_eq!(kind(serde_json::to_value(&read).unwrap()), read, "{v} reads back the same");
+        add(&mut d, &Space::Model, on("0"), v.clone());
+    }
+    let content = content(&d, line);
+    let entities = objects(&content, "Entity");
+    let of = |k: &str| entities.iter().copied().find(|e| e["kind"]["kind"] == k).unwrap()["kind"].clone();
+    let (insert, table, dimension) = (of("insert"), of("table"), of("dimension"));
+    assert_eq!(
+        (&insert["columns"], &insert["columnSpacing"], &insert["rows"], &insert["rowSpacing"]),
+        (&json!(3), &json!(10), &json!(2), &json!(12))
+    );
+    assert_eq!(table["columnWidths"], json!([10, 20]));
+    assert_eq!(dimension["userTextPosition"], json!(true));
+    for (value, old) in [(&insert, "cols"), (&insert, "colSpacing"), (&table, "colWidths"), (&dimension, "userTextPos")] {
+        assert!(value.get(old).is_none(), "`{old}` is not stored: {value}");
+    }
+    let EntityKind::Insert(i) = kind(json!({"kind": "insert", "block": "Door", "insert": O, "cols": 3, "colSpacing": 10.0})) else {
+        panic!("an insert")
+    };
+    assert_eq!((i.columns, i.column_spacing), (1, 0.0), "the abbreviated names are not read");
 }

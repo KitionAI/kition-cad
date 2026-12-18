@@ -42,7 +42,7 @@ fn dimensions_take_the_viewport_layer_colour() {
         style: "Standard".into(),
         measurement: 0.0,
         text_rotation: 0.0,
-        user_text_pos: false,
+        user_text_position: false,
         block: None,
         overrides: Default::default(),
         assoc: Vec::new(),
@@ -151,9 +151,9 @@ fn attributes_draw_with_their_own_properties() {
         scale: Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs,
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     };
     let common = Common { color: Color::Index(1), lineweight: Lineweight::Mm100(35), ..on("INS") };

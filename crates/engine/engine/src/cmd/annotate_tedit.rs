@@ -93,7 +93,7 @@ impl Interactive for TEditM {
         }
         let Some(EntityKind::Dimension(mut d)) = self.dim.and_then(|h| s.doc().ok()?.entity(h).map(|e| e.kind.clone())) else { return Vec::new() };
         d.text_mid = v3(c);
-        d.user_text_pos = true;
+        d.user_text_position = true;
         d.block = None;
         vec![EntityKind::Dimension(d)]
     }

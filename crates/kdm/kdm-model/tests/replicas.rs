@@ -43,7 +43,7 @@ fn table_pair() -> (Session, Session, kition_cad_doc::Handle) {
     let mut t = kition_cad_doc::Table {
         cell_seed: 0,
         insert: kition_cad_doc::geom::Vec3::new(300.0, 0.0, 0.0),
-        col_widths: vec![20.0, 20.0],
+        column_widths: vec![20.0, 20.0],
         row_heights: vec![5.0, 5.0],
         cells: vec![vec![cell("a"), cell("b")], vec![cell("c"), cell("d")]],
         style: "Standard".into(),

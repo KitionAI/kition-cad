@@ -461,9 +461,9 @@ impl Sink<'_> {
                     scale: kition_cad_geom::Vec3::new(1.0, 1.0, 1.0),
                     rotation: 0.0,
                     attribs: Vec::new(),
-                    cols: 1,
+                    columns: 1,
                     rows: 1,
-                    col_spacing: 0.0,
+                    column_spacing: 0.0,
                     row_spacing: 0.0,
                 };
                 block_leaves(d, &ins, &Mat3::IDENTITY, 0, budget, &mut |k, m| self.object(k, Some(m)));
@@ -519,7 +519,7 @@ fn block_leaves(d: &Drawing, ins: &Insert, m: &Mat3, depth: usize, budget: &mut 
     if blk.entities.is_empty() {
         return;
     }
-    let (cols, rows) = (ins.cols.clamp(1, 10_000), ins.rows.clamp(1, 10_000));
+    let (cols, rows) = (ins.columns.clamp(1, 10_000), ins.rows.clamp(1, 10_000));
     for r in 0..rows {
         for c in 0..cols {
             // Each array cell spends budget too, so a huge array of tiny blocks stays bounded.
@@ -527,7 +527,7 @@ fn block_leaves(d: &Drawing, ins: &Insert, m: &Mat3, depth: usize, budget: &mut 
                 return;
             }
             *budget -= 1;
-            let off = Vec2::new(ins.col_spacing * f64::from(c), ins.row_spacing * f64::from(r)).rotate(ins.rotation);
+            let off = Vec2::new(ins.column_spacing * f64::from(c), ins.row_spacing * f64::from(r)).rotate(ins.rotation);
             let mm = m.then_before(Mat3::translate(off).then_before(ins.transform(blk.base.xy())));
             for be in blk.entities.iter() {
                 if *budget == 0 {

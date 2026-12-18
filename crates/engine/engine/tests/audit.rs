@@ -21,9 +21,9 @@ fn insert(block: &str) -> EntityKind {
         scale: Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: Vec::new(),
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     })
 }

@@ -31,9 +31,9 @@ fn read(bytes: &[u8], _name: &str) -> Result<Drawing, String> {
         scale: Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: Vec::new(),
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     };
     d.model.push(Entity::new(Handle(0x61), EntityKind::Insert(ins)));

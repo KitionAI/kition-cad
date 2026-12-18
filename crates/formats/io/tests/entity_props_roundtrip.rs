@@ -140,9 +140,9 @@ fn xref_block_flag_and_path_roundtrip() {
         scale: Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: Vec::new(),
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     };
     let h = add(&mut d, 0.0, EntityKind::Insert(ins));
@@ -151,7 +151,7 @@ fn xref_block_flag_and_path_roundtrip() {
     assert_eq!(r.blocks.get("Site").and_then(|b| b.xref_path.clone()), Some("plans/site.dxf".into()));
     assert_eq!(r.blocks.get("Door").map(|b| b.xref_path.clone()), Some(None));
     let EntityKind::Insert(i) = &get(&r, h).kind else { panic!("not an insert") };
-    assert_eq!((i.block.as_str(), i.cols, i.rows), ("Site", 1, 1), "the INSERT naming the xref is untouched");
+    assert_eq!((i.block.as_str(), i.columns, i.rows), ("Site", 1, 1), "the INSERT naming the xref is untouched");
 }
 
 #[test]

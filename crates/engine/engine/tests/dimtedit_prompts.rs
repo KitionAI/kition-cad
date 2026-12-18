@@ -28,10 +28,10 @@ fn dimtedit_moves_justifies_rotates_and_homes_typed_text() {
     s.script("7,6\n").unwrap();
     assert!(s.running.is_none());
     let d = the_dim(&s);
-    assert!(d.user_text_pos && d.text_mid.xy().dist(Vec2::new(7.0, 6.0)) < 1e-9, "{:?}", d.text_mid);
+    assert!(d.user_text_position && d.text_mid.xy().dist(Vec2::new(7.0, 6.0)) < 1e-9, "{:?}", d.text_mid);
 
     s.script("dimtedit 2,3 h\n").unwrap();
-    assert!(!the_dim(&s).user_text_pos, "Home puts the text back");
+    assert!(!the_dim(&s).user_text_position, "Home puts the text back");
 
     s.script("dimtedit 2,3 l\n").unwrap();
     assert_eq!(the_dim(&s).overrides.get("textJust").and_then(|v| v.as_str()), Some("nearFirstExtensionLine"));

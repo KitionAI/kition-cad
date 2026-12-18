@@ -10,7 +10,7 @@
 //! `EXTMIN`/`EXTMAX`, `HANDSEED`), each dimension's drawn geometry as an anonymous `*D` block
 //! (kept as the dimension's `block` until an edit regenerates it), the text position of a
 //! dimension whose text the user did not move (`text_mid` is authoritative only with
-//! `user_text_pos`). The LAYERP command's previous-layer snapshot (`KITION_CAD_LAYERP`) is one
+//! `user_text_position`). The LAYERP command's previous-layer snapshot (`KITION_CAD_LAYERP`) is one
 //! person's editing state, not drawing content: each person's own (`kdm_model::CURRENT_VARS`, which
 //! `canonical` leaves out), and the writer does not write it (LAYERP's history is kept for
 //! the session only, and the DXF Reference has no header variable for it). Saving the reopened drawing again
@@ -70,9 +70,9 @@ fn as_saved(v: Value) -> Value {
     fn dimensions(v: &mut Value) {
         match v {
             Value::Object(o) => {
-                if o.get("kind") == Some(&json!("dimension")) && o.contains_key("userTextPos") {
+                if o.get("kind") == Some(&json!("dimension")) && o.contains_key("userTextPosition") {
                     o.remove("block");
-                    if o.get("userTextPos") == Some(&json!(false)) {
+                    if o.get("userTextPosition") == Some(&json!(false)) {
                         o.remove("textMid");
                     }
                 }

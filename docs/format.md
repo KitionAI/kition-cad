@@ -53,7 +53,7 @@ not a member of its geometry:
 { "kind": "dimension", "dimensionType": { "kind": "linear", "rotation": 90 },
   "defpt": { "x": 10, "y": 20, "z": 0 }, "textMid": { "x": 10, "y": 10, "z": 0 }, "p13": { "x": 0, "y": 0, "z": 0 },
   "p14": { "x": 0, "y": 20, "z": 0 }, "p15": { "x": 0, "y": 0, "z": 0 }, "p16": { "x": 0, "y": 0, "z": 0 },
-  "style": "ISO-25", "measurement": 0, "textRotation": 0, "userTextPos": false,
+  "style": "ISO-25", "measurement": 0, "textRotation": 0, "userTextPosition": false,
   "overrides": { "decimals": 1, "textColor": { "index": 1 } },
   "assoc": [{ "point": "p13", "id": "<entity id>", "snap": { "kind": "onCircle", "angle": 0.5 } }] }
 ```
@@ -458,7 +458,7 @@ Told apart by `kind`:
 - `viewport`: `center`: [`Point3`](#point3); `width`: number; `height`: number; `viewCenter`: [`Point2`](#point2); `viewHeight`: number; `number`: integer (≥ 0); `locked`: boolean; `frozenLayers`: array of string; `layerColors`: array of object: `layer`, `color` (optional)
 - `image`: `insert`: [`Point3`](#point3); `u`: [`Point3`](#point3); `v`: [`Point3`](#point3); `size`: [`Point2`](#point2); `file`: [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink) (optional); `name`: string (optional); `clip`: array of [`Point2`](#point2) (optional); `clipping`: boolean; `display`: array of one of `shown`, `shownWhenNotAligned`, `clipped`, `transparent`; `brightness`: number (≥ 0, ≤ 1); `contrast`: number (≥ 0, ≤ 1); `fade`: number (≥ 0, ≤ 1); `pixelSize`: [`Point2`](#point2); `resolutionUnits`: one of `none`, `centimeters`, `inches`
 - `wipeout`: `boundary`: array of [`Point2`](#point2)
-- `table`: `cellSeed`: integer (≥ 0); `insert`: [`Point3`](#point3); `colWidths`: array of number; `rowHeights`: array of number; `cells`: object of object of [`GridCell`](#gridcell); `style`: string; `textHeight`: number; `title`: boolean; `header`: boolean
+- `table`: `cellSeed`: integer (≥ 0); `insert`: [`Point3`](#point3); `columnWidths`: array of number; `rowHeights`: array of number; `cells`: object of object of [`GridCell`](#gridcell); `style`: string; `textHeight`: number; `title`: boolean; `header`: boolean
 - `unknown`: `dxfType`: string; `tags`: array of object: `code`, `value`
 
 `Entity.kind.fitOpts` members (variant `spline`):
@@ -859,7 +859,7 @@ A dimension. Definition points follow DXF: `defpt` (group 10) on the dimension l
 | `style` | string |  | required | The dimension style, by name. |
 | `measurement` | number |  | required |  |
 | `textRotation` | number | degrees | required | Positive from x+ toward y+. |
-| `userTextPos` | boolean |  | required | The text was moved: `textMid` places it. |
+| `userTextPosition` | boolean |  | required | The text was moved: `textMid` places it. |
 | `block` | string |  |  | The anonymous block holding the drawn dimension, as a file gave it; regenerated when the dimension changes. |
 | `overrides` | [`DimStyleRecord`](#dimstylerecord) |  |  | The dimension's own style settings, over its style's. |
 | `assoc` | array of object: `point`, `id`, `snap` |  |  | The definition points that follow objects. |
@@ -988,9 +988,9 @@ A block reference; lengths in drawing units, angles in degrees, positive from x+
 | `scale` | [`Point3`](#point3) |  | required | The scale factors along x, y and z. |
 | `rotation` | number | degrees | required |  |
 | `attribs` | array of [`Attrib`](#attrib) |  | required |  |
-| `cols` | integer (≥ 1) |  | required | Columns of a block array. |
+| `columns` | integer (≥ 1) |  | required | Columns of a block array. |
 | `rows` | integer (≥ 1) |  | required | Rows of a block array. |
-| `colSpacing` | number |  | required |  |
+| `columnSpacing` | number |  | required |  |
 | `rowSpacing` | number |  | required |  |
 
 ### `LayerRecord`

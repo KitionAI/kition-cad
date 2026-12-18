@@ -653,10 +653,10 @@ fn entity(w: &mut W, d: &Drawing, e: &Entity, owner: &str, paper: bool, cx: &Ctx
             w.f(42, i.scale.y);
             w.f(43, i.scale.z);
             w.f(50, i.rotation.to_degrees());
-            if i.cols > 1 || i.rows > 1 {
-                w.i(70, i64::from(i.cols));
+            if i.columns > 1 || i.rows > 1 {
+                w.i(70, i64::from(i.columns));
                 w.i(71, i64::from(i.rows));
-                w.f(44, i.col_spacing);
+                w.f(44, i.column_spacing);
                 w.f(45, i.row_spacing);
             }
             if !i.attribs.is_empty() {
@@ -687,7 +687,7 @@ fn entity(w: &mut W, d: &Drawing, e: &Entity, owner: &str, paper: bool, cx: &Ctx
             w.p(10, dm.defpt);
             let style = d.dim_style(&dm.style).cloned().unwrap_or_default();
             let g = kition_cad_render::dimension_geometry(dm, &style, d.header.f64("DIMSCALE", 1.0));
-            w.p(11, if dm.user_text_pos { dm.text_mid } else { g.text_pos.to3(0.0) });
+            w.p(11, if dm.user_text_position { dm.text_mid } else { g.text_pos.to3(0.0) });
             let ty: i64 = match dm.kind {
                 DimKind::Linear { .. } => 0,
                 DimKind::Aligned => 1,
@@ -699,7 +699,7 @@ fn entity(w: &mut W, d: &Drawing, e: &Entity, owner: &str, paper: bool, cx: &Ctx
                 // Written as aligned, marked by Kition CAD xdata (see `dim_xdata`).
                 DimKind::ArcLength => 1,
             };
-            w.i(70, ty | 32 | if dm.user_text_pos { 128 } else { 0 });
+            w.i(70, ty | 32 | if dm.user_text_position { 128 } else { 0 });
             if !dm.text.is_empty() {
                 w.s(1, &dm.text);
             }
@@ -773,7 +773,7 @@ fn entity(w: &mut W, d: &Drawing, e: &Entity, owner: &str, paper: bool, cx: &Ctx
             for h in t.row_heights.iter().take(rows) {
                 w.f(141, *h);
             }
-            for c in t.col_widths.iter().take(cols) {
+            for c in t.column_widths.iter().take(cols) {
                 w.f(142, *c);
             }
             let cov = kition_cad_render::table_covered(t);
@@ -1155,7 +1155,7 @@ fn dim_block_entities(d: &Drawing, dm: &Dimension, layer: &str) -> Vec<Entity> {
 
 /// Rows and columns written for a table (bounded like the renderer).
 fn table_size(t: &Table) -> (usize, usize) {
-    (t.row_heights.len().min(10_000), t.col_widths.len().min(10_000))
+    (t.row_heights.len().min(10_000), t.column_widths.len().min(10_000))
 }
 
 /// The anonymous `*T` block of a table: cell borders and texts, for readers that only draw
@@ -1163,7 +1163,7 @@ fn table_size(t: &Table) -> (usize, usize) {
 fn table_block_entities(d: &Drawing, t: &Table, layer: &str) -> Vec<Entity> {
     let (rows, cols) = table_size(t);
     let mut xs = vec![0.0];
-    for w in t.col_widths.iter().take(cols) {
+    for w in t.column_widths.iter().take(cols) {
         xs.push(xs.last().copied().unwrap_or(0.0) + w);
     }
     let mut ys = vec![0.0];

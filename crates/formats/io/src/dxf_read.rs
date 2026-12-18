@@ -343,12 +343,12 @@ fn entity(kind: &str, tags: &[Tag]) -> Option<(Common, EntityKind)> {
             let mut p = t.p(10);
             let mut scale = Vec3::new(t.fd(41, 1.0), t.fd(42, 1.0), t.fd(43, 1.0));
             let mut rotation = t.fd(50, 0.0).to_radians();
-            let mut col_spacing = t.fd(44, 0.0);
+            let mut column_spacing = t.fd(44, 0.0);
             if mirrored {
                 p = ocs(&c, p);
                 scale.x = -scale.x;
                 rotation = -rotation;
-                col_spacing = -col_spacing;
+                column_spacing = -column_spacing;
             }
             EntityKind::Insert(Insert {
                 block: t.s(2).unwrap_or_default(),
@@ -356,9 +356,9 @@ fn entity(kind: &str, tags: &[Tag]) -> Option<(Common, EntityKind)> {
                 scale,
                 rotation,
                 attribs: Vec::new(),
-                cols: t.i(70).unwrap_or(1).clamp(1, 10_000) as u32,
+                columns: t.i(70).unwrap_or(1).clamp(1, 10_000) as u32,
                 rows: t.i(71).unwrap_or(1).clamp(1, 10_000) as u32,
-                col_spacing,
+                column_spacing,
                 row_spacing: t.fd(45, 0.0),
             })
         }
@@ -388,7 +388,7 @@ fn entity(kind: &str, tags: &[Tag]) -> Option<(Common, EntityKind)> {
                 style: t.s(3).unwrap_or_else(|| "Standard".into()),
                 measurement: t.fd(42, 0.0),
                 text_rotation: t.fd(53, 0.0).to_radians(),
-                user_text_pos: t.i(70).unwrap_or(0) & 128 != 0,
+                user_text_position: t.i(70).unwrap_or(0) & 128 != 0,
                 block: t.s(2).filter(|s| !s.is_empty()),
                 overrides: Default::default(),
                 assoc: Vec::new(),
@@ -470,8 +470,8 @@ fn acad_table(tags: &[Tag]) -> Table {
     let size = |v: f64| if v.is_finite() && v > 0.0 { v } else { 0.27 };
     let mut row_heights: Vec<f64> = head.all_f(141).into_iter().take(rows).map(size).collect();
     row_heights.resize(rows, 0.27);
-    let mut col_widths: Vec<f64> = head.all_f(142).into_iter().take(cols).map(size).collect();
-    col_widths.resize(cols, 2.5);
+    let mut column_widths: Vec<f64> = head.all_f(142).into_iter().take(cols).map(size).collect();
+    column_widths.resize(cols, 2.5);
     // Cells, row-major, each starting at a 171 group; xdata ends the last one.
     let body = tail.get(first_cell..).unwrap_or(&[]);
     let body = body.get(..body.iter().position(|x| x.code >= 1000).unwrap_or(body.len())).unwrap_or(&[]);
@@ -512,7 +512,7 @@ fn acad_table(tags: &[Tag]) -> Table {
         // Other writers: a first row merged across every column reads as a title.
         None => (cols > 1 && cells.first().and_then(|r| r.first()).and_then(|c| c.merged) == Some((1, cols as u32)), false, 0.18, "Standard".into()),
     };
-    let mut t = Table { cell_seed: 0, insert: T(tags).p(10), col_widths, row_heights, cells, style, text_height, title, header };
+    let mut t = Table { cell_seed: 0, insert: T(tags).p(10), column_widths, row_heights, cells, style, text_height, title, header };
     if let Some(o) = ours
         && let Some(start) = o.iter().position(|tag| tag.code == 1000 && tag.str() == "CELL_IDS")
     {

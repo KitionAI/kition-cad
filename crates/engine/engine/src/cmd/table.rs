@@ -68,7 +68,7 @@ pub fn make_table(
     let mut t = Table {
         cell_seed: 0,
         insert: v3(at),
-        col_widths: vec![col_w; cols],
+        column_widths: vec![col_w; cols],
         row_heights: Vec::new(),
         cells: Vec::new(),
         style: st.name.clone(),
@@ -166,9 +166,9 @@ fn edit(s: &mut Session, p: &Value, id: &str, f: impl FnOnce(&mut Table) -> std:
 /// Make the cell grid rows × cols.
 fn normalize(t: &mut Table) {
     let rows = t.row_heights.len().min(MAX_ROWS);
-    let cols = t.col_widths.len().min(MAX_COLS);
+    let cols = t.column_widths.len().min(MAX_COLS);
     t.row_heights.truncate(rows);
-    t.col_widths.truncate(cols);
+    t.column_widths.truncate(cols);
     t.cells.resize_with(rows, Vec::new);
     for r in &mut t.cells {
         r.resize_with(cols, || TableCell { id: 0, text: String::new(), merged: None });
@@ -194,7 +194,7 @@ fn set_anchors(t: &mut Table, a: &[(usize, usize, usize, usize)]) {
             c.merged = None;
         }
     }
-    let (rows, cols) = (t.cells.len(), t.col_widths.len());
+    let (rows, cols) = (t.cells.len(), t.column_widths.len());
     for &(r, c, rs, cs) in a {
         let (rs, cs) = (rs.min(rows.saturating_sub(r)), cs.min(cols.saturating_sub(c)));
         if (rs > 1 || cs > 1)
@@ -208,8 +208,8 @@ fn set_anchors(t: &mut Table, a: &[(usize, usize, usize, usize)]) {
 fn cell_at(p: &Value, t: &Table) -> std::result::Result<(usize, usize), String> {
     let r = usize_param(p, "row").ok_or("`row` is required")?;
     let c = usize_param(p, "col").ok_or("`col` is required")?;
-    if r >= t.cells.len() || c >= t.col_widths.len() {
-        return Err(format!("cell ({r}, {c}) is outside the {}×{} table", t.cells.len(), t.col_widths.len()));
+    if r >= t.cells.len() || c >= t.column_widths.len() {
+        return Err(format!("cell ({r}, {c}) is outside the {}×{} table", t.cells.len(), t.column_widths.len()));
     }
     Ok((r, c))
 }
@@ -252,7 +252,7 @@ fn run_insert_row(s: &mut Session, p: &Value) -> Result<Value> {
             })
             .collect();
         t.row_heights.insert(r, h);
-        t.cells.insert(r, vec![TableCell { id: 0, text: String::new(), merged: None }; t.col_widths.len()]);
+        t.cells.insert(r, vec![TableCell { id: 0, text: String::new(), merged: None }; t.column_widths.len()]);
         set_anchors(t, &a);
         Ok(())
     })
@@ -295,11 +295,12 @@ fn run_delete_row(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_insert_col(s: &mut Session, p: &Value) -> Result<Value> {
     edit(s, p, "table.insertColumn", |t| {
-        if t.col_widths.len() >= MAX_COLS {
+        if t.column_widths.len() >= MAX_COLS {
             return Err("too many columns".into());
         }
-        let c = usize_param(p, "col").unwrap_or(t.col_widths.len()).min(t.col_widths.len());
-        let w = p.get("width").and_then(Value::as_f64).filter(|v| v.is_finite() && *v > 0.0).or_else(|| t.col_widths.last().copied()).unwrap_or(2.5);
+        let c = usize_param(p, "col").unwrap_or(t.column_widths.len()).min(t.column_widths.len());
+        let w =
+            p.get("width").and_then(Value::as_f64).filter(|v| v.is_finite() && *v > 0.0).or_else(|| t.column_widths.last().copied()).unwrap_or(2.5);
         let a: Vec<_> = anchors(t)
             .into_iter()
             .map(|(ar, ac, rs, cs)| {
@@ -312,7 +313,7 @@ fn run_insert_col(s: &mut Session, p: &Value) -> Result<Value> {
                 }
             })
             .collect();
-        t.col_widths.insert(c, w);
+        t.column_widths.insert(c, w);
         for row in &mut t.cells {
             row.insert(c.min(row.len()), TableCell { id: 0, text: String::new(), merged: None });
         }
@@ -324,7 +325,7 @@ fn run_insert_col(s: &mut Session, p: &Value) -> Result<Value> {
 fn run_delete_col(s: &mut Session, p: &Value) -> Result<Value> {
     edit(s, p, "table.deleteColumn", |t| {
         let c = usize_param(p, "col").ok_or("`col` is required")?;
-        if c >= t.col_widths.len() || t.col_widths.len() <= 1 {
+        if c >= t.column_widths.len() || t.column_widths.len() <= 1 {
             return Err("no such column (a table keeps at least one column)".into());
         }
         let mut a = Vec::new();
@@ -345,7 +346,7 @@ fn run_delete_col(s: &mut Session, p: &Value) -> Result<Value> {
                 a.push((ar, ac, rs, cs));
             }
         }
-        t.col_widths.remove(c);
+        t.column_widths.remove(c);
         for row in &mut t.cells {
             if c < row.len() {
                 row.remove(c);
@@ -360,7 +361,7 @@ fn run_merge(s: &mut Session, p: &Value) -> Result<Value> {
     edit(s, p, "table.merge", |t| {
         let (r, c) = cell_at(p, t)?;
         let rs = usize_param(p, "rows").unwrap_or(1).max(1).min(t.cells.len() - r);
-        let cs = usize_param(p, "cols").unwrap_or(1).max(1).min(t.col_widths.len() - c);
+        let cs = usize_param(p, "cols").unwrap_or(1).max(1).min(t.column_widths.len() - c);
         if rs == 1 && cs == 1 {
             return Err("merge at least two cells (`rows` / `cols`)".into());
         }

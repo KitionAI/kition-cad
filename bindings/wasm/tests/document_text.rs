@@ -77,9 +77,9 @@ fn drawing() -> CadDocument {
         scale: Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: vec![attrib("NAME", "Ada", false), attrib("SECRET", "invisible", true)],
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     };
     d.add(&model, on("0"), EntityKind::Insert(insert)).unwrap();
@@ -95,7 +95,7 @@ fn drawing() -> CadDocument {
         style: "ISO-25".into(),
         measurement: 100.0,
         text_rotation: 0.0,
-        user_text_pos: false,
+        user_text_position: false,
         block: None,
         overrides: Default::default(),
         assoc: Vec::new(),

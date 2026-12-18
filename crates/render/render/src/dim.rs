@@ -460,7 +460,7 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
             let fits =
                 !has_text || if centred { meas >= 2.0 * (extent(inside_ang) + gap) + 2.0 * aw } else { meas >= 2.0 * extent(inside_ang) + 2.0 * aw };
             let just = st.text_just.min(4);
-            let text_outside = !d.user_text_pos && has_text && !fits && just <= 2;
+            let text_outside = !d.user_text_position && has_text && !fits && just <= 2;
             text_angle = if text_outside { if st.text_outside_horizontal { 0.0 } else { along_ang } } else { inside_ang };
             let half = extent(text_angle);
             // Text centre along the dimension line.
@@ -492,7 +492,7 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
                 4 => -above * off_along(-above),
                 _ => above * off_along(above),
             };
-            if just >= 3 && !d.user_text_pos && has_text {
+            if just >= 3 && !d.user_text_position && has_text {
                 // Over an extension line, aligned with it.
                 let (p, f) = if just == 3 { (p1, f1) } else { (p2, f2) };
                 let e = (f - p).normalized();
@@ -500,7 +500,7 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
                 text_angle = readable(e.angle());
                 let outward = if just == 3 { -u } else { u };
                 text_mid = f + e * (st.ext_extend * k + gap + tw / 2.0) + outward * (gap + tht / 2.0);
-            } else if !d.user_text_pos {
+            } else if !d.user_text_position {
                 text_mid = along_c + offset;
             }
             // Dimension line.
@@ -510,7 +510,7 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
                 let i2 = end(&mut g, blk2, f2, u);
                 let a = f1 - u * dle + u * i1;
                 let b = f2 + u * dle - u * i2;
-                if centred && has_text && !text_outside && just <= 2 && !d.user_text_pos {
+                if centred && has_text && !text_outside && just <= 2 && !d.user_text_position {
                     let c = along_c;
                     let h = extent(text_angle) + gap;
                     let t0 = (c - u * h - f1).dot(u);
@@ -555,11 +555,11 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
             let u = (b - center).normalized();
             let u = if u == Vec2::ZERO || !u.is_finite() { Vec2::X } else { u };
             let tip = center + u * r;
-            let tpos = if d.user_text_pos { text_mid } else { tip + u * (asz.max(tsz) * 3.0) };
+            let tpos = if d.user_text_position { text_mid } else { tip + u * (asz.max(tsz) * 3.0) };
             // Text placed inside the circle (a dimension line location picked inside): the text
             // sits on the dimension line, which runs from the text out to the arrowhead (for a
             // diameter it spans the circle, broken around the text). DIMTIH turns it horizontal.
-            let inside = d.user_text_pos && text_mid.dist(center) < r;
+            let inside = d.user_text_position && text_mid.dist(center) < r;
             let horizontal = if inside { st.text_inside_horizontal } else { st.text_outside_horizontal };
             if inside {
                 let tr = Vec2::from_angle(if horizontal { 0.0 } else { readable(u.angle()) });
@@ -587,12 +587,12 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
             if horizontal {
                 text_angle = 0.0;
                 let sx = if u.x >= 0.0 { 1.0 } else { -1.0 };
-                if !d.user_text_pos {
+                if !d.user_text_position {
                     text_mid = tpos + Vec2::new(tw / 2.0 + gap, 0.0) * sx;
                 }
             } else {
                 text_angle = readable(u.angle());
-                if !d.user_text_pos {
+                if !d.user_text_position {
                     text_mid = tpos + u * (tw / 2.0 + gap);
                 }
             }
@@ -654,7 +654,7 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
             let mid = arc.mid_point();
             let radial = (mid - vertex).normalized();
             text_angle = if st.text_inside_horizontal { 0.0 } else { readable(radial.perp().angle()) };
-            if !d.user_text_pos {
+            if !d.user_text_position {
                 let tr = Vec2::from_angle(text_angle);
                 let off = gap + (tw * tr.dot(radial).abs() + tht * tr.perp().dot(radial).abs()) / 2.0;
                 text_mid = mid + radial * off;
@@ -672,7 +672,7 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
             if x_type {
                 text_angle = std::f64::consts::FRAC_PI_2;
             }
-            if !d.user_text_pos {
+            if !d.user_text_position {
                 let dirv = (leader_end - feature).normalized();
                 let dirv = if dirv == Vec2::ZERO { if x_type { Vec2::Y } else { Vec2::X } } else { dirv };
                 text_mid = leader_end + dirv * (tw / 2.0 + gap);
@@ -697,7 +697,7 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
             let m = arc.mid_point();
             let radial = (m - c).normalized();
             text_angle = if st.text_inside_horizontal { 0.0 } else { readable(radial.perp().angle()) };
-            if !d.user_text_pos {
+            if !d.user_text_position {
                 text_mid = m + radial * (gap + th / 2.0);
             }
         }
@@ -742,7 +742,7 @@ mod tests {
             style: "Standard".into(),
             measurement: 0.0,
             text_rotation: 0.0,
-            user_text_pos: false,
+            user_text_position: false,
             block: None,
             overrides: Default::default(),
             assoc: Vec::new(),

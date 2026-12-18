@@ -136,7 +136,7 @@ fn spline_text_insert_and_dimension_grips() {
     let g = s.grips_of(d).unwrap();
     assert_eq!(g.len(), 4);
     s.grip_edit(d, 3, v(5.0, 6.0), GripMode::Stretch).unwrap();
-    assert!(matches!(kind(&s, d), EntityKind::Dimension(x) if x.user_text_pos && near(x.text_mid.xy(), 5.0, 6.0)));
+    assert!(matches!(kind(&s, d), EntityKind::Dimension(x) if x.user_text_position && near(x.text_mid.xy(), 5.0, 6.0)));
     s.grip_edit(d, 1, v(12.0, 0.0), GripMode::Stretch).unwrap();
     assert!(matches!(kind(&s, d), EntityKind::Dimension(x) if near(x.p14.xy(), 12.0, 0.0)));
 }

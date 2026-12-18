@@ -60,7 +60,7 @@ pub fn drawing() -> Drawing {
         style: "ISO-25".into(),
         measurement: 0.0,
         text_rotation: 0.0,
-        user_text_pos: false,
+        user_text_position: false,
         block: None,
         overrides: serde_json::Map::from_iter([("arrowSize".to_owned(), serde_json::json!(1.5))]),
         assoc: vec![
@@ -84,9 +84,9 @@ pub fn drawing() -> Drawing {
         scale: Vec3::new(1.0, 1.0, 1.0),
         rotation: 0.0,
         attribs: Vec::new(),
-        cols: 1,
+        columns: 1,
         rows: 1,
-        col_spacing: 0.0,
+        column_spacing: 0.0,
         row_spacing: 0.0,
     };
     d.add(&Space::Model, on("Doors"), EntityKind::Insert(insert)).unwrap_or_else(|e| panic!("{e}"));
