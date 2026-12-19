@@ -258,6 +258,9 @@ pub struct CadDocument {
     /// What the person the editor serves may do with comments (`setCommentRole`, KitCommon
     /// CM-C12): every comment command runs with it.
     comment_role: kition_kit::comments::Role,
+    /// The display name of the person the editor serves (`setCommentName`, KitCommon CM-C12): a
+    /// comment whose author is only a name is theirs when it is this name.
+    comment_name: Option<String>,
     /// What is typed in the dynamic input boxes ([`dynamic_input`]): a locked value holds the
     /// cursor.
     dynamic_entry: dynamic_input::DynamicEntry,
@@ -580,6 +583,7 @@ impl CadDocument {
             kcad: false,
             comments_unsaved: false,
             comment_role: kition_kit::comments::Role::Edit,
+            comment_name: None,
             dynamic_entry: dynamic_input::DynamicEntry::default(),
             edit_request: None,
             edit_serial: 0,

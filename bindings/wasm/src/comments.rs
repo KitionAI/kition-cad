@@ -152,6 +152,7 @@ impl CadDocument {
         if agent && person {
             caller.principal = AGENT.to_owned();
         }
+        let caller = caller.with_person_name(self.comment_name.as_deref());
         let principal = caller.principal.clone();
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // A `.kcad` keeps the threads: it has something to save now.
