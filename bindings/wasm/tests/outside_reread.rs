@@ -13,7 +13,7 @@ fn a_fresh_document_restores_the_previous_editors_selection_and_space() {
     live.execute("layout.set", json!({"name":"Layout1"})).unwrap();
     live.execute("select.set", json!({"ids":[h]})).unwrap();
     let mut fresh = CadDocument::open(FILE, &live.save(Some(FILE)).unwrap()).unwrap();
-    fresh.carry_replica_objects(&live).unwrap();
+    fresh.carry_kdm_state_objects(&live).unwrap();
     fresh.restore_editor_state(&live.editor_state()).unwrap();
     assert_eq!(fresh.editor_state(), live.editor_state());
 }

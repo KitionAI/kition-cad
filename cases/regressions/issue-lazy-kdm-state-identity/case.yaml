@@ -1,7 +1,7 @@
 format: 1
-id: regressions/issue-lazy-replica-identity
+id: regressions/issue-lazy-kdm-state-identity
 feature: cad.agent.context
-intent: Removing generated DXF header caches must preserve lazy replica creation and the collaboration identity of an existing replica.
+intent: Removing generated DXF header caches must preserve lazy KDM state creation and the collaboration identity of an existing KDM state.
 layer: gate
 source:
   kind: synthetic

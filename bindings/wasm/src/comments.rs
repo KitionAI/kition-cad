@@ -1,7 +1,7 @@
 //! The drawing's comment commands: kition-sdk's (`kition_kit::comments`, KitCommon CM-C), with the
 //! drawing's anchor (`kdm_model::comments::DrawingAnchors`): `comment.list` and the six that
 //! write threads, with the SDK's ids (`thread:…`, `comment:…`), answers, author and time. They run
-//! on the replica, beside the drawing: a write is a transaction of the caller's principal that is
+//! on the KDM state, beside the drawing: a write is a transaction of the caller's principal that is
 //! no undo step (comments are not part of undo, owner 2026-12-03), so Undo and Redo never take a
 //! comment back and the drawing's undo is as it was. A `.kcad` keeps the threads (they are in its
 //! content); a DXF has none.
@@ -119,7 +119,7 @@ impl CadDocument {
         if command == "comment.list" {
             let Some(kdm) = self.session.kdm() else { return Ok(json!({ "threads": [] })) };
             if !agent_form {
-                return kdm_model::comments::list(kdm.model(), kdm.replica(), params);
+                return kdm_model::comments::list(kdm.model(), kdm.kdm_state(), params);
             }
             let mut params = params.clone();
             if let Some(space) = params.get("space").filter(|v| !v.is_null()).cloned() {
@@ -127,7 +127,7 @@ impl CadDocument {
                 let space = kition_cad_engine::agent::ids::parse_space(d, command, "space", &space).map_err(crate::engine_error)?;
                 params["space"] = json!(space_name(&space));
             }
-            let mut listed = kdm_model::comments::list(kdm.model(), kdm.replica(), &params)?;
+            let mut listed = kdm_model::comments::list(kdm.model(), kdm.kdm_state(), &params)?;
             self.agent_threads(&mut listed);
             return Ok(listed);
         }
@@ -212,7 +212,7 @@ impl CadDocument {
     /// The `thread:…` id of the thread holding the comment whose object id is `identity`.
     fn thread_of(&self, identity: &str) -> Option<String> {
         let kdm = self.session.kdm()?;
-        let threads = kition_kit::kdm::comment::threads(kdm.replica()).ok()?;
+        let threads = kition_kit::kdm::comment::threads(kdm.kdm_state()).ok()?;
         let thread = threads.iter().find(|thread| thread.comments.iter().any(|comment| comment.id.as_str() == identity))?;
         Some(kition_kit::comments::thread_id(&thread.id))
     }

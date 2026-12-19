@@ -8,7 +8,7 @@
 // Without --record it is a test: every check must pass (exit status 1 otherwise). With --record it
 // goes on after a failed check, takes a PNG of the 1440x900 page after each step into <dir> and
 // writes <dir>/result.json. The drawing is the development host's sample (a circle at 235,130 of
-// radius 30, the text "Living room" at 60,180), with its replica kept (`replica=1`): a DXF holds
+// radius 30, the text "Living room" at 60,180), with its KDM state kept (`replica=1`): a DXF holds
 // no comments, the threads are kept beside it. Needs the engine built into public/ (pnpm run
 // engine). Run it with no HTTP proxy set.
 import { execFileSync } from 'node:child_process'

@@ -1,8 +1,8 @@
-// A drawing changed outside Kition keeps its replica (Kit UI protocol UI-R1):
-// node tests/replica.mjs [chromium|webkit]. Opens dev.html with the replica and checkpoints kept,
+// A drawing changed outside Kition keeps its KDM state (Kit UI protocol UI-R1):
+// node tests/kdm-state.mjs [chromium|webkit]. Opens dev.html with the KDM state and checkpoints kept,
 // draws and saves, then gives the file new bytes from elsewhere (`devHost.reopenChanged`): another
 // program turned the Furniture layer off. The editor opens with the stored snapshot and the engine
-// records what the file changed as one `import` change: the outside change shows, the replica is
+// records what the file changed as one `import` change: the outside change shows, the KDM state is
 // the same one (its id, its version, its checkpoints), and the layers keep their ids. Undo steps
 // live in the session, so they are not asserted here.
 import { chromium, webkit } from 'playwright'
@@ -45,22 +45,22 @@ try {
   const start = (await details()).entities
   step('the sample has a Furniture layer that is on', (await furniture())?.on === true)
 
-  // An edit, saved: the host keeps the file and the replica beside it.
+  // An edit, saved: the host keeps the file and the KDM state beside it.
   const run = await page.evaluate(async () => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: { x: 60, y: 250 }, radius: 10 } }], false))
   step('edits the drawing', run.completed[0].changed)
   await page.frameLocator('#kit').getByTestId('cad-save').click()
-  const saved = () => page.evaluate((path) => window.devHost.files.get(path).version > 1 && window.devHost.history.replica(path) != null, PATH)
+  const saved = () => page.evaluate((path) => window.devHost.files.get(path).version > 1 && window.devHost.history.kdmState(path) != null, PATH)
   await until(async () => (await saved()) === true)
-  step('saves the file and its replica', await saved())
+  step('saves the file and its KDM state', await saved())
   const before = await layers()
   const checkpoint = await page.evaluate(() => window.devHost.recordCheckpoint({ origin: 'save' }))
   step('the host records a checkpoint', checkpoint != null)
   const docId = await page.evaluate(async () => {
     const connection = window.devHost.connection()
-    window.versionBefore = await connection.replica.version()
-    return connection.replica.info()
+    window.versionBefore = await connection.kdmState.version()
+    return connection.kdmState.info()
   })
-  step('the replica has an id', typeof docId === 'string' && docId.length > 0, String(docId))
+  step('the KDM state has an id', typeof docId === 'string' && docId.length > 0, String(docId))
 
   // Another program turns the Furniture layer off in the saved file (a negative colour, group 62).
   const changed = await page.evaluate((path) => {
@@ -101,12 +101,12 @@ try {
   )
   const kept = await page.evaluate(async () => {
     const connection = window.devHost.connection()
-    const { changes } = await connection.replica.exportChanges(window.versionBefore)
-    return { docId: await connection.replica.info(), since: changes.byteLength }
+    const { changes } = await connection.kdmState.exportChanges(window.versionBefore)
+    return { docId: await connection.kdmState.info(), since: changes.byteLength }
   })
-  step('the stored replica opened: the same replica id', kept.docId === docId, `${docId} -> ${kept.docId}`)
+  step('the stored KDM state opened: the same KDM state id', kept.docId === docId, `${docId} -> ${kept.docId}`)
   step('it goes on from the version from before, with the import after it', kept.since > 0, String(kept.since))
-  step('the stored replica is still kept', await page.evaluate((path) => window.devHost.history.replica(path) != null, PATH))
+  step('the stored KDM state is still kept', await page.evaluate((path) => window.devHost.history.kdmState(path) != null, PATH))
   const checkpoints = await page.evaluate((path) => window.devHost.history.checkpoints(path), PATH)
   step('the checkpoint from before stays', checkpoints.some((entry) => entry.id === checkpoint?.id))
 } catch (error) {

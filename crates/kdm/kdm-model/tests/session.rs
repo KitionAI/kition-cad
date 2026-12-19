@@ -1,4 +1,4 @@
-//! `CadSession`: the engine bridge's replica: `Send`, record/undo/redo, the exchange with a peer,
+//! `CadSession`: the engine bridge's KDM state: `Send`, record/undo/redo, the exchange with a peer,
 //! `holds`, and the reachable undo steps.
 
 mod common;

@@ -13,7 +13,7 @@
 
 mod common;
 
-use common::{Session, actor, assert_no_dangling, assert_replica_clean, circle, drawing, edit, first, line, line_a, line_b, on, the_circle};
+use common::{Session, actor, assert_kdm_state_clean, assert_no_dangling, circle, drawing, edit, first, line, line_a, line_b, on, the_circle};
 use kition_cad_doc::{
     AssocSnap, Constraint, ConstraintKind, DimAssoc, Dimension, Drawing, EntityKind, GeomRef, Group, Handle, Layout, Space, Table, TableCell,
 };
@@ -37,7 +37,7 @@ fn edit_as(session: &mut Session, origin: &Origin, f: impl FnOnce(&mut Drawing))
     session.model_mut().adopt(after, ids);
 }
 
-/// A draft of `of`: a replica forked from it at its version, of the actor `value`.
+/// A draft of `of`: a KDM state forked from it at its version, of the actor `value`.
 fn draft(of: &Session, value: u64) -> Session {
     of.fork(actor(value), Box::new(MemoryBlobs::default())).unwrap_or_else(|error| panic!("fork: {error}"))
 }
@@ -78,17 +78,17 @@ fn dimension_on(d: &Drawing, h: Handle) -> EntityKind {
     EntityKind::Dimension(dim)
 }
 
-/// The dimension `h` has no association in the view, nor in its replica object.
+/// The dimension `h` has no association in the view, nor in its KDM state object.
 fn assert_unassociated(s: &Session, h: Handle) {
     let d = &s.model().drawing;
     assert!(matches!(d.entity(h).map(|e| &e.kind), Some(EntityKind::Dimension(x)) if x.assoc.is_empty()), "the dimension stays, unassociated");
     let object = s.model().ids().entity(h).cloned().unwrap_or_else(|| panic!("the dimension's object"));
-    let kind = s.replica().get(&object, "kind").unwrap_or_default();
-    assert!(kind.get("assoc").and_then(Value::as_array).is_none_or(Vec::is_empty), "the replica holds no association: {kind}");
+    let kind = s.kdm_state().get(&object, "kind").unwrap_or_default();
+    assert!(kind.get("assoc").and_then(Value::as_array).is_none_or(Vec::is_empty), "the KDM state holds no association: {kind}");
 }
 
 fn assert_sound(s: &Session) {
-    assert_replica_clean(s.replica());
+    assert_kdm_state_clean(s.kdm_state());
     assert_no_dangling(&s.model().drawing);
 }
 
@@ -125,15 +125,15 @@ fn a_draft_group_of_an_entity_erased_meanwhile_keeps_the_rest() {
     assert_eq!(group("Pair").description, "edited", "the draft's edit of the group is kept");
     assert_eq!(group("Pair").members, vec![lb], "the erased line left the group here");
     assert_eq!(group("Round").members, vec![c], "the erased line leaves the draft's group, the circle stays");
-    let replica = a.replica();
-    let round = replica
+    let kdm_state = a.kdm_state();
+    let round = kdm_state
         .objects_of_type("Group")
         .into_iter()
-        .find(|o| replica.get(o, "name").ok().as_ref().and_then(Value::as_str) == Some("Round"))
+        .find(|o| kdm_state.get(o, "name").ok().as_ref().and_then(Value::as_str) == Some("Round"))
         .unwrap_or_else(|| panic!("the group's object"));
-    let members = replica.map_entries(&round, "data").unwrap_or_default().into_iter().find(|(key, _)| key == "members").map(|(_, v)| v);
+    let members = kdm_state.map_entries(&round, "data").unwrap_or_default().into_iter().find(|(key, _)| key == "members").map(|(_, v)| v);
     let circle = a.model().ids().entity(c).cloned().unwrap_or_else(|| panic!("the circle's object"));
-    assert_eq!(members, Some(json!([circle.as_str()])), "the replica's group names the circle alone");
+    assert_eq!(members, Some(json!([circle.as_str()])), "the KDM state's group names the circle alone");
     assert_sound(&a);
 }
 
@@ -238,7 +238,7 @@ fn a_constraint_and_a_dimension_an_agent_put_on_a_line_whose_drawing_is_undone_g
     assert!(d.constraints.iter().all(|c| c.refs.iter().all(|r| r.handle != l)), "the constraint on the line is gone");
     assert_eq!(d.constraints.len(), 1, "the other constraint is kept");
     assert!(matches!(d.constraints[0].kind, ConstraintKind::Horizontal) && d.constraints[0].refs[0].handle == la);
-    assert_eq!(a.replica().objects_of_type("Constraint").len(), 1, "the replica holds the other constraint alone");
+    assert_eq!(a.kdm_state().objects_of_type("Constraint").len(), 1, "the KDM state holds the other constraint alone");
     assert_unassociated(&a, made.unwrap_or_else(|| panic!("dimension")));
     assert_sound(&a);
 }
@@ -276,11 +276,11 @@ fn cells_an_agent_added_to_a_table_whose_drawing_is_undone_go_with_it() {
             }
         }));
     });
-    assert_eq!(a.replica().objects_of_type("TableCell").len(), 6, "one object per cell");
+    assert_eq!(a.kdm_state().objects_of_type("TableCell").len(), 6, "one object per cell");
     let (undone, _) = a.undo_in(UndoScope::Person).unwrap_or_else(|error| panic!("undo: {error}"));
     assert!(undone);
     assert!(a.model().drawing.entity(h).is_none(), "the person's undo takes the table back");
-    assert!(a.replica().objects_of_type("TableCell").is_empty(), "no cell outlives its table");
-    assert!(a.replica().map_entries(&ObjectId::from_string("drawing"), "tableCells").unwrap_or_default().is_empty());
+    assert!(a.kdm_state().objects_of_type("TableCell").is_empty(), "no cell outlives its table");
+    assert!(a.kdm_state().map_entries(&ObjectId::from_string("drawing"), "tableCells").unwrap_or_default().is_empty());
     assert_sound(&a);
 }

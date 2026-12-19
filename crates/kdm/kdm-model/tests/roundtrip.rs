@@ -1,10 +1,10 @@
-//! Round trips: a drawing written to a replica reads back with the same content (ids aside), for
+//! Round trips: a drawing written to a KDM state reads back with the same content (ids aside), for
 //! the repository's DXF samples, a drawing exercising every replicated part, and (when
 //! `KITION_CAD_CORPUS=<dir>` is set) up to 40 `.dxf` files of a local corpus.
 
 mod common;
 
-use common::{assert_same, drawing, new_replica, person};
+use common::{assert_same, drawing, new_kdm_state, person};
 use kdm_model::{CadModel, decode, read_document, write_changes};
 use kition_cad_doc::{Drawing, EntityKind, HVal};
 use kition_kit::kdm::ActorId;
@@ -14,8 +14,8 @@ use kition_kit::session::{KitModel, KitSession, MemoryBlobs};
 /// diffing the read view against a deep copy of itself (no chunk or block shared, so every
 /// entity is compared) writes nothing.
 fn round_trip(d: &Drawing) -> Drawing {
-    let (mut replica, _) = new_replica(d);
-    let (read, mut ids) = read_document(&replica).unwrap_or_else(|error| panic!("read: {error}"));
+    let (mut kdm_state, _) = new_kdm_state(d);
+    let (read, mut ids) = read_document(&kdm_state).unwrap_or_else(|error| panic!("read: {error}"));
     let mut copy = read.clone();
     copy.model = rebuilt(&read.model);
     for layout in &mut copy.layouts {
@@ -27,7 +27,7 @@ fn round_trip(d: &Drawing) -> Drawing {
         *block = std::sync::Arc::new(b);
     }
     let wrote =
-        replica.transact(&person("t"), |tx| write_changes(tx, &read, &copy, &mut ids)).unwrap_or_else(|error| panic!("write_changes: {error}"));
+        kdm_state.transact(&person("t"), |tx| write_changes(tx, &read, &copy, &mut ids)).unwrap_or_else(|error| panic!("write_changes: {error}"));
     assert!(!wrote, "an unchanged view wrote changes");
     read
 }
@@ -99,7 +99,7 @@ fn a_drawing_with_an_undefined_number_is_refused() {
         }
     });
     let mut ids = kdm_model::Ids::default();
-    let made = kition_kit::kdm::Replica::create_with(
+    let made = kition_kit::kdm::KdmState::create_with(
         CadModel::schema(),
         kition_kit::kdm::DocId::new(),
         common::actor(1),
@@ -130,10 +130,10 @@ fn schema_parses() {
 }
 
 #[test]
-fn new_handles_come_from_the_replicas_own_range() {
-    let (replica, _) = new_replica(&drawing());
-    let (read, _) = read_document(&replica).unwrap_or_else(|error| panic!("read: {error}"));
-    let (start, end) = kdm_model::handle_range(replica.actor());
+fn new_handles_come_from_the_kdm_states_own_range() {
+    let (kdm_state, _) = new_kdm_state(&drawing());
+    let (read, _) = read_document(&kdm_state).unwrap_or_else(|error| panic!("read: {error}"));
+    let (start, end) = kdm_model::handle_range(kdm_state.actor());
     assert!((start..end).contains(&read.handseed), "{:X} in {start:X}..{end:X}", read.handseed);
     let other = kdm_model::handle_range(common::actor(2));
     assert!(other.1 <= start || other.0 >= end, "two actors' ranges do not overlap");
@@ -161,7 +161,7 @@ fn dxf_corpus_round_trips() {
             continue;
         };
         if kdm_model::CadSession::create(&original).is_err() {
-            eprintln!("{name}: holds numbers a replica cannot keep, skipped");
+            eprintln!("{name}: holds numbers a KDM state cannot keep, skipped");
             continue;
         }
         assert_same(&name, &original, &round_trip(&original));

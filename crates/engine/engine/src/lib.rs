@@ -85,8 +85,8 @@ pub struct Snapshot {
     pub label: String,
     pub doc: Arc<Drawing>,
     pub selection: Vec<Handle>,
-    /// How many of the drawing's KDM replica undo steps this step took ([`kdm_bridge`]): 0 for a
-    /// step that changed nothing the replica keeps, or that was taken before a reset.
+    /// How many of the drawing's KDM state undo steps this step took ([`kdm_bridge`]): 0 for a
+    /// step that changed nothing the KDM state keeps, or that was taken before a reset.
     pub steps: u32,
     /// Whose history the step is in (KitModel M12a): the person's, or the agents' working for
     /// them, as the origin of the command that made it.
@@ -114,7 +114,7 @@ pub struct DocState {
     /// How many steps [`DocState::push_undo`] ever pushed (only grows): the KDM bridge finds the
     /// steps a command pushed by it, since at the limit a push leaves the stack's length as it was.
     pub pushed: u64,
-    /// The drawing's KDM replica and what it last saw ([`kdm_bridge`]).
+    /// The drawing's KDM state and what it last saw ([`kdm_bridge`]).
     pub(crate) link: kdm_bridge::Link,
 }
 
@@ -156,8 +156,8 @@ impl DocState {
         self.undo.drain(..excess);
     }
     /// [`Session::undo_in`] for a step under the other scope's later ones (index `i` of the undo,
-    /// or with `redo` the redo, stack): the replica undoes (or redoes) its transactions and the
-    /// drawing becomes the replica's view, keeping the later steps. A step the replica does not
+    /// or with `redo` the redo, stack): the KDM state undoes (or redoes) its transactions and the
+    /// drawing becomes the KDM state's view, keeping the later steps. A step the KDM state does not
     /// hold can't be taken back without the later steps, so there is nothing to do (`None`).
     fn restore_under(&mut self, redo: bool, i: usize, scope: UndoScope) -> Option<String> {
         let steps = (if redo { &self.redo } else { &self.undo }).get(i)?.steps;
@@ -554,7 +554,7 @@ pub struct Session {
     /// Calls into the session in progress: the KDM bridge writes a top-level call's changes when
     /// it returns ([`kdm_bridge`]).
     depth: u32,
-    /// Who the commands act for on the replicas ([`kdm_bridge`]); `None`: the local person.
+    /// Who the commands act for on the KDM states ([`kdm_bridge`]); `None`: the local person.
     origin: Option<Origin>,
     /// The pick tolerance in drawing units while set ([`Session::pick_aperture`]): a host sets it
     /// for an agent's call, so a point picks the same object whatever the view's zoom.
@@ -773,7 +773,7 @@ impl Session {
     // ---------------- programmatic execution ----------------
 
     /// Run a command with JSON parameters (no dialogs). Records undo when the drawing changes.
-    /// Afterwards (at the top level) what it changed is written to the drawing's replica.
+    /// Afterwards (at the top level) what it changed is written to the drawing's KDM state.
     ///
     /// Run by another origin (an agent's command) while an interactive command is running, the
     /// running command's edits so far are written first as its own origin's, and its undo step
@@ -1315,7 +1315,7 @@ impl Session {
 
     // ---------------- undo ----------------
 
-    /// Undo the last step of [`Session::undo_scope`]. On a drawing with a replica, the replica
+    /// Undo the last step of [`Session::undo_scope`]. On a drawing with a KDM state, the KDM state
     /// steps back the transactions the step took and the drawing becomes its result, which keeps
     /// every collaborator's edit since, and the other scope's ([`kdm_bridge`]).
     pub fn undo(&mut self) -> Result<Option<String>> {
@@ -1346,14 +1346,14 @@ impl Session {
     /// Folds the undo steps pushed since `mark` ([`Session::undo_mark`]) into one, the first one's
     /// (its label, the drawing and selection before it), so one Undo takes them all back: an edit
     /// the editor makes of several commands (a grip placement that stretches several grips, or
-    /// copies and then stretches). Their replica transactions go with the one step. Nothing
+    /// copies and then stretches). Their KDM state transactions go with the one step. Nothing
     /// happens unless they are the newest steps, all of one scope.
     pub fn fold_undo_since(&mut self, mark: u64) {
         self.top(|s| {
             let origin = s.origin();
             let live = s.running.is_some();
             let Ok(st) = s.state_mut() else { return };
-            // What is not written to the replica yet belongs to the newest step.
+            // What is not written to the KDM state yet belongs to the newest step.
             st.sync_kdm(&origin, false, live);
             let range = st.pushed_since(mark);
             let Some(first) = st.undo.get(range.start) else { return };
@@ -1386,7 +1386,7 @@ impl Session {
         let from = if redo { &st.redo } else { &st.undo };
         let Some(i) = from.iter().rposition(|u| u.scope == scope) else { return Ok(None) };
         if i + 1 < from.len() {
-            // The other scope has steps after this one: only the replica can take this one back
+            // The other scope has steps after this one: only the KDM state can take this one back
             // and keep theirs.
             return Ok(st.restore_under(redo, i, scope));
         }
@@ -1398,7 +1398,7 @@ impl Session {
         let reference = snap.doc.clone();
         st.doc = snap.doc;
         st.step_kdm(snap.steps, !redo, scope, before.handseed);
-        // The replica's result is a new copy: when it holds just what the step's own snapshot did
+        // The KDM state's result is a new copy: when it holds just what the step's own snapshot did
         // (no collaborator's edit came in between), a drawing saved at that snapshot is clean again.
         if Arc::ptr_eq(&reference, &st.saved) && !Arc::ptr_eq(&st.doc, &reference) {
             let mut doc = (*st.doc).clone();

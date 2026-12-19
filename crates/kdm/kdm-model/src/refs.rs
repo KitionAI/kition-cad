@@ -179,10 +179,10 @@ pub(crate) fn kind_out(kind: &EntityKind, ids: &Ids) -> KdmResult<Value> {
     Ok(v)
 }
 
-/// A raster image's file as the replica keeps it: a path relative to the workspace (`/`
+/// A raster image's file as the KDM state keeps it: a path relative to the workspace (`/`
 /// separators, no `.` or `..` segment), or nothing. An absolute path (`/…`, `C:\…`, `\\server\…`,
 /// a URL), often another computer's, stays only in the exchange file it was read from (the DXF's
-/// IMAGEDEF): it is not written to the replica or a `.kcad`.
+/// IMAGEDEF): it is not written to the KDM state or a `.kcad`.
 pub fn workspace_path(path: &str) -> Option<String> {
     let path = path.trim().replace('\\', "/");
     let drive = path.as_bytes().get(1) == Some(&b':') && path.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);

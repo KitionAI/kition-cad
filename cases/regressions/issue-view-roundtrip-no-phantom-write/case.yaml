@@ -1,7 +1,7 @@
 format: 1
 id: regressions/issue-view-roundtrip-no-phantom-write
 feature: cad.agent.premises
-intent: A native view rebuilt after a model roundtrip produces no phantom write and preserves its replica version.
+intent: A native view rebuilt after a model roundtrip produces no phantom write and preserves its KDM state version.
 layer: unit
 source:
   kind: synthetic

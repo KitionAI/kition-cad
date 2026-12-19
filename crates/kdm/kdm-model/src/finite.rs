@@ -1,6 +1,6 @@
 //! Whether every number in a value is finite: a serializer that only looks at floats (the same
 //! walk as the engine's `finite.rs`). JSON has no NaN or infinity (`serde_json` writes them as
-//! `null`), so a value holding one cannot round-trip through a replica: the bridge refuses it
+//! `null`), so a value holding one cannot round-trip through a KDM state: the bridge refuses it
 //! rather than lose it. The engine never makes one (it refuses non-finite edits); only a hostile
 //! file can.
 

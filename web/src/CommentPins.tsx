@@ -112,7 +112,7 @@ function useExtents(handles: readonly string[] | null): ReadonlyMap<string, Exte
     }
     const wanted = new Set(key.split(','))
     void (async () => {
-      if (!doc.info.replica) await doc.replicaVersion()
+      if (!doc.info.kdmState) await doc.kdmStateVersion()
       const scene = await sceneOf(doc)
       if (current) setExtents(new Map(scene.objects.flatMap((object) => (object.handle && wanted.has(object.handle) && object.extents ? [[object.handle, object.extents] as const] : []))))
     })().catch(() => undefined)

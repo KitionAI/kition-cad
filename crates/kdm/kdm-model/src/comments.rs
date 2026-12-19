@@ -1,6 +1,6 @@
 //! Comment threads on a drawing (KitModel M23, KitCommon CM-C): the shared `CommentThread` and
 //! `Comment` objects of `kition_kit::kdm::comment`, beside the drawing (nothing in the drawing
-//! points at a thread). They live in the replica, so in a `.kcad` file too; a DXF has none.
+//! points at a thread). They live in the KDM state, so in a `.kcad` file too; a DXF has none.
 //!
 //! A CAD anchor is KitCommon's anchor (CM-C3) with two forms:
 //! - on entities: `{ ids: [entity, ...], page, point?, quote?, label? }`; the entities are in one
@@ -27,7 +27,7 @@
 use kition_cad_doc::{Drawing, Entity, Handle, Space};
 use kition_kit::comments::Anchors;
 use kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor};
-use kition_kit::kdm::{ObjectId, Replica, Tx};
+use kition_kit::kdm::{KdmState, ObjectId, Tx};
 use kition_kit::session::KitError;
 use serde_json::{Value, json};
 
@@ -256,14 +256,14 @@ pub fn placed(model: &CadModel, anchor: &CommentAnchor) -> Option<(String, [f64;
 /// `thread:…` id, its anchor as written, its comments in order with their `comment:…` ids), each
 /// thread with where it shows now (`space`, `at`), or `orphaned` when its entities or its space are
 /// gone; `space` keeps only the threads shown in that space.
-pub fn list(model: &CadModel, replica: &Replica, params: &Value) -> Result<Value> {
+pub fn list(model: &CadModel, kdm_state: &KdmState, params: &Value) -> Result<Value> {
     let mut params = params.clone();
     let space = match params.as_object_mut().and_then(|fields| fields.remove("space")) {
         None | Some(Value::Null) => None,
         Some(Value::String(space)) => Some(space),
         Some(_) => return Err(invalid("`space` must be a string")),
     };
-    let mut listed = kition_kit::comments::list(replica, &params).map_err(|error| error.to_string())?;
+    let mut listed = kition_kit::comments::list(kdm_state, &params).map_err(|error| error.to_string())?;
     if let Some(threads) = listed.get_mut("threads").and_then(Value::as_array_mut) {
         threads.retain_mut(|thread| {
             let anchor = serde_json::from_value::<CommentAnchor>(thread["anchor"].clone()).ok().filter(CommentAnchor::names_a_place);

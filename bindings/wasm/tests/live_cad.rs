@@ -14,7 +14,7 @@ fn checkpoint(doc: &mut CadDocument, seq: u64) -> CadDocument {
     let bytes = doc.save(Some("plan.dxf")).unwrap();
     let snapshot = doc.snapshot().unwrap();
     let version = doc.version().unwrap();
-    let mut other = CadDocument::open_with_replica("plan.dxf", &bytes, &snapshot, &[]).unwrap();
+    let mut other = CadDocument::open_with_kdm_state("plan.dxf", &bytes, &snapshot, &[]).unwrap();
     assert_eq!(other.version().unwrap(), version, "opening the saved pair wrote a transaction");
     assert!(other.snapshot().unwrap() == snapshot, "checkpoint snapshot changed on open");
     let resaved = other.save(Some("plan.dxf")).unwrap();
@@ -115,7 +115,7 @@ fn live_cad_multi_object_undo_and_checkpoint_soak() {
     let snapshot = docs[0].snapshot().unwrap();
     for doc in &mut docs {
         assert!(doc.snapshot().unwrap() == snapshot);
-        assert!(doc.save(Some("plan.dxf")).unwrap() == drawing, "ordered replicas export different DXF");
+        assert!(doc.save(Some("plan.dxf")).unwrap() == drawing, "ordered KDM states export different DXF");
         assert!(pending(doc).is_empty());
         checkpoint(doc, seq);
     }
@@ -123,12 +123,12 @@ fn live_cad_multi_object_undo_and_checkpoint_soak() {
 
 #[test]
 fn live_cad_inline_checkpoint_opens_without_edits() {
-    use kition_kit::kdm::{ActorId, Origin, Replica};
+    use kition_kit::kdm::{ActorId, KdmState, Origin};
     use kition_kit::session::KitModel;
     let mut source = CadDocument::create("old.dxf", 0, 0).unwrap();
     let handle = source.execute("text.add", json!({"at":[1,1],"height":2,"text":"Old"})).unwrap()["id"].clone();
     let bytes = source.save(Some("old.dxf")).unwrap();
-    let mut old = Replica::load(kdm_model::CadModel::schema(), &source.snapshot().unwrap(), ActorId::random()).unwrap();
+    let mut old = KdmState::load(kdm_model::CadModel::schema(), &source.snapshot().unwrap(), ActorId::random()).unwrap();
     let id = old.objects_of_type("Entity")[0].clone();
     old.transact(&Origin::system("fixture"), |tx| {
         let mut kind = tx.get(&id, "kind")?;
@@ -138,7 +138,7 @@ fn live_cad_inline_checkpoint_opens_without_edits() {
     })
     .unwrap();
     let snapshot = old.snapshot().unwrap();
-    let mut first = CadDocument::open_with_replica("old.dxf", &bytes, &snapshot, &[]).unwrap();
+    let mut first = CadDocument::open_with_kdm_state("old.dxf", &bytes, &snapshot, &[]).unwrap();
     assert!(first.snapshot().unwrap() == snapshot);
     assert_eq!(words(&mut first, &handle), "Old");
     write(&mut first, LiveRequest::Start(0));

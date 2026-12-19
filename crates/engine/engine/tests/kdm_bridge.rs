@@ -1,10 +1,10 @@
-//! The command bridge to each drawing's KDM replica: every mutating command
+//! The command bridge to each drawing's KDM state: every mutating command
 //! (or interactive command) replicates as one transaction that reproduces the drawing in a peer,
 //! the post-command passes (constraint re-solve, associative dimensions) are part of it, undo
 //! after a remote edit keeps the remote edit, an interactive command is one undo step,
 //! selection-only changes write nothing, a remote deletion of a selected entity fixes the
 //! selection, each person's own settings stay theirs, and two sessions taking turns at random
-//! commands, exchanging after each, keep the engine's drawing equal to its own replica after
+//! commands, exchanging after each, keep the engine's drawing equal to its own KDM state after
 //! every step and end the same.
 
 use kition_cad_engine::doc::{Drawing, EntityKind, Handle};
@@ -21,7 +21,7 @@ fn new_session() -> Session {
     s
 }
 
-/// A second session holding a replica of `a`'s active drawing.
+/// A second session holding a KDM state of `a`'s active drawing.
 fn peer(a: &mut Session) -> Session {
     let mut b = Session::empty();
     b.open_snapshot(&a.snapshot().unwrap()).unwrap();
@@ -43,7 +43,7 @@ fn sync(a: &mut Session, b: &mut Session) {
             return;
         }
     }
-    panic!("the replicas did not converge");
+    panic!("the KDM states did not converge");
 }
 
 fn doc(s: &Session) -> &Drawing {
@@ -56,25 +56,25 @@ fn canonical(d: &Drawing) -> Value {
 
 /// `a` and `b` hold the same replicated state and the same drawing (ids aside).
 fn assert_same(a: &mut Session, b: &mut Session, what: &str) {
-    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "{what}: replicas differ");
+    assert_eq!(a.state_hash().unwrap(), b.state_hash().unwrap(), "{what}: KDM states differ");
     let (x, y) = (canonical(doc(a)), canonical(doc(b)));
     assert!(x == y, "{what}: drawings differ:\n{:#?}", differences(&x, &y));
 }
 
-/// The drawing as read back fresh from the session's replica, without writing anything.
-fn replica_doc(s: &Session) -> Drawing {
-    let kdm = s.kdm().expect("an edit made the replica");
-    kdm_model::read_document(kdm.replica()).unwrap().0
+/// The drawing as read back fresh from the session's KDM state, without writing anything.
+fn kdm_state_doc(s: &Session) -> Drawing {
+    let kdm = s.kdm().expect("an edit made the KDM state");
+    kdm_model::read_document(kdm.kdm_state()).unwrap().0
 }
 
-/// The engine's drawing is exactly what its replica holds.
+/// The engine's drawing is exactly what its KDM state holds.
 fn assert_holds(s: &Session, what: &str) {
-    let (mine, held) = (canonical(doc(s)), canonical(&replica_doc(s)));
-    assert!(mine == held, "{what}: the drawing is not what its replica holds:\n{:#?}", differences(&mine, &held));
+    let (mine, held) = (canonical(doc(s)), canonical(&kdm_state_doc(s)));
+    assert!(mine == held, "{what}: the drawing is not what its KDM state holds:\n{:#?}", differences(&mine, &held));
 }
 
-/// The replica's own undo steps (one per undoable transaction).
-fn replica_steps(s: &Session) -> usize {
+/// The KDM state's own undo steps (one per undoable transaction).
+fn kdm_state_steps(s: &Session) -> usize {
     s.kdm().map_or(0, |k| k.steps().0)
 }
 
@@ -120,7 +120,7 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
         }),
         ("rename a layer in use", |s| {
             // The line goes onto Walls by LAYMCH: making Walls current writes nothing to the
-            // replica (the current layer and the LAYERP snapshot are each person's own).
+            // KDM state (the current layer and the LAYERP snapshot are each person's own).
             let h = handle(&s.execute("line.add", &json!({"points": [[0, 20], [5, 20]]})).unwrap());
             s.execute("layer.match", &json!({"ids": [h], "layer": "Walls"})).unwrap();
             s.execute("namedObject.rename", &json!({"table": "layer", "from": "Walls", "to": "Partitions"})).unwrap();
@@ -154,13 +154,13 @@ fn one_command_one_transaction_reproduces_in_a_peer() {
     for (name, run) in cases {
         let mut a = new_session();
         let mut b = peer(&mut a);
-        let steps = replica_steps(&a);
+        let steps = kdm_state_steps(&a);
         let entries = a.state().unwrap().undo.len();
         run(&mut a);
         let commands = a.state().unwrap().undo.len() - entries;
         assert!(commands >= 1, "{name}: an undo step");
         assert_eq!(last_steps(&a), 1, "{name}: exactly one transaction for the last step");
-        assert_eq!(replica_steps(&a) - steps, commands, "{name}: one transaction per step, nothing else");
+        assert_eq!(kdm_state_steps(&a) - steps, commands, "{name}: one transaction per step, nothing else");
         assert_holds(&a, name);
         send(&mut a, &mut b);
         assert_same(&mut a, &mut b, name);
@@ -177,7 +177,7 @@ fn an_interactive_command_is_one_undo_step() {
     }
     assert_eq!(doc(&s).model.len(), 6, "three segments");
     assert_eq!(s.state().unwrap().undo.len(), entries + 1, "one history step");
-    assert_eq!(last_steps(&s), 1, "one replica step");
+    assert_eq!(last_steps(&s), 1, "one KDM state step");
     s.execute("edit.undoStep", &json!({})).unwrap();
     assert!(canonical(doc(&s)) == before, "one undo takes the whole command back");
     assert_holds(&s, "after the undo");
@@ -194,7 +194,7 @@ fn undo_back_to_the_saved_drawing_is_clean() {
     s.execute("object.move", &json!({"ids": [h], "delta": [1, 1]})).unwrap();
     assert!(s.state().unwrap().is_dirty());
     s.execute("edit.undoStep", &json!({})).unwrap();
-    assert!(!s.state().unwrap().is_dirty(), "the replica's undo result is the saved drawing");
+    assert!(!s.state().unwrap().is_dirty(), "the KDM state's undo result is the saved drawing");
 }
 
 #[test]
@@ -252,7 +252,7 @@ fn a_remote_deletion_of_a_selected_entity_fixes_the_selection() {
 
 /// The current layer is each person's own (kdm_model::CURRENT_VARS): two people making different
 /// layers current one after the other both keep theirs after the exchange, a new line each draws
-/// lands on their own current layer, and the replicas end the same.
+/// lands on their own current layer, and the KDM states end the same.
 #[test]
 fn each_person_draws_on_their_own_current_layer() {
     let mut a = new_session();
@@ -277,13 +277,13 @@ fn each_person_draws_on_their_own_current_layer() {
     }
     assert_eq!(doc(&a).header.str("CLAYER", "?"), "Walls");
     assert_eq!(doc(&b).header.str("CLAYER", "?"), "Doors");
-    assert_holds(&a, "a's drawing is its replica's, its current layer aside");
-    assert_holds(&b, "b's drawing is its replica's, its current layer aside");
+    assert_holds(&a, "a's drawing is its KDM state's, its current layer aside");
+    assert_holds(&b, "b's drawing is its KDM state's, its current layer aside");
 }
 
 /// The current dimension style is each person's own (kdm_model::CURRENT_VARS): two people making
 /// different styles current one after the other both keep theirs after the exchange, a dimension
-/// each draws takes their own current style, the styles stay shared, and the replicas end the same.
+/// each draws takes their own current style, the styles stay shared, and the KDM states end the same.
 #[test]
 fn each_person_dimensions_with_their_own_current_dimension_style() {
     let mut a = new_session();
@@ -313,15 +313,15 @@ fn each_person_dimensions_with_their_own_current_dimension_style() {
     }
     assert_eq!(doc(&a).header.str("DIMSTYLE", "?"), "Arch");
     assert_eq!(doc(&b).header.str("DIMSTYLE", "?"), "Mech");
-    assert_holds(&a, "a's drawing is its replica's, its current dimension style aside");
-    assert_holds(&b, "b's drawing is its replica's, its current dimension style aside");
+    assert_holds(&a, "a's drawing is its KDM state's, its current dimension style aside");
+    assert_holds(&b, "b's drawing is its KDM state's, its current dimension style aside");
 }
 
 /// The dimension settings (the DIM* variables but DIMSCALE: kdm_model::is_current_var) are each
 /// person's own, like the current dimension style: two people setting different arrow sizes and
 /// text heights one after the other both keep theirs, a dimension each draws takes their own as its
 /// overrides (its own content, shared: everyone sees it alike), a colleague making a style
-/// current resets only their own settings, the replica holds none of them, and a file each saves
+/// current resets only their own settings, the KDM state holds none of them, and a file each saves
 /// carries their own.
 #[test]
 fn each_person_dimensions_with_their_own_dimension_settings() {
@@ -360,17 +360,17 @@ fn each_person_dimensions_with_their_own_dimension_settings() {
     assert_eq!(doc(&a).header.f64("DIMASZ", 0.0), 0.5, "a's settings are a's");
     for s in [&a, &b] {
         let root = kdm_model::kition_kit::kdm::ObjectId::from_string("drawing");
-        let held = s.kdm().expect("an edit made the replica").replica().map_entries(&root, "header").unwrap_or_default();
+        let held = s.kdm().expect("an edit made the KDM state").kdm_state().map_entries(&root, "header").unwrap_or_default();
         let own: Vec<&String> = held.iter().map(|(key, _)| key).filter(|key| kdm_model::is_current_var(key)).collect();
-        assert!(own.is_empty(), "the replica holds nobody's own settings: {own:?}");
+        assert!(own.is_empty(), "the KDM state holds nobody's own settings: {own:?}");
         assert!(held.iter().any(|(key, _)| key == "DIMSCALE"), "DIMSCALE is the drawing's, shared");
     }
     for (s, arrow) in [(&a, 0.5), (&b, standard)] {
         let file = kition_cad_io::read(&kition_cad_io::write(doc(s), "Plan.dxf").unwrap(), "Plan.dxf").unwrap();
         assert_eq!(file.header.f64("DIMASZ", 0.0), arrow, "the saved file carries the saver's arrow size");
     }
-    assert_holds(&a, "a's drawing is its replica's, its dimension settings aside");
-    assert_holds(&b, "b's drawing is its replica's, its dimension settings aside");
+    assert_holds(&a, "a's drawing is its KDM state's, its dimension settings aside");
+    assert_holds(&b, "b's drawing is its KDM state's, its dimension settings aside");
 }
 
 /// Making a dimension style current, or editing the current one, sets the person's own dimension
@@ -414,8 +414,8 @@ fn making_my_dimension_style_current_leaves_a_colleagues_dimensions_their_size()
         assert!((size(s, &y) - 0.25 * 5.0).abs() < 1e-9, "b's dimension is drawn at Big's scale: {}", size(s, &y));
         assert!((size(s, &x) - drawn).abs() < 1e-12, "a's dimension still keeps its size");
         let root = kdm_model::kition_kit::kdm::ObjectId::from_string("drawing");
-        let held = s.kdm().expect("an edit made the replica").replica().map_entries(&root, "header").unwrap_or_default();
-        assert!(!held.iter().any(|(key, _)| key == kition_cad_engine::doc::OWN_DIMSCALE), "the replica holds nobody's own scale");
+        let held = s.kdm().expect("an edit made the KDM state").kdm_state().map_entries(&root, "header").unwrap_or_default();
+        assert!(!held.iter().any(|(key, _)| key == kition_cad_engine::doc::OWN_DIMSCALE), "the KDM state holds nobody's own scale");
     }
     // SETVAR DIMSCALE is the drawing's: it changes the shared value, and b draws at it again.
     b.execute("variable.set", &json!({"name": "DIMSCALE", "value": 3})).unwrap();
@@ -426,13 +426,13 @@ fn making_my_dimension_style_current_leaves_a_colleagues_dimensions_their_size()
     let file = kition_cad_io::read(&kition_cad_io::write(doc(&a), "Plan.dxf").unwrap(), "Plan.dxf").unwrap();
     assert_eq!(file.header.f64("DIMSCALE", 0.0), 3.0);
     assert_eq!(file.header.get(kition_cad_engine::doc::OWN_DIMSCALE), None);
-    assert_holds(&a, "a's drawing is its replica's, its own scale aside");
-    assert_holds(&b, "b's drawing is its replica's, its own scale aside");
+    assert_holds(&a, "a's drawing is its KDM state's, its own scale aside");
+    assert_holds(&b, "b's drawing is its KDM state's, its own scale aside");
 }
 
 /// The LAYERP and LAYUNISO snapshots (the previous layer state, the state before isolating) are
 /// one person's own (kdm_model::CURRENT_VARS): a colleague has no isolation of mine to undo,
-/// mine restores the shared layer table as an ordinary change everyone gets, the replica holds no
+/// mine restores the shared layer table as an ordinary change everyone gets, the KDM state holds no
 /// snapshot, and no file carries one.
 #[test]
 fn each_person_keeps_their_own_layer_snapshots() {
@@ -459,18 +459,18 @@ fn each_person_keeps_their_own_layer_snapshots() {
     for s in [&a, &b] {
         assert!(on(s, "Walls") && on(s, "Doors") && on(s, "0"), "a's LAYUNISO restored the shared layers");
         let root = kdm_model::kition_kit::kdm::ObjectId::from_string("drawing");
-        let held = s.kdm().expect("an edit made the replica").replica().map_entries(&root, "header").unwrap_or_default();
+        let held = s.kdm().expect("an edit made the KDM state").kdm_state().map_entries(&root, "header").unwrap_or_default();
         let snapshots: Vec<&String> = held.iter().map(|(key, _)| key).filter(|key| key.starts_with("KITION_CAD_LAY")).collect();
-        assert!(snapshots.is_empty(), "the replica holds no layer snapshot: {snapshots:?}");
+        assert!(snapshots.is_empty(), "the KDM state holds no layer snapshot: {snapshots:?}");
         let file = kition_cad_io::read(&kition_cad_io::write(doc(s), "Plan.dxf").unwrap(), "Plan.dxf").unwrap();
         assert_eq!((file.header.get("KITION_CAD_LAYERP"), file.header.get("KITION_CAD_LAYISO")), (None, None), "no file carries a snapshot");
     }
-    assert_holds(&a, "a's drawing is its replica's, its layer snapshots aside");
-    assert_holds(&b, "b's drawing is its replica's, its layer snapshots aside");
+    assert_holds(&a, "a's drawing is its KDM state's, its layer snapshots aside");
+    assert_holds(&b, "b's drawing is its KDM state's, its layer snapshots aside");
 }
 
 /// The current UCS a person works in (UCSORG, UCSXDIR, UCSNAME… and the PUCS* twins) is their
-/// own (kdm_model::CURRENT_VARS): two people setting different ones both keep theirs, the replica
+/// own (kdm_model::CURRENT_VARS): two people setting different ones both keep theirs, the KDM state
 /// holds none, a file each saves carries their own (a UCS name naming no record is left out), and
 /// opening a file takes the file's.
 #[test]
@@ -494,9 +494,9 @@ fn each_person_works_in_their_own_ucs() {
     assert_eq!(doc(&b).header.get("UCSXDIR"), None, "b has none of a's UCS");
     for s in [&a, &b] {
         let root = kdm_model::kition_kit::kdm::ObjectId::from_string("drawing");
-        let held = s.kdm().expect("an edit made the replica").replica().map_entries(&root, "header").unwrap_or_default();
+        let held = s.kdm().expect("an edit made the KDM state").kdm_state().map_entries(&root, "header").unwrap_or_default();
         let ucs: Vec<&String> = held.iter().map(|(key, _)| key).filter(|key| key.contains("UCS")).collect();
-        assert!(ucs.is_empty(), "the replica holds nobody's UCS: {ucs:?}");
+        assert!(ucs.is_empty(), "the KDM state holds nobody's UCS: {ucs:?}");
     }
     let saved = kition_cad_io::write(doc(&a), "Plan.dxf").unwrap();
     let file = kition_cad_io::read(&saved, "Plan.dxf").unwrap();
@@ -506,15 +506,15 @@ fn each_person_works_in_their_own_ucs() {
     let other = kition_cad_io::read(&kition_cad_io::write(doc(&b), "Plan.dxf").unwrap(), "Plan.dxf").unwrap();
     assert_eq!(other.header.get("UCSORG"), Some(&HVal::Point(Vec3::new(5.0, 5.0, 0.0))), "b's file carries b's UCS");
     let mut c = Session::empty();
-    c.open_with_replica(&saved, &snapshot).unwrap();
+    c.open_with_kdm_state(&saved, &snapshot).unwrap();
     assert_eq!(doc(&c).header.get("UCSORG"), Some(&HVal::Point(Vec3::new(1.0, 2.0, 0.0))), "opening a file takes the file's UCS");
-    assert_holds(&a, "a's drawing is its replica's, its UCS aside");
-    assert_holds(&b, "b's drawing is its replica's, its UCS aside");
-    assert_holds(&c, "c's drawing is its replica's, its UCS aside");
+    assert_holds(&a, "a's drawing is its KDM state's, its UCS aside");
+    assert_holds(&b, "b's drawing is its KDM state's, its UCS aside");
+    assert_holds(&c, "c's drawing is its KDM state's, its UCS aside");
 }
 
 #[test]
-fn agent_edits_record_their_origin_and_undo_on_this_replica() {
+fn agent_edits_record_their_origin_and_undo_on_this_kdm_state() {
     let mut s = new_session();
     let agent = Origin::agent("test");
     s.execute_as("line.add", &json!({"points": [[0, 70], [5, 70]]}), &agent).unwrap();
@@ -525,7 +525,7 @@ fn agent_edits_record_their_origin_and_undo_on_this_replica() {
 }
 
 #[test]
-fn a_file_newer_than_its_stored_replica_wins_on_open() {
+fn a_file_newer_than_its_stored_kdm_state_wins_on_open() {
     let mut a = new_session();
     let snapshot = a.snapshot().unwrap();
     let doc_id = a.doc_id().unwrap();
@@ -533,36 +533,36 @@ fn a_file_newer_than_its_stored_replica_wins_on_open() {
     let file = kition_cad_io::write(doc(&a), "Plan.dxf").unwrap();
 
     let mut b = Session::empty();
-    b.open_with_replica(&file, &snapshot).unwrap();
+    b.open_with_kdm_state(&file, &snapshot).unwrap();
     assert_eq!(doc(&b).model.len(), 4, "the file's content");
-    assert_holds(&b, "recorded onto the replica");
-    assert_eq!(b.doc_id().unwrap(), doc_id, "the replica's own identity");
+    assert_holds(&b, "recorded onto the KDM state");
+    assert_eq!(b.doc_id().unwrap(), doc_id, "the KDM state's own identity");
     assert!(!b.state().unwrap().is_dirty(), "opening is clean");
     assert!(b.state().unwrap().undo.is_empty(), "opening is not an undo step");
 
     let mut c = Session::empty();
-    c.open_with_replica(&[], &snapshot).unwrap();
+    c.open_with_kdm_state(&[], &snapshot).unwrap();
     send(&mut b, &mut c);
-    assert_same(&mut b, &mut c, "a peer of the older replica gets the file's content");
+    assert_same(&mut b, &mut c, "a peer of the older KDM state gets the file's content");
 }
 
 #[test]
-fn a_file_saved_with_its_replica_reopens_as_that_replica() {
+fn a_file_saved_with_its_kdm_state_reopens_as_that_kdm_state() {
     let mut a = new_session();
     s_dim(&mut a);
     let file = kition_cad_io::write(doc(&a), "Plan.dxf").unwrap();
     let snapshot = a.snapshot().unwrap();
     let version = a.version().unwrap();
     let mut b = Session::empty();
-    b.open_with_replica(&file, &snapshot).unwrap();
-    assert_eq!(b.version().unwrap(), version, "nothing recorded: the replica holds what the file holds");
+    b.open_with_kdm_state(&file, &snapshot).unwrap();
+    assert_eq!(b.version().unwrap(), version, "nothing recorded: the KDM state holds what the file holds");
     assert!(!b.state().unwrap().is_dirty());
     let (start, end) = b.kdm().unwrap().handle_range();
     assert!((start..end).contains(&doc(&b).handseed), "b mints from its own range");
 }
 
 /// A dimension made into a block keeps its attachment to a model-space line; erasing that line
-/// drops the attachment in the drawing as the replica (which deletes the line's object) does.
+/// drops the attachment in the drawing as the KDM state (which deletes the line's object) does.
 #[test]
 fn erasing_the_object_of_a_dimension_inside_a_block_drops_its_attachment() {
     let mut a = new_session();
@@ -591,13 +591,13 @@ fn s_dim(s: &mut Session) {
 #[test]
 fn passthroughs_answer_before_any_edit() {
     let mut s = Session::new();
-    assert!(s.doc_id().is_none(), "no replica before anything asks for one");
+    assert!(s.doc_id().is_none(), "no KDM state before anything asks for one");
     let version = s.version().unwrap();
     assert!(s.doc_id().is_some());
     assert_eq!(s.kdm_resets(), 0);
     assert!(s.export_changes(&Version::empty()).unwrap().len() > 1);
     assert_eq!(s.version().unwrap(), version, "asking writes nothing");
-    assert!(!s.state().unwrap().is_dirty(), "making the replica leaves a new drawing clean");
+    assert!(!s.state().unwrap().is_dirty(), "making the KDM state leaves a new drawing clean");
 }
 
 /// A tiny deterministic generator (no extra dependency).
@@ -678,10 +678,10 @@ fn random_command(s: &mut Session, rng: &mut Rng) -> String {
 
 /// Two sessions take turns at ~250 random commands, each exchanging its changes with the other
 /// before the other's turn (one line of changes). After every command the drawing is exactly what
-/// its own replica holds; every few commands, and at the end, both hold the same replicated state
+/// its own KDM state holds; every few commands, and at the end, both hold the same replicated state
 /// and the same drawing.
 #[test]
-fn random_commands_keep_drawing_and_replica_equal() {
+fn random_commands_keep_drawing_and_kdm_state_equal() {
     for seed in [3u64, 11, 2026] {
         let mut rng = Rng(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
         let mut a = new_session();
@@ -694,8 +694,8 @@ fn random_commands_keep_drawing_and_replica_equal() {
                 log.push(format!("{turn}: {what}"));
                 let context = || format!("seed {seed}, step {step}, {turn}; last commands:\n{}", log[log.len().saturating_sub(6)..].join("\n"));
                 assert_eq!(s.kdm_resets(), 0, "{}", context());
-                let (mine, held) = (canonical(doc(s)), canonical(&replica_doc(s)));
-                assert!(mine == held, "the drawing is not what its replica holds: {}\n{:#?}", context(), differences(&mine, &held));
+                let (mine, held) = (canonical(doc(s)), canonical(&kdm_state_doc(s)));
+                assert!(mine == held, "the drawing is not what its KDM state holds: {}\n{:#?}", context(), differences(&mine, &held));
                 sync(&mut a, &mut b);
             }
             if step % 4 == 3 {
@@ -806,11 +806,11 @@ fn person_steps(s: &Session, redo: bool) -> usize {
 }
 
 /// A person's undo whose last step's entity was erased since (by an agent here, whose later step
-/// sits above it, or by a collaborator): the replica passes that step over and takes back the one
+/// sits above it, or by a collaborator): the KDM state passes that step over and takes back the one
 /// below in the same call (`UndoOutcome`). The engine's history takes both of its steps back
-/// together, so the history and the replica's undo steps stay in line: the next undo takes back
+/// together, so the history and the KDM state's undo steps stay in line: the next undo takes back
 /// exactly the step below them, and the redos bring them back in order. Before, the history kept
-/// a step the replica had already taken back, and every later undo took back the step below the
+/// a step the KDM state had already taken back, and every later undo took back the step below the
 /// one it named.
 #[test]
 fn an_undo_that_passes_over_a_step_takes_the_one_below_with_it() {
@@ -835,7 +835,7 @@ fn an_undo_that_passes_over_a_step_takes_the_one_below_with_it() {
         assert_eq!(line_start_x(&s, &first), Some(0.0), "{what}: the step below is taken back");
         assert_eq!(person_steps(&s, false), entries - 2, "{what}: both history steps are taken back together");
         assert_eq!(person_steps(&s, true), 1, "{what}: as one redo step");
-        assert_eq!(s.kdm().unwrap().steps(), (undo - 2, redo + 1), "{what}: the replica's steps, as the session counts them");
+        assert_eq!(s.kdm().unwrap().steps(), (undo - 2, redo + 1), "{what}: the KDM state's steps, as the session counts them");
         assert_eq!(s.kdm_resets(), 0, "{what}");
         assert_holds(&s, what);
         // The next undo takes back the step below those, exactly.
@@ -862,7 +862,7 @@ fn circle_x(s: &Session) -> Option<f64> {
 /// A draft merged while the person is in the middle of an interactive command (LINE, one
 /// segment drawn) ends the command first, as starting another command does: what it drew stays
 /// as its own step, and the merge is the next. So the person's Undo takes the draft back first,
-/// then the whole LINE, and the drawing is what its replica holds throughout. Before, the
+/// then the whole LINE, and the drawing is what its KDM state holds throughout. Before, the
 /// command's edits so far were written below the merge and the rest above it, and the LINE's Undo
 /// took the merge back with the rest of the line.
 #[test]
@@ -954,10 +954,10 @@ fn group_names(s: &Session) -> Vec<String> {
 }
 
 /// The person makes an unnamed group while an agent's draft makes another. The engine names both
-/// `*A1`, and both give the record the identity `*A1`, so after the merge the replica holds two
+/// `*A1`, and both give the record the identity `*A1`, so after the merge the KDM state holds two
 /// group records with one stored identity (each under a key of its own object). The next edit
-/// keeps each record on its own object: the drawing stays exactly what its replica holds, and a
-/// fresh replica reads the same two groups.
+/// keeps each record on its own object: the drawing stays exactly what its KDM state holds, and a
+/// fresh KDM state reads the same two groups.
 #[test]
 fn an_edit_after_an_unnamed_group_and_a_drafts_unnamed_group_keeps_both_records() {
     let mut a = Session::new();
@@ -977,7 +977,7 @@ fn an_edit_after_an_unnamed_group_and_a_drafts_unnamed_group_keeps_both_records(
     assert_holds(&a, "after an edit");
     assert_eq!(group_names(&a), ["*A1", "*A1"], "the edit neither adds nor drops a group");
     let c = peer(&mut a);
-    assert_eq!(canonical(doc(&a)), canonical(doc(&c)), "a fresh replica matches");
+    assert_eq!(canonical(doc(&a)), canonical(doc(&c)), "a fresh KDM state matches");
     assert_eq!(a.kdm_resets(), 0);
 }
 
@@ -1001,18 +1001,18 @@ fn a_draft_deleting_my_current_layer_sends_me_back_to_layer_0() {
     assert_holds(&a, "after the line");
 }
 
-/// The keys of the replica's `layers` map that start with `walls`.
+/// The keys of the KDM state's `layers` map that start with `walls`.
 fn walls_keys(s: &Session) -> Vec<String> {
     let root = kdm_model::kition_kit::kdm::ObjectId::from_string("drawing");
-    let replica = s.kdm().expect("a replica").replica();
-    replica.map_entries(&root, "layers").unwrap().into_iter().map(|(key, _)| key).filter(|key| key.starts_with("walls")).collect()
+    let kdm_state = s.kdm().expect("a KDM state").kdm_state();
+    kdm_state.map_entries(&root, "layers").unwrap().into_iter().map(|(key, _)| key).filter(|key| key.starts_with("walls")).collect()
 }
 
 fn walls(s: &Session) -> Vec<String> {
     doc(s).layers.iter().filter(|l| l.name.eq_ignore_ascii_case("walls")).map(|l| l.name.clone()).collect()
 }
 
-/// Layer names compare without case, and the replica keys a layer by its name folded to lower
+/// Layer names compare without case, and the KDM state keys a layer by its name folded to lower
 /// case: adding `Walls` when `WALLS` exists is one layer, by command (refused), by a draft merge
 /// (the draft adds `walls` while the person added `Walls`: both records take the key `walls`, so
 /// the merge is refused, D4) and from a DXF holding both (read as one layer).
@@ -1046,17 +1046,17 @@ fn adding_layer_walls_when_walls_exists_is_one_layer() {
     let text = String::from_utf8(kition_cad_io::write(&outside, "Plan.dxf").unwrap()).unwrap();
     let file = text.replace("Xalls", "Walls").into_bytes();
     let mut e = Session::empty();
-    e.open_with_replica(&file, &snapshot).unwrap();
+    e.open_with_kdm_state(&file, &snapshot).unwrap();
     assert_eq!(walls(&e), ["Walls"], "the file's two records read as one layer");
     assert_eq!(walls_keys(&e), ["walls"]);
     assert_holds(&e, "from a DXF");
 }
 
 /// Steps folded into one (`Session::fold_undo_since`, a grip placement the editor makes of several
-/// commands): one Undo takes back all of them in the drawing and its replica, one Redo brings them
+/// commands): one Undo takes back all of them in the drawing and its KDM state, one Redo brings them
 /// all again, a peer receives the same, and an older step stays apart.
 #[test]
-fn folded_undo_steps_take_their_replica_steps_with_them() {
+fn folded_undo_steps_take_their_kdm_state_steps_with_them() {
     let mut s = new_session();
     let mut peer_session = peer(&mut s);
     let line = first_line(&s);
@@ -1068,7 +1068,7 @@ fn folded_undo_steps_take_their_replica_steps_with_them() {
     assert_eq!(s.state().unwrap().undo.len(), before + 3);
     s.fold_undo_since(mark);
     assert_eq!(s.state().unwrap().undo.len(), before + 1, "one step");
-    assert!(last_steps(&s) >= 3, "with the replica's transactions of all three: {}", last_steps(&s));
+    assert!(last_steps(&s) >= 3, "with the KDM state's transactions of all three: {}", last_steps(&s));
     assert_holds(&s, "folded");
     sync(&mut s, &mut peer_session);
     let circles = |s: &Session| doc(s).model.iter().filter(|e| matches!(e.kind, EntityKind::Circle(_))).count();

@@ -1,4 +1,4 @@
-//! Shared test helpers: a small drawing to edit, and a two-replica harness over
+//! Shared test helpers: a small drawing to edit, and a two-KDM-state harness over
 //! `KitSession<CadModel>` (one line of changes). Each `tests/*.rs` binary uses only some.
 #![allow(dead_code)]
 
@@ -11,7 +11,7 @@ use kition_cad_doc::{
     AssocSnap, Block, Circle, Common, Constraint, ConstraintKind, DimAssoc, DimKind, Dimension, Drawing, Entity, EntityKind, GeomRef, Group, HVal,
     Handle, Insert, Layer, Line, MText, Space,
 };
-use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, Replica};
+use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin};
 use kition_kit::session::{KitError, KitModel, KitSession, MemoryBlobs};
 use serde_json::Value;
 
@@ -143,18 +143,19 @@ pub fn move_entity(d: &mut Drawing, h: Handle, dx: f64, dy: f64) {
     assert!(d.model.modify(h, |e| e.kind.transform(&m)), "no entity {}", h.hex());
 }
 
-/// A fresh replica of `d` (its creating transaction, not an undo step) and the ids it minted.
-pub fn new_replica(d: &Drawing) -> (Replica, Ids) {
+/// A fresh KDM state of `d` (its creating transaction, not an undo step) and the ids it minted.
+pub fn new_kdm_state(d: &Drawing) -> (KdmState, Ids) {
     let mut ids = Ids::default();
-    let (replica, ()) =
-        Replica::create_with(CadModel::schema(), DocId::new(), actor(1), &Origin::system("create"), |tx| write_document(tx, d, &mut ids).map(|_| ()))
-            .unwrap_or_else(|error| panic!("create: {error}"));
-    (replica, ids)
+    let (kdm_state, ()) = KdmState::create_with(CadModel::schema(), DocId::new(), actor(1), &Origin::system("create"), |tx| {
+        write_document(tx, d, &mut ids).map(|_| ())
+    })
+    .unwrap_or_else(|error| panic!("create: {error}"));
+    (kdm_state, ids)
 }
 
 pub fn first(d: &Drawing) -> Session {
-    let (replica, _) = new_replica(d);
-    KitSession::from_replica(replica, Box::new(MemoryBlobs::default())).unwrap_or_else(|error| panic!("attach: {error}"))
+    let (kdm_state, _) = new_kdm_state(d);
+    KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default())).unwrap_or_else(|error| panic!("attach: {error}"))
 }
 
 pub fn peer(of: &Session, value: u64) -> Session {
@@ -188,10 +189,10 @@ pub fn sync(a: &mut Session, b: &mut Session) {
             return;
         }
     }
-    panic!("the replicas did not converge");
+    panic!("the KDM states did not converge");
 }
 
-/// The view as its id-blind JSON, for comparing views of different replicas.
+/// The view as its id-blind JSON, for comparing views of different KDM states.
 pub fn canonical(d: &Drawing) -> Value {
     kdm_model::canonical(d)
 }
@@ -229,43 +230,43 @@ pub fn assert_same(what: &str, a: &Drawing, b: &Drawing) {
     assert!(x == y, "{what}: the drawings differ:\n{:#?}", differences(&x, &y));
 }
 
-/// The replica itself holds nothing dangling: no list or map entry names a deleted
+/// The KDM state itself holds nothing dangling: no list or map entry names a deleted
 /// object, every entity is listed, no two listed entities share a handle, no constraint names a
 /// deleted entity.
-pub fn assert_replica_clean(replica: &Replica) {
+pub fn assert_kdm_state_clean(kdm_state: &KdmState) {
     let root = ObjectId::from_string("drawing");
     let mut listed = HashSet::new();
     let mut handles = HashSet::new();
     let mut owners = vec![(root.clone(), "model")];
     for field in ["blocks", "layouts"] {
-        for (key, value) in replica.map_entries(&root, field).unwrap_or_default() {
+        for (key, value) in kdm_state.map_entries(&root, field).unwrap_or_default() {
             let object = ObjectId::from_string(value.as_str().unwrap_or_default());
-            assert!(replica.exists(&object), "{field}[{key}] names a deleted object");
+            assert!(kdm_state.exists(&object), "{field}[{key}] names a deleted object");
             owners.push((object, "entities"));
         }
     }
     for table in kdm_model::Table::ALL {
-        for (key, value) in replica.map_entries(&root, table.field()).unwrap_or_default() {
-            assert!(replica.exists(&ObjectId::from_string(value.as_str().unwrap_or_default())), "{}[{key}] names a deleted object", table.field());
+        for (key, value) in kdm_state.map_entries(&root, table.field()).unwrap_or_default() {
+            assert!(kdm_state.exists(&ObjectId::from_string(value.as_str().unwrap_or_default())), "{}[{key}] names a deleted object", table.field());
         }
     }
     for (owner, field) in owners {
-        for item in replica.list(&owner, field).unwrap_or_default() {
-            assert!(replica.exists(&item), "{owner}.{field} lists deleted {item}");
+        for item in kdm_state.list(&owner, field).unwrap_or_default() {
+            assert!(kdm_state.exists(&item), "{owner}.{field} lists deleted {item}");
             if listed.insert(item.clone()) {
-                let h = replica.get(&item, "id").unwrap_or_default();
+                let h = kdm_state.get(&item, "id").unwrap_or_default();
                 assert!(handles.insert(h.as_str().unwrap_or_default().to_owned()), "handle {h} is held twice");
             }
         }
     }
-    for entity in replica.objects_of_type("Entity") {
+    for entity in kdm_state.objects_of_type("Entity") {
         assert!(listed.contains(&entity), "entity {entity} is listed nowhere");
     }
-    for c in replica.list(&root, "constraints").unwrap_or_default() {
-        assert!(replica.exists(&c), "the constraints list a deleted constraint");
-        for r in replica.get(&c, "refs").unwrap_or_default().as_array().into_iter().flatten() {
+    for c in kdm_state.list(&root, "constraints").unwrap_or_default() {
+        assert!(kdm_state.exists(&c), "the constraints list a deleted constraint");
+        for r in kdm_state.get(&c, "refs").unwrap_or_default().as_array().into_iter().flatten() {
             let h = r.get("id").and_then(Value::as_str).unwrap_or_default();
-            assert!(h.starts_with('#') || replica.exists(&ObjectId::from_string(h)), "constraint {c} names a deleted entity");
+            assert!(h.starts_with('#') || kdm_state.exists(&ObjectId::from_string(h)), "constraint {c} names a deleted entity");
         }
     }
 }

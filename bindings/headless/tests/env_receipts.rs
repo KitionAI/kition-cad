@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use kition_cad_kit::CadDocument;
 use kition_env::{EnvKit, read_snapshot};
-use kition_kit::{KitDocument, session::model::ReplicaPort};
+use kition_kit::{KitDocument, session::model::KdmStatePort};
 use kition_kits::{
     KitDefinition, KitManager,
     tools::{self, CallOptions},

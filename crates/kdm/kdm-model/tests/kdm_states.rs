@@ -1,9 +1,9 @@
-//! Two replicas through `KitSession<CadModel>` on one line of changes: undo, the table's cells as
+//! Two KDM states through `KitSession<CadModel>` on one line of changes: undo, the table's cells as
 //! objects, and each person's own settings, which stay theirs across the exchange.
 
 mod common;
 
-use common::{Session, assert_no_dangling, assert_replica_clean, canonical, drawing, edit, first, line, line_a, on, peer, sync};
+use common::{Session, assert_kdm_state_clean, assert_no_dangling, canonical, drawing, edit, first, line, line_a, on, peer, sync};
 use kition_cad_doc::{EntityKind, Space};
 
 fn pair() -> (Session, Session) {
@@ -13,10 +13,10 @@ fn pair() -> (Session, Session) {
 }
 
 fn assert_converged(a: &Session, b: &Session) {
-    assert_eq!(a.state_hash().ok(), b.state_hash().ok(), "same replica state");
+    assert_eq!(a.state_hash().ok(), b.state_hash().ok(), "same KDM state state");
     assert_eq!(canonical(&a.model().drawing), canonical(&b.model().drawing), "same view");
     assert_no_dangling(&a.model().drawing);
-    assert_replica_clean(a.replica());
+    assert_kdm_state_clean(a.kdm_state());
 }
 
 #[test]
@@ -61,16 +61,16 @@ fn table_pair() -> (Session, Session, kition_cad_doc::Handle) {
 #[test]
 fn table_cell_texts_are_cell_objects_and_the_grid_holds_no_text() {
     let (a, _b, h) = table_pair();
-    let replica = a.replica();
-    let cells = replica.objects_of_type("TableCell");
+    let kdm_state = a.kdm_state();
+    let cells = kdm_state.objects_of_type("TableCell");
     assert_eq!(cells.len(), 4, "one object per cell");
-    let mut texts: Vec<String> = cells.iter().map(|c| replica.text(c, "text").unwrap_or_default()).collect();
+    let mut texts: Vec<String> = cells.iter().map(|c| kdm_state.text(c, "text").unwrap_or_default()).collect();
     texts.sort();
     assert_eq!(texts, ["a", "b", "c", "d"]);
     let object = a.model().ids().entity(h).cloned().unwrap_or_else(|| panic!("table"));
-    let kind = replica.get(&object, "kind").unwrap_or_default();
+    let kind = kdm_state.get(&object, "kind").unwrap_or_default();
     assert!(!kind.to_string().contains("\"text\""), "the grid register holds no cell text: {kind}");
-    let (read, _) = kdm_model::read_document(replica).unwrap_or_else(|error| panic!("read: {error}"));
+    let (read, _) = kdm_model::read_document(kdm_state).unwrap_or_else(|error| panic!("read: {error}"));
     assert_eq!(canonical(&read), canonical(&a.model().drawing), "the texts read back from the cells");
 }
 
@@ -90,7 +90,7 @@ fn each_person_keeps_their_own_current_layer() {
 }
 
 /// The current dimension style is each person's own: two people making different styles current
-/// one after the other both keep theirs, the styles themselves are shared, and the replica holds
+/// one after the other both keep theirs, the styles themselves are shared, and the KDM state holds
 /// no DIMSTYLE.
 #[test]
 fn each_person_keeps_their_own_current_dimension_style() {
@@ -112,14 +112,14 @@ fn each_person_keeps_their_own_current_dimension_style() {
     assert_eq!(b.model().drawing.header.str("DIMSTYLE", "?"), "Mech");
     for s in [&a, &b] {
         assert!(s.model().drawing.dim_style("Arch").is_some() && s.model().drawing.dim_style("Mech").is_some(), "the styles are shared");
-        let header = s.replica().map_entries(&kition_kit::kdm::ObjectId::from_string("drawing"), "header").unwrap_or_default();
-        assert!(!header.iter().any(|(key, _)| key.eq_ignore_ascii_case("DIMSTYLE")), "the replica holds no current dimension style");
+        let header = s.kdm_state().map_entries(&kition_kit::kdm::ObjectId::from_string("drawing"), "header").unwrap_or_default();
+        assert!(!header.iter().any(|(key, _)| key.eq_ignore_ascii_case("DIMSTYLE")), "the KDM state holds no current dimension style");
     }
 }
 
 /// The dimension settings (the DIM* variables but DIMSCALE) and the command defaults are each
 /// person's own: two people setting different ones one after the other both keep theirs, and the
-/// replica holds none of them; DIMSCALE is the drawing's and shared.
+/// KDM state holds none of them; DIMSCALE is the drawing's and shared.
 #[test]
 fn each_person_keeps_their_own_dimension_settings_and_defaults() {
     let (mut a, mut b) = pair();
@@ -142,16 +142,16 @@ fn each_person_keeps_their_own_dimension_settings_and_defaults() {
     assert_eq!((header(&b).f64("DIMASZ", 0.0), header(&b).i64("DIMDEC", 0), header(&b).f64("FILLETRAD", 0.0)), (1.5, 3, 2.0));
     assert_eq!(header(&a).f64("DIMSCALE", 0.0), 4.0, "DIMSCALE is shared");
     for s in [&a, &b] {
-        let held = s.replica().map_entries(&kition_kit::kdm::ObjectId::from_string("drawing"), "header").unwrap_or_default();
+        let held = s.kdm_state().map_entries(&kition_kit::kdm::ObjectId::from_string("drawing"), "header").unwrap_or_default();
         let own: Vec<_> = held.iter().map(|(key, _)| key).filter(|key| kdm_model::is_current_var(key)).collect();
-        assert!(own.is_empty(), "the replica holds nobody's own settings: {own:?}");
+        assert!(own.is_empty(), "the KDM state holds nobody's own settings: {own:?}");
     }
 }
 
 /// One person's layer snapshots (LAYERP's previous layer state, LAYUNISO's state before
 /// isolating), their own dimension scale and the current UCS they work in are each person's own
 /// (kdm_model::CURRENT_VARS): two people setting different ones one after the other both keep
-/// theirs, and the replica holds none of them; the named UCS records stay shared.
+/// theirs, and the KDM state holds none of them; the named UCS records stay shared.
 #[test]
 fn each_person_keeps_their_own_layer_snapshots_dimension_scale_and_ucs() {
     use kition_cad_doc::HVal;
@@ -188,8 +188,8 @@ fn each_person_keeps_their_own_layer_snapshots_dimension_scale_and_ucs() {
     assert_eq!((hb.get("UCSNAME"), hb.get("PUCSXDIR")), (None, None), "b has none of a's UCS settings");
     for s in [&a, &b] {
         assert!(s.model().drawing.ucss.iter().any(|u| u.name == "Shared"), "the named UCS is the drawing's, shared");
-        let held = s.replica().map_entries(&kition_kit::kdm::ObjectId::from_string("drawing"), "header").unwrap_or_default();
+        let held = s.kdm_state().map_entries(&kition_kit::kdm::ObjectId::from_string("drawing"), "header").unwrap_or_default();
         let own: Vec<_> = held.iter().map(|(key, _)| key).filter(|key| kdm_model::is_current_var(key)).collect();
-        assert!(own.is_empty(), "the replica holds nobody's own settings: {own:?}");
+        assert!(own.is_empty(), "the KDM state holds nobody's own settings: {own:?}");
     }
 }

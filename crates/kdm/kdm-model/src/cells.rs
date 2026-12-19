@@ -41,7 +41,7 @@ fn unidentified(t: &Table) -> bool {
 }
 
 /// Gives the cells of every table of `d` that has a cell without its own id one
-/// ([`Table::identify_cells`]): a replica keys each cell's text by its id. Answers whether it
+/// ([`Table::identify_cells`]): a KDM state keys each cell's text by its id. Answers whether it
 /// changed any.
 pub fn identify_cells(d: &mut Drawing) -> bool {
     fn store(s: &mut EntityStore) -> bool {

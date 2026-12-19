@@ -6,12 +6,12 @@ use std::sync::Arc;
 use kition_cad_kit::CadDocument;
 use kition_headless::{Headless, KitInfo};
 use kition_kit::KitDocument;
-use kition_kit::kdm::{ActorId, Origin, Replica, Schema};
+use kition_kit::kdm::{ActorId, KdmState, Origin, Schema};
 use kition_kit_server::{ErrorReason, KitBackend};
 use serde_json::{Value, json};
 
 fn kit() -> Headless<CadDocument> {
-    Headless::with_replica_port(KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_cad_kit::EDITOR_STATE).unwrap())
+    Headless::with_kdm_state_port(KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_cad_kit::EDITOR_STATE).unwrap())
 }
 
 const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -83,7 +83,7 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
     peer.import_changes(&decode(exported["changes"].as_str().unwrap())).unwrap();
     assert_eq!(entities(&peer), 3);
     let everything = kit.model("model.export", json!({ "documentId": id })).unwrap();
-    let mut joined = CadDocument::open_with_replica("Plan.dxf", &[], &decode(everything["changes"].as_str().unwrap()), &[]).unwrap();
+    let mut joined = CadDocument::open_with_kdm_state("Plan.dxf", &[], &decode(everything["changes"].as_str().unwrap()), &[]).unwrap();
     assert_eq!(joined.version().unwrap(), peer.version().unwrap(), "every change the document has");
 
     let saved = kit.model("model.save", json!({ "documentId": id })).unwrap();
@@ -93,9 +93,9 @@ fn opens_a_room_without_a_file_and_imports_exports_and_saves_it() {
 }
 
 #[test]
-fn never_opens_an_empty_drawing_for_a_replica_it_cannot_read() {
+fn never_opens_an_empty_drawing_for_a_kdm_state_it_cannot_read() {
     let mut kit = kit();
-    for snapshot in [&b"not a replica"[..], &b""[..]] {
+    for snapshot in [&b"not a KDM state"[..], &b""[..]] {
         let error = kit.model("model.open", json!({ "name": "Plan.dxf", "snapshot": encode(snapshot) })).unwrap_err();
         assert_eq!(error.code, ErrorReason::UnsupportedFormat.code(), "{error:?}");
     }
@@ -108,7 +108,7 @@ fn schema() -> Arc<Schema> {
     Arc::new(Schema::parse(include_str!("../../../crates/kdm/kdm-model/model/schema.json")).unwrap())
 }
 
-/// Imports `change` into a freshly opened replica of `snapshot`, which the kit refuses: it answers
+/// Imports `change` into a freshly opened KDM state of `snapshot`, which the kit refuses: it answers
 /// `data.refused` and closes the document.
 fn assert_refused(snapshot: &[u8], change: &[u8]) {
     let mut kit = kit();
@@ -125,7 +125,7 @@ fn assert_refused(snapshot: &[u8], change: &[u8]) {
 #[test]
 fn refuses_a_change_it_cannot_repair_and_closes_the_document() {
     let snapshot = peer().snapshot().unwrap();
-    let mut other = Replica::load(schema(), &snapshot, ActorId::from_u64(77).unwrap()).unwrap();
+    let mut other = KdmState::load(schema(), &snapshot, ActorId::from_u64(77).unwrap()).unwrap();
     let since = other.version();
     other
         .transact(&Origin::person("user:b"), |tx| {
@@ -143,7 +143,7 @@ fn refuses_changes_needing_a_newer_schema() {
     let mut raw: Value = serde_json::from_str(include_str!("../../../crates/kdm/kdm-model/model/schema.json")).unwrap();
     let newer = raw["schemaVersion"].as_u64().unwrap() + 1;
     raw["schemaVersion"] = json!(newer);
-    let mut other = Replica::load(Arc::new(Schema::parse(&raw.to_string()).unwrap()), &snapshot, ActorId::from_u64(77).unwrap()).unwrap();
+    let mut other = KdmState::load(Arc::new(Schema::parse(&raw.to_string()).unwrap()), &snapshot, ActorId::from_u64(77).unwrap()).unwrap();
     let since = other.version();
     other.transact(&Origin::system("migrate"), |tx| tx.raise_schema_version(u32::try_from(newer).unwrap()).map(|_| ())).unwrap();
     assert_refused(&snapshot, &other.export_changes(&since).unwrap());

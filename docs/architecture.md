@@ -24,8 +24,8 @@ executable `kition-cad` and `xtask` are exempt. The engine must keep building fo
 | L3 | `io` | DXF ⇄ document mapping (`dxf_read.rs`, `dxf_write.rs`, Kition CAD xdata in `dxf_ext.rs`), PDF plotting, SVG and PNG export |
 | L0 (standalone) | `kcad` | The `.kcad` file's format (media type, format name, error codes `not-a-drawing` and `newer-version`) for kition-sdk's `kition-container`, which reads and writes the entries as bytes (what `content.json` holds is `kdm-model`'s) |
 | L0 (standalone) | `dwg` | DWG through a DXF bridge: the `acadrust` crate (MPL-2.0, unmodified) converts DWG ⇄ DXF bytes; nothing else sees its types. Native only |
-| L4 | `kdm-model` | Kition's KDM bridge (Apache-2.0): the drawing as a `kit.cad` replica (entities as objects with minted ids, draw order per store, named tables in maps keyed by name, table cell texts as `TableCell` objects, issued record identities as a growing map; what each person draws with stays out of it: the current layer and styles, the dimension settings but `DIMSCALE`, the command defaults, drawing aids, LAYERP and LAYUNISO snapshots and the current UCS), the diff writer, the reader, the repair after a merge, an undo or a redo, `CadSession`; below `engine`, which writes every command through it |
-| L4 | `engine` | `Session`, the command registry (`cmd/*`), command-line parser and prompt machines, object snaps and polar/ortho (`snap.rs`), selection (`select.rs`), grips (`grips.rs`), associativity (`assoc.rs`), system variables, units, undo, R-tree spatial index (`spatial.rs`), the command bridge to the drawing's replica (`kdm_bridge.rs`) |
+| L4 | `kdm-model` | Kition's KDM bridge (Apache-2.0): the drawing as a `kit.cad` KDM state (entities as objects with minted ids, draw order per store, named tables in maps keyed by name, table cell texts as `TableCell` objects, issued record identities as a growing map; what each person draws with stays out of it: the current layer and styles, the dimension settings but `DIMSCALE`, the command defaults, drawing aids, LAYERP and LAYUNISO snapshots and the current UCS), the diff writer, the reader, the repair after a merge, an undo or a redo, `CadSession`; below `engine`, which writes every command through it |
+| L4 | `engine` | `Session`, the command registry (`cmd/*`), command-line parser and prompt machines, object snaps and polar/ortho (`snap.rs`), selection (`select.rs`), grips (`grips.rs`), associativity (`assoc.rs`), system variables, units, undo, R-tree spatial index (`spatial.rs`), the command bridge to the drawing's KDM state (`kdm_bridge.rs`) |
 | L5 | `kition-cad-kit` | Kition's in-page editor engine (Apache-2.0): the drawing as a `KitDocument`, the command prompts as `KitTools` |
 | app | `kition-cad` | The headless kit executable for Kition's agent, on kition-sdk's `kition-headless` |
 | tool | `xtask` | `ci`, `layers`, `assets`, `wasm`, `version`, `stats`, `eval` |
@@ -78,9 +78,9 @@ kition-sdk's `tools/check-manifest.mjs`.
 ## Co-editing
 
 When the host offers live editing (kition-sdk `docs/platform/data-model.md`, live mode), the
-engine takes the SDK's ordered port (`replica/liveStart`, `liveExport`, `liveReceive`,
+engine takes the SDK's ordered port (`kdm_state/liveStart`, `liveExport`, `liveReceive`,
 `liveAccept`, `touchedObjects`) through `CadSession::import_changes`, and the drawing model
-repairs and reads the merged replica as for any import. Undo takes back only the person's own
+repairs and reads the merged KDM state as for any import. Undo takes back only the person's own
 steps. A drawing opened with the snapshot saved with it makes no change. The headless kit serves the
 same port to a host that replays a session's changes (`model.liveStart`, `model.liveExport`,
 `model.liveReceive`, `model.liveAccept`, listed in `kit.json` `headless.features`).
@@ -129,7 +129,7 @@ selection.
 
 ## Comments
 
-Comment threads are the shared `CommentThread` and `Comment` objects of the replica
+Comment threads are the shared `CommentThread` and `Comment` objects of the KDM state
 (`kdm_model::comments`), beside the drawing: nothing in it points at a thread. A thread is on
 entities of one space (by object id; `point` from the first entity's lower-left extents corner, so
 it follows the entity, the upper-right corner without one) or at a point of model space or a
@@ -183,8 +183,8 @@ file, is for an explicit choice (the second `creates` entry, File › Save as Ki
 for Kition One (`crates/formats/kcad`, `kdm-model`'s `file`): a
 ZIP whose entries are a stored `mimetype` (`application/vnd.kition.cad+zip`), `meta.json` (the
 format, the kit, the KDM and schema versions and the document id) and `content.json`, the drawing's
-replica as KDM content: its state, with the object ids and the document id, and no history (rules
-M16b, data model 7.4). Each person's current properties (`CURRENT_VARS`) are not in a replica, so a
+KDM state as KDM content: its state, with the object ids and the document id, and no history (rules
+M16b, data model 7.4). Each person's current properties (`CURRENT_VARS`) are not in a KDM state, so a
 `.kcad` opens with the defaults. Entries this build does not know are written back unchanged; a
 `.kcad` whose `meta.json` names another document than its content, or that is cut or broken, is
 refused. An unchanged drawing saves the same bytes. `file.identity` reads the document id a `.kcad`
@@ -194,7 +194,7 @@ or a `.dxf` carries and `file.fork` gives a copy a new one (`bindings/headless`,
 DXF is the exchange format, opened and saved in place: `dxf` parses tags, `io::dxf_read` maps them
 to the document, and `io::dxf_write` writes an R2000 (AC1015) DXF. Every save writes the document
 id into an XRECORD `KITION_CAD_DOCUMENT` of the named object dictionary (`io::dxf_identity`), and
-opening a DXF that carries one makes the replica under that id, so a copied or renamed DXF is still
+opening a DXF that carries one makes the KDM state under that id, so a copied or renamed DXF is still
 the same document; a DXF another program wrote carries none and opens as a new document. Its object
 ids are not in the file: they are minted on open. Entities of types the kit doesn't model are
 written back with the tags they were read with. With
@@ -202,7 +202,7 @@ a DXF open, File › Save as Kition Drawing… writes the drawing as a `.kcad` b
 and asks the host to open that in the tab; the editor never asks to convert a DXF. DWG is converted to DXF in memory by `acadrust` and
 read through the same path; saving DWG writes our DXF and converts it back. DWG is the native
 build's only: Kition does not open it (`kit.json` `formats` has `.kcad` and `.dxf`, and the WebAssembly
-engine has no DWG). A raster image (IMAGE) keeps its file's path, never its bytes: the replica and a
+engine has no DWG). A raster image (IMAGE) keeps its file's path, never its bytes: the KDM state and a
 `.kcad` keep only a path relative to the workspace (`kdm_model::workspace_path`); an absolute path,
 often another computer's, stays only in the DXF it was read from, which a save writes back. Kition CAD-only data
 (constraints, associativity details, table flags) travels in xdata under our own application
@@ -210,7 +210,7 @@ name. Detail and gaps: [file-format-parity.md](parity/file-format-parity.md).
 
 ## Stored values
 
-The JSON values of a drawing's replica and of a `.kcad`'s `content.json` follow kition-sdk's
+The JSON values of a drawing's KDM state and of a `.kcad`'s `content.json` follow kition-sdk's
 `KitModel` M28 to M30 and KitLinks LR-S1; `inspect`, the drawing premises and the commands that
 answer model values (`entity.list`'s `geometry`, `plot.styleManager`, `constraint.settings`) give
 the same JSON. `crates/kdm/kdm-model/tests/stored_values.rs` scans a drawing holding every entity

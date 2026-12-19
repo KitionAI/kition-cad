@@ -7,7 +7,7 @@ export function useScene(doc: KitEngine | null, tick: unknown, enabled: boolean)
   useEffect(() => {
     let current = true
     if (doc && enabled) void (async () => {
-      if (!doc.info.replica) await doc.replicaVersion()
+      if (!doc.info.kdmState) await doc.kdmStateVersion()
       const next = await sceneOf(doc)
       if (current) setScene(next)
     })().catch(error => { if (current) console.error('Drawing collaboration geometry',error) })

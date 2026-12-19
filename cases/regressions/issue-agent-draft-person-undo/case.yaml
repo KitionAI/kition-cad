@@ -3,10 +3,10 @@ id: regressions/issue-agent-draft-person-undo
 feature: cad.collab.drafts
 intent: >-
   A draft an agent made merges as one undo step of the person who accepts it (KitModel M12a, data
-  model D9), in the engine's history as in the replica's: the agent's undo leaves it, the person's
+  model D9), in the engine's history as in the KDM state's: the agent's undo leaves it, the person's
   undo gives back the exact state before the merge (the whole replicated state and the engine's
   own view; a line drawn meanwhile stays), and the person's redo the exact merged state. Before,
-  the engine put the step in the agent's history while the replica recorded it in the person's.
+  the engine put the step in the agent's history while the KDM state recorded it in the person's.
 layer: gate
 source:
   kind: synthetic

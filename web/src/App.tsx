@@ -78,9 +78,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   const t = useMemo(() => createKitStrings(CATALOGS, host.init.locale), [host])
   const engine = useMemo(engineManifest, [])
   // An agent's constraint command takes the drawing's constraint lease too (`constraintLease.ts`).
-  // A drawing changed outside Kition opens with its stored replica (Kit UI protocol UI-R1): the
-  // engine records what the file changed as one `import` change onto the replica
-  // (`open_with_replica`), so the entities keep their object ids (tests/replica.mjs).
+  // A drawing changed outside Kition opens with its stored KDM state (Kit UI protocol UI-R1): the
+  // engine records what the file changed as one `import` change onto the KDM state
+  // (`open_with_kdm_state`), so the entities keep their object ids (tests/kdm-state.mjs).
   // The person's view (space and camera), kept by the host and written after each save too.
   const viewNow = useRef<() => KitViewState | undefined>(() => undefined)
   const session = useKitSession(host, engine, describe, {

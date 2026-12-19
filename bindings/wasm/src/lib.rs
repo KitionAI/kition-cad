@@ -524,7 +524,7 @@ impl CadDocument {
     fn from_session(mut session: Session) -> Self {
         // DXF regenerates these caches on every save. Keep them out of the agent model;
         // the raw Drawing/KDM bridge still preserves imported headers exactly.
-        let has_replica = session.kdm().is_some();
+        let has_kdm_state = session.kdm().is_some();
         if let Ok(state) = session.state_mut() {
             let clean = !state.is_dirty();
             let header = &mut std::sync::Arc::make_mut(&mut state.doc).header.vars;
@@ -535,7 +535,7 @@ impl CadDocument {
                 state.saved = state.doc.clone();
             }
         }
-        if has_replica {
+        if has_kdm_state {
             session.sync_kdm();
         }
         session.host_files_only |= kition_kit::host::hosting().files_only;
@@ -582,12 +582,12 @@ impl CadDocument {
         }
     }
 
-    /// Opens a `.kcad` file: its content as the drawing's replica (same docId, same object ids) and
-    /// the drawing that replica holds; each person's current properties take their defaults.
+    /// Opens a `.kcad` file: its content as the drawing's KDM state (same docId, same object ids) and
+    /// the drawing that KDM state holds; each person's current properties take their defaults.
     fn open_native(name: &str, bytes: &[u8]) -> Result<Self, String> {
         let opened = kdm_model::file::open_file(bytes).map_err(engine_error)?;
         let mut session = Session::empty();
-        session.open_with_replica(&[], &opened.content).map_err(engine_error)?;
+        session.open_with_kdm_state(&[], &opened.content).map_err(engine_error)?;
         let state = session.state_mut().map_err(engine_error)?;
         state.path = Some(name.to_owned());
         state.title = std::path::Path::new(name).file_stem().map_or_else(|| "Drawing".to_owned(), |stem| stem.to_string_lossy().into_owned());
@@ -598,7 +598,7 @@ impl CadDocument {
     }
 
     /// The drawing as a `.kcad` file, whatever file it was opened from (File › Save as Kition
-    /// Drawing with a DXF open): its replica is made first when it has none yet.
+    /// Drawing with a DXF open): its KDM state is made first when it has none yet.
     pub fn kcad_bytes(&mut self) -> Result<Vec<u8>, String> {
         self.session.version().map_err(engine_error)?;
         self.save(Some("drawing.kcad"))
@@ -939,7 +939,7 @@ impl KitDocument for CadDocument {
 
     /// A new metric drawing (A3 limits). The size is the host's page hint; drawings are measured
     /// in their own units.
-    /// A new drawing. One made for a `.kcad` file has its replica (its document id) from the
+    /// A new drawing. One made for a `.kcad` file has its KDM state (its document id) from the
     /// start, so the file it saves names the same document every time.
     fn create(name: &str, _width: u32, _height: u32) -> Result<Self, String> {
         let mut session = Session::empty();
@@ -1071,9 +1071,9 @@ impl KitDocument for CadDocument {
 
     fn fork_for_premises(&self) -> Result<Self, String> {
         let mut session = Session::empty();
-        if let Some(replica) = self.session.kdm() {
-            session.open_snapshot(&replica.snapshot().map_err(engine_error)?).map_err(engine_error)?;
-            // The current properties are this person's own, not in the replica.
+        if let Some(kdm_state) = self.session.kdm() {
+            session.open_snapshot(&kdm_state.snapshot().map_err(engine_error)?).map_err(engine_error)?;
+            // The current properties are this person's own, not in the KDM state.
             session.carry_current(self.session.doc().map_err(engine_error)?).map_err(engine_error)?;
         } else {
             session.open_drawing(self.session.doc().map_err(engine_error)?.clone(), "premise", None);
@@ -1099,7 +1099,7 @@ impl KitDocument for CadDocument {
         Ok(objects.iter().filter(|id| agent_face::untyped(id).as_str().is_some_and(|id| self.unproven_record_ids.contains(id))).cloned().collect())
     }
 
-    fn carry_replica_objects(&mut self, previous: &Self) -> Result<(), String> {
+    fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
         self.unproven_record_ids.extend(previous.unproven_record_ids.iter().cloned());
         Ok(())
     }
@@ -1285,15 +1285,15 @@ impl KitDocument for CadDocument {
         disabled
     }
 
-    /// The drawing as a `.kcad` file (its replica's content) or as DXF.
+    /// The drawing as a `.kcad` file (its KDM state's content) or as DXF.
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         let state = self.session.state().map_err(engine_error)?;
         let target = name.unwrap_or("drawing.dxf");
         let extension = std::path::Path::new(target).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         match extension.as_str() {
             "kcad" => {
-                let kdm = state.kdm().ok_or("the drawing has no replica to save as .kcad yet")?;
-                kdm_model::file::save_file(kdm.replica(), self.native.as_ref()).map_err(engine_error)
+                let kdm = state.kdm().ok_or("the drawing has no KDM state to save as .kcad yet")?;
+                kdm_model::file::save_file(kdm.kdm_state(), self.native.as_ref()).map_err(engine_error)
             }
             "dxf" => {
                 // Unchanged since another program wrote it, saved by an agent's tools: the same
@@ -1999,7 +1999,7 @@ pub mod web {
             self.0.set_backdrop(color).map_err(error)
         }
 
-        /// Every blob the replica references (a drawing references none), for a peer's `addBlobs`.
+        /// Every blob the KDM state references (a drawing references none), for a peer's `addBlobs`.
         pub fn blobs(&mut self) -> Result<Vec<u8>, JsError> {
             self.0.blobs().map_err(error)
         }
@@ -2050,7 +2050,7 @@ pub mod web {
         }
 
         /// What changed since the version `since` (a receipt): `{"changes": StateDiff}`, or
-        /// `{"changes": null, "unavailable"}` when the replica's log does not hold it.
+        /// `{"changes": null, "unavailable"}` when the KDM state's log does not hold it.
         #[wasm_bindgen(js_name = changesSince)]
         pub fn changes_since(&self, since: &[u8]) -> String {
             self.0.changes_since(since).to_string()
@@ -2070,29 +2070,29 @@ pub mod web {
             self.0.model_batch(request).map(|answer| answer.to_string()).map_err(error)
         }
 
-        /// Opens a file with the replica a host stored for it (the Kit UI protocol's `replica`
-        /// capability); a replica that does not open is ignored and the file opens plainly.
-        /// `file_unchanged` is the frame's `fileUnchanged`: the file is the one the replica was
-        /// stored with, so the replica's comments stay; otherwise a `.kcad` file's comments win.
-        #[wasm_bindgen(js_name = openWithReplica)]
-        pub fn open_with_replica(
+        /// Opens a file with the KDM state a host stored for it (the Kit UI protocol's `kdm_state`
+        /// capability); a KDM state that does not open is ignored and the file opens plainly.
+        /// `file_unchanged` is the frame's `fileUnchanged`: the file is the one the KDM state was
+        /// stored with, so the KDM state's comments stay; otherwise a `.kcad` file's comments win.
+        #[wasm_bindgen(js_name = openWithKdmState)]
+        pub fn open_with_kdm_state(
             name: &str,
             bytes: &[u8],
             snapshot: &[u8],
             blobs: &[u8],
             file_unchanged: Option<bool>,
         ) -> Result<WebDocument, JsError> {
-            crate::CadDocument::open_with_replica_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
+            crate::CadDocument::open_with_kdm_state_keeping(name, bytes, snapshot, blobs, file_unchanged == Some(true)).map(Self).map_err(error)
         }
 
-        /// Whether the drawing has made its replica yet (it makes one on the first shared edit).
-        #[wasm_bindgen(getter, js_name = hasReplica)]
-        pub fn has_replica(&self) -> bool {
-            self.0.has_replica()
+        /// Whether the drawing has made its KDM state yet (it makes one on the first shared edit).
+        #[wasm_bindgen(getter, js_name = hasKdmState)]
+        pub fn has_kdm_state(&self) -> bool {
+            self.0.has_kdm_state()
         }
 
-        /// The replica's own document id, for the Kit UI protocol's `replica/info` message.
-        /// `undefined` before the drawing has made a replica.
+        /// The KDM state's own document id, for the Kit UI protocol's `kdm_state/info` message.
+        /// `undefined` before the drawing has made a KDM state.
         #[wasm_bindgen(getter, js_name = docId)]
         pub fn doc_id(&self) -> Option<String> {
             self.0.doc_id()

@@ -1,4 +1,4 @@
-//! [`CadSession`]: one drawing's replica and its [`CadModel`] view, for the engine's command
+//! [`CadSession`]: one drawing's KDM state and its [`CadModel`] view, for the engine's command
 //! bridge.
 //!
 //! It is `kition_kit::session::KitSession<CadModel>`'s flow (transactions, per-actor undo, the
@@ -10,16 +10,16 @@
 //! referenced by path). Everything here is `Send`.
 
 use kition_cad_doc::Drawing;
-use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, OriginKind, Replica, UndoOutcome, UndoScope, Version};
+use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, OriginKind, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{Damage, KitModel, KitSession, MemoryBlobs};
 
 use crate::{CadModel, Ids, Result, canonical, handle_range, identify_cells, kit_err, next_handle, read_document, write_changes, write_document};
 
-/// One open drawing as a KDM replica and the engine's view of it. See the module docs.
+/// One open drawing as a KDM state and the engine's view of it. See the module docs.
 pub struct CadSession {
     inner: KitSession<CadModel>,
-    /// This replica's undo and redo steps the engine's history can still take
-    /// ([`CadSession::retain_steps`]): the replica keeps more.
+    /// This KDM state's undo and redo steps the engine's history can still take
+    /// ([`CadSession::retain_steps`]): the KDM state keeps more.
     undo_steps: usize,
     redo_steps: usize,
 }
@@ -27,39 +27,39 @@ pub struct CadSession {
 impl std::fmt::Debug for CadSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CadSession")
-            .field("doc", &self.inner.replica().doc_id())
-            .field("actor", &self.inner.replica().actor())
+            .field("doc", &self.inner.kdm_state().doc_id())
+            .field("actor", &self.inner.kdm_state().actor())
             .finish_non_exhaustive()
     }
 }
 
 impl CadSession {
-    /// A new replica holding `drawing`, written in its creating transaction (not an undo step).
+    /// A new KDM state holding `drawing`, written in its creating transaction (not an undo step).
     /// The view is `drawing` itself (its table cells given ids where they had none).
     pub fn create(drawing: &Drawing) -> Result<Self> {
         Self::create_as(drawing, None)
     }
 
     /// [`CadSession::create`] as the document `doc_id` (the id a DXF carries, or the one the
-    /// drawing's earlier replica had); a new document when `None` or not an id.
+    /// drawing's earlier KDM state had); a new document when `None` or not an id.
     pub fn create_as(drawing: &Drawing, doc_id: Option<&str>) -> Result<Self> {
         let doc_id = doc_id.and_then(|id| DocId::parse(id).ok()).unwrap_or_default();
         let mut drawing = drawing.clone();
         identify_cells(&mut drawing);
         let drawing = &drawing;
         let mut ids = Ids::default();
-        let (replica, ()) = Replica::create_with(CadModel::schema(), doc_id, ActorId::random(), &Origin::system("create"), |tx| {
+        let (kdm_state, ()) = KdmState::create_with(CadModel::schema(), doc_id, ActorId::random(), &Origin::system("create"), |tx| {
             write_document(tx, drawing, &mut ids).map(|_| ())
         })
         .map_err(kit_err)?;
-        let mut inner: KitSession<CadModel> = KitSession::from_replica(replica, Box::new(MemoryBlobs::default()))?;
-        // `from_replica` read the view back; put back the exact drawing and the ids
+        let mut inner: KitSession<CadModel> = KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default()))?;
+        // `from_kdm_state` read the view back; put back the exact drawing and the ids
         // `write_document` minted for it.
         inner.model_mut().adopt(drawing.clone(), ids);
         Ok(Self { inner, undo_steps: 0, redo_steps: 0 })
     }
 
-    /// Opens a snapshot (or a full change export) of another replica as a new replica of a fresh
+    /// Opens a snapshot (or a full change export) of another KDM state as a new KDM state of a fresh
     /// actor. The view's current properties are the defaults: they are each person's own
     /// ([`crate::CURRENT_VARS`]).
     pub fn open_snapshot(bytes: &[u8]) -> Result<Self> {
@@ -68,7 +68,7 @@ impl CadSession {
     }
 
     /// The view: the drawing as of the last record, undo, redo or import. Its next handle is this
-    /// replica's own ([`handle_range`]).
+    /// KDM state's own ([`handle_range`]).
     pub fn drawing(&self) -> &Drawing {
         &self.inner.model().drawing
     }
@@ -77,20 +77,20 @@ impl CadSession {
         self.inner.model()
     }
 
-    /// The handles this replica mints new entities from.
+    /// The handles this KDM state mints new entities from.
     pub fn handle_range(&self) -> (u64, u64) {
-        handle_range(self.inner.replica().actor())
+        handle_range(self.inner.kdm_state().actor())
     }
 
-    /// The next handle this replica mints in `d`.
+    /// The next handle this KDM state mints in `d`.
     pub fn next_handle(&self, d: &Drawing) -> u64 {
-        next_handle(self.inner.replica().actor(), d)
+        next_handle(self.inner.kdm_state().actor(), d)
     }
 
     /// Writes what differs between the view and `after` as one transaction of `origin`, then
     /// makes `after` the view. Answers how many undo steps that made: 1, or 0 when nothing
     /// replicated changed or `origin` is a `system`/`import` one (never an undo step). On failure
-    /// nothing is written and the view is the replica's.
+    /// nothing is written and the view is the KDM state's.
     pub fn record(&mut self, origin: &Origin, after: &Drawing) -> Result<u32> {
         let mut identified = after.clone();
         identify_cells(&mut identified);
@@ -101,7 +101,7 @@ impl CadSession {
         let result = self.inner.record(origin, |tx| write_changes(tx, &before, after, &mut ids).map(|_| ()).map_err(Into::into));
         if let Err(error) = result {
             // The id maps may name objects the failed transaction never made: read them again.
-            let model = CadModel::load(self.inner.replica(), &MemoryBlobs::default())?;
+            let model = CadModel::load(self.inner.kdm_state(), &MemoryBlobs::default())?;
             *self.inner.model_mut() = model;
             return Err(error);
         }
@@ -134,18 +134,18 @@ impl CadSession {
         result.map(|(value, _)| value).map_err(|error| failed.unwrap_or_else(|| error.to_string()))
     }
 
-    /// Makes this replica's comment threads and comments those of `file` (a `.kcad` file's
-    /// content, opened as a replica of the same document): the threads `file` lacks are deleted,
+    /// Makes this KDM state's comment threads and comments those of `file` (a `.kcad` file's
+    /// content, opened as a KDM state of the same document): the threads `file` lacks are deleted,
     /// its own are written, as one `system` transaction labelled `import` that is no undo step.
-    /// The drawing is untouched. What a host's reopen does when the file changed since the replica
+    /// The drawing is untouched. What a host's reopen does when the file changed since the KDM state
     /// was stored: a `.kcad` file holds its comments, and the file wins (data model 7.3). Answers
     /// whether anything changed.
-    pub fn take_comments(&mut self, file: &Replica) -> Result<bool> {
+    pub fn take_comments(&mut self, file: &KdmState) -> Result<bool> {
         use kition_kit::session::{state, write_state};
         let is_comment = |object: &serde_json::Value| {
             kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
         };
-        let before = state(self.inner.replica())?;
+        let before = state(self.inner.kdm_state())?;
         let mut after = before.clone();
         after.retain(|_, object| !is_comment(object));
         after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)));
@@ -159,37 +159,37 @@ impl CadSession {
 
     /// Import only the file difference, without adding or replacing either undo history.
     /// `before` is the saved-file form, so regenerated DXF caches do not become outside edits.
-    /// The file's entities pair with the replica's by handle (the ids map), never by object id.
+    /// The file's entities pair with the KDM state's by handle (the ids map), never by object id.
     pub fn reread(&mut self, before: &Drawing, after: &Drawing) -> Result<Damage> {
         let mut ids = self.inner.model().ids.clone();
         self.inner.reread(|_, tx| write_changes(tx, before, after, &mut ids).map(|_| ()).map_err(Into::into))
     }
 
-    /// Whether the replica holds `drawing`'s content, compared id-blind ([`canonical`]) as
-    /// [`read_document`] reads both back. Errs if `drawing` cannot be written to a replica.
+    /// Whether the KDM state holds `drawing`'s content, compared id-blind ([`canonical`]) as
+    /// [`read_document`] reads both back. Errs if `drawing` cannot be written to a KDM state.
     pub fn holds(&self, drawing: &Drawing) -> Result<bool> {
         let mut ids = Ids::default();
-        let (scratch, ()) = Replica::create_with(CadModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
+        let (scratch, ()) = KdmState::create_with(CadModel::schema(), DocId::new(), ActorId::random(), &Origin::system("create"), |tx| {
             write_document(tx, drawing, &mut ids).map(|_| ())
         })
         .map_err(kit_err)?;
         let (theirs, _) = read_document(&scratch).map_err(kit_err)?;
-        let (mine, _) = read_document(self.inner.replica()).map_err(kit_err)?;
+        let (mine, _) = read_document(self.inner.kdm_state()).map_err(kit_err)?;
         Ok(canonical(&theirs) == canonical(&mine))
     }
 
-    /// Whether the replica holds what a file saved from it holds: `file` (a drawing read from
-    /// DXF) against this replica's view saved as DXF and read back the same way, so what DXF does
+    /// Whether the KDM state holds what a file saved from it holds: `file` (a drawing read from
+    /// DXF) against this KDM state's view saved as DXF and read back the same way, so what DXF does
     /// not keep (or writes from the next handle, `$HANDSEED`) does not count, nor do the current
     /// properties, which are each person's own. A host reopening a
-    /// file with the replica it stored beside it asks this before recording the file on top.
+    /// file with the KDM state it stored beside it asks this before recording the file on top.
     pub fn holds_file(&self, file: &Drawing) -> Result<bool> {
         let bytes = kition_cad_io::write(self.drawing(), "drawing.dxf").map_err(kit_err)?;
         let mine = crate::decode("drawing.dxf", &bytes)?;
         Ok(file_form(&mine) == file_form(file))
     }
 
-    /// Undoes this replica's last step of the person (never an import or a repair), repairs the
+    /// Undoes this KDM state's last step of the person (never an import or a repair), repairs the
     /// result and patches the view. Answers whether there was one, and the damage.
     pub fn undo(&mut self) -> Result<(bool, Damage)> {
         self.undo_in(UndoScope::Person).map(|(outcome, damage)| (outcome.is_done(), damage))
@@ -200,7 +200,7 @@ impl CadSession {
     }
 
     /// [`CadSession::undo`] in `scope` (KitModel M12a): the person's and the agents' steps on this
-    /// replica are separate histories. Answers which steps the replica took off its stack
+    /// KDM state are separate histories. Answers which steps the KDM state took off its stack
     /// ([`UndoOutcome`]: those it passed over, with nothing left to change, and the one it took
     /// back; together they become one redo step) and the damage. The steps counted here
     /// ([`CadSession::steps`]) follow: every step taken off leaves, one comes onto the other stack.
@@ -227,7 +227,7 @@ impl CadSession {
         Ok((outcome, damage))
     }
 
-    /// Whether the person has an undo step to take: one of this replica's, not trimmed by
+    /// Whether the person has an undo step to take: one of this KDM state's, not trimmed by
     /// [`CadSession::retain_steps`].
     pub fn can_undo(&self) -> bool {
         self.can_undo_in(UndoScope::Person)
@@ -257,15 +257,15 @@ impl CadSession {
         (self.undo_steps, self.redo_steps)
     }
 
-    /// Takes a draft's changes (made on a replica forked from this one) in as one transaction of
+    /// Takes a draft's changes (made on a KDM state forked from this one) in as one transaction of
     /// `origin` (`KitSession::merge_changes`), repaired inside it (one undo step), with the edits
     /// made here since the fork kept and the view patched as an import does. Answers the undo
     /// steps it made (1, or 0 when nothing changed or `origin` is a `system`/`import` one) and the
-    /// scope the replica put the step in (the person's who accepts it, whoever made the draft:
+    /// scope the KDM state put the step in (the person's who accepts it, whoever made the draft:
     /// data model D9) with the damage. A refused merge (a collision, or a repair that fails)
     /// changes nothing, and so does a merge the repair takes back entirely (the draft's only
     /// change an entity put on a layer deleted here meanwhile, which the repair moves back to
-    /// `0`): the replica records no step and answers no scope and `Damage::None`.
+    /// `0`): the KDM state records no step and answers no scope and `Damage::None`.
     pub fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> (u32, Result<(Option<UndoScope>, Damage)>) {
         let before = self.inner.version();
         let result = self.inner.merge_changes(bytes, origin);
@@ -273,7 +273,7 @@ impl CadSession {
         (self.took_in(&before, scope), result)
     }
 
-    /// What merging a draft's changes would change in the replica now, the drawing's repair
+    /// What merging a draft's changes would change in the KDM state now, the drawing's repair
     /// included as [`CadSession::merge_changes`] runs it (`KitSession::compare_changes`), so a
     /// draft's preview is what accepting it gives; nothing changes.
     pub fn compare_changes(&self, bytes: &[u8]) -> Result<kition_kit::kdm::diff::StateDiff> {
@@ -287,17 +287,17 @@ impl CadSession {
     }
 
     /// Writes the state `snapshot` holds (a checkpoint's snapshot of this document) over the
-    /// replica by object id as one transaction of `origin` (`KitSession::restore_state`), so every
+    /// KDM state by object id as one transaction of `origin` (`KitSession::restore_state`), so every
     /// object the two share keeps its id; answers as [`CadSession::merge_changes`] does, the step
     /// in `origin`'s scope. Nothing changes when the states are equal, nor when the drawing's
     /// repair takes back all the restore wrote (`KitSession::restore_state` writes through
-    /// `Replica::transact_unless_unchanged`): the version stays, no step is recorded, and the
+    /// `KdmState::transact_unless_unchanged`): the version stays, no step is recorded, and the
     /// answer names no scope. Another document's snapshot is refused.
     pub fn restore_state(&mut self, snapshot: &[u8], origin: &Origin) -> (u32, Result<(Option<UndoScope>, Damage)>) {
         let before = self.inner.version();
         let result = self.inner.restore_state(snapshot, origin);
         // `KitSession::restore_state` answers only its damage: the restore recorded a step of
-        // `origin`'s scope (none for a `system` or `import` origin) only when it changed the replica.
+        // `origin`'s scope (none for a `system` or `import` origin) only when it changed the KDM state.
         let scope = if self.inner.version() == before { None } else { UndoScope::of(origin.kind) };
         let result = result.map(|damage| (scope, damage));
         (self.took_in(&before, scope), result)
@@ -329,9 +329,9 @@ impl CadSession {
         }
     }
 
-    /// Whether the replica as it is now reads into a view.
+    /// Whether the KDM state as it is now reads into a view.
     pub fn view_loaded(&self) -> bool {
-        read_document(self.inner.replica()).is_ok()
+        read_document(self.inner.kdm_state()).is_ok()
     }
 
     pub fn export_changes(&self, since: &Version) -> Result<Vec<u8>> {
@@ -351,15 +351,15 @@ impl CadSession {
     }
 
     pub fn doc_id(&self) -> DocId {
-        self.inner.replica().doc_id()
+        self.inner.kdm_state().doc_id()
     }
 
     pub fn actor(&self) -> ActorId {
-        self.inner.replica().actor()
+        self.inner.kdm_state().actor()
     }
 
-    pub fn replica(&self) -> &Replica {
-        self.inner.replica()
+    pub fn kdm_state(&self) -> &KdmState {
+        self.inner.kdm_state()
     }
 
     /// The object of the entity with handle `h` in the view, for tests and tools.
@@ -369,7 +369,7 @@ impl CadSession {
 }
 
 /// A drawing read from DXF, compared id-blind and without `$HANDSEED` (the writer numbers its
-/// structural handles from the drawing's next handle, which is each replica's own).
+/// structural handles from the drawing's next handle, which is each KDM state's own).
 fn file_form(d: &Drawing) -> serde_json::Value {
     let mut d = d.clone();
     d.header.vars.remove("HANDSEED");

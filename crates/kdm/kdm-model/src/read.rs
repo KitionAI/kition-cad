@@ -1,4 +1,4 @@
-//! Replica -> `Drawing`, in two passes: the first walks every entity list (skipping entries whose
+//! KDM state -> `Drawing`, in two passes: the first walks every entity list (skipping entries whose
 //! object is gone, every object after its first listing, and every handle after its first holder)
 //! so the second can translate every handle stored as data while it reads the registers.
 //! Constraint ids are minted locally: the one [`Known`] remembers for an object, else a fresh one
@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use kition_cad_doc as doc;
 use kition_cad_doc::{Block, Common, Constraint, Drawing, Entity, EntityKind, EntityStore, Handle, Header, Layout, Parametric};
-use kition_kit::kdm::{ActorId, KdmError, ObjectId, Replica};
+use kition_kit::kdm::{ActorId, KdmError, KdmState, ObjectId};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -31,14 +31,14 @@ impl EntityCache {
 }
 
 /// Reads the whole drawing with fresh local ids.
-pub fn read_document(replica: &Replica) -> KdmResult<(Drawing, Ids)> {
-    let (d, ids, _) = read_with(replica, Some(replica.actor()), &Known::default(), None)?;
+pub fn read_document(kdm_state: &KdmState) -> KdmResult<(Drawing, Ids)> {
+    let (d, ids, _) = read_with(kdm_state, Some(kdm_state.actor()), &Known::default(), None)?;
     Ok((d, ids))
 }
 
 /// Reads the whole drawing, giving every constraint `known` remembers the local id it had.
-pub fn read_document_known(replica: &Replica, known: &Known) -> KdmResult<(Drawing, Ids)> {
-    let (d, ids, _) = read_with(replica, Some(replica.actor()), known, None)?;
+pub fn read_document_known(kdm_state: &KdmState, known: &Known) -> KdmResult<(Drawing, Ids)> {
+    let (d, ids, _) = read_with(kdm_state, Some(kdm_state.actor()), known, None)?;
     Ok((d, ids))
 }
 

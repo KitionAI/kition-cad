@@ -187,9 +187,9 @@ fn a_kcad_keeps_the_threads_a_dxf_has_none_and_peers_get_them() {
     let mut from_dxf = CadDocument::open("Plan.dxf", &dxf).unwrap();
     assert!(threads(&mut from_dxf).is_empty());
 
-    // A peer opening the replica has them.
+    // A peer opening the KDM state has them.
     let snapshot = doc.snapshot().unwrap();
-    let mut peer = CadDocument::open_with_replica("Plan.kcad", &[], &snapshot, &[]).unwrap();
+    let mut peer = CadDocument::open_with_kdm_state("Plan.kcad", &[], &snapshot, &[]).unwrap();
     assert_eq!(threads(&mut peer).len(), 1);
 }
 
@@ -224,23 +224,23 @@ fn bodies(doc: &mut CadDocument) -> Vec<String> {
 }
 
 /// regressions/issue-changed-kcad-brings-its-comments: a `.kcad` holds its comments, so when the
-/// file changed since the host stored its replica (saved by another copy with other comments), the
-/// file's threads replace the replica's; while the file is unchanged, the replica's stay, a
-/// commenter's (which lives in the replica alone) among them. A DXF has no comments: the
-/// replica's always stay.
+/// file changed since the host stored its KDM state (saved by another copy with other comments), the
+/// file's threads replace the KDM state's; while the file is unchanged, the KDM state's stay, a
+/// commenter's (which lives in the KDM state alone) among them. A DXF has no comments: the
+/// KDM state's always stay.
 #[test]
-fn a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_replicas() {
+fn a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_states() {
     let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
     let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
     run(&mut doc, "comment.add", json!({ "anchor": { "ids": [wall] }, "body": "In the file" }));
     let saved = doc.save(Some("Plan.kcad")).unwrap();
     doc.mark_saved();
-    // A commenter's thread: written to the replica the host stores, never to the file.
+    // A commenter's thread: written to the KDM state the host stores, never to the file.
     run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": [50, 50] }, "body": "From the commenter" }));
     let stored = doc.snapshot().unwrap();
 
-    // The file is the one the replica was stored with: the commenter's thread stays.
-    let mut same = CadDocument::open_with_replica_keeping("Plan.kcad", &saved, &stored, &[], true).unwrap();
+    // The file is the one the KDM state was stored with: the commenter's thread stays.
+    let mut same = CadDocument::open_with_kdm_state_keeping("Plan.kcad", &saved, &stored, &[], true).unwrap();
     assert_eq!(bodies(&mut same), ["From the commenter", "In the file"]);
 
     // Another copy changed the file's comments and saved it.
@@ -250,15 +250,15 @@ fn a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_replica
     run(&mut other, "comment.add", json!({ "anchor": { "page": "Model", "point": [10, 10] }, "body": "Saved elsewhere" }));
     let changed = other.save(Some("Plan.kcad")).unwrap();
     for mut reopened in [
-        CadDocument::open_with_replica_keeping("Plan.kcad", &changed, &stored, &[], false).unwrap(),
-        CadDocument::open_with_replica("Plan.kcad", &changed, &stored, &[]).unwrap(),
+        CadDocument::open_with_kdm_state_keeping("Plan.kcad", &changed, &stored, &[], false).unwrap(),
+        CadDocument::open_with_kdm_state("Plan.kcad", &changed, &stored, &[]).unwrap(),
     ] {
         assert_eq!(bodies(&mut reopened), ["Saved elsewhere"], "the changed file's comments win");
         assert_eq!(entities(&mut reopened), 1);
     }
 
-    // A DXF has no place for comments: the replica's stay, changed file or not.
+    // A DXF has no place for comments: the KDM state's stay, changed file or not.
     let dxf = doc.save(Some("Plan.dxf")).unwrap();
-    let mut from_dxf = CadDocument::open_with_replica_keeping("Plan.dxf", &dxf, &stored, &[], false).unwrap();
+    let mut from_dxf = CadDocument::open_with_kdm_state_keeping("Plan.dxf", &dxf, &stored, &[], false).unwrap();
     assert_eq!(bodies(&mut from_dxf), ["From the commenter", "In the file"]);
 }

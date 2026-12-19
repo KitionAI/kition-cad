@@ -40,7 +40,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("fonts", Class::Layer(2)),
     ("render", Class::Layer(2)),
     ("io", Class::Layer(3)),
-    // The KDM replica bridge: the engine writes every command through it.
+    // The KDM state bridge: the engine writes every command through it.
     ("kdm-model", Class::Layer(4)),
     ("engine", Class::Layer(4)),
     ("kit", Class::Layer(5)),

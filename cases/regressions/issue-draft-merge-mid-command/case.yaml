@@ -5,7 +5,7 @@ intent: >-
   A draft merged while the person is in the middle of an interactive command (LINE, one segment
   drawn) ends the command first, as starting another command does: what it drew stays as its own
   step and the merge is the next, so the person's undo takes the draft back first, then the whole
-  LINE, and the drawing is what its replica holds throughout. Before, the command's edits so far
+  LINE, and the drawing is what its KDM state holds throughout. Before, the command's edits so far
   were written below the merge and the rest above it, and the LINE's undo took the merge back
   with the rest of the line.
 layer: gate

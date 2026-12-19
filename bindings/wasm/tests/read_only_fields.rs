@@ -47,7 +47,7 @@ fn issue_read_only_fields_a_batch_setting_a_handle_is_refused_and_changes_nothin
         assert_eq!(error.code, ModelErrorCode::ReadOnly, "setting the handle to {value}: {error:?}");
         assert_eq!(error.index, Some(1), "the error names the operation: {error:?}");
         assert!(error.message.contains("Entity.id") && error.message.contains("read-only"), "the error names the field: {error:?}");
-        assert_eq!(doc.version().unwrap(), version, "the refused batch changed the replica");
+        assert_eq!(doc.version().unwrap(), version, "the refused batch changed the KDM state");
         assert_eq!(doc.inspect().unwrap()["entities"], 1, "the refused batch's copy stayed");
         assert_eq!(load(&mut doc, &entity, &["id"])["id"], handle, "the handle changed");
         assert_eq!(doc.save(Some("Plan.dxf")).unwrap(), saved, "the refused batch changed the file");

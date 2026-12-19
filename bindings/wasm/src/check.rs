@@ -202,7 +202,7 @@ fn audit(d: &Drawing, found: &mut Found) {
         "duplicateHandle",
     ];
     for issue in kition_cad_engine::audit::check(d).issues {
-        // The next handle is the DXF writer's to keep above every handle, and a replica mints
+        // The next handle is the DXF writer's to keep above every handle, and a KDM state mints
         // handles from its own range above it (kdm_model::handle_range): nothing to fix.
         if issue.kind == "handseed" {
             continue;
@@ -580,8 +580,8 @@ mod tests {
     }
 
     #[test]
-    fn a_handle_from_a_replicas_own_range_is_not_a_handseed_finding() {
-        // A replica mints handles from its actor's slot (kdm_model::handle_range), far above the
+    fn a_handle_from_a_kdm_states_own_range_is_not_a_handseed_finding() {
+        // A KDM state mints handles from its actor's slot (kdm_model::handle_range), far above the
         // drawing's next handle; the DXF writer and reader keep the file's $HANDSEED above every
         // handle, so the finding is never something to fix.
         let mut d = Drawing::new_metric();

@@ -1,6 +1,6 @@
 //! A drawing built by the same commands saves the same DXF bytes in a reproducible build (the SDK's
 //! `reproducible-ids` feature, which this crate enables in its dev-dependencies only, and
-//! `KITION_REPRODUCIBLE_IDS` set, as a showcase sample or a gating test builds it): the replica's
+//! `KITION_REPRODUCIBLE_IDS` set, as a showcase sample or a gating test builds it): the KDM state's
 //! actor (whose slot numbers new handles) and the document id come from a counter in the process
 //! instead of randomness. `SOURCE_DATE_EPOCH` alone, which hosts pass to every kit for timestamps,
 //! leaves them random, so two kit processes never mint the same handles. Each build runs in a

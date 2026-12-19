@@ -1,4 +1,4 @@
-//! Ordered lists and orders: making a replica list hold exactly the objects a view holds with as
+//! Ordered lists and orders: making a KDM state list hold exactly the objects a view holds with as
 //! few operations as possible ([`sync_list`], Kition Slide's), and keeping a table's order in its
 //! records' `order` numbers rewriting as few as possible ([`assign_orders`]).
 
@@ -150,10 +150,10 @@ pub(crate) fn assign_orders(current: &[Option<f64>]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kition_kit::kdm::{ActorId, DocId, Origin, Replica};
+    use kition_kit::kdm::{ActorId, DocId, KdmState, Origin};
 
-    fn replica() -> Replica {
-        Replica::create(
+    fn kdm_state() -> KdmState {
+        KdmState::create(
             <crate::CadModel as kition_kit::session::KitModel>::schema(),
             DocId::new(),
             ActorId::from_u64(1).unwrap_or_else(|_| panic!("actor")),
@@ -161,8 +161,8 @@ mod tests {
         .unwrap_or_else(|error| panic!("create: {error}"))
     }
 
-    fn with_list(n: usize) -> (Replica, Vec<ObjectId>) {
-        let mut r = replica();
+    fn with_list(n: usize) -> (KdmState, Vec<ObjectId>) {
+        let mut r = kdm_state();
         let root = crate::root_id();
         let objects = r
             .transact(&Origin::system("t"), |tx| {
@@ -184,7 +184,7 @@ mod tests {
         (r, objects)
     }
 
-    fn sync(r: &mut Replica, target: &[ObjectId]) -> usize {
+    fn sync(r: &mut KdmState, target: &[ObjectId]) -> usize {
         let root = crate::root_id();
         let ops = r.transact(&Origin::system("t"), |tx| sync_list(tx, &root, "model", target)).unwrap_or_else(|error| panic!("{error}"));
         assert_eq!(r.list(&root, "model").unwrap_or_default(), target);

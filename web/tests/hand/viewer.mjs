@@ -17,7 +17,7 @@ try {
     window.copies = []
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function (msg, ...args) {
-      if (['host/write', 'host/replicaWrite', 'files/create', 'files/write', 'host/notify'].includes(msg?.method) ||
+      if (['host/write', 'host/kdmStateWrite', 'files/create', 'files/write', 'host/notify'].includes(msg?.method) ||
           (msg?.method === 'document/changed' && msg.params.dirty)) window.writes.push(msg.method)
       return post.call(this, msg, ...args)
     }

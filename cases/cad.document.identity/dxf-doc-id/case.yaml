@@ -4,7 +4,7 @@ feature: cad.document.identity
 intent: >-
   Through the real kition-cad process: every save of a .dxf writes the document id into an XRECORD
   KITION_CAD_DOCUMENT of the named object dictionary, so file.identity answers that docId for the
-  saved drawing and for a byte copy of it, and opening the file makes the replica under it;
+  saved drawing and for a byte copy of it, and opening the file makes the KDM state under it;
   file.fork writes the same drawing under a new docId to a new file, which opens as that document,
   leaves the source unchanged, and never replaces an existing file (file_conflict). A .dxf another
   program wrote, and an empty .dxf, carry no docId and fork as the same bytes.

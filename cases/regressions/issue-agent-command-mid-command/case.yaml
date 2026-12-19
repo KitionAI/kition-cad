@@ -6,7 +6,7 @@ intent: >-
   the LINE stays the person's one step, whether a segment was drawn before the agent's command or
   only the first point picked: the person's Undo takes back the whole LINE and leaves the agent's
   circle, the agent's Undo takes back the circle and leaves the whole LINE, and the drawing is what
-  its replica holds throughout. Before, the segments drawn before the agent's command were written
+  its KDM state holds throughout. Before, the segments drawn before the agent's command were written
   with it as the agent's step, so the person's step was split.
 layer: gate
 source:

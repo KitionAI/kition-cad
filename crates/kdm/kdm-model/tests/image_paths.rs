@@ -1,6 +1,6 @@
-//! A raster image's file in the replica (and so in a `.kcad`): only a path relative to the
+//! A raster image's file in the KDM state (and so in a `.kcad`): only a path relative to the
 //! workspace. An absolute path, often another computer's, stays only in the exchange file it was
-//! read from: the engine's drawing keeps it, so saving that DXF writes it back, while the replica
+//! read from: the engine's drawing keeps it, so saving that DXF writes it back, while the KDM state
 //! and every peer and `.kcad` get none (owner, 2026-12-03, kit-data/cad.md K5).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -45,13 +45,13 @@ fn only_workspace_paths_are_kept() {
 }
 
 #[test]
-fn the_replica_keeps_workspace_paths_and_drops_absolute_ones() {
+fn the_kdm_state_keeps_workspace_paths_and_drops_absolute_ones() {
     let d = with_images(&["images/logo.png", "C:\\Projects\\plan\\photo.jpg", "/Users/someone/site.png"]);
     let session = CadSession::create(&d).unwrap();
     assert_eq!(paths(session.drawing()), paths(&d), "the engine's drawing keeps the paths it was read with");
-    assert!(session.holds(&d).unwrap(), "the replica holds the drawing as it keeps it");
+    assert!(session.holds(&d).unwrap(), "the KDM state holds the drawing as it keeps it");
 
-    // A peer (or a .kcad, the replica's content) reads the replica: only the workspace path.
+    // A peer (or a .kcad, the KDM state's content) reads the KDM state: only the workspace path.
     let peer = CadSession::open_snapshot(&session.snapshot().unwrap()).unwrap();
     assert_eq!(paths(peer.drawing()), ["images/logo.png", "", ""]);
 

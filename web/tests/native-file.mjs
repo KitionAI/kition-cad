@@ -91,7 +91,7 @@ try {
   })
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes('Sample.kcad'), null, { timeout: 60000 })
   step('the .kcad opens as the same drawing', await until(async () => (await details()).entities === 8), String((await details()).entities))
-  const id = await page.evaluate(async () => window.devHost.connection().replica?.info?.().then((info) => info?.docId).catch(() => null) ?? null)
+  const id = await page.evaluate(async () => window.devHost.connection().kdmState?.info?.().then((info) => info?.docId).catch(() => null) ?? null)
   menu = await fileRows()
   step('a .kcad open offers no Save as Kition Drawing', (await menu.locator('[role="menuitem"]', { hasText: 'Save as Kition Drawing' }).count()) === 0)
   await page.keyboard.press('Escape')
@@ -102,7 +102,7 @@ try {
   const was = await version()
   await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'circle.add', params: { center: { x: 90, y: 250 }, radius: 5 } }], false))
   step('an edit saves to the .kcad', await until(async () => (await version()) > was, 100))
-  step('under the same document id', before != null && (await docIdOf('Sample.kcad')) === before, `${before} → ${await docIdOf('Sample.kcad')}${id ? ` (replica ${id})` : ''}`)
+  step('under the same document id', before != null && (await docIdOf('Sample.kcad')) === before, `${before} → ${await docIdOf('Sample.kcad')}${id ? ` (kdmState ${id})` : ''}`)
   step('the original DXF bytes remain unchanged after saving the native file', await page.evaluate(original => {
     const file = window.devHost.files.get('Sample.dxf')
     const bytes = new Uint8Array(file.bytes)

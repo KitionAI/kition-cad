@@ -2,7 +2,7 @@ format: 1
 id: cad.file.native/described-values
 feature: cad.file.native
 intent: >-
-  The schema describes every value a drawing's replica stores (KitModel M31), and what the kit
+  The schema describes every value a drawing's KDM state stores (KitModel M31), and what the kit
   stores has the described shape: a drawing using every stored feature with comments, the same
   drawing after an edit and as a .kcad opened again, a label an older drawing keeps inside its
   geometry after typing, and every committed .dxf opened each pass kition_kdm::testing::conformance

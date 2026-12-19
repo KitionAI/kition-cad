@@ -1,5 +1,5 @@
 // An agent's draft and a restored version in the CAD editor (Kit UI protocol sections 7d and 7m;
-// kition-sdk data model 6.6, D1 to D9), through the development host with the replica and
+// kition-sdk data model 6.6, D1 to D9), through the development host with the KDM state and
 // checkpoints kept (`?replica=1&checkpoints=1`), on the sample drawing:
 // a. the agent drafts a circle; the drawing does not show it; the person draws a line from the
 //    command line meanwhile; the draft's comparison lists the circle and changes nothing; the person
@@ -8,7 +8,7 @@
 //    brings the circle back;
 // c. a draft whose merge the drawing's repair takes back entirely: the agent puts the person's
 //    line (on layer 0) on layer Doors while the person deletes Doors; the comparison (which runs the repair)
-//    lists nothing, the merge changes nothing (same replica version, the line stays on its layer)
+//    lists nothing, the merge changes nothing (same KDM state version, the line stays on its layer)
 //    and records no step: the person's next Undo takes back their own deletion;
 // d. a draft that changes the layer of the circle the person moved to another layer meanwhile is
 //    refused, naming the rule, and changes nothing; the person discards it;
@@ -66,8 +66,8 @@ const objects = async (draft = false) => draft ? (await run('object.query', {}, 
 /** Whether the status bar counts `count` objects: what the person sees. */
 const counted = async (count) => (await kit.getByTestId('cad-status').textContent()) === `${count} objects`
 const layerNames = async () => (await details()).layers.map((layer) => layer.name)
-/** The replica's version, as bytes. */
-const version = () => page.evaluate(async () => [...new Uint8Array(await window.devHost.connection().replica.version())])
+/** The KDM state's version, as bytes. */
+const version = () => page.evaluate(async () => [...new Uint8Array(await window.devHost.connection().kdmState.version())])
 const empty = (summary) => ['created', 'changed', 'deleted', 'texts'].every((key) => (summary?.[key] ?? []).length === 0)
 const compare = () => page.evaluate(() => window.devHost.connection().draft.compare({ maxSize: 256 }))
 const merge = () => page.evaluate(() => window.devHost.connection().draft.merge({ kind: 'agent', principal: 'agent:test' }))
@@ -163,7 +163,7 @@ try {
   const mergedNothing = await merge()
   assert.equal(mergedNothing.merged, true, 'the draft merged')
   assert.ok(empty(mergedNothing.summary), `the merge changed nothing: ${JSON.stringify(mergedNothing.summary)}`)
-  assert.deepEqual(await version(), at, 'the replica\'s version stays')
+  assert.deepEqual(await version(), at, 'the KDM state\'s version stays')
   assert.equal((await query('line')).find((listed) => listed.id === line)?.layer, lineLayer, 'the line stays on its layer')
   assert.ok(!(await layerNames()).includes('Doors'), 'Doors stays deleted')
   assert.equal(await objects(), start + 2)
@@ -200,7 +200,7 @@ try {
   const saved = await fileVersion()
   await kit.getByTestId('cad-save').click()
   await until(async () => (await fileVersion()) > saved, 'saved through the host')
-  await until(() => page.evaluate((path) => window.devHost.history.replica(path) != null, PATH), 'the replica is stored with the save')
+  await until(() => page.evaluate((path) => window.devHost.history.kdmState(path) != null, PATH), 'the KDM state is stored with the save')
   const checkpoint = await page.evaluate(() => window.devHost.recordCheckpoint({ origin: 'save', label: 'Before the last line' }))
   assert.ok(checkpoint?.id, 'a checkpoint is recorded')
   const listed = await page.evaluate((path) => window.devHost.history.checkpoints(path), PATH)

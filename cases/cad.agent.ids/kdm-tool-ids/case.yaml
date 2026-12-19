@@ -5,7 +5,7 @@ intent: >-
   The object model names an entity by its handle and a layer, named view, block and layout by its
   name in its table (`layer:Walls`, `view:Front`, `block:Door`, `layout:Layout1`), the ids the kit's
   inspect, commands and diagnostics use (KitObjectModel OM9); the ids survive a rewrite, the save
-  and a new replica of the saved file, a rename names the record by its new name, and a layer a
+  and a new KDM state of the saved file, a rename names the record by its new name, and a layer a
   model batch creates is named by the merge repair.
 layer: gate
 source:

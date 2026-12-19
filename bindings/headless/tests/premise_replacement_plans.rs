@@ -12,7 +12,7 @@ fn null_content_regions_reach_the_cad_callback() {
     let doc = CadDocument::create("Plan.dxf", 420, 297).unwrap();
     std::fs::write(root.path().join("Plan.dxf"), doc.save(Some("Plan.dxf")).unwrap()).unwrap();
     let folder = HostFolder::new(root.path()).unwrap();
-    let mut kit = Headless::<CadDocument>::with_replica_port(
+    let mut kit = Headless::<CadDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_cad_kit::EDITOR_STATE).unwrap(),
     );
     kit.set_host(folder.host());
@@ -32,7 +32,7 @@ fn an_agents_replacement_plan_is_refused_and_the_live_drawing_stays() {
     }
     std::fs::write(root.path().join("Plan.dxf"), doc.save(Some("Plan.dxf")).unwrap()).unwrap();
     let folder = HostFolder::new(root.path()).unwrap();
-    let mut kit = Headless::<CadDocument>::with_replica_port(
+    let mut kit = Headless::<CadDocument>::with_kdm_state_port(
         KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_cad_kit::EDITOR_STATE).unwrap(),
     );
     kit.set_host(folder.host());

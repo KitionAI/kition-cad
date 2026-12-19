@@ -2,16 +2,16 @@ format: 1
 id: regressions/issue-changed-kcad-brings-its-comments
 feature: cad.review.comments
 intent: >-
-  A .kcad file holds its comments. Opened with the replica a host stored for it, a file changed
+  A .kcad file holds its comments. Opened with the KDM state a host stored for it, a file changed
   since (saved by another copy with other comments) brings its own comment threads, which replace
-  the replica's; a file unchanged since keeps the replica's, a commenter's thread among them. A DXF
-  has no place for comments, so the replica's stay. Before, the stored comments always stayed and
+  the KDM state's; a file unchanged since keeps the KDM state's, a commenter's thread among them. A DXF
+  has no place for comments, so the KDM state's stay. Before, the stored comments always stayed and
   a changed file's comments were ignored.
 layer: gate
 source: { kind: issue, from: bindings/wasm/tests/comments.rs, license: owned }
 input: []
 steps:
-  - cargo-test: { package: kition-cad-kit, test: comments, filter: a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_replicas }
+  - cargo-test: { package: kition-cad-kit, test: comments, filter: a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_states }
 expected:
   - { actual: out:cargo-test, compare: exit, value: 0 }
 since: "2026-12-18"

@@ -13,7 +13,7 @@ impl CadDocument {
     pub fn collaboration_scene(&mut self) -> Result<Value, String> {
         self.version()?;
         let state = self.session.state().map_err(engine_error)?;
-        let kdm = state.kdm().ok_or("drawing has no replica")?;
+        let kdm = state.kdm().ok_or("drawing has no KDM state")?;
         let ids = kdm.model().ids();
         let doc = &state.doc;
         let place = self.placement();
@@ -54,8 +54,8 @@ impl CadDocument {
             }
         }
         for (ty, parent) in Table::ALL.iter().map(|t| (t.ty(), t.field())).chain([("Block", "blocks"), ("Layout", "layouts")]) {
-            for id in kdm.replica().objects_of_type(ty) {
-                let name = kdm.replica().get(&id, "name").map_err(engine_error)?;
+            for id in kdm.kdm_state().objects_of_type(ty) {
+                let name = kdm.kdm_state().get(&id, "name").map_err(engine_error)?;
                 let children: Vec<_> = if ty == "Group" {
                     doc.groups
                         .iter()
@@ -76,13 +76,13 @@ impl CadDocument {
         Ok(json!({"objects":objects,"selection":selection,"running":self.session.running.as_ref().map(|r|&r.id),"grip":self.hot_grip.is_some()}))
     }
 
-    /// Run the parameterized command on an isolated replica with the caller's space, selection
+    /// Run the parameterized command on an isolated KDM state with the caller's space, selection
     /// and clipboard. This includes implicit victims, e.g. a fence trim or a layer merge.
     pub fn collaboration_plan(&mut self, command: &str, params: Value, agent: &Value) -> Result<Value, String> {
         self.version()?;
         let mut preview = self.fork_for_premises()?;
         // Use the live view, including the uncommitted steps of a running command,
-        // and the same handle seed. Only the speculative replica receives these writes.
+        // and the same handle seed. Only the speculative KDM state receives these writes.
         preview.session.state_mut().map_err(engine_error)?.doc = self.session.state().map_err(engine_error)?.doc.clone();
         preview.session.viewport_px = self.session.viewport_px;
         preview.session.cursor = self.session.cursor;

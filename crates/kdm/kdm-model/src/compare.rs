@@ -1,7 +1,7 @@
 //! [`normalize`] and [`canonical`]: id-blind forms of a [`Drawing`], for comparing views.
 //! Constraint ids are minted by every read (never replicated), the next handle is each
-//! replica's own, and so are the current properties ([`crate::CURRENT_VARS`]), so two views of
-//! the same content — a round trip, or two replicas that converged — rarely share them.
+//! KDM state's own, and so are the current properties ([`crate::CURRENT_VARS`]), so two views of
+//! the same content — a round trip, or two KDM states that converged — rarely share them.
 
 use kition_cad_doc::Drawing;
 use serde_json::{Map, Value, json};
@@ -21,7 +21,7 @@ pub fn normalize(d: &Drawing) -> Drawing {
     out
 }
 
-/// [`normalize`]d `d` as JSON, numbers written the way a replica reads them back (a whole double
+/// [`normalize`]d `d` as JSON, numbers written the way a KDM state reads them back (a whole double
 /// as an integer), for comparing two views with `==` and reading the difference.
 pub fn canonical(d: &Drawing) -> Value {
     let d = normalize(d);
@@ -49,7 +49,7 @@ pub fn canonical(d: &Drawing) -> Value {
         parametric,
         handseed,
     } = &d;
-    // An image's path as the replica keeps it (`crate::refs::workspace_path`).
+    // An image's path as the KDM state keeps it (`crate::refs::workspace_path`).
     let entity = |e: &kition_cad_doc::Entity| {
         let mut v = serde_json::to_value(e).unwrap_or(Value::Null);
         if let Some(kind) = v.get_mut("kind") {

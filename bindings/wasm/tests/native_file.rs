@@ -1,5 +1,5 @@
 //! The `.kcad` file (feature cad.file.native, `kdm_model::file`): a new drawing made for a `.kcad`
-//! has its document id from the start; it saves as the replica's content and opens again as the
+//! has its document id from the start; it saves as the KDM state's content and opens again as the
 //! same document with the same objects; an unchanged drawing saves the same bytes; a DXF still
 //! saves as DXF and becomes a `.kcad` through `kcad_bytes` (File › Save as Kition Drawing); a file
 //! that is neither is refused, never read as a DXF.
@@ -44,7 +44,7 @@ fn a_dxf_saves_as_dxf_and_becomes_a_kcad_on_request() {
     assert!(kdm_model::file::is_file(&native));
     let mut opened = CadDocument::open("Plan.kcad", &native).unwrap();
     assert_eq!(entities(&mut opened), 1);
-    assert_eq!(opened.doc_id(), doc.doc_id(), "the .kcad holds the drawing's own replica");
+    assert_eq!(opened.doc_id(), doc.doc_id(), "the .kcad holds the drawing's own KDM state");
     assert!(doc.save(Some("Plan.dwg")).is_err(), "neither .kcad nor .dxf");
 }
 
@@ -58,13 +58,13 @@ fn a_damaged_kcad_is_refused_not_read_as_a_dxf() {
 }
 
 /// Feature cad.document.identity: a DXF carries the document id (`KITION_CAD_DOCUMENT`); opening
-/// it makes the replica under that id, so a copy is the same document; a DXF another program wrote
+/// it makes the KDM state under that id, so a copy is the same document; a DXF another program wrote
 /// opens as a new one, which its first save names.
 #[test]
 fn a_dxf_names_its_document_and_opens_as_it() {
     let mut doc = CadDocument::create("Plan.dxf", 420, 297).unwrap();
     doc.execute("line.add", json!({ "points": [[0, 0], [100, 0]] })).unwrap();
-    let id = doc.doc_id().expect("an edited drawing has its replica");
+    let id = doc.doc_id().expect("an edited drawing has its KDM state");
     let dxf = doc.save(Some("Plan.dxf")).unwrap();
     assert_eq!(kition_cad_io::doc_id(&dxf).as_deref(), Some(id.as_str()));
 
@@ -80,21 +80,21 @@ fn a_dxf_names_its_document_and_opens_as_it() {
     let named = kition_cad_io::doc_id(&saved).expect("the first save names the document");
     assert_ne!(named, id);
     other.version().unwrap();
-    assert_eq!(other.doc_id(), Some(named), "the replica is the document the file names");
+    assert_eq!(other.doc_id(), Some(named), "the KDM state is the document the file names");
 
-    // A file of another document than a stored replica's opens as that document.
+    // A file of another document than a stored KDM state's opens as that document.
     let stored = doc.snapshot().unwrap();
-    let mut reopened = CadDocument::open_with_replica("Other.dxf", &saved, &stored, &[]).unwrap();
+    let mut reopened = CadDocument::open_with_kdm_state("Other.dxf", &saved, &stored, &[]).unwrap();
     reopened.version().unwrap();
     assert_eq!(kition_cad_io::doc_id(&saved), reopened.doc_id());
-    let mut same = CadDocument::open_with_replica("Plan.dxf", &dxf, &stored, &[]).unwrap();
+    let mut same = CadDocument::open_with_kdm_state("Plan.dxf", &dxf, &stored, &[]).unwrap();
     same.version().unwrap();
     assert_eq!(same.doc_id().as_deref(), Some(id.as_str()));
 }
 
 /// New makes a DXF (the format Kition Desktop creates, kit.json `creates`): the unedited new
 /// drawing's first save already names its document, the file opens again as that document, its
-/// replica takes the id, an unchanged drawing saves the same bytes, and an edit keeps the id.
+/// KDM state takes the id, an unchanged drawing saves the same bytes, and an edit keeps the id.
 #[test]
 fn a_new_dxf_saves_and_reopens_as_the_same_document() {
     let new = CadDocument::create("Untitled CAD.dxf", 420, 297).unwrap();
@@ -118,6 +118,6 @@ fn a_new_dxf_saves_and_reopens_as_the_same_document() {
     let mut first_edit = CadDocument::create("Untitled CAD.dxf", 420, 297).unwrap();
     let named = kition_cad_io::doc_id(&first_edit.save(None).unwrap());
     first_edit.execute("line.add", json!({ "points": [[0, 0], [10, 0]] })).unwrap();
-    assert_eq!(first_edit.doc_id(), named, "the replica made on the first edit is the document its file names");
+    assert_eq!(first_edit.doc_id(), named, "the KDM state made on the first edit is the document its file names");
     assert_ne!(named.as_deref(), Some(id.as_str()), "each new drawing is its own");
 }

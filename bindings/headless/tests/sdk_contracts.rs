@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 use kition_cad_kit::CadDocument;
 use kition_headless::{Headless, KitInfo};
-use kition_kit::{KitCommand, KitDocument, Premise, Under, session::model::ReplicaPort};
+use kition_kit::{KitCommand, KitDocument, Premise, Under, session::model::KdmStatePort};
 use kition_kit_server::backend::KitBackend;
 use kition_kits::{KitDefinition, KitManager, tools};
 use serde_json::{Value, json};
@@ -100,8 +100,8 @@ impl KitDocument for Probe {
     fn fork_for_premises(&self) -> Result<Self, String> {
         self.0.fork_for_premises().map(Self)
     }
-    fn carry_replica_objects(&mut self, previous: &Self) -> Result<(), String> {
-        self.0.carry_replica_objects(&previous.0)
+    fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
+        self.0.carry_kdm_state_objects(&previous.0)
     }
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
         self.0.reconcile_reread(&fresh.0)
@@ -120,7 +120,7 @@ fn mapped(command: &str, params: Value) -> (&str, Value) {
     if command == "review.position" { ("object.move", json!({"ids":[handle(&params["id"])],"delta":params["delta"]})) } else { (command, params) }
 }
 
-impl ReplicaPort for Probe {
+impl KdmStatePort for Probe {
     fn model_schema(&self) -> Arc<kition_kit::kdm::Schema> {
         let mut schema: Value = serde_json::from_str(include_str!("../../../crates/kdm/kdm-model/model/schema.json")).unwrap();
         schema["types"]["Entity"]["fields"]["kind"]["position"] = json!(true);

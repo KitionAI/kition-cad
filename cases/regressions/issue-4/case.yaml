@@ -4,7 +4,7 @@ feature: cad.file.drawings
 intent: >-
   A reproducible build (the SDK's reproducible-ids feature, enabled in dev-dependencies only, and
   KITION_REPRODUCIBLE_IDS set, as the showcase and gating tests run) saves the same DXF bytes every
-  time the same commands build the drawing: the replica's actor, whose slot numbers new handles,
+  time the same commands build the drawing: the KDM state's actor, whose slot numbers new handles,
   and the document id come from a counter in the process mixed with the seed. Before, the actor was
   random, so every handle and so the file differed on every save. SOURCE_DATE_EPOCH alone, which
   hosts pass to every kit, leaves actors random (two kit processes never mint the same handles),

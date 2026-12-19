@@ -1,7 +1,7 @@
 //! `file.identity` and `file.fork` (Kit Process Protocol section 5.6, KitModel M7a)
-//! through the real `kition-cad` process. A `.dxf` embeds no replica, only its document id: every
+//! through the real `kition-cad` process. A `.dxf` embeds no KDM state, only its document id: every
 //! save the kit makes writes it into an XRECORD `KITION_CAD_DOCUMENT` of the named object
-//! dictionary (`kition_cad_io::doc_id`), and opening the file makes the replica under that id. So a
+//! dictionary (`kition_cad_io::doc_id`), and opening the file makes the KDM state under that id. So a
 //! drawing the kit saved carries its identity and a byte copy carries the same one; a fork writes
 //! a new id into the copy and leaves the source alone. A DXF another program wrote (or an empty
 //! file) carries none and forks as the same bytes; a fork never replaces a file.

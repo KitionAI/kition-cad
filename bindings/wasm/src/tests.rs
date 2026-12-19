@@ -625,7 +625,7 @@ fn the_catalog_flags_as_mutating_exactly_what_changes_the_drawing() {
 }
 
 #[test]
-fn commands_flagged_as_not_mutating_never_commit_to_the_replica() {
+fn commands_flagged_as_not_mutating_never_commit_to_the_kdm_state() {
     let bytes = fixture();
     let commands = CadDocument::open("Plan.dxf", &bytes).unwrap().commands();
     // Commands that read or write files are left out: the test must not touch any.
@@ -634,6 +634,6 @@ fn commands_flagged_as_not_mutating_never_commit_to_the_replica() {
         doc.execute("edit.selectAll", json!({})).unwrap();
         let before = doc.version().unwrap();
         let _ = doc.execute(&command.id, json!({}));
-        assert_eq!(doc.version().unwrap(), before, "{} committed to the replica", command.id);
+        assert_eq!(doc.version().unwrap(), before, "{} committed to the KDM state", command.id);
     }
 }

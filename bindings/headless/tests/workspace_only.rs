@@ -155,7 +155,7 @@ struct Agent {
 
 impl Agent {
     fn new(workspace: &Path) -> Self {
-        let mut kit = Headless::<CadDocument>::with_replica_port(
+        let mut kit = Headless::<CadDocument>::with_kdm_state_port(
             KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_cad_kit::EDITOR_STATE).unwrap(),
         );
         let folder = HostFolder::new(workspace).unwrap();

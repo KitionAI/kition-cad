@@ -349,7 +349,7 @@ fn held(d: &Drawing, h: Handle) -> bool {
 
 /// Dimensions inside block definitions keep their geometry (a block does not follow the
 /// drawing), but an attachment to an object the change erased is dropped, as in model space
-/// (and as a replica reads a reference to a deleted object). A reference that named nothing
+/// (and as a KDM state reads a reference to a deleted object). A reference that named nothing
 /// before (a file's dangling one) stays. Answers (block, dimension, remaining attachments).
 fn gone_in_blocks(after: &Drawing, before: &Drawing) -> Vec<(String, Handle, Vec<DimAssoc>)> {
     let mut out = Vec::new();

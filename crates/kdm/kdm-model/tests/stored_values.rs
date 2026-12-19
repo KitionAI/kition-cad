@@ -7,7 +7,7 @@
 //! dimension, a hatch with a gradient and a layer with a lineweight are compared with their JSON
 //! as the file holds it.
 //!
-//! What a replica stores also has the shapes its schema describes (`KitModel` M31), checked with
+//! What a KDM state stores also has the shapes its schema describes (`KitModel` M31), checked with
 //! `kition_kdm::testing::conformance` (the schema describes every value, every type it names
 //! resolves, and the content holds what it describes): that drawing with what it leaves out added
 //! (styles, a layer state, a coordinate system, parameters, dimension overrides, more constraints
@@ -30,7 +30,7 @@ use kition_cad_doc::{
 };
 use kition_kit::kdm::link::{Link, LinkKind};
 use kition_kit::kdm::testing::conformance;
-use kition_kit::kdm::{Origin, Replica};
+use kition_kit::kdm::{KdmState, Origin};
 use kition_kit::session::{KitSession, MemoryBlobs};
 use std::collections::BTreeMap;
 
@@ -197,7 +197,7 @@ fn content(d: &Drawing, on: Handle) -> Value {
             comments::write(model, tx, "comment.add", &json!({"anchor": {"ids": [on.hex()]}, "body": "Check the wall"}), &caller)
         })
         .unwrap();
-    serde_json::from_slice(&session.replica().content_snapshot().unwrap()).unwrap()
+    serde_json::from_slice(&session.kdm_state().content_snapshot().unwrap()).unwrap()
 }
 
 fn objects<'a>(content: &'a Value, ty: &str) -> Vec<&'a Value> {
@@ -391,10 +391,10 @@ fn values_are_written_as_the_file_holds_them() {
     assert_eq!(distance["kind"], json!({"kind": "distance", "axis": "horizontal"}));
 }
 
-/// Asserts that `replica`'s content conforms to the schema (`KitModel` M31): the schema describes
+/// Asserts that `kdm_state`'s content conforms to the schema (`KitModel` M31): the schema describes
 /// every value, every type it names resolves, and the content holds what it describes.
-fn assert_conforms(what: &str, replica: &Replica) {
-    let report = conformance(replica).unwrap_or_else(|error| panic!("{what}: {error}"));
+fn assert_conforms(what: &str, kdm_state: &KdmState) {
+    let report = conformance(kdm_state).unwrap_or_else(|error| panic!("{what}: {error}"));
     assert!(report.is_clean(), "{what}:\n{report}");
 }
 
@@ -537,7 +537,7 @@ fn with_comment(d: &Drawing, on: Handle) -> CadSession {
 fn a_drawing_with_every_feature_conforms_to_the_schema() {
     let (d, line) = every_feature();
     let mut session = with_comment(&d, line);
-    assert_conforms("a drawing with every feature", session.replica());
+    assert_conforms("a drawing with every feature", session.kdm_state());
     // An edit in the session: entities moved, a group's members pruned, a layer renamed.
     let mut after = session.drawing().clone();
     let gone = after.model.iter().find(|e| matches!(e.kind, EntityKind::Circle(_))).map(|e| e.handle).unwrap();
@@ -549,12 +549,12 @@ fn a_drawing_with_every_feature_conforms_to_the_schema() {
         layer.description = "Outer walls".into();
     }
     session.record(&Origin::person("user:ann"), &after).unwrap();
-    assert_conforms("the drawing after an edit", session.replica());
+    assert_conforms("the drawing after an edit", session.kdm_state());
     // The drawing saved as a `.kcad` and opened again.
-    let file = kdm_model::file::save_file(session.replica(), None).unwrap();
+    let file = kdm_model::file::save_file(session.kdm_state(), None).unwrap();
     let opened = kdm_model::file::open_file(&file).unwrap();
     let reopened = CadSession::open_snapshot(&opened.content).unwrap();
-    assert_conforms("the drawing's .kcad, opened", reopened.replica());
+    assert_conforms("the drawing's .kcad, opened", reopened.kdm_state());
 }
 
 /// A label an older drawing keeps inside its entity's `kind`, edited: the characters deleted from
@@ -563,9 +563,9 @@ fn a_drawing_with_every_feature_conforms_to_the_schema() {
 fn a_label_kept_inside_the_geometry_conforms_after_typing() {
     let mut d = Drawing::new_metric();
     let text = add(&mut d, &Space::Model, on("0"), json!({"kind": "text", "insert": O, "height": 2.5, "value": "Plan"}));
-    let (mut replica, ids) = common::new_replica(&d);
+    let (mut kdm_state, ids) = common::new_kdm_state(&d);
     let object = ids.entities.object(text).unwrap().clone();
-    replica
+    kdm_state
         .transact(&Origin::system("older"), |tx| {
             let mut register = tx.get(&object, "kind")?;
             register["value"] = json!("Plan");
@@ -577,7 +577,7 @@ fn a_label_kept_inside_the_geometry_conforms_after_typing() {
             Ok(())
         })
         .unwrap();
-    let mut session = KitSession::from_replica(replica, Box::new(MemoryBlobs::default())).unwrap();
+    let mut session = KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default())).unwrap();
     common::edit(&mut session, |d| {
         d.modify_entity(text, |e| {
             if let EntityKind::Text(t) = &mut e.kind {
@@ -586,15 +586,15 @@ fn a_label_kept_inside_the_geometry_conforms_after_typing() {
         })
         .unwrap();
     });
-    let content: Value = serde_json::from_slice(&session.replica().content_snapshot().unwrap()).unwrap();
+    let content: Value = serde_json::from_slice(&session.kdm_state().content_snapshot().unwrap()).unwrap();
     let entity = &content["objects"][object.as_str()];
     assert_eq!(entity["removedText"], json!({"3": true}), "{entity}");
     assert_eq!(entity["text"][0]["attributes"]["originalOffset"], json!(3), "{entity}");
-    assert_conforms("an older label after typing", session.replica());
+    assert_conforms("an older label after typing", session.kdm_state());
 }
 
 /// Every DXF the repository commits (the conformance files, the cases' inputs, the example and the
-/// editor's sample) that the kit opens, written to a replica.
+/// editor's sample) that the kit opens, written to a KDM state.
 #[test]
 fn every_committed_drawing_opens_as_content_that_conforms_to_the_schema() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
@@ -618,7 +618,7 @@ fn every_committed_drawing_opens_as_content_that_conforms_to_the_schema() {
         // A file the kit refuses (a truncated one, one holding an infinite number) has no content.
         let Ok(d) = kdm_model::decode(&name, &bytes) else { continue };
         let Ok(session) = CadSession::create(&d) else { continue };
-        assert_conforms(&path.display().to_string(), session.replica());
+        assert_conforms(&path.display().to_string(), session.kdm_state());
         opened.push(name);
     }
     for name in ["apartment.dxf", "Sample.dxf", "basic.dxf"] {
@@ -663,7 +663,7 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     d.header.set_i64("INSUNITS", 4);
     add(&mut d, &Space::Model, Common::default(), json!({"kind": "line", "a": O, "b": [100.0, 50.0, 0.0]}));
     let session = CadSession::create(&d).unwrap();
-    let file = kdm_model::file::save_file(session.replica(), None).unwrap();
+    let file = kdm_model::file::save_file(session.kdm_state(), None).unwrap();
     let opened = kdm_model::file::open_file(&file).unwrap();
     let stored: Value = serde_json::from_slice(&opened.content).unwrap();
     let page = minimal_file_on_the_format_page();
@@ -684,7 +684,7 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() {
     let stored: Value = serde_json::from_str(&text).unwrap();
     let pretty = serde_json::to_string_pretty(&stored).unwrap_or_default();
     assert!(stored == page, "docs/format.md's minimal file is not what the kit stores; the kit stores:\n{pretty}");
-    assert_conforms("the minimal file", session.replica());
+    assert_conforms("the minimal file", session.kdm_state());
 }
 
 #[test]

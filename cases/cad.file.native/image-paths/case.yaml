@@ -2,7 +2,7 @@ format: 1
 id: cad.file.native/image-paths
 feature: cad.file.native
 intent: >-
-  A raster image's file in the replica, and so in a .kcad and at every peer, is only a path
+  A raster image's file in the KDM state, and so in a .kcad and at every peer, is only a path
   relative to the workspace (forward slashes, no . or .. segment); an absolute path (a drive, a
   root, a server share, a URL) is not kept there, while the engine's drawing keeps it and the DXF it
   was read from is saved with it.

@@ -13,7 +13,7 @@ try {
     window.changedCount = 0
     const post = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function (msg, ...args) {
-      if (msg?.method === 'replica/changed') window.changedCount++
+      if (msg?.method === 'kdmState/changed') window.changedCount++
       return post.call(this, msg, ...args)
     }
   })
@@ -37,8 +37,8 @@ try {
     await host.open('Plan.dxf', bytes)
     const connection = host.connection()
     await connection.save()
-    const pair = host.history.replica('Plan.dxf')
-    const peer = mod.CadDocument.openWithReplica('Plan.dxf', new Uint8Array(), new Uint8Array(pair.snapshot), new Uint8Array(pair.blobs))
+    const pair = host.history.kdmState('Plan.dxf')
+    const peer = mod.CadDocument.openWithKdmState('Plan.dxf', new Uint8Array(), new Uint8Array(pair.snapshot), new Uint8Array(pair.blobs))
     peer.startLive(0n)
     let seq = 0
     window.remote = async (command, params) => {
@@ -103,9 +103,9 @@ try {
     assert(await kit.locator('[data-mark="lease"]').isHidden())
     await page.emulateMedia({media:'screen'})
   }
-  const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().replica.version())))
+  const version = () => page.evaluate(async () => Array.from(new Uint8Array(await window.devHost.connection().kdmState.version())))
   const before = await version()
-  // Agent commands name entities and groups by their tool IDs. Presence and leases use replica IDs.
+  // Agent commands name entities and groups by their tool IDs. Presence and leases use KDM state IDs.
   const label = `entity:${ids.label}`
   const circle = `entity:${ids.circle}`
   const wiring = await page.evaluate(async () =>
@@ -193,8 +193,8 @@ try {
     const connection = window.devHost.connection()
     const mod = await import('/engine/kition_cad_kit.js')
     await mod.default()
-    const {changes} = await connection.replica.exportChanges(new ArrayBuffer(0))
-    const drawing = mod.CadDocument.openWithReplica('Sample.dxf', new Uint8Array(),new Uint8Array(changes), new Uint8Array())
+    const {changes} = await connection.kdmState.exportChanges(new ArrayBuffer(0))
+    const drawing = mod.CadDocument.openWithKdmState('Sample.dxf', new Uint8Array(),new Uint8Array(changes), new Uint8Array())
     const object = JSON.parse(drawing.collaborationScene()).objects.find(o => o.extents)
     await connection.historyAuthors.show([{author:peer,objects:[object.id]}])
     drawing.free()

@@ -16,7 +16,7 @@ workspace = true
 [dependencies]
 kition-cad-kit = { path = "../wasm" }
 kition-headless = { workspace = true }
-# The replica a .kcad file embeds (file.identity, file.fork).
+# The KDM state a .kcad file embeds (file.identity, file.fork).
 kdm-model = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
 kition-kit-server = { workspace = true }

@@ -9,11 +9,11 @@ intent: >-
   status bar counts both, and the merge changed what the comparison listed. One click of Undo takes
   back the circle only, Redo brings it back. A draft that puts the person's line on a layer the
   person deletes meanwhile: the comparison, which runs the drawing's repair, lists nothing, the
-  merge changes nothing (same replica version) and records no step, so the person's next Undo
+  merge changes nothing (same KDM state version) and records no step, so the person's next Undo
   takes back their deletion. A draft that changes the layer of a circle the person moved to layer 0
   meanwhile is refused, naming the rule (data model D3, D9), and changes nothing. A checkpoint
   recorded with a label at a save, a line drawn after it, the checkpoint restored
-  (`replica/restore`): the drawing has the checkpoint's objects, and one Undo brings the later line
+  (`kdmState/restore`): the drawing has the checkpoint's objects, and one Undo brings the later line
   back.
 layer: gate
 source:

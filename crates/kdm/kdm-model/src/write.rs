@@ -1,4 +1,4 @@
-//! `Drawing` -> replica: a full write (a new replica, an import) and an incremental diff (the
+//! `Drawing` -> KDM state: a full write (a new KDM state, an import) and an incremental diff (the
 //! engine command bridge) that writes only what changed.
 //!
 //! Both run the same passes, a full write being a diff from nothing:
@@ -30,9 +30,9 @@ use crate::list::{assign_orders, sync_list};
 use crate::refs::{each_parametric_list, each_ref_handle, handle_out, handles_out, hval_out, kind_out};
 use crate::{KdmResult, all_entities, is_current_var, kdm_err, root_id};
 
-/// Writes a whole drawing into a fresh replica's creating transaction. Answers the `Drawing`
+/// Writes a whole drawing into a fresh KDM state's creating transaction. Answers the `Drawing`
 /// object's id. Every entity gets a minted object id (never one derived from its handle: two
-/// replicas built from one file are two documents). Errs if the drawing holds a handle twice
+/// KDM states built from one file are two documents). Errs if the drawing holds a handle twice
 /// ([`crate::dedupe_handles`] fixes that) or a number that is not finite.
 pub fn write_document(tx: &mut Tx<'_>, d: &Drawing, ids: &mut Ids) -> KdmResult<ObjectId> {
     let root = root_id();
@@ -52,7 +52,7 @@ pub fn write_changes(tx: &mut Tx<'_>, before: &Drawing, after: &Drawing, ids: &m
     Ok(w.wrote)
 }
 
-/// Errs if two entities of `d` share a handle: a replica names entities by handle.
+/// Errs if two entities of `d` share a handle: a KDM state names entities by handle.
 pub(crate) fn check_unique(d: &Drawing) -> KdmResult<()> {
     let mut seen = HashSet::new();
     for e in all_entities(d) {
@@ -389,7 +389,7 @@ impl Writer<'_, '_> {
             *n += 1;
         }
         // Two people making an unnamed group at once both name it `*A1` and both store the
-        // identity `*A1`, so a merged replica can hold two records with one stored identity. The
+        // identity `*A1`, so a merged KDM state can hold two records with one stored identity. The
         // drawing keeps that identity on the first of them and gives the others fresh ones
         // (`ensure_record_ids`). Each record keeps its own object: the slot read at the place
         // the identity now names keeps it, and a slot whose identity another slot took moves to

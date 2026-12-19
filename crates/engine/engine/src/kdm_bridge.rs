@@ -1,13 +1,13 @@
-//! The command bridge to each drawing's KDM replica, the same design as Kition
+//! The command bridge to each drawing's KDM state, the same design as Kition
 //! Slide's, Film's and Photo's.
 //!
-//! A drawing's replica ([`kdm_model::CadSession`]) is its shared source of truth; [`DocState::doc`]
+//! A drawing's KDM state ([`kdm_model::CadSession`]) is its shared source of truth; [`DocState::doc`]
 //! is the engine's own view of it. Commands and interactive commands run exactly as before on the
 //! in-memory [`Drawing`]; at the end of every top-level call ([`Session::execute`],
 //! [`Session::start`], [`Session::input`], [`Session::cmdline`], [`Session::script`],
 //! [`Session::cancel`], [`Session::undo`], [`Session::redo`], and [`Session::sync_kdm`] for
 //! hosts that change the drawing directly, such as a view inside a layout viewport) the bridge
-//! writes what changed since the replica last saw it ([`Link::synced`]) as one transaction per
+//! writes what changed since the KDM state last saw it ([`Link::synced`]) as one transaction per
 //! new history step, found by [`DocState::pushed`] (a counter, not the stack's length: at the
 //! limit a push drops the oldest step). So nested commands, the post-command passes (groups
 //! pruned, constraints re-solved, associative dimensions updated) and the panic guard's rollback
@@ -15,20 +15,20 @@
 //! command is written when it ends, as the one step it is (an import in the middle of it writes
 //! it so far first; the step then undoes every transaction it took).
 //!
-//! Undo is per person: each history step remembers how many replica undo steps it took
-//! ([`crate::Snapshot::steps`]); undo and redo step the replica that many times and take the
-//! replica's result (with every collaborator's edit since) as the drawing, not the engine's own
+//! Undo is per person: each history step remembers how many KDM state undo steps it took
+//! ([`crate::Snapshot::steps`]); undo and redo step the KDM state that many times and take the
+//! KDM state's result (with every collaborator's edit since) as the drawing, not the engine's own
 //! snapshot. The selection, the previous selection, the space and MSPACE viewport, views and view
 //! history, the cursor, tracking, the running command and the clipboard are this person's own:
 //! never written; after an import the selection drops what vanished and the space follows a
 //! renamed layout ([`DocState::follow_kdm`]).
 //!
-//! New entities take handles from this replica's own range ([`kdm_model::handle_range`]):
+//! New entities take handles from this KDM state's own range ([`kdm_model::handle_range`]):
 //! [`DocState::fit_handseed`] moves the drawing's next handle into it, so two people drawing at
 //! once never mint the same handle.
 //!
-//! A replica that refuses a write or an undo is left ([`Session::kdm_resets`]): the drawing keeps
-//! working from its own history snapshots, and the next edit makes a fresh replica.
+//! A KDM state that refuses a write or an undo is left ([`Session::kdm_resets`]): the drawing keeps
+//! working from its own history snapshots, and the next edit makes a fresh KDM state.
 
 use std::sync::Arc;
 
@@ -46,36 +46,36 @@ pub fn local_person() -> Origin {
 }
 
 fn kdm_error(error: impl std::fmt::Display) -> EngineError {
-    EngineError::Other(format!("drawing replica: {error}"))
+    EngineError::Other(format!("drawing KDM state: {error}"))
 }
 
-fn no_replica() -> EngineError {
-    EngineError::Other("the drawing has no replica and none could be made".into())
+fn no_kdm_state() -> EngineError {
+    EngineError::Other("the drawing has no KDM state and none could be made".into())
 }
 
 /// One drawing's bridge state.
 #[derive(Debug)]
 pub struct Link {
-    /// The replica, made lazily (the first edit or passthrough); `None` again after a reset.
+    /// The KDM state, made lazily (the first edit or passthrough); `None` again after a reset.
     pub(crate) kdm: Option<CadSession>,
-    /// The drawing as last written to (or read from) the replica.
+    /// The drawing as last written to (or read from) the KDM state.
     pub(crate) synced: Arc<Drawing>,
     pub(crate) resets: u64,
     /// [`DocState::pushed`] when the bridge last looked.
     pub(crate) mark: u64,
-    /// Replica steps written for a running command before it ended (an import in the middle of
+    /// KDM state steps written for a running command before it ended (an import in the middle of
     /// it): they belong to the step it pushes.
     pub(crate) pending: u32,
-    /// Replica steps of a running command written before another origin's command ran in the
+    /// KDM state steps of a running command written before another origin's command ran in the
     /// middle of it ([`Session::hold_running_edits`]): kept from that command's step, they go back
     /// to `pending` when it returns.
     pub(crate) held: u32,
-    /// The drawing could not be held in a replica (it holds a number that is not finite, or a
-    /// handle twice): edits do not try again until a host asks for the replica.
+    /// The drawing could not be held in a KDM state (it holds a number that is not finite, or a
+    /// handle twice): edits do not try again until a host asks for the KDM state.
     pub(crate) refused: bool,
-    /// The Kition document the drawing is before it has a replica: the id the file it was opened
+    /// The Kition document the drawing is before it has a KDM state: the id the file it was opened
     /// from carries (a DXF's `KITION_CAD_DOCUMENT`), or one given to a new drawing. Its first
-    /// replica is made as that document; a save writes it ([`DocState::identity`]).
+    /// KDM state is made as that document; a save writes it ([`DocState::identity`]).
     pub(crate) identity: Option<String>,
 }
 
@@ -85,8 +85,8 @@ impl Link {
     }
 }
 
-/// The replica's view as the drawing, with a next handle never below `floor` when `floor` is in
-/// the replica's own range, and `current`'s current properties (the current layer, styles…:
+/// The KDM state's view as the drawing, with a next handle never below `floor` when `floor` is in
+/// the KDM state's own range, and `current`'s current properties (the current layer, styles…:
 /// each person's own, never replicated, [`kdm_model::CURRENT_VARS`]).
 fn view_of(kdm: &CadSession, floor: u64, current: &Drawing) -> Arc<Drawing> {
     let mut d = kdm.drawing().clone();
@@ -99,18 +99,18 @@ fn view_of(kdm: &CadSession, floor: u64, current: &Drawing) -> Arc<Drawing> {
 }
 
 impl DocState {
-    /// The drawing's replica, if it has made one.
+    /// The drawing's KDM state, if it has made one.
     pub fn kdm(&self) -> Option<&CadSession> {
         self.link.kdm.as_ref()
     }
 
-    /// How many times the drawing left its replica (a write or undo the replica refused).
+    /// How many times the drawing left its KDM state (a write or undo the KDM state refused).
     pub fn kdm_resets(&self) -> u64 {
         self.link.resets
     }
 
-    /// The Kition document the drawing is: its replica's id, or before it has one the id its
-    /// first replica will have (the file's, [`DocState::set_identity`]). A save writes it into the
+    /// The Kition document the drawing is: its KDM state's id, or before it has one the id its
+    /// first KDM state will have (the file's, [`DocState::set_identity`]). A save writes it into the
     /// file.
     pub fn identity(&self) -> Option<String> {
         match self.link.kdm.as_ref() {
@@ -119,7 +119,7 @@ impl DocState {
         }
     }
 
-    /// Sets the document the drawing is before it has a replica (the id the file it was opened
+    /// Sets the document the drawing is before it has a KDM state (the id the file it was opened
     /// from carries, or a new one); ignored once it has one.
     pub fn set_identity(&mut self, doc_id: Option<String>) {
         if self.link.kdm.is_none() {
@@ -127,7 +127,7 @@ impl DocState {
         }
     }
 
-    /// Writes what the drawing changed since the replica last saw it: one transaction per
+    /// Writes what the drawing changed since the KDM state last saw it: one transaction per
     /// history step pushed since the last look; a change that pushed none belongs to the top step,
     /// and is a `system` one (no undo step) when there is no step for it to belong to (a file's
     /// caches dropped as it opens) or right after an undo (so the redo steps survive). A running
@@ -149,7 +149,7 @@ impl DocState {
             }
             let mut steps = std::mem::take(&mut self.link.pending);
             if !Arc::ptr_eq(&self.link.synced, &self.doc) {
-                // Nothing the history holds can take this back: the replica must not offer it as a
+                // Nothing the history holds can take this back: the KDM state must not offer it as a
                 // step of the person's either.
                 let origin = if self.redo.is_empty() && !self.undo.is_empty() { origin.clone() } else { Origin::system("view") };
                 let after = self.doc.clone();
@@ -180,8 +180,8 @@ impl DocState {
         self.trim_kdm();
     }
 
-    /// Writes `after` on top of the replica (made now, baselined on [`Link::synced`], if there is
-    /// none) and answers the undo steps that took; `None` when the replica refused and was left.
+    /// Writes `after` on top of the KDM state (made now, baselined on [`Link::synced`], if there is
+    /// none) and answers the undo steps that took; `None` when the KDM state refused and was left.
     fn record_kdm(&mut self, origin: &Origin, after: &Arc<Drawing>) -> Option<u32> {
         if self.link.kdm.is_none() {
             if self.link.refused {
@@ -191,7 +191,7 @@ impl DocState {
             match CadSession::create_as(&self.link.synced, self.link.identity.as_deref()) {
                 Ok(kdm) => self.link.kdm = Some(kdm),
                 Err(error) => {
-                    log::warn!("the drawing can't be held in a replica: {error}");
+                    log::warn!("the drawing can't be held in a KDM state: {error}");
                     self.link.refused = true;
                     self.link.synced = after.clone();
                     return Some(0);
@@ -205,14 +205,14 @@ impl DocState {
                 Some(steps)
             }
             Err(error) => {
-                log::warn!("the drawing replica refused an edit: {error}");
+                log::warn!("the drawing KDM state refused an edit: {error}");
                 self.detach_kdm();
                 None
             }
         }
     }
 
-    /// The replica, made now from the current drawing if there is none yet (anything not written
+    /// The KDM state, made now from the current drawing if there is none yet (anything not written
     /// yet is written first; a running command stays for its end unless `force`).
     pub(crate) fn ensure_kdm(&mut self, origin: &Origin, force: bool, live: bool) -> Option<&mut CadSession> {
         self.sync_kdm(origin, force, live);
@@ -225,7 +225,7 @@ impl DocState {
                     self.fit_handseed();
                 }
                 Err(error) => {
-                    log::warn!("the drawing can't be held in a replica: {error}");
+                    log::warn!("the drawing can't be held in a KDM state: {error}");
                     self.link.refused = true;
                     return None;
                 }
@@ -234,7 +234,7 @@ impl DocState {
         self.link.kdm.as_mut()
     }
 
-    /// Moves the drawing's next handle into this replica's own range (when it is not there yet:
+    /// Moves the drawing's next handle into this KDM state's own range (when it is not there yet:
     /// a drawing just opened, or one an AUDIT moved past every handle in use). A drawing that
     /// was clean stays clean: the next handle is not part of its content.
     pub(crate) fn fit_handseed(&mut self) {
@@ -255,10 +255,10 @@ impl DocState {
         }
     }
 
-    /// Leaves the replica: every step's replica steps were the dropped replica's, and a fresh one
+    /// Leaves the KDM state: every step's KDM state steps were the dropped KDM state's, and a fresh one
     /// never holds them.
     pub(crate) fn detach_kdm(&mut self) {
-        // The drawing stays the same Kition document: the next replica is made under its id, so
+        // The drawing stays the same Kition document: the next KDM state is made under its id, so
         // the file it saves to keeps naming it.
         if let Some(kdm) = self.link.kdm.as_ref() {
             self.link.identity = Some(kdm.doc_id().to_string());
@@ -273,7 +273,7 @@ impl DocState {
         }
     }
 
-    /// Lets the replica forget the steps the history can no longer take.
+    /// Lets the KDM state forget the steps the history can no longer take.
     pub(crate) fn trim_kdm(&mut self) {
         let sum = |v: &[crate::Snapshot]| v.iter().map(|e| e.steps as usize).sum::<usize>();
         let undo = sum(&self.undo).saturating_add(self.link.pending as usize).saturating_add(self.link.held as usize);
@@ -283,10 +283,10 @@ impl DocState {
         }
     }
 
-    /// After undo or redo set the drawing to the step's own snapshot: steps the replica too and
+    /// After undo or redo set the drawing to the step's own snapshot: steps the KDM state too and
     /// takes its view (with every collaborator's edit since) instead. `floor` is the drawing's
     /// next handle before, which the view never lowers. The step, already on the other stack,
-    /// counts the replica steps the calls left there, and the steps below it whose replica steps
+    /// counts the KDM state steps the calls left there, and the steps below it whose KDM state steps
     /// went with it leave their stack ([`DocState::take_kdm_steps`]).
     pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, scope: UndoScope, floor: u64) {
         if steps > 0 && self.link.kdm.is_some() {
@@ -310,11 +310,11 @@ impl DocState {
         self.trim_kdm();
     }
 
-    /// A step under the other scope's later ones: the replica undoes (or redoes) the step's
+    /// A step under the other scope's later ones: the KDM state undoes (or redoes) the step's
     /// `steps` transactions of `scope` and the drawing becomes its view, with the other scope's
-    /// later edits and every collaborator's. `None`, changing nothing, when the replica does not
+    /// later edits and every collaborator's. `None`, changing nothing, when the KDM state does not
     /// hold them. Answers what [`DocState::take_kdm_steps`] does: the caller moves the step to the
-    /// other stack counting the replica steps made there, takes the steps below that went with it
+    /// other stack counting the KDM state steps made there, takes the steps below that went with it
     /// ([`DocState::take_below`]), then trims ([`DocState::trim_kdm`]).
     pub(crate) fn replay_kdm(&mut self, steps: u32, undo: bool, scope: UndoScope) -> Option<(u32, usize)> {
         let floor = self.doc.handseed;
@@ -336,13 +336,13 @@ impl DocState {
         Some(taken)
     }
 
-    /// Undoes (or redoes) a history step's `steps` replica steps of `scope`. The replica passes
+    /// Undoes (or redoes) a history step's `steps` KDM state steps of `scope`. The KDM state passes
     /// over a step with nothing left to change (say a collaborator erased the entity it moved)
     /// and goes on to the one below in the same call (`UndoOutcome`): so the calls may take fewer
-    /// of this step's replica steps back than they take off the stack, or reach below it into the
-    /// scope's next history step. Answers the replica steps the calls made on the other stack and
-    /// how many they took off beyond the step's own; `None` when the replica refused (the caller
-    /// leaves it). A replica with nothing left to take stops the calls.
+    /// of this step's KDM state steps back than they take off the stack, or reach below it into the
+    /// scope's next history step. Answers the KDM state steps the calls made on the other stack and
+    /// how many they took off beyond the step's own; `None` when the KDM state refused (the caller
+    /// leaves it). A KDM state with nothing left to take stops the calls.
     fn take_kdm_steps(&mut self, steps: u32, undo: bool, scope: UndoScope) -> Option<(u32, usize)> {
         let kdm = self.link.kdm.as_mut()?;
         let want = steps as usize;
@@ -360,8 +360,8 @@ impl DocState {
         Some((made, consumed.saturating_sub(want)))
     }
 
-    /// The history steps of `scope` below an undone (or redone) one whose `beyond` replica steps
-    /// its calls took with it: they leave their stack (a step keeps the replica steps left of it).
+    /// The history steps of `scope` below an undone (or redone) one whose `beyond` KDM state steps
+    /// its calls took with it: they leave their stack (a step keeps the KDM state steps left of it).
     pub(crate) fn take_below(&mut self, undo: bool, scope: UndoScope, mut beyond: usize) {
         let from = if undo { &mut self.undo } else { &mut self.redo };
         while beyond > 0 {
@@ -377,7 +377,7 @@ impl DocState {
         }
     }
 
-    /// After an import: the drawing follows the replica, the selections drop what vanished, the
+    /// After an import: the drawing follows the KDM state, the selections drop what vanished, the
     /// space follows a renamed layout (or goes back to Model), and an MSPACE viewport that is gone
     /// is left.
     pub(crate) fn follow_kdm(&mut self) {
@@ -401,7 +401,7 @@ impl DocState {
 impl Session {
     /// Puts `from`'s current properties (the current layer, styles…: each person's own, never
     /// replicated, [`kdm_model::CURRENT_VARS`]) into the active drawing, as part of its view: not
-    /// an edit, so a clean drawing stays clean and nothing is written to the replica.
+    /// an edit, so a clean drawing stays clean and nothing is written to the KDM state.
     pub fn carry_current(&mut self, from: &Drawing) -> Result<()> {
         let st = self.state_mut()?;
         let clean = Arc::ptr_eq(&st.doc, &st.saved);
@@ -427,7 +427,7 @@ impl Session {
         Ok(())
     }
 
-    /// A top-level call: what it changed is written to the replicas when it returns (nested
+    /// A top-level call: what it changed is written to the KDM states when it returns (nested
     /// calls, such as a command another command runs, are written with it).
     pub(crate) fn top<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
         self.depth = self.depth.saturating_add(1);
@@ -437,7 +437,7 @@ impl Session {
         r
     }
 
-    /// Writes every drawing's changes to its replica (a running command's when it ends). The
+    /// Writes every drawing's changes to its KDM state (a running command's when it ends). The
     /// session's own calls do this when they return; a host that changes a drawing directly (a
     /// view, [`DocState::set_view`], inside a layout viewport) calls it after.
     pub fn sync_kdm(&mut self) {
@@ -465,7 +465,7 @@ impl Session {
 
     /// Before a top-level command of another origin than the running interactive command's (an
     /// agent's command while the person is in the middle of LINE): writes the running command's
-    /// edits so far to the replica as its origin's, and holds those replica steps away from the
+    /// edits so far to the KDM state as its origin's, and holds those KDM state steps away from the
     /// other command's step. Without this, the segments the person had drawn were written with the
     /// agent's command, as the agent's step: the person's Undo of the LINE left them, the agent's
     /// took them. Answers the drawing whose steps are held, for
@@ -483,7 +483,7 @@ impl Session {
         Some(st.uid)
     }
 
-    /// After the command [`Session::hold_running_edits`] ran before: the held replica steps are
+    /// After the command [`Session::hold_running_edits`] ran before: the held KDM state steps are
     /// the running command's again, for the step it pushes when it ends.
     pub(crate) fn give_back_running_edits(&mut self, held: Option<u64>) {
         let Some(uid) = held else { return };
@@ -493,8 +493,8 @@ impl Session {
         }
     }
 
-    /// [`Session::execute`] as `origin` (a person, an agent): the replica records the edit as
-    /// theirs, and it undoes as this replica's own step.
+    /// [`Session::execute`] as `origin` (a person, an agent): the KDM state records the edit as
+    /// theirs, and it undoes as this KDM state's own step.
     pub fn execute_as(&mut self, id: &str, params: &serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {
         let previous = self.set_origin(Some(origin.clone()));
         let r = self.execute(id, params);
@@ -502,18 +502,18 @@ impl Session {
         r
     }
 
-    /// The active drawing's replica, if it has made one (never makes one).
+    /// The active drawing's KDM state, if it has made one (never makes one).
     pub fn kdm(&self) -> Option<&CadSession> {
         self.state().ok()?.kdm()
     }
 
-    /// How many times the active drawing left its replica. Hosts watch this: the next edit's
-    /// fresh replica is a new KDM document collaborators must join from its snapshot.
+    /// How many times the active drawing left its KDM state. Hosts watch this: the next edit's
+    /// fresh KDM state is a new KDM document collaborators must join from its snapshot.
     pub fn kdm_resets(&self) -> u64 {
         self.state().map_or(0, DocState::kdm_resets)
     }
 
-    /// The active drawing's KDM identity, `None` before it has made a replica.
+    /// The active drawing's KDM identity, `None` before it has made a KDM state.
     pub fn doc_id(&self) -> Option<String> {
         Some(self.kdm()?.doc_id().to_string())
     }
@@ -521,13 +521,13 @@ impl Session {
     fn active_kdm(&mut self, force: bool) -> Result<&mut CadSession> {
         let origin = self.origin();
         let live = self.running.is_some();
-        self.state_mut()?.ensure_kdm(&origin, force, live).ok_or_else(no_replica)
+        self.state_mut()?.ensure_kdm(&origin, force, live).ok_or_else(no_kdm_state)
     }
 
     /// Writes the active drawing's comment threads (`kdm_model::comments`) as one transaction of
     /// `principal` that is no undo step: comments are not part of undo, so Undo and Redo, the
-    /// engine's history and the replica's, take back drawing changes only. The drawing is
-    /// unchanged; its replica is made first when it has none.
+    /// engine's history and the KDM state's, take back drawing changes only. The drawing is
+    /// unchanged; its KDM state is made first when it has none.
     pub fn write_comments<R>(
         &mut self,
         principal: &str,
@@ -537,24 +537,24 @@ impl Session {
         kdm.write_comments(principal, f)
     }
 
-    /// The active drawing's replica version.
+    /// The active drawing's KDM state version.
     pub fn version(&mut self) -> Result<Version> {
         Ok(self.active_kdm(false)?.version())
     }
 
-    /// The active drawing's replica as a snapshot, for a peer ([`Session::open_snapshot`]).
+    /// The active drawing's KDM state as a snapshot, for a peer ([`Session::open_snapshot`]).
     pub fn snapshot(&mut self) -> Result<Vec<u8>> {
         self.active_kdm(false)?.snapshot().map_err(kdm_error)
     }
 
-    /// SHA-256 of the active drawing's replicated state: equal on replicas that converged.
+    /// SHA-256 of the active drawing's replicated state: equal on KDM states that converged.
     pub fn state_hash(&mut self) -> Result<String> {
         self.active_kdm(false)?.state_hash().map_err(kdm_error)
     }
 
     /// Include the edits already made at the current prompt in an isolated command preview.
     pub fn preview_state(&mut self) -> Result<serde_json::Value> {
-        self.active_kdm(true)?.replica().state_json().map_err(kdm_error)
+        self.active_kdm(true)?.kdm_state().state_json().map_err(kdm_error)
     }
 
     /// The active drawing's changes since `since` (`Version::empty()` for all of them).
@@ -562,9 +562,9 @@ impl Session {
         self.active_kdm(false)?.export_changes(since).map_err(kdm_error)
     }
 
-    /// Imports a collaborator's (or stored) changes into the active drawing's replica. Local
+    /// Imports a collaborator's (or stored) changes into the active drawing's KDM state. Local
     /// edits not written yet, a running command's so far included, are written first. The drawing
-    /// and its selection follow the replica; one whose view could not be read from it leaves it
+    /// and its selection follow the KDM state; one whose view could not be read from it leaves it
     /// (a reset) rather than diff against it later.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
         let kdm = self.active_kdm(true)?;
@@ -582,20 +582,20 @@ impl Session {
         result.map_err(kdm_error)
     }
 
-    /// Takes a draft's changes (made on a replica forked from this one, `mergeChanges`) into the
-    /// active drawing as one undo step of the scope the replica put it in: the person's who
+    /// Takes a draft's changes (made on a KDM state forked from this one, `mergeChanges`) into the
+    /// active drawing as one undo step of the scope the KDM state put it in: the person's who
     /// accepts it, whoever made the draft (KitModel M12a, data model D9), so the person's Undo
     /// takes the whole draft back while an agent's does not. Local edits not written yet are
-    /// written first, and the drawing and its selection follow the replica. Answers that scope
+    /// written first, and the drawing and its selection follow the KDM state. Answers that scope
     /// and the damage. A refused merge changes nothing, and so does a merge the drawing's repair
-    /// takes back entirely: the replica records no step and answers no scope, and the history
+    /// takes back entirely: the KDM state records no step and answers no scope, and the history
     /// gets no entry, so the person's next Undo is their own last step.
     pub fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<UndoScope>, Damage)> {
         self.take_in("Merge Draft", |kdm| kdm.merge_changes(bytes, origin))
     }
 
-    /// Writes the state a snapshot holds (a checkpoint of this drawing, `replica/restore`) over the
-    /// active drawing by object id, as one undo step of `origin`'s scope (the replica writes it as
+    /// Writes the state a snapshot holds (a checkpoint of this drawing, `kdm_state/restore`) over the
+    /// active drawing by object id, as one undo step of `origin`'s scope (the KDM state writes it as
     /// a transaction of `origin`), taken in as a merged draft is ([`Session::merge_changes`]).
     /// Nothing changes when the states are equal, nor when the repair takes back all the restore
     /// wrote: no step, no history entry.
@@ -603,13 +603,13 @@ impl Session {
         self.take_in("Restore Version", |kdm| kdm.restore_state(snapshot, origin)).map(|(_, damage)| damage)
     }
 
-    /// One transaction `write` makes on the active drawing's replica, taken into the drawing as a
-    /// command's step of the scope the replica put it in: the drawing follows the replica (as
-    /// after an import), and the history gets the step, its replica undo steps the transaction's,
+    /// One transaction `write` makes on the active drawing's KDM state, taken into the drawing as a
+    /// command's step of the scope the KDM state put it in: the drawing follows the KDM state (as
+    /// after an import), and the history gets the step, its KDM state undo steps the transaction's,
     /// when it is one.
     ///
     /// A running command ends first, as starting another command ends it (what it drew stays, as
-    /// its own step): the replica's history would otherwise hold the command's steps on both sides
+    /// its own step): the KDM state's history would otherwise hold the command's steps on both sides
     /// of this one, and the command's Undo would take this one back with it.
     fn take_in(
         &mut self,
@@ -643,7 +643,7 @@ impl Session {
         result.map_err(kdm_error)
     }
 
-    /// Opens another replica's snapshot as a new drawing, a replica of the same KDM document
+    /// Opens another KDM state's snapshot as a new drawing, a KDM state of the same KDM document
     /// under a fresh actor, and makes it active: clean, with an empty history.
     pub fn open_snapshot(&mut self, bytes: &[u8]) -> Result<usize> {
         let kdm = CadSession::open_snapshot(bytes).map_err(kdm_error)?;
@@ -657,26 +657,26 @@ impl Session {
         Ok(index)
     }
 
-    /// [`Session::open_snapshot`] for a host that keeps a drawing's replica beside its saved file.
-    /// The file is what the person saved: when `file` is not empty and the replica does not hold
-    /// its content (id-blind, as DXF keeps it: [`CadSession::holds_file`]), the file wins, recorded onto the replica as one `import`
-    /// transaction (not an undo step) under the replica's own identity, so collaborators get it as
+    /// [`Session::open_snapshot`] for a host that keeps a drawing's KDM state beside its saved file.
+    /// The file is what the person saved: when `file` is not empty and the KDM state does not hold
+    /// its content (id-blind, as DXF keeps it: [`CadSession::holds_file`]), the file wins, recorded onto the KDM state as one `import`
+    /// transaction (not an undo step) under the KDM state's own identity, so collaborators get it as
     /// ordinary changes. The drawing opens clean either way.
     ///
     /// A `.kcad` file holds its comments, and the file wins: its comment threads replace the
-    /// replica's ([`Session::open_with_replica_keeping`] with `file_unchanged` false).
-    pub fn open_with_replica(&mut self, file: &[u8], snapshot: &[u8]) -> Result<usize> {
-        self.open_with_replica_keeping(file, snapshot, false)
+    /// KDM state's ([`Session::open_with_kdm_state_keeping`] with `file_unchanged` false).
+    pub fn open_with_kdm_state(&mut self, file: &[u8], snapshot: &[u8]) -> Result<usize> {
+        self.open_with_kdm_state_keeping(file, snapshot, false)
     }
 
-    /// [`Session::open_with_replica`] told whether the file is unchanged since the replica was
-    /// stored (the frame's `fileUnchanged`: the file's stamp is the stored replica's). When it is,
-    /// the replica's comments stay, a commenter's among them (they live in the replica alone: a
+    /// [`Session::open_with_kdm_state`] told whether the file is unchanged since the KDM state was
+    /// stored (the frame's `fileUnchanged`: the file's stamp is the stored KDM state's). When it is,
+    /// the KDM state's comments stay, a commenter's among them (they live in the KDM state alone: a
     /// read-only document's file is never written). When it is not, a `.kcad` file's comment
-    /// threads replace the replica's (the file, changed elsewhere, wins). A DXF has no place for
-    /// comments: the replica's always stay.
-    pub fn open_with_replica_keeping(&mut self, file: &[u8], snapshot: &[u8], file_unchanged: bool) -> Result<usize> {
-        // A `.kcad` file is a replica's content: opened once, for its drawing and its comments.
+    /// threads replace the KDM state's (the file, changed elsewhere, wins). A DXF has no place for
+    /// comments: the KDM state's always stay.
+    pub fn open_with_kdm_state_keeping(&mut self, file: &[u8], snapshot: &[u8], file_unchanged: bool) -> Result<usize> {
+        // A `.kcad` file is a KDM state's content: opened once, for its drawing and its comments.
         let native = if kdm_model::file::is_file(file) {
             let opened = kdm_model::file::open_file(file).map_err(kdm_error)?;
             Some(CadSession::open_snapshot(&opened.content).map_err(kdm_error)?)
@@ -691,15 +691,15 @@ impl Session {
         let index = self.open_snapshot(snapshot)?;
         let st = self.state_mut()?;
         if let Some(theirs) = native.as_ref().filter(|_| !file_unchanged) {
-            let kdm = st.link.kdm.as_mut().ok_or_else(no_replica)?;
+            let kdm = st.link.kdm.as_mut().ok_or_else(no_kdm_state)?;
             if kdm.doc_id() == theirs.doc_id() {
-                kdm.take_comments(theirs.replica()).map_err(kdm_error)?;
+                kdm.take_comments(theirs.kdm_state()).map_err(kdm_error)?;
             }
         }
         if let Some(mut drawing) = loaded {
-            let kdm = st.link.kdm.as_mut().ok_or_else(no_replica)?;
+            let kdm = st.link.kdm.as_mut().ok_or_else(no_kdm_state)?;
             if kdm.holds_file(&drawing).map_err(kdm_error)? {
-                // The replica holds the file's content; the current properties are the file's.
+                // The KDM state holds the file's content; the current properties are the file's.
                 let mut view = (*st.doc).clone();
                 kdm_model::carry_current(&drawing, &mut view);
                 st.doc = Arc::new(view);

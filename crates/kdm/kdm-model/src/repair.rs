@@ -1,14 +1,14 @@
 //! Deterministic repair after a merge, an undo or a redo ([`kition_kit::session::KitModel::validate`]):
-//! state only, so every replica writes the same repair for the same merged state.
+//! state only, so every KDM state writes the same repair for the same merged state.
 //!
-//! First at the replica's level ([`cleanup`]):
+//! First at the KDM state's level ([`cleanup`]):
 //! - map entries naming deleted objects (or objects of another type) are removed, and objects no
 //!   map names are deleted: the loser of two concurrent adds of one name;
 //! - list entries naming deleted objects are removed, and entities no store lists are deleted
 //!   (one added to a layout or block someone deleted), as are constraints the drawing does not
 //!   list;
 //! - an entity whose handle an earlier entity (in reading order) already holds gets a new one,
-//!   above every handle in use (a safety net: replicas mint handles from their own ranges);
+//!   above every handle in use (a safety net: KDM states mint handles from their own ranges);
 //! - a table cell whose table is gone, is no table, or no longer has the cell's id is deleted,
 //!   and every cell's tool id follows its table's handle.
 //!
@@ -140,7 +140,7 @@ fn constraint_ids(tx: &mut Tx<'_>) -> KdmResult<bool> {
     Ok(wrote)
 }
 
-/// The replica-level repair: dangling map and list entries, unnamed and unlisted objects,
+/// The KDM-state-level repair: dangling map and list entries, unnamed and unlisted objects,
 /// references to deleted entities, duplicate handles. `deleted`: the change deleted objects
 /// (references anywhere may dangle; otherwise only those of changed objects can). Answers
 /// whether it wrote anything, and whether it deleted objects itself.

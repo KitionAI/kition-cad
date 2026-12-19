@@ -60,7 +60,7 @@ features:
     status: has
     requirements: [AX13]
     paths: [crates/engine/engine/src/context.rs, crates/engine/engine/src/lib.rs, bindings/wasm/src/context.rs, bindings/wasm/src/acts.rs, bindings/wasm/src/lib.rs]
-    cases: [cad.agent.context/check-context, cad.agent.context/create-then-act, cad.agent.context/editor-state-hidden, cad.agent.context/entities-by-layout, cad.agent.context/explicit-layer-layout, cad.agent.context/failed-command, cad.agent.context/failed-run, cad.agent.context/hooks-no-edit, cad.agent.context/inspect-layouts, cad.agent.context/on-drives-selection, cad.agent.context/pick-tolerance, cad.agent.context/published-commands, cad.agent.context/reads-declared, cad.agent.context/refused-contexts, cad.agent.context/run-two-layouts, cad.agent.context/saved-navigation, cad.agent.context/two-layouts, cad.agent.context/two-spaces-one-run, regressions/issue-partial-change, regressions/issue-lazy-replica-identity]
+    cases: [cad.agent.context/check-context, cad.agent.context/create-then-act, cad.agent.context/editor-state-hidden, cad.agent.context/entities-by-layout, cad.agent.context/explicit-layer-layout, cad.agent.context/failed-command, cad.agent.context/failed-run, cad.agent.context/hooks-no-edit, cad.agent.context/inspect-layouts, cad.agent.context/on-drives-selection, cad.agent.context/pick-tolerance, cad.agent.context/published-commands, cad.agent.context/reads-declared, cad.agent.context/refused-contexts, cad.agent.context/run-two-layouts, cad.agent.context/saved-navigation, cad.agent.context/two-layouts, cad.agent.context/two-spaces-one-run, regressions/issue-partial-change, regressions/issue-lazy-kdm-state-identity]
     since: "2026-11-17"
   - id: cad.agent.ids
     title: "Typed entity handles, named identities preserved on rename and saved constraint ids; full resolver audit pending"
@@ -73,7 +73,7 @@ features:
     since: "2026-11-17"
   - id: cad.agent.one-way
     title: "One way per thing for agents: typed ids, about 75 offered commands in one form each, the rest kept for a person by family"
-    gap: "cad_query reads the stored form (the guide lists where it differs): the kit cannot present the object model's reads, which the SDK serves from the replica and its premise guard reads too."
+    gap: "cad_query reads the stored form (the guide lists where it differs): the kit cannot present the object model's reads, which the SDK serves from the KDM state and its premise guard reads too."
     dimension: [ai, collab]
     priority: P0
     status: partial
@@ -111,7 +111,7 @@ features:
     cases: [regressions/issue-4, regressions/issue-writes-outside-workspace, regressions/issue-reads-outside-workspace]
     since: "2026-11-17"
   - id: cad.file.native
-    title: "Kition CAD's own file, .kcad, for an explicit choice (new drawings are DXF): the replica's content, its document id and object ids, no history; a DXF saves as a .kcad on request"
+    title: "Kition CAD's own file, .kcad, for an explicit choice (new drawings are DXF): the KDM state's content, its document id and object ids, no history; a DXF saves as a .kcad on request"
     dimension: [conversion, data-safety]
     priority: P1
     status: has
@@ -160,7 +160,7 @@ features:
     priority: P1
     status: has
     paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src/session.rs, web/tests/drafts.mjs]
-    target: "Kit UI protocol section 7 (replica/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
+    target: "Kit UI protocol section 7 (kdmState/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
     cases: [cad.collab.drafts/editor, regressions/issue-undo-passed-over-history, regressions/issue-agent-draft-person-undo, regressions/issue-draft-merge-mid-command, regressions/issue-file-caches-person-step, regressions/issue-draft-preview-repaired, regressions/issue-agent-command-mid-command, regressions/issue-merge-changing-nothing]
     since: "2026-11-25"
   - id: cad.collab.live
@@ -173,7 +173,7 @@ features:
     cases: [cad.collab.live/ordered-engines, cad.collab.live/peer-colours, cad.collab.live/lease-commit]
     since: "2026-12-02"
   - id: cad.document.identity
-    title: "A host asks the document id a drawing carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .kcad embeds its replica; a .dxf carries its docId in the XRECORD KITION_CAD_DOCUMENT, and a fork names a new one"
+    title: "A host asks the document id a drawing carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .kcad embeds its KDM state; a .dxf carries its docId in the XRECORD KITION_CAD_DOCUMENT, and a fork names a new one"
     dimension: [platform, data-safety]
     priority: P1
     status: has
