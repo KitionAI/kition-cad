@@ -1175,10 +1175,12 @@ async fn a_drawing_another_program_made_saves_unchanged_until_it_changes() {
     assert_eq!(ids, BTreeSet::from(["entity:2A".to_owned(), "entity:2B".to_owned()]), "{all:?}");
     w.ok("cad_run", json!({ "path": "Other.dxf", "steps": [{ "command": "object.query", "params": {} }] })).await;
     assert_eq!(w.read("Other.dxf"), FOREIGN.as_bytes(), "an unchanged save writes the file as it was");
-    // A change writes the kit's file, its identity included, and keeps every id.
+    // A change writes the kit's file, with no Kition identity in it (document-data D17), and keeps
+    // every id.
     w.run("Other.dxf", json!([{ "command": "object.move", "params": { "ids": ["entity:2B"], "delta": { "x": 5, "y": 0 } } }])).await;
     let saved = String::from_utf8(w.read("Other.dxf")).unwrap();
-    assert!(saved.contains("KITION_CAD_DOCUMENT"), "a changed drawing carries its identity");
+    assert_ne!(saved.as_bytes(), FOREIGN.as_bytes(), "a changed drawing is written");
+    assert!(!saved.contains("KITION_CAD_DOCUMENT"), "a changed drawing carries no Kition identity");
     let after: BTreeSet<String> = entities(&w, "Other.dxf").await.iter().map(|e| e["id"].as_str().unwrap().to_owned()).collect();
     assert_eq!(after, ids);
     w.stop().await;

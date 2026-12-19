@@ -237,9 +237,9 @@ pub struct CadDocument {
     batch_entities: std::sync::Arc<std::sync::Mutex<std::collections::BTreeSet<kition_kit::kdm::ObjectId>>>,
     /// Imported names without persisted IDs or DXF handles cannot prove reread continuity.
     unproven_record_ids: std::collections::BTreeSet<String>,
-    /// A DXF another program made (it names no Kition document): its bytes and the drawing as it
-    /// was opened. Saved without a change, it is written back as it was: the kit's identity (its
-    /// document id and record ids) goes into the file only once the drawing changed.
+    /// A DXF as it was opened: its bytes and the drawing. Saved by an agent's tools without a
+    /// change, it is written back as it was: the kit's own records (its record ids) go into the
+    /// file only once the drawing changed.
     foreign: Option<(Vec<u8>, kition_cad_doc::Drawing)>,
     /// The command line's history ([`command_line`]): what the person's entries and the commands
     /// they ran wrote, the last [`command_line::HISTORY_LINES`] lines, and how many lines it has
@@ -255,6 +255,9 @@ pub struct CadDocument {
     /// A comment was written since the last save of a file that keeps comments (a `.kcad`): the
     /// drawing has unsaved changes although the drawing itself is as it was.
     comments_unsaved: bool,
+    /// What the person the editor serves may do with comments (`setCommentRole`, KitCommon
+    /// CM-C12): every comment command runs with it.
+    comment_role: kition_kit::comments::Role,
     /// What is typed in the dynamic input boxes ([`dynamic_input`]): a locked value holds the
     /// cursor.
     dynamic_entry: dynamic_input::DynamicEntry,
@@ -576,6 +579,7 @@ impl CadDocument {
             native: None,
             kcad: false,
             comments_unsaved: false,
+            comment_role: kition_kit::comments::Role::Edit,
             dynamic_entry: dynamic_input::DynamicEntry::default(),
             edit_request: None,
             edit_serial: 0,
@@ -892,15 +896,14 @@ impl KitDocument for CadDocument {
     }
 
     /// Opens a drawing: a `.kcad` file as the document it holds (its docId and object ids), a DXF
-    /// as the document its `KITION_CAD_DOCUMENT` names (a new one when it names none; object ids
-    /// are minted either way).
+    /// as a new document with minted object ids (a DXF carries no Kition identity, document-data
+    /// D17: a document id an older build wrote into it is not read).
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         if kdm_model::file::is_file(bytes) {
             return Self::open_native(name, bytes);
         }
-        let named = kition_cad_io::doc_id(bytes);
-        let foreign = named.is_none().then(|| bytes.to_vec());
-        let doc_id = named.unwrap_or_else(new_doc_id);
+        let foreign = Some(bytes.to_vec());
+        let doc_id = new_doc_id();
         let mut drawing = kition_cad_io::read(bytes, name).map_err(engine_error)?;
         let mut occurrences = std::collections::BTreeMap::new();
         let mut unproven = Vec::new();
@@ -1296,9 +1299,8 @@ impl KitDocument for CadDocument {
                 kdm_model::file::save_file(kdm.kdm_state(), self.native.as_ref()).map_err(engine_error)
             }
             "dxf" => {
-                // Unchanged since another program wrote it, saved by an agent's tools: the same
-                // bytes, without the kit's identity (decisions batch 4). The person's editor names
-                // the document on its first save, as before.
+                // Unchanged since it was opened, saved by an agent's tools: the same bytes, without
+                // the kit's own records (decisions batch 4).
                 if let Some((bytes, opened)) = &self.foreign
                     && agent_face::agent_face()
                     && !self.comments_unsaved
@@ -1306,7 +1308,7 @@ impl KitDocument for CadDocument {
                 {
                     return Ok(bytes.clone());
                 }
-                kition_cad_io::write_identified(&state.doc, target, state.identity().as_deref()).map_err(engine_error)
+                kition_cad_io::write(&state.doc, target).map_err(engine_error)
             }
             _ => Err(format!("the kit cannot save .{extension}; save the drawing as .kcad or .dxf")),
         }
@@ -1354,7 +1356,7 @@ impl KitDocument for CadDocument {
             // The host just persisted our complete identity metadata. A clean reread
             // is marked saved too, but cannot vouch for an unproven outside rewrite.
             self.unproven_record_ids.clear();
-            // The file now holds what the kit wrote, its identity included.
+            // The file now holds what the kit wrote, its own records included.
             if self.session.state().is_ok_and(|state| self.foreign.as_ref().is_none_or(|(_, opened)| *state.doc != *opened)) {
                 self.foreign = None;
             }
@@ -1976,6 +1978,18 @@ pub mod web {
         #[wasm_bindgen(js_name = canUndo)]
         pub fn can_undo(&self) -> bool {
             self.0.can_undo()
+        }
+
+        /// The comments part the host stored, brought into the drawing once it opened (UI-R8).
+        #[wasm_bindgen(js_name = reconcileComments)]
+        pub fn reconcile_comments(&mut self, part: &str) -> Result<String, JsError> {
+            self.0.reconcile_comments(part).map(|damage| serde_json::to_string(&damage).unwrap_or_else(|_| "null".to_owned())).map_err(error)
+        }
+
+        /// The person's comment role, `edit`, `comment` or `view` (KitCommon CM-C12).
+        #[wasm_bindgen(js_name = setCommentRole)]
+        pub fn set_comment_role(&mut self, role: &str) -> Result<(), JsError> {
+            self.0.set_comment_role(role).map_err(error)
         }
 
         #[wasm_bindgen(js_name = canRedo)]

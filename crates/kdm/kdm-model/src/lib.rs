@@ -473,12 +473,12 @@ impl KitModel for CadModel {
         repair::validate(tx, changed).map_err(kit_err)
     }
 
-    /// A DXF that carries a document id ([`kition_cad_io::doc_id`]) is imported as that document.
+    /// A file is imported as a new document: a DXF carries no Kition identity (document-data D17;
+    /// a document id an older build wrote into it is not read).
     fn import(name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
         let drawing = decode(name, bytes)?;
         let mut ids = Ids::default();
-        let doc_id = kition_cad_io::doc_id(bytes).and_then(|id| DocId::parse(&id).ok()).unwrap_or_default();
-        let (kdm_state, ()) = KdmState::create_with(Self::schema(), doc_id, actor, &Origin::system("import"), |tx| {
+        let (kdm_state, ()) = KdmState::create_with(Self::schema(), DocId::default(), actor, &Origin::system("import"), |tx| {
             write_document(tx, &drawing, &mut ids)?;
             Ok(())
         })
@@ -486,10 +486,10 @@ impl KitModel for CadModel {
         Ok(kdm_state)
     }
 
-    /// In `name`'s format: DXF (the default, carrying the KDM state's document id), or an image or
-    /// PDF of model space.
-    fn export(&self, kdm_state: &KdmState, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+    /// In `name`'s format: DXF (the default, with no Kition identity in it), or an image or PDF of
+    /// model space.
+    fn export(&self, _kdm_state: &KdmState, name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
         let name = if name.contains('.') { name } else { "drawing.dxf" };
-        kition_cad_io::write_identified(&self.drawing, name, Some(&kdm_state.doc_id().to_string())).map_err(kit_err)
+        kition_cad_io::write(&self.drawing, name).map_err(kit_err)
     }
 }

@@ -26,6 +26,8 @@ export function engineManifest(): KitModuleManifest {
     documentClass: 'CadDocument',
     commentCommands: COMMENT_COMMANDS,
     sharedComments: true,
+    // A DXF has no place for comments: its comments part is their home (kit.json `collaboration.comments.home`).
+    commentsHome: ['.dxf'],
   }
   return manifest
 }

@@ -52,10 +52,10 @@ impl CadDocument {
             state.title = std::path::Path::new(name).file_stem().map_or_else(|| "Drawing".to_owned(), |stem| stem.to_string_lossy().into_owned());
             Ok(session)
         })();
-        // A `.kcad` file, or a DXF that names its document, of another document than the stored
-        // KDM state's (a file copied over this one) is that document: it opens alone.
+        // A `.kcad` file of another document than the stored KDM state's (a file copied over this
+        // one) is that document: it opens alone. A DXF names no document (document-data D17).
         let native = kdm_model::file::is_file(bytes).then(|| kdm_model::file::open_file(bytes)).transpose().map_err(engine_error)?;
-        let file_doc = native.as_ref().map(|file| file.base.doc_id.clone()).or_else(|| kition_cad_io::doc_id(bytes));
+        let file_doc = native.as_ref().map(|file| file.base.doc_id.clone());
         match restored {
             Ok(session) if file_doc.as_ref().is_none_or(|id| session.doc_id().as_ref() == Some(id)) => {
                 let mut document = Self::from_session(session);
@@ -64,6 +64,22 @@ impl CadDocument {
             }
             _ => Self::open(name, bytes),
         }
+    }
+
+    /// Brings the comment threads in line with the comments part `part` the host stored
+    /// (`reconcileComments`, Kit UI protocol UI-R8): a DXF's part is their home, a `.kcad`'s only
+    /// gives back user ids.
+    pub fn reconcile_comments(&mut self, part: &str) -> Result<kition_kit::session::Damage, String> {
+        let part = kition_kit::kdm::comments_part::parse(part.as_bytes())?;
+        self.session.reconcile_comments(&part)
+    }
+
+    /// What the person the editor serves may do with comments (`setCommentRole`): `edit`,
+    /// `comment` or `view` (KitCommon CM-C12).
+    pub fn set_comment_role(&mut self, role: &str) -> Result<(), String> {
+        self.comment_role =
+            kition_kit::comments::Role::parse(role).ok_or_else(|| format!("{role:?} is not a comment role: edit, comment or view"))?;
+        Ok(())
     }
 
     /// Whether the drawing has made its KDM state yet: it makes one lazily, on the first shared

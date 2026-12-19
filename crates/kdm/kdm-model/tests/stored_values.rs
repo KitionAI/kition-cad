@@ -21,6 +21,7 @@ mod common;
 
 use kdm_model::CadSession;
 use kdm_model::comments::{self, Caller};
+use kdm_model::kition_kit::comments::Role;
 use kition_cad_doc::color::{Color, Rgb};
 use kition_cad_doc::geom::{Vec2, Vec3};
 use kition_cad_doc::{
@@ -191,7 +192,7 @@ fn drawing() -> (Drawing, Handle) {
 /// A saved drawing's `content.json`, with a comment on `on`.
 fn content(d: &Drawing, on: Handle) -> Value {
     let mut session = CadSession::create(d).unwrap();
-    let caller = Caller { principal: "user:ann".into(), person: true, now: "2026-12-05T00:00:00Z".into(), name: None };
+    let caller = Caller { principal: "user:ann".into(), person: true, now: "2026-12-05T00:00:00Z".into(), name: None, role: Role::Edit };
     session
         .write_comments("user:ann", |model, tx| {
             comments::write(model, tx, "comment.add", &json!({"anchor": {"ids": [on.hex()]}, "body": "Check the wall"}), &caller)
@@ -516,7 +517,7 @@ fn every_feature() -> (Drawing, Handle) {
 /// A session holding `d` with a comment thread on `on` and a reply.
 fn with_comment(d: &Drawing, on: Handle) -> CadSession {
     let mut session = CadSession::create(d).unwrap();
-    let caller = Caller { principal: "user:ann".into(), person: true, now: "2026-12-05T00:00:00Z".into(), name: None };
+    let caller = Caller { principal: "user:ann".into(), person: true, now: "2026-12-05T00:00:00Z".into(), name: None, role: Role::Edit };
     session
         .write_comments("user:ann", |model, tx| {
             let added = comments::write(

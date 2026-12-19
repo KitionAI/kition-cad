@@ -173,11 +173,11 @@ features:
     cases: [cad.collab.live/ordered-engines, cad.collab.live/peer-colours, cad.collab.live/lease-commit]
     since: "2026-12-02"
   - id: cad.document.identity
-    title: "A host asks the document id a drawing carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .kcad embeds its KDM state; a .dxf carries its docId in the XRECORD KITION_CAD_DOCUMENT, and a fork names a new one"
+    title: "A host asks the document id a drawing carries and forks a copied drawing (file.identity, file.fork; Kit Process Protocol 5.6): a .kcad embeds its KDM state and a fork names a new one; a .dxf carries no Kition identity (document-data D17) and forks as the same bytes"
     dimension: [platform, data-safety]
     priority: P1
     status: has
-    paths: [bindings/headless/src/main.rs, crates/formats/io/src/dxf_identity.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
+    paths: [bindings/headless/src/main.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
     cases: [cad.document.identity/dxf-doc-id]
     since: "2026-11-20"
   - id: cad.edit.clipboard

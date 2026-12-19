@@ -147,7 +147,7 @@ impl CadDocument {
         let origin = self.session.origin();
         let person = origin == kition_cad_engine::kdm_bridge::local_person();
         let agent = self.is_agent();
-        let mut caller = Caller::of(&origin);
+        let mut caller = Caller::of(&origin).with_role(self.comment_role);
         caller.person = person && !agent;
         if agent && person {
             caller.principal = AGENT.to_owned();

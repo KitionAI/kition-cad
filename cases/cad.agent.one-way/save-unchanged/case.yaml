@@ -2,7 +2,7 @@ format: 1
 id: cad.agent.one-way/save-unchanged
 feature: cad.agent.one-way
 intent: >-
-  A DXF another program made, read and saved without a change, is written back byte for byte without the kit's identity; once changed it carries its identity and keeps every entity id.
+  A DXF another program made, read and saved without a change, is written back byte for byte without the kit's identity; once changed it is written with no Kition identity in it and keeps every entity id.
 layer: gate
 source:
   kind: synthetic

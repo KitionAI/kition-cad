@@ -138,8 +138,15 @@ entity, never on a range of its text). `comment.list` answers where each shows n
 `at`) or `orphaned`. Comments are not part of undo: a comment write is one transaction of the
 caller's principal with a `system` origin (`CadSession::write_comments`), never a step of anyone's
 undo history, so Undo and Redo take back drawing changes only. A thread's commands hold `thread:<id>` with the comment permission (a new
-thread takes no lease, never the drawing's leases). A `.kcad` keeps the threads (they are in its
-content); a DXF has none, and stays as it was. The editor uses the frame's comments panel; the pins
+thread takes no lease, never the drawing's leases). A comment keeps the people it mentions
+(`mentions`, KitCommon CM-C13). Who may change or delete a comment is KitCommon CM-C12's one rule,
+by the comment role the editor sets when the drawing opens (`setCommentRole`, kept by
+`CadDocument` since the drawing's KDM state is made lazily): its author changes its text, one who
+may edit deletes any comment, a commenter only their own. A `.kcad` keeps the threads (they are in
+its content; its comments part is a mirror); a DXF has none, and stays as it was: its comments part
+(`comments.json`) is their home (`kit.json` `collaboration.comments.home`), and the editor brings
+it into the drawing once it opened (`reconcileComments`; a drawing without a KDM state and a part
+without threads makes none). The editor uses the frame's comments panel; the pins
 (`web/src/CommentPins.tsx`) are page elements over the canvas, never in the drawing's pixels.
 
 By hand (`web/tests/comments-by-hand.mjs`): New Comment comes from the panel, Cmd/Ctrl+Alt+M,
@@ -188,15 +195,17 @@ M16b, data model 7.4). Each person's current properties (`CURRENT_VARS`) are not
 `.kcad` opens with the defaults. Entries this build does not know are written back unchanged; a
 `.kcad` whose `meta.json` names another document than its content, or that is cut or broken, is
 refused. An unchanged drawing saves the same bytes. `file.identity` reads the document id a `.kcad`
-or a `.dxf` carries and `file.fork` gives a copy a new one (`bindings/headless`,
-`FileIdentity::Embedded`).
+carries and `file.fork` gives a copy a new one (`bindings/headless`, `FileIdentity::Embedded`); a
+`.dxf` carries none and forks as the same bytes.
 
 DXF is the exchange format, opened and saved in place: `dxf` parses tags, `io::dxf_read` maps them
-to the document, and `io::dxf_write` writes an R2000 (AC1015) DXF. Every save writes the document
-id into an XRECORD `KITION_CAD_DOCUMENT` of the named object dictionary (`io::dxf_identity`), and
-opening a DXF that carries one makes the KDM state under that id, so a copied or renamed DXF is still
-the same document; a DXF another program wrote carries none and opens as a new document. Its object
-ids are not in the file: they are minted on open. Entities of types the kit doesn't model are
+to the document, and `io::dxf_write` writes an R2000 (AC1015) DXF. A DXF carries no Kition
+identity (document-data D17): no save writes a document id into it, and the XRECORD
+`KITION_CAD_DOCUMENT` an older build wrote is not read (a save drops it). Opened without the KDM
+state the host stored for it, a DXF is a new document. Its object ids are not in the file: they are
+minted on open. Its comments are not in the file either: their home is the document's comments part
+(`comments.json`), which the host keeps with the KDM state (`kit.json`
+`collaboration.comments.home` declares `.dxf`). Entities of types the kit doesn't model are
 written back with the tags they were read with. With
 a DXF open, File › Save as Kition Drawing… writes the drawing as a `.kcad` beside it (`kcadBytes`)
 and asks the host to open that in the tab; the editor never asks to convert a DXF. DWG is converted to DXF in memory by `acadrust` and

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A `.dxf` carries no Kition identity: no save writes the XRECORD `KITION_CAD_DOCUMENT` any more,
+  and one an older build wrote is not read (a save drops it). `file.identity` answers none for a
+  `.dxf` and `file.fork` copies it unchanged; a `.kcad` keeps its document id as before.
+- A drawing's comments in a `.dxf` live in the document's comments part (`comments.json`):
+  `kit.json` declares `.dxf` in `collaboration.comments.home`, and the engine takes the part in
+  once the drawing opened (`reconcileComments`).
+- Comments keep the people they mention (`Comment.mentions`, `kdm.CommentMentions`).
+- One comment permission rule by the person's role (KitCommon CM-C12): the editor sets the role
+  (`setCommentRole`) and every comment command runs with it.
+
 ## 0.2.5
 
 - Changes since 0.2.4.

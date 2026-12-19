@@ -40,8 +40,8 @@ impl CadSession {
         Self::create_as(drawing, None)
     }
 
-    /// [`CadSession::create`] as the document `doc_id` (the id a DXF carries, or the one the
-    /// drawing's earlier KDM state had); a new document when `None` or not an id.
+    /// [`CadSession::create`] as the document `doc_id` (the KDM state's internal id the drawing
+    /// was given, or the one its earlier KDM state had); a new document when `None` or not an id.
     pub fn create_as(drawing: &Drawing, doc_id: Option<&str>) -> Result<Self> {
         let doc_id = doc_id.and_then(|id| DocId::parse(id).ok()).unwrap_or_default();
         let mut drawing = drawing.clone();
@@ -132,6 +132,13 @@ impl CadSession {
             })
         });
         result.map(|(value, _)| value).map_err(|error| failed.unwrap_or_else(|| error.to_string()))
+    }
+
+    /// Brings the comment threads in line with the comments part the host stored
+    /// ([`KitSession::reconcile_comments`]: the part wins for `home`, a DXF's; it only gives back
+    /// user ids for `mirror`, a `.kcad`'s), as one `system` change that is no undo step.
+    pub fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Damage> {
+        self.inner.reconcile_comments(part)
     }
 
     /// Makes this KDM state's comment threads and comments those of `file` (a `.kcad` file's

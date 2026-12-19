@@ -57,67 +57,45 @@ fn a_damaged_kcad_is_refused_not_read_as_a_dxf() {
     assert!(CadDocument::open("Plan.kcad", cut).is_err());
 }
 
-/// Feature cad.document.identity: a DXF carries the document id (`KITION_CAD_DOCUMENT`); opening
-/// it makes the KDM state under that id, so a copy is the same document; a DXF another program wrote
-/// opens as a new one, which its first save names.
+/// Feature cad.document.identity: a DXF carries no Kition identity (document-data D17). Every save
+/// is the drawing alone; opening a DXF makes a new KDM state, and a stored KDM state's drawing
+/// opens with its file whatever DXF bytes come with it (the host's store decides, not the file).
 #[test]
-fn a_dxf_names_its_document_and_opens_as_it() {
+fn a_dxf_carries_no_identity_and_opens_with_its_stored_kdm_state() {
     let mut doc = CadDocument::create("Plan.dxf", 420, 297).unwrap();
     doc.execute("line.add", json!({ "points": [[0, 0], [100, 0]] })).unwrap();
     let id = doc.doc_id().expect("an edited drawing has its KDM state");
     let dxf = doc.save(Some("Plan.dxf")).unwrap();
-    assert_eq!(kition_cad_io::doc_id(&dxf).as_deref(), Some(id.as_str()));
+    assert!(!String::from_utf8_lossy(&dxf).contains("KITION_CAD_DOCUMENT"), "no document id in the file");
 
     let mut copy = CadDocument::open("Copy.dxf", &dxf).unwrap();
     copy.version().unwrap();
-    assert_eq!(copy.doc_id().as_deref(), Some(id.as_str()), "a copy of the file is the same document");
+    assert_ne!(copy.doc_id().as_deref(), Some(id.as_str()), "a DXF opened alone is a new KDM state");
     assert_eq!(copy.save(Some("Copy.dxf")).unwrap(), dxf, "an unchanged drawing saves the same bytes");
 
-    let foreign = kition_cad_io::write(&kition_cad_io::read(&dxf, "Plan.dxf").unwrap(), "Plan.dxf").unwrap();
-    assert_eq!(kition_cad_io::doc_id(&foreign), None);
-    let mut other = CadDocument::open("Other.dxf", &foreign).unwrap();
-    let saved = other.save(Some("Other.dxf")).unwrap();
-    let named = kition_cad_io::doc_id(&saved).expect("the first save names the document");
-    assert_ne!(named, id);
-    other.version().unwrap();
-    assert_eq!(other.doc_id(), Some(named), "the KDM state is the document the file names");
-
-    // A file of another document than a stored KDM state's opens as that document.
+    // With the KDM state the host stored for it, the drawing keeps that state's id.
     let stored = doc.snapshot().unwrap();
-    let mut reopened = CadDocument::open_with_kdm_state("Other.dxf", &saved, &stored, &[]).unwrap();
-    reopened.version().unwrap();
-    assert_eq!(kition_cad_io::doc_id(&saved), reopened.doc_id());
     let mut same = CadDocument::open_with_kdm_state("Plan.dxf", &dxf, &stored, &[]).unwrap();
     same.version().unwrap();
     assert_eq!(same.doc_id().as_deref(), Some(id.as_str()));
 }
 
 /// New makes a DXF (the format Kition Desktop creates, kit.json `creates`): the unedited new
-/// drawing's first save already names its document, the file opens again as that document, its
-/// KDM state takes the id, an unchanged drawing saves the same bytes, and an edit keeps the id.
+/// drawing's save carries no Kition identity, an unchanged drawing saves the same bytes, the file
+/// opens again with its drawing, and an edit saves only the drawing.
 #[test]
-fn a_new_dxf_saves_and_reopens_as_the_same_document() {
+fn a_new_dxf_saves_and_reopens_with_its_drawing() {
     let new = CadDocument::create("Untitled CAD.dxf", 420, 297).unwrap();
     let bytes = new.save(None).unwrap();
     assert!(!kdm_model::file::is_file(&bytes), "New writes a DXF, not a .kcad");
-    let id = kition_cad_io::doc_id(&bytes).expect("the first save names the document");
+    assert!(!String::from_utf8_lossy(&bytes).contains("KITION_CAD_DOCUMENT"), "no document id in the file");
     assert_eq!(new.save(None).unwrap(), bytes, "an unchanged new drawing saves the same bytes");
 
     let mut opened = CadDocument::open("Untitled CAD.dxf", &bytes).unwrap();
-    opened.version().unwrap();
-    assert_eq!(opened.doc_id().as_deref(), Some(id.as_str()), "the same document");
-    assert_eq!(opened.save(Some("Untitled CAD.dxf")).unwrap(), bytes, "and the same bytes");
+    assert_eq!(opened.save(Some("Untitled CAD.dxf")).unwrap(), bytes, "the same bytes");
     opened.execute("line.add", json!({ "points": [[0, 0], [100, 0]] })).unwrap();
     let edited = opened.save(Some("Untitled CAD.dxf")).unwrap();
-    assert_eq!(kition_cad_io::doc_id(&edited).as_deref(), Some(id.as_str()), "an edit and a save keep it");
+    assert!(!String::from_utf8_lossy(&edited).contains("KITION_CAD_DOCUMENT"), "an edit adds none");
     let mut again = CadDocument::open("Untitled CAD.dxf", &edited).unwrap();
-    again.version().unwrap();
-    assert_eq!(again.doc_id().as_deref(), Some(id.as_str()));
     assert_eq!(entities(&mut again), 1);
-
-    let mut first_edit = CadDocument::create("Untitled CAD.dxf", 420, 297).unwrap();
-    let named = kition_cad_io::doc_id(&first_edit.save(None).unwrap());
-    first_edit.execute("line.add", json!({ "points": [[0, 0], [10, 0]] })).unwrap();
-    assert_eq!(first_edit.doc_id(), named, "the KDM state made on the first edit is the document its file names");
-    assert_ne!(named.as_deref(), Some(id.as_str()), "each new drawing is its own");
 }

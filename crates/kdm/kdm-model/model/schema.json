@@ -439,7 +439,7 @@
       "toolId": { "field": "id", "prefix": "constraint:" }
     },
     "CommentThread": { "toolId": { "field": "$id", "prefix": "thread:" }, "batchOps": { "*": { "direct": true } }, "fields": { "anchor": { "kind": "json", "type": "kdm.CommentAnchor" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } } },
-    "Comment": { "toolId": { "field": "$id", "prefix": "comment:" }, "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string", "optional": true, "description": "When it was written, ISO 8601 UTC; left out when the time is not known." } } }
+    "Comment": { "toolId": { "field": "$id", "prefix": "comment:" }, "batchOps": { "*": { "direct": true } }, "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string", "optional": true, "description": "When it was written, ISO 8601 UTC; left out when the time is not known." }, "mentions": { "kind": "json", "type": "kdm.CommentMentions", "optional": true } } }
   },
   "definitions": {
     "Point2": {

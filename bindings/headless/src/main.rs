@@ -4,9 +4,7 @@
 //! (`model.describe`, `model.batch`) over the document's change exchange, and the identity a file
 //! carries (`file.identity`, `file.fork`): a `.kcad` file embeds the drawing's KDM state (its
 //! content, `meta.json` names its docId), so a copy of it is the same document and a fork a new
-//! one; a `.dxf` embeds no KDM state, only its document id (the XRECORD `KITION_CAD_DOCUMENT` every
-//! save writes), so a copy of it is the same document and a fork writes a new id; a DXF another
-//! program wrote carries none and forks as the same bytes.
+//! one; a `.dxf` carries no Kition identity (document-data D17), so it forks as the same bytes.
 
 use std::sync::Arc;
 

@@ -11,7 +11,7 @@
 //! Follows kition-board's `crates/kdm/kdm-model/src/file.rs`, the same scheme for `.kboard`.
 
 use kition_cad_kcad::{self as kcad, Container, Meta};
-use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, KdmState};
+use kition_kit::kdm::{ActorId, KDM_VERSION, KdmError, KdmState};
 use kition_kit::session::{KitError, KitModel, Result};
 
 use crate::CadModel;
@@ -88,29 +88,24 @@ pub fn save_file(kdm_state: &KdmState, base: Option<&FileBase>) -> Result<Vec<u8
     kcad::write(&parts).map_err(|error| KitError::new(error.to_string()))
 }
 
-/// The KDM state a drawing's file embeds (`file.identity`, KitModel M7a): a `.kcad` file's content;
-/// for a DXF that carries a document id (`KITION_CAD_DOCUMENT`, [`kition_cad_io::doc_id`]) a
-/// KDM state that holds only that id (no content: the file is the content). `None` for an empty file
-/// (one made for the kit before it saved a drawing there), a DWG and a DXF another program wrote.
-/// Never repairs, never writes.
+/// The KDM state a drawing's file embeds (`file.identity`, KitModel M7a): a `.kcad` file's content.
+/// `None` for any other file: a DXF carries no Kition identity (document-data D17; a document id
+/// an older build wrote into it is not read), an empty file (one made for the kit before it saved
+/// a drawing there) and a DWG none either. Never repairs, never writes.
 pub fn embedded_kdm_state(bytes: &[u8]) -> Result<Option<Vec<u8>>> {
     if !is_file(bytes) {
-        let Some(id) = kition_cad_io::doc_id(bytes) else { return Ok(None) };
-        let doc_id = DocId::parse(&id).map_err(damaged)?;
-        let kdm_state = KdmState::create(CadModel::schema(), doc_id, ActorId::random()).map_err(damaged)?;
-        return kdm_state.content_snapshot().map(Some).map_err(Into::into);
+        return Ok(None);
     }
     open_file(bytes).map(|opened| Some(opened.content))
 }
 
-/// `bytes` holding the document `snapshot` instead of its own (`file.fork`). A `.kcad` file: its
+/// `bytes` holding the document `snapshot` instead of its own (`file.fork`): a `.kcad` file's
 /// content is the snapshot's and `meta.json`'s docId the snapshot's, so no earlier identity stays
-/// in the file; entries this build does not know are kept. A DXF: its `KITION_CAD_DOCUMENT` names
-/// the snapshot's document. Other bytes are refused.
+/// in the file; entries this build does not know are kept. Other bytes, which embed no KDM state,
+/// are refused.
 pub fn replace_kdm_state(bytes: &[u8], snapshot: &[u8]) -> Result<Vec<u8>> {
     if !is_file(bytes) {
-        let doc_id = load(snapshot, ActorId::random())?.doc_id().to_string();
-        return kition_cad_io::with_doc_id(bytes, &doc_id).map_err(|error| KitError::new(error.to_string()));
+        return Err(KitError::new("the file embeds no KDM state to replace"));
     }
     let mut parts = kcad::read(bytes).map_err(|error| KitError::new(error.to_string()))?;
     let kdm_state = load(snapshot, ActorId::random())?;
@@ -167,6 +162,11 @@ mod tests {
         let dxf = kition_cad_io::write(&drawing(), "plan.dxf").unwrap();
         assert!(!is_file(&dxf));
         assert_eq!(embedded_kdm_state(&dxf).unwrap(), None);
+        // The DXF a drawing's KDM state exports carries no Kition identity (document-data D17).
+        let named = CadSession::create(&drawing()).unwrap();
+        let exported = named.model().export(named.kdm_state(), "plan.dxf", &kition_kit::session::MemoryBlobs::default()).unwrap();
+        assert!(!String::from_utf8_lossy(&exported).contains("KITION_CAD_DOCUMENT"));
+        assert_eq!(embedded_kdm_state(&exported).unwrap(), None);
         assert_eq!(embedded_kdm_state(b"").unwrap(), None);
         let session = CadSession::create(&drawing()).unwrap();
         let bytes = save_file(session.kdm_state(), None).unwrap();
@@ -174,25 +174,6 @@ mod tests {
         let forked = replace_kdm_state(&bytes, &other.kdm_state().content_snapshot().unwrap()).unwrap();
         assert_eq!(doc_id_of(&forked), Some(other.doc_id().to_string()));
         assert!(replace_kdm_state(&dxf, &other.kdm_state().content_snapshot().unwrap()).is_err(), "a DXF has no KDM state to replace");
-    }
-
-    #[test]
-    fn a_dxf_carries_its_document_id_and_a_fork_names_another() {
-        let session = CadSession::create(&drawing()).unwrap();
-        let id = session.doc_id().to_string();
-        let dxf = kition_cad_io::write_identified(&drawing(), "plan.dxf", Some(&id)).unwrap();
-        assert_eq!(kition_cad_io::doc_id(&dxf).as_deref(), Some(id.as_str()));
-        let embedded = embedded_kdm_state(&dxf).unwrap().expect("the DXF carries its id");
-        assert_eq!(load(&embedded, ActorId::random()).unwrap().doc_id(), session.doc_id());
-        let other = CadSession::create(&drawing()).unwrap();
-        let forked = replace_kdm_state(&dxf, &other.kdm_state().content_snapshot().unwrap()).unwrap();
-        assert_eq!(kition_cad_io::doc_id(&forked), Some(other.doc_id().to_string()));
-        assert_eq!(
-            kition_cad_io::write_dxf(&crate::decode("fork.dxf", &forked).unwrap()),
-            kition_cad_io::write_dxf(&crate::decode("plan.dxf", &dxf).unwrap()),
-            "the fork is the same drawing"
-        );
-        assert_eq!(forked, kition_cad_io::write_identified(&drawing(), "plan.dxf", Some(&other.doc_id().to_string())).unwrap());
     }
 
     #[test]

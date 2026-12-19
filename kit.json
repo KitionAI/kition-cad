@@ -444,7 +444,10 @@
         "comment.move",
         "comment.delete"
       ],
-      "shared": true
+      "shared": true,
+      "home": [
+        ".dxf"
+      ]
     }
   },
   "objectModel": {

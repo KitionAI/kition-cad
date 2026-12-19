@@ -10,10 +10,11 @@ Kition CAD edits two kinds of file (`kit.json` `formats`):
 
 - **`.dxf`** (media type `image/vnd.dxf`, format `cad`), the exchange format, opened and saved in
   place. A new drawing is a DXF (the first of `kit.json`'s `creates`): metric, its limits an A3
-  sheet (420 × 297 millimetres). The DXF is the document; the kit writes an R2000 (AC1015) DXF and puts
-  the document id (`KitModel` M7) in an XRECORD `KITION_CAD_DOCUMENT` of the named object
-  dictionary, so a copied or renamed DXF is still the same document. A DXF another program wrote
-  carries none and opens as a new document. `KitModel` M25 to M27 do not apply to it.
+  sheet (420 × 297 millimetres). The DXF is the document; the kit writes an R2000 (AC1015) DXF
+  with no Kition identity in it (document-data D17; an XRECORD `KITION_CAD_DOCUMENT` an older
+  build wrote is not read, and a save drops it), so a DXF opened without the KDM state the host
+  stored for it is a new document. Its comments live in the document's comments part
+  (`comments.json`), their home. `KitModel` M25 to M27 do not apply to it.
 - **`.kcad`** (media type `application/vnd.kition.cad+zip`, format `kcad`), the kit's Kition
   document file (`KitModel` M25 to M27), written by kition-sdk's `kition-container` with the
   format name `kition.cad`: the stored `mimetype`, `meta.json` and `content.json`, the drawing's
@@ -356,6 +357,7 @@ tool id `comment:` + `$id`.
 | `author` | string |  |  |
 | `body` | text | plain text |  |
 | `created` | string |  | optional, When it was written, ISO 8601 UTC; left out when the time is not known. |
+| `mentions` | json | [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions) | optional |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -1291,6 +1293,7 @@ The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.Color`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcolor)
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 - [`kdm.Link`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmlink)
 
 ## Not yet described

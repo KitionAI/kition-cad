@@ -73,9 +73,9 @@ pub struct Link {
     /// The drawing could not be held in a KDM state (it holds a number that is not finite, or a
     /// handle twice): edits do not try again until a host asks for the KDM state.
     pub(crate) refused: bool,
-    /// The Kition document the drawing is before it has a KDM state: the id the file it was opened
-    /// from carries (a DXF's `KITION_CAD_DOCUMENT`), or one given to a new drawing. Its first
-    /// KDM state is made as that document; a save writes it ([`DocState::identity`]).
+    /// The KDM state's internal document id before the drawing has a KDM state: the one given to
+    /// an opened or new drawing ([`DocState::set_identity`]). Its first KDM state is made as that
+    /// document; a file never carries it (document-data D17).
     pub(crate) identity: Option<String>,
 }
 
@@ -109,18 +109,8 @@ impl DocState {
         self.link.resets
     }
 
-    /// The Kition document the drawing is: its KDM state's id, or before it has one the id its
-    /// first KDM state will have (the file's, [`DocState::set_identity`]). A save writes it into the
-    /// file.
-    pub fn identity(&self) -> Option<String> {
-        match self.link.kdm.as_ref() {
-            Some(kdm) => Some(kdm.doc_id().to_string()),
-            None => self.link.identity.clone(),
-        }
-    }
-
-    /// Sets the document the drawing is before it has a KDM state (the id the file it was opened
-    /// from carries, or a new one); ignored once it has one.
+    /// Sets the KDM state's internal document id before the drawing has a KDM state; ignored once
+    /// it has one.
     pub fn set_identity(&mut self, doc_id: Option<String>) {
         if self.link.kdm.is_none() {
             self.link.identity = doc_id;
@@ -535,6 +525,17 @@ impl Session {
     ) -> std::result::Result<R, String> {
         let kdm = self.active_kdm(false).map_err(|error| error.to_string())?;
         kdm.write_comments(principal, f)
+    }
+
+    /// Brings the active drawing's comment threads in line with the comments part the host stored
+    /// (`reconcileComments`, [`CadSession::reconcile_comments`]). A drawing without a KDM state
+    /// has no threads, so a part without threads changes nothing and makes none.
+    pub fn reconcile_comments(&mut self, part: &kdm_model::kition_kit::kdm::comments_part::KitionComments) -> std::result::Result<Damage, String> {
+        if part.threads.is_empty() && self.kdm().is_none() {
+            return Ok(Damage::None);
+        }
+        let kdm = self.active_kdm(false).map_err(|error| error.to_string())?;
+        kdm.reconcile_comments(part).map_err(|error| error.to_string())
     }
 
     /// The active drawing's KDM state version.
