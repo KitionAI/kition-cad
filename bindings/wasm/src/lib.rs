@@ -400,24 +400,6 @@ const PNG_MAX_SCALE: f64 = 4.0;
 
 /// `file.export`'s parameter `key`, absent when missing or null; another type than `T` is refused.
 /// A new Kition document id (a drawing that is no document yet: a new one, a DXF that names none).
-/// A `.kcad` file's `bytes` with no comment thread in its embedded KDM state (the content, no
-/// history): a thread is beside the drawing, so nothing else changes.
-fn without_comments(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    use kition_kit::kdm::{ActorId, KdmState, Origin, comment};
-    let Some(embedded) = kdm_model::file::embedded_kdm_state(bytes).map_err(engine_error)? else { return Ok(bytes.to_vec()) };
-    let schema = <kdm_model::CadModel as kdm_model::kition_kit::session::KitModel>::schema();
-    let mut kdm_state = KdmState::load(schema, &embedded, ActorId::random()).map_err(engine_error)?;
-    let threads = comment::threads(&kdm_state).map_err(engine_error)?;
-    if threads.is_empty() {
-        return Ok(bytes.to_vec());
-    }
-    kdm_state
-        .transact(&Origin::system("template.instantiate"), |tx| threads.iter().try_for_each(|thread| comment::delete_thread(tx, &thread.id)))
-        .map_err(engine_error)?;
-    let content = kdm_state.content_snapshot().map_err(engine_error)?;
-    kdm_model::file::replace_kdm_state(bytes, &content).map_err(engine_error)
-}
-
 fn new_doc_id() -> String {
     kdm_model::kition_kit::kdm::DocId::new().to_string()
 }
@@ -1006,11 +988,17 @@ impl KitDocument for CadDocument {
         format: &str,
         params: &kition_kit::template::InstantiateFormatParams,
     ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
-        let mut instantiated = kition_kit::template::InstantiatedFormat::unchanged(bytes, format);
-        if format == "kcad" && params.comments.is_drop() {
-            instantiated.bytes = without_comments(bytes)?;
+        if format != "kcad" {
+            return Ok(kition_kit::template::InstantiatedFormat::unchanged(bytes, format));
         }
-        Ok(instantiated)
+        kition_kit::session::instantiate_embedded(
+            bytes,
+            format,
+            params,
+            <kdm_model::CadModel as kdm_model::kition_kit::session::KitModel>::schema(),
+            kdm_model::file::embedded_kdm_state,
+            kdm_model::file::replace_kdm_state,
+        )
     }
 
     fn width(&self) -> u32 {

@@ -5,6 +5,8 @@
 //! kept on request (TI4); a `.dxf` has no place for Kition data (document data D2), so a new
 //! drawing made from one is the template's bytes, with no Kition id; a file of another format and
 //! a package of another kit's document are refused, and an existing target is never replaced (TI6).
+//! The engine's own `fork_file` and `instantiate_format`, the editor's steps, are checked on the
+//! same samples (`check_with_page`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -12,7 +14,7 @@ use std::sync::Arc;
 
 use kition_cad::CadFiles;
 use kition_cad_kit::CadDocument;
-use kition_headless::template_ready::{self, Template, TemplateProbe};
+use kition_headless::template_ready::{self, Page, Template, TemplateProbe};
 use kition_headless::{FileIdentity, Headless, KitInfo};
 use kition_kit::KitDocument;
 use serde_json::json;
@@ -56,7 +58,7 @@ fn drawings_instantiate_as_templates_by_the_rules() {
         let info = KitInfo::from_manifest(MANIFEST, &[], kition_cad_kit::EDITOR_STATE).unwrap();
         Headless::<CadDocument>::with_kdm_state_port(info).with_file_identity(FileIdentity::Embedded(Arc::new(CadFiles)))
     };
-    if let Err(failures) = template_ready::check(MANIFEST, &templates, &Probe, kit) {
+    if let Err(failures) = template_ready::check_with_page(MANIFEST, &templates, &Probe, Page::of::<CadDocument>(), kit) {
         panic!("template.instantiate breaks the rules:\n{}", failures.join("\n"));
     }
 }
