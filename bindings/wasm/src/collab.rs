@@ -66,22 +66,6 @@ impl CadDocument {
         }
     }
 
-    /// Brings the comment threads in line with the comments part `part` the host stored
-    /// (`reconcileComments`, Kit UI protocol UI-R8): a DXF's part is their home, a `.kcad`'s only
-    /// gives back user ids.
-    pub fn reconcile_comments(&mut self, part: &str) -> Result<kition_kit::session::Damage, String> {
-        let part = kition_kit::kdm::comments_part::parse(part.as_bytes())?;
-        self.session.reconcile_comments(&part)
-    }
-
-    /// What the person the editor serves may do with comments (`setCommentRole`): `edit`,
-    /// `comment` or `view` (KitCommon CM-C12).
-    pub fn set_comment_role(&mut self, role: &str) -> Result<(), String> {
-        self.comment_role =
-            kition_kit::comments::Role::parse(role).ok_or_else(|| format!("{role:?} is not a comment role: edit, comment or view"))?;
-        Ok(())
-    }
-
     /// Whether the drawing has made its KDM state yet: it makes one lazily, on the first shared
     /// edit or when asked for it ([`CadDocument::version`] and the rest).
     pub fn has_kdm_state(&self) -> bool {
@@ -359,6 +343,21 @@ impl kition_kit::session::model::KdmStatePort for CadDocument {
         state.path = Some(name.to_owned());
         state.title = std::path::Path::new(name).file_stem().map_or_else(|| "Drawing".to_owned(), |stem| stem.to_string_lossy().into_owned());
         Ok(Self::from_session(session))
+    }
+}
+
+/// The comment members (`reconcileComments`, `setCommentRole`), exported by
+/// `kition_kit::export_comment_members!` beside `export_kit_document!`.
+impl kition_kit::comments::CommentMembers for CadDocument {
+    /// Brings the comment threads in line with the comments part `part` the host stored (Kit UI
+    /// protocol UI-R8): a DXF's part is their home, a `.kcad`'s only gives back user ids.
+    fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Value, String> {
+        self.session.reconcile_comments(part).map(|damage| serde_json::to_value(damage).unwrap_or(Value::Null))
+    }
+
+    /// What the person the editor serves may do with comments (KitCommon CM-C12).
+    fn set_comment_role(&mut self, role: kition_kit::comments::Role) {
+        self.comment_role = role;
     }
 }
 

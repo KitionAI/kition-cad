@@ -1907,6 +1907,7 @@ impl CadDocument {
 
 kition_kit::export_kit_document!(CadDocument as "CadDocument");
 kition_kit::export_kit_tools!(CadDocument as "CadDocument");
+kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "CadDocument");
 
 /// The collaboration members (engine contract 2, [`collab`]) on the exported class. Shapes mirror
 /// `kition-sdk`'s `session::web` (`export_kit_session!` does not apply here; see `collab`).
@@ -1978,18 +1979,6 @@ pub mod web {
         #[wasm_bindgen(js_name = canUndo)]
         pub fn can_undo(&self) -> bool {
             self.0.can_undo()
-        }
-
-        /// The comments part the host stored, brought into the drawing once it opened (UI-R8).
-        #[wasm_bindgen(js_name = reconcileComments)]
-        pub fn reconcile_comments(&mut self, part: &str) -> Result<String, JsError> {
-            self.0.reconcile_comments(part).map(|damage| serde_json::to_string(&damage).unwrap_or_else(|_| "null".to_owned())).map_err(error)
-        }
-
-        /// The person's comment role, `edit`, `comment` or `view` (KitCommon CM-C12).
-        #[wasm_bindgen(js_name = setCommentRole)]
-        pub fn set_comment_role(&mut self, role: &str) -> Result<(), JsError> {
-            self.0.set_comment_role(role).map_err(error)
         }
 
         #[wasm_bindgen(js_name = canRedo)]
