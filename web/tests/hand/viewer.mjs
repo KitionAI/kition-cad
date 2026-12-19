@@ -170,7 +170,7 @@ try {
   if (only) assert(Object.hasOwn(scenarios, only), 'unknown viewer scenario ' + only)
   for (const [name, scenario] of Object.entries(scenarios)) {
     if (only && only !== name) continue
-    await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?role=viewer&replica=1&modes=classic&locale=en-US')
+    await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?role=viewer&kdm-state=1&modes=classic&locale=en-US')
     await page.waitForFunction(() => document.querySelector('#status')?.textContent.includes(' open in '), null, { timeout: 60000 })
     await surface.waitFor()
     await id('status-zoom-extents').waitFor()

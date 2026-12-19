@@ -2,7 +2,7 @@ format: 1
 id: cad.collab.drafts/editor
 feature: cad.collab.drafts
 intent: >-
-  In the editor, through the development host (`?replica=1&checkpoints=1`, the sample drawing): an
+  In the editor, through the development host (`?kdm-state=1&checkpoints=1`, the sample drawing): an
   agent drafts a circle (`ai/run` on the draft) and the drawing does not hold it; the person draws a
   line from the command line meanwhile; the draft's comparison (`draft/compare`) lists one new
   entity and changes nothing; the person accepts the draft (`draft/merge`, the agent's origin): the

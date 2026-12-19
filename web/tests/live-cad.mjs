@@ -187,7 +187,7 @@ try {
   assert.equal(await page.evaluate(async () => (await window.devHost.connection().live.export()).changes.byteLength), 0)
   assert.equal(await kit.locator('body').evaluate(() => window.changedCount), 0)
   const viewer = await browser.newPage()
-  await viewer.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?role=viewer&presence=1&replica=1')
+  await viewer.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?role=viewer&presence=1&kdm-state=1')
   await viewer.waitForFunction(() => window.devHost?.connection()?.capabilities.includes('history-authors'))
   await viewer.evaluate(async peer => {
     const connection = window.devHost.connection()

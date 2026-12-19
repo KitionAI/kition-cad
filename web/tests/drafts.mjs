@@ -1,6 +1,6 @@
 // An agent's draft and a restored version in the CAD editor (Kit UI protocol sections 7d and 7m;
 // kition-sdk data model 6.6, D1 to D9), through the development host with the KDM state and
-// checkpoints kept (`?replica=1&checkpoints=1`), on the sample drawing:
+// checkpoints kept (`?kdm-state=1&checkpoints=1`), on the sample drawing:
 // a. the agent drafts a circle; the drawing does not show it; the person draws a line from the
 //    command line meanwhile; the draft's comparison lists the circle and changes nothing; the person
 //    accepts the draft: the status bar counts both, and the merge did what the comparison said;
@@ -97,7 +97,7 @@ const press = async (id) => {
 let failures = 0
 
 try {
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?modes=classic&locale=en-US&replica=1&checkpoints=1`)
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?modes=classic&locale=en-US&kdm-state=1&checkpoints=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   await kit.getByTestId('cad-status').waitFor()
   await until(async () => (await objects()) > 0, 'the sample drawing is open')

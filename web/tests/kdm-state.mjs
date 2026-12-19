@@ -39,7 +39,7 @@ const furniture = async () => (await details()).layers.find((layer) => layer.nam
 const opened = () => page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 60000 })
 
 try {
-  await page.goto(`${origin}/dev.html?replica=1&checkpoints=1`)
+  await page.goto(`${origin}/dev.html?kdm-state=1&checkpoints=1`)
   await opened()
   await until(async () => (await page.evaluate(() => window.devHost.connection() != null)) && (await details()).entities > 0)
   const start = (await details()).entities

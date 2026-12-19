@@ -8,7 +8,7 @@
 // Without --record it is a test: every check must pass (exit status 1 otherwise). With --record it
 // goes on after a failed check, takes a PNG of the 1440x900 page after each step into <dir> and
 // writes <dir>/result.json. The drawing is the development host's sample (a circle at 235,130 of
-// radius 30, the text "Living room" at 60,180), with its KDM state kept (`replica=1`): a DXF holds
+// radius 30, the text "Living room" at 60,180), with its KDM state kept (`kdm-state=1`): a DXF holds
 // no comments, the threads are kept beside it. Needs the engine built into public/ (pnpm run
 // engine). Run it with no HTTP proxy set.
 import { execFileSync } from 'node:child_process'
@@ -287,7 +287,7 @@ async function pressCircle() {
 /** Gives the keyboard to the drawing, as a click on the editor's empty top bar would. */
 const focusDrawing = () => kit.locator('.kui-app').first().focus()
 async function openDrawing(role) {
-  const query = new URLSearchParams({ locale: 'en-US', open: '1', replica: '1', ...(role ? { role } : {}) })
+  const query = new URLSearchParams({ locale: 'en-US', open: '1', 'kdm-state': '1', ...(role ? { role } : {}) })
   if (page.url().startsWith(origin)) {
     await page.evaluate(async (search) => {
       history.replaceState(null, '', `${location.pathname}?${search}`)
