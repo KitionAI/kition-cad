@@ -25,7 +25,10 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     };
-    let backend =
-        Headless::<kition_cad_kit::CadDocument>::with_kdm_state_port(kit.clone()).with_file_identity(FileIdentity::Embedded(Arc::new(CadFiles)));
+    // A DXF keeps no comments: their home is the comments part kept beside it (`kit.json`
+    // `collaboration.comments.home`), which this serves to `kition mcp` and `kition serve`.
+    let backend = Headless::<kition_cad_kit::CadDocument>::with_kdm_state_port(kit.clone())
+        .with_comment_members()
+        .with_file_identity(FileIdentity::Embedded(Arc::new(CadFiles)));
     kition_headless::serve_backend(&kit, backend)
 }
