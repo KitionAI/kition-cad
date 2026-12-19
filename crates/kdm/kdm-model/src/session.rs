@@ -141,10 +141,14 @@ impl CadSession {
     /// was stored: a `.kcad` file holds its comments, and the file wins (data model 7.3). Answers
     /// whether anything changed.
     pub fn take_comments(&mut self, file: &Replica) -> Result<bool> {
-        use kition_kit::session::{keep_comments, state, write_state};
+        use kition_kit::session::{state, write_state};
+        let is_comment = |object: &serde_json::Value| {
+            kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
+        };
         let before = state(self.inner.replica())?;
         let mut after = before.clone();
-        keep_comments(&state(file)?, &mut after);
+        after.retain(|_, object| !is_comment(object));
+        after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)));
         if before == after {
             return Ok(false);
         }
