@@ -1,0 +1,23 @@
+format: 1
+id: cad.document.templates/instantiate
+feature: cad.document.templates
+intent: >-
+  kition-headless's template conformance check (template_ready) on sample drawings, through
+  template.instantiate as a host calls it: each new drawing made from a .kcad is a fork under an
+  internal id of its own that refuses the other's changes, holds no history, leaves the template's
+  comment out by default and keeps it with comments "keep"; a new drawing made from a .dxf is the
+  template's bytes with no Kition id; a file of no drawing format is template_unsupported, a
+  package of another kit's document template_invalid, and an existing target is never replaced.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/templates.rs (drawings_instantiate_as_templates_by_the_rules)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: templates, filter: drawings_instantiate_as_templates_by_the_rules }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-19"

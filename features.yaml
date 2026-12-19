@@ -180,6 +180,14 @@ features:
     paths: [bindings/headless/src/main.rs, crates/kdm/kdm-model/src/file.rs, kit.json]
     cases: [cad.document.identity/dxf-doc-id]
     since: "2026-11-20"
+  - id: cad.document.templates
+    title: "A drawing is a template: template.instantiate forks a .kcad under a new internal id with no history and its comments left out unless kept, makes a new drawing from a .dxf as the same bytes, and refuses other files (KitTemplates 1.0)"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [kit.json, bindings/wasm/src/lib.rs, bindings/headless/src/lib.rs, bindings/headless/src/main.rs, bindings/headless/tests/templates.rs]
+    cases: [cad.document.templates/instantiate]
+    since: "2026-12-19"
   - id: cad.edit.clipboard
     title: "Undo, redo, clipboard, paste variants and erase"
     dimension: [function]

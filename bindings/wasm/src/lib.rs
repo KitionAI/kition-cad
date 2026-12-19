@@ -400,6 +400,24 @@ const PNG_MAX_SCALE: f64 = 4.0;
 
 /// `file.export`'s parameter `key`, absent when missing or null; another type than `T` is refused.
 /// A new Kition document id (a drawing that is no document yet: a new one, a DXF that names none).
+/// A `.kcad` file's `bytes` with no comment thread in its embedded KDM state (the content, no
+/// history): a thread is beside the drawing, so nothing else changes.
+fn without_comments(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    use kition_kit::kdm::{ActorId, KdmState, Origin, comment};
+    let Some(embedded) = kdm_model::file::embedded_kdm_state(bytes).map_err(engine_error)? else { return Ok(bytes.to_vec()) };
+    let schema = <kdm_model::CadModel as kdm_model::kition_kit::session::KitModel>::schema();
+    let mut kdm_state = KdmState::load(schema, &embedded, ActorId::random()).map_err(engine_error)?;
+    let threads = comment::threads(&kdm_state).map_err(engine_error)?;
+    if threads.is_empty() {
+        return Ok(bytes.to_vec());
+    }
+    kdm_state
+        .transact(&Origin::system("template.instantiate"), |tx| threads.iter().try_for_each(|thread| comment::delete_thread(tx, &thread.id)))
+        .map_err(engine_error)?;
+    let content = kdm_state.content_snapshot().map_err(engine_error)?;
+    kdm_model::file::replace_kdm_state(bytes, &content).map_err(engine_error)
+}
+
 fn new_doc_id() -> String {
     kdm_model::kition_kit::kdm::DocId::new().to_string()
 }
@@ -962,6 +980,37 @@ impl KitDocument for CadDocument {
         let mut document = Self::from_session(session);
         document.kcad = kcad;
         Ok(document)
+    }
+
+    /// A `.kcad` embeds the drawing's KDM state: a copy of it under a new internal id with no
+    /// history (`KitTemplates 1.0` TI1), by the container functions `file.identity` uses. A `.dxf`
+    /// holds no Kition data (document data D2) and comes back as it is.
+    fn fork_file(bytes: &[u8], format: &str) -> Result<Vec<u8>, String> {
+        if format != "kcad" {
+            return Ok(bytes.to_vec());
+        }
+        kition_kit::session::fork_embedded(
+            bytes,
+            <kdm_model::CadModel as kdm_model::kition_kit::session::KitModel>::schema(),
+            kdm_model::file::embedded_kdm_state,
+            kdm_model::file::replace_kdm_state,
+        )
+    }
+
+    /// A drawing made from a template (`KitTemplates 1.0` TI4, TI5): the comment threads a `.kcad`
+    /// template holds are left out unless `params.comments` keeps them. A `.dxf` keeps its
+    /// comments in the comments part, which the SDK handles, so it stays byte for byte; neither
+    /// format is a template format or keeps times, a revision or properties.
+    fn instantiate_format(
+        bytes: &[u8],
+        format: &str,
+        params: &kition_kit::template::InstantiateFormatParams,
+    ) -> Result<kition_kit::template::InstantiatedFormat, kition_kit::template::TemplateError> {
+        let mut instantiated = kition_kit::template::InstantiatedFormat::unchanged(bytes, format);
+        if format == "kcad" && params.comments.is_drop() {
+            instantiated.bytes = without_comments(bytes)?;
+        }
+        Ok(instantiated)
     }
 
     fn width(&self) -> u32 {
