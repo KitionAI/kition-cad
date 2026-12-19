@@ -147,12 +147,18 @@ impl CadDocument {
         let origin = self.session.origin();
         let person = origin == kition_cad_engine::kdm_bridge::local_person();
         let agent = self.is_agent();
-        let mut caller = Caller::of(&origin).with_role(self.comment_role);
-        caller.person = person && !agent;
-        if agent && person {
-            caller.principal = AGENT.to_owned();
-        }
-        let caller = caller.with_person_name(self.comment_name.as_deref());
+        let caller = if origin.kind == kition_kit::kdm::OriginKind::Agent {
+            // An agent writes as itself; a step the editor runs for the page's person
+            // (`editor.commands.run`, an `ai/run` origin) carries the person's name.
+            Caller::serving(&origin, self.comment_role, self.comment_name.as_deref())
+        } else {
+            let mut caller = Caller::of(&origin).with_role(self.comment_role);
+            caller.person = person && !agent;
+            if agent && person {
+                caller.principal = AGENT.to_owned();
+            }
+            caller.with_person_name(self.comment_name.as_deref())
+        };
         let principal = caller.principal.clone();
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // A `.kcad` keeps the threads: it has something to save now.

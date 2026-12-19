@@ -1,4 +1,5 @@
 import type { KitModuleManifest } from '@kition/sdk/editor'
+import kit from '../../kit.json'
 
 /** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
 export const COMMENT_COMMANDS = ['comment.add', 'comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'] as const
@@ -26,8 +27,9 @@ export function engineManifest(): KitModuleManifest {
     documentClass: 'CadDocument',
     commentCommands: COMMENT_COMMANDS,
     sharedComments: true,
-    // A DXF has no place for comments: its comments part is their home (kit.json `collaboration.comments.home`).
-    commentsHome: ['.dxf'],
+    // A DXF has no place for comments: the editor reads from kit.json `collaboration.comments.home`
+    // that its comments part is their home.
+    collaboration: kit.collaboration,
   }
   return manifest
 }
