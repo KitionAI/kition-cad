@@ -59,12 +59,13 @@ async fn a_thread_on_a_dxf_outlives_the_headless_session() {
     let first = kits(&dir);
     let view = first.open(Caller::User, FILE).await.unwrap();
     let added = first
-        .execute(Caller::User, view.kit_id, &view.document_id, "line.add", params(json!({"points": [[0, 0], [100, 0]]})))
+        .execute(Caller::User, view.kit_id, &view.document_id, "line.add", params(json!({"start": {"x": 0, "y": 0}, "end": {"x": 100, "y": 0}})))
         .await
         .unwrap()
         .result
         .unwrap();
-    let wall = added["ids"][0].clone();
+    // The answer names it `entity:<handle>`; an anchor in this face takes the handle.
+    let wall = added["id"].as_str().unwrap().trim_start_matches("entity:").to_owned();
     let thread = json!({"anchor": {"ids": [wall]}, "body": "Keep the wall straight."});
     first.execute(Caller::User, view.kit_id, &view.document_id, "comment.add", params(thread)).await.unwrap();
     let saved = first.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
@@ -79,7 +80,10 @@ async fn a_thread_on_a_dxf_outlives_the_headless_session() {
     let second = kits(&dir);
     let view = second.open(Caller::User, FILE).await.unwrap();
     assert_eq!(bodies(&second, &view).await, ["Keep the wall straight."], "the next session's drawing has the thread back");
-    second.execute(Caller::User, view.kit_id, &view.document_id, "line.add", params(json!({"points": [[0, 50], [10, 50]]}))).await.unwrap();
+    second
+        .execute(Caller::User, view.kit_id, &view.document_id, "line.add", params(json!({"start": {"x": 0, "y": 50}, "end": {"x": 10, "y": 50}})))
+        .await
+        .unwrap();
     let saved = second.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
     assert!(saved.warnings.is_empty(), "{:?}", saved.warnings);
     second.shutdown().await;

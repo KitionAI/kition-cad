@@ -10,12 +10,10 @@ async fn an_agents_session_variable_is_refused_naming_the_kept_way() {
         let f = Fixture::new();
         let basis = f.call("inspect", json!({})).await.unwrap()["revision"].clone();
         let observed = f.disk();
-        let mut d = kition_cad_io::read(&observed, FILE).unwrap();
-        d.header.set_i64("ORTHOMODE", 1);
         if outside {
             f.rewrite(|d| d.header.set_i64("ORTHOMODE", 1));
         } else {
-            kition_kits::tools::call_as_environment(&f.kits, "cad_batch", &json!({"path":FILE,"ops":[{"op":"map.set","target":"drawing","field":"header","key":"ORTHOMODE","value":d.header.get("ORTHOMODE")}]}),kition_kits::tools::CallOptions::default(),"colleague").await.unwrap().unwrap();
+            kition_kits::tools::call_as_environment(&f.kits, "cad_batch", &json!({"path":FILE,"ops":[{"op":"map.set","target":"drawing","field":"header","key":"ORTHOMODE","value":{"kind":"integer","value":1}}]}),kition_kits::tools::CallOptions::default(),"colleague").await.unwrap().unwrap();
         }
         let before = f.disk();
         assert!(before != observed);

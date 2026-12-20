@@ -114,7 +114,9 @@ fn a_thread_on_words_of_a_text_carries_them_as_its_quote() {
     assert_eq!(threads(&mut doc)[0]["anchor"].get("quote"), None);
     // A quote is words of an entity's text: not at a point of a space, a string, not too long.
     for (anchor, says) in [
-        (json!({ "page": "Model", "point": [0, 0], "quote": "room" }), "needs `anchor.ids`"),
+        // At a point the SDK refuses it first (kition-sdk 0.2.10: `quote` without `range` and without
+        // `ids` is an anchor on quoted text, which this kit does not take).
+        (json!({ "page": "Model", "point": [0, 0], "quote": "room" }), "names its place by quoted text"),
         (json!({ "ids": [text], "quote": 7 }), "must be a string"),
         (json!({ "ids": [text], "quote": "x".repeat(2001) }), "longer than"),
     ] {
