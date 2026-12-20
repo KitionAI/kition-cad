@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.6
+
 - A `.dxf` carries no Kition identity: no save writes the XRECORD `KITION_CAD_DOCUMENT` any more,
   and one an older build wrote is not read (a save drops it). `file.identity` answers none for a
   `.dxf` and `file.fork` copies it unchanged; a `.kcad` keeps its document id as before.
