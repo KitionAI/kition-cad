@@ -1,6 +1,6 @@
-//! The drawing as an agent sees it: one way per thing (kition-plan `standards/agent-interface.md`,
-//! decisions batch 4). A small set of commands that name objects by typed ids ([`ids`]:
-//! `entity:<handle>`, `layer:…`, `textStyle:…`, `dimStyle:…`, `linetype:…`, `block:…`,
+//! The drawing as an agent sees it: one way per thing (the agent interface standard, kition-sdk
+//! `docs/standards/agent-interface.md`). A small set of commands that name objects by typed ids
+//! ([`ids`]: `entity:<handle>`, `layer:…`, `textStyle:…`, `dimStyle:…`, `linetype:…`, `block:…`,
 //! `layout:…`, `layout:model`) and take their values in one form (points `{x, y}`, degrees,
 //! `delta`, `kdm.Color`, one "by layer"), listed in [`catalog`] and run by [`run`]; a read in the
 //! same names ([`read`]). The person's editor keeps every command as it is: the kit's headless
