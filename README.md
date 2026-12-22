@@ -144,32 +144,40 @@ A real session on a copy of the circuit diagram above, trimmed:
 ```text
 > cad_inspect {"path":"circuits.dxf"}
 Opened `circuits.dxf`: 1307 × 924
-{"details":{"blocks":[{"entities":3,"name":"BREAKER",…},{"entities":4,"name":"LAMP",…},{"entities":4,"name":"SOCKET",…},…],
-  "currentLayer":"Text","entities":68,"layers":[…,{"entities":27,"name":"Wires",…},{"entities":23,"name":"Symbols",…},…],…},
-  "revision":"mdk0",…}
+{…,"details":{"blocks":[…,{"entities":4,"id":"block:LAMP","name":"LAMP"},{"entities":4,"id":"block:SOCKET","name":"SOCKET"},…],…,
+  "layers":[…,{…,"entities":27,…,"id":"layer:Wires",…},{…,"entities":23,…,"id":"layer:Symbols",…},…],
+  "layouts":[{"entities":68,"id":"layout:model","name":"Model"},…],…},…,"revision":"yda0",…}
 
-> cad_run {"path":"circuits.dxf","basis":"mdk0","steps":[
-    {"command":"object.move","params":{"pick":[185,135],"delta":[24,0]}},
-    {"command":"line.add","params":{"points":[[172,135],[196,135]],"layer":"Wires"}},
-    {"command":"line.add","params":{"points":[[196,135],[196,127]],"layer":"Wires"}},
-    {"command":"block.insert","params":{"name":"LAMP","at":[196,123],"attribs":{"ID":"L6"},"layer":"Symbols"}},
-    {"command":"object.count","params":{"block":"LAMP"}}]}
+> cad_run {"path":"circuits.dxf","basis":"yda0","steps":[
+    {"command":"object.query","params":{"window":[{"x":140,"y":110},{"x":270,"y":140}]}}]}
+Ran 1 commands on `circuits.dxf` (saved): 1307 × 924 Changes: no object changed.
+{…,"completed":[{"changed":false,"command":"object.query","result":{"count":5,"entities":[…,
+  {"at":{"x":172.0,"y":123.0,"z":0.0},"attribs":[{…,"tag":"ID","text":{…,"value":"L5",…}}],"block":"block:LAMP",…},
+  {…,"at":{"x":184.0,"y":133.5},…,"id":"entity:E76C300000039","kind":"text",…,"text":"C2  Lighting, first floor",…}],…}}],…}
+
+> cad_run {"path":"circuits.dxf","basis":"yda0","steps":[
+    {"command":"object.move","params":{"ids":["entity:E76C300000039"],"delta":{"x":24,"y":0}}},
+    {"command":"line.add","params":{"start":{"x":172,"y":135},"end":{"x":196,"y":135},"layer":"layer:Wires"}},
+    {"command":"line.add","params":{"start":{"x":196,"y":135},"end":{"x":196,"y":127},"layer":"layer:Wires"}},
+    {"command":"block.insert","params":{"block":"block:LAMP","at":{"x":196,"y":123},"attribs":{"ID":"L6"},"layer":"layer:Symbols"}},
+    {"command":"object.query","params":{"kind":"insert","window":[{"x":140,"y":110},{"x":270,"y":140}]}}]}
 Ran 5 commands on `circuits.dxf` (saved): 1307 × 924 Changes: objects 3 created, 1 changed.
-{"changes":{"changed":[{"edits":[{"after":208,"before":184,"field":"kind.insert.x"}],…,"type":"Entity"}],
-  "created":[…,{…,"description":"Block Reference on layer Symbols","kind":{"attribs":[{…,"tag":"ID","text":{…,"value":"L6",…}}],"block":"LAMP",…}}],…},
-  "completed":[{"command":"object.move","result":{"moved":1}},…,{"command":"block.insert","result":{"id":"6217000000002"}},
-    {"changed":false,"command":"object.count","result":{"block":"LAMP","count":7,"message":"Block LAMP: 7 in model space."}}],
-  "diagnostics":{"new":[],"resolved":[]},"revision":"mdk1","saved":true}
+{"changes":{"changed":[{"edits":[{"after":208,"before":184,"field":"kind.insert.x"}],…,"id":"entity:E76C300000039","type":"Entity"}],
+  "created":[…,{…,"id":"entity:2212B00000002","type":"Entity"}],…},
+  "completed":[{"command":"object.move","result":{"done":true}},…,{"command":"block.insert","result":{"id":"entity:2212B00000002"}},
+    {"changed":false,"command":"object.query","result":{"count":3,"entities":[…,{"at":{"x":196.0,"y":123.0,"z":0.0},
+      "attribs":[{…,"tag":"ID","text":{…,"value":"L6",…}}],"block":"block:LAMP",…}],…}}],
+  "diagnostics":{"new":[],"resolved":[]},…,"revision":"yda1","saved":true}
 
 > cad_check {"path":"circuits.dxf"}
 Checked `circuits.dxf`: the kit found nothing wrong.
 {"diagnostics":[]}
 ```
 
-The agent read the diagram's blocks and layers, then added a sixth luminaire, L6, to the first-floor
-circuit C2: it moved the circuit's label out of the way, drew the wire on the Wires layer, inserted
-the LAMP block with its ID on the Symbols layer, and counted seven LAMP references (six on the
-circuits, one in the legend). The check found nothing wrong. The agent's guide is
+The agent read the diagram's blocks and layers and what stands at the end of the first-floor circuit
+C2, then added a sixth luminaire, L6, to it: it moved the circuit's label out of the way, drew the
+wire on the Wires layer, inserted the LAMP block with its ID on the Symbols layer, and counted three
+LAMP references on the circuit, L4 to L6. The check found nothing wrong. The agent's guide is
 [agent/guide.md](agent/guide.md).
 
 ## Maturity
