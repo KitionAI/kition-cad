@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-check-opened-repairs
+feature: cad.agent.recover
+intent: >-
+  A host's open repairs a damaged DXF in memory, and cad_check still says what is wrong in the
+  file: a missing layer, linetype, text style, block, table entry or reference, a dangling
+  reference, a block cycle and a missing current layer each give their diagnostic until a save
+  writes the repair. file.audit counts them, with fix true it saves them, and then the check and
+  the file are clean; an edit that is saved writes them too. A read leaves the file's bytes alone.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (cad_check answered nothing for nine check fixtures)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: opened_repairs }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

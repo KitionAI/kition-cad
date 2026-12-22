@@ -35,7 +35,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [cad.agent.act/walls-layer, regressions/issue-param-types, regressions/issue-read-only-fields]
+    cases: [cad.agent.act/walls-layer, regressions/issue-param-types, regressions/issue-read-only-fields, regressions/issue-conformance-basic-kcad]
     since: "2026-11-17"
   - id: cad.agent.recover
     title: An agent fixes what the check reports
@@ -43,7 +43,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [cad.agent.recover/dangling-group, regressions/issue-unknown-params, regressions/issue-wrong-form-refused]
+    cases: [cad.agent.recover/dangling-group, regressions/issue-unknown-params, regressions/issue-wrong-form-refused, regressions/issue-check-opened-repairs]
     since: "2026-11-17"
   - id: cad.agent.draft
     title: An agent works in a draft over a conversation

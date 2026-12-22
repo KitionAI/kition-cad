@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 
 use kition_cad_doc::geom::{Bounds2, PolyVertex, Vec2};
 use kition_cad_doc::{Drawing, Entity, EntityKind, Handle, entity_bounds};
+use kition_cad_engine::audit::Issue;
 use kition_kit::diagnostics::{Diagnostic, Severity, Target};
 use serde_json::json;
 
@@ -110,8 +111,19 @@ const FAR: f64 = 1000.0;
 
 /// Everything worth fixing in the drawing, errors first.
 pub fn check(d: &Drawing) -> Vec<Diagnostic> {
+    check_opened(d, &[])
+}
+
+/// [`check`] of a drawing opened with repairs its file does not hold yet ([`repaired_on_open`]):
+/// what they fixed is still wrong in the file, so it is reported with the rest.
+pub fn check_opened(d: &Drawing, repaired: &[Issue]) -> Vec<Diagnostic> {
     let mut found = Found::default();
-    audit(d, &mut found);
+    for issue in repaired {
+        audited(issue, true, &mut found);
+    }
+    for issue in audit(d) {
+        audited(&issue, false, &mut found);
+    }
     for e in every_entity(d) {
         entity(e, &mut found);
     }
@@ -186,8 +198,32 @@ fn kebab(kind: &str) -> String {
     out
 }
 
-/// AUDIT's findings (`audit` with `fix` repairs every one of them).
-fn audit(d: &Drawing, found: &mut Found) {
+/// AUDIT's findings. A layer objects are on and the drawing does not define names one of those
+/// objects, the first drawn, so the finding points at something a preview can show.
+fn audit(d: &Drawing) -> Vec<Issue> {
+    let mut issues = kition_cad_engine::audit::check(d).issues;
+    for issue in issues.iter_mut().filter(|issue| issue.kind == "missingLayer" && issue.handle.is_none()) {
+        let on = |e: &&Entity| issue.message.starts_with(&format!("layer \"{}\" ", e.common.layer));
+        issue.handle = every_entity(d).find(on).map(|e| e.handle.hex());
+    }
+    issues
+}
+
+/// What AUDIT finds in `file` and no longer in `opened`, the same drawing after the repairs a host's
+/// open makes (`kdm_model::repair_drawing`), each with what that repair did. It does what AUDIT does
+/// but for a missing layer: AUDIT creates it, the open puts its objects on layer 0.
+pub fn repaired_on_open(file: &Drawing, opened: &Drawing) -> Vec<Issue> {
+    let left = audit(opened);
+    let mut repaired: Vec<Issue> = audit(file).into_iter().filter(|issue| !left.contains(issue)).collect();
+    for issue in repaired.iter_mut().filter(|issue| issue.kind == "missingLayer") {
+        issue.fix = "its objects are on layer 0".into();
+    }
+    repaired
+}
+
+/// One of AUDIT's findings (`audit` with `fix` repairs every one of them); `repaired` when opening
+/// the drawing already fixed it and only the file still has it.
+fn audited(issue: &Issue, repaired: bool, found: &mut Found) {
     const KNOWN: &[&str] = &[
         "missingLayer",
         "missingLinetype",
@@ -201,30 +237,35 @@ fn audit(d: &Drawing, found: &mut Found) {
         "blockCycle",
         "duplicateHandle",
     ];
-    for issue in kition_cad_engine::audit::check(d).issues {
-        // The next handle is the DXF writer's to keep above every handle, and a KDM state mints
-        // handles from its own range above it (kdm_model::handle_range): nothing to fix.
-        if issue.kind == "handseed" {
-            continue;
-        }
-        let code = if KNOWN.contains(&issue.kind) { format!("cad.{}", kebab(issue.kind)) } else { format!("cad.audit-{}", kebab(issue.kind)) };
-        let severity = match issue.kind {
-            "missingCurrent" => Severity::Warning,
-            _ => Severity::Error,
-        };
-        let handle = issue.handle.as_deref().and_then(Handle::parse_hex);
-        let target = match handle {
-            Some(h) => of_entity(h),
-            None => path(issue.location.clone()),
-        };
-        let mut diagnostic =
-            Diagnostic::new(code, severity, format!("{}: {} (AUDIT fixes it: {}).", issue.location, issue.message, issue.fix)).on(target);
-        diagnostic = match (issue.kind, handle) {
-            ("invalidGeometry", Some(h)) => diagnostic.fix("object.delete", Some(erase(h))),
-            _ => diagnostic.fix("file.audit", Some(json!({ "fix": true }))),
-        };
-        found.push(diagnostic);
+    // The next handle is the DXF writer's to keep above every handle, and a KDM state mints
+    // handles from its own range above it (kdm_model::handle_range): nothing to fix.
+    if issue.kind == "handseed" {
+        return;
     }
+    let code = if KNOWN.contains(&issue.kind) { format!("cad.{}", kebab(issue.kind)) } else { format!("cad.audit-{}", kebab(issue.kind)) };
+    let severity = match issue.kind {
+        "missingCurrent" => Severity::Warning,
+        _ => Severity::Error,
+    };
+    let handle = issue.handle.as_deref().and_then(Handle::parse_hex);
+    let target = match handle {
+        Some(h) => of_entity(h),
+        None => path(issue.location.clone()),
+    };
+    let message = if repaired {
+        format!(
+            "{}: {} (in the file; opening it repaired it here: {}; the fix, or any saved edit, writes that).",
+            issue.location, issue.message, issue.fix
+        )
+    } else {
+        format!("{}: {} (AUDIT fixes it: {}).", issue.location, issue.message, issue.fix)
+    };
+    let mut diagnostic = Diagnostic::new(code, severity, message).on(target);
+    diagnostic = match (issue.kind, handle) {
+        ("invalidGeometry", Some(h)) => diagnostic.fix("object.delete", Some(erase(h))),
+        _ => diagnostic.fix("file.audit", Some(json!({ "fix": true }))),
+    };
+    found.push(diagnostic);
 }
 
 /// Whether the vertices make at most one point.

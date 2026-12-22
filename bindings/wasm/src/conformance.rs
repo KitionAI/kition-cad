@@ -1,6 +1,7 @@
 //! The KHP conformance fixtures (`conformance/`) and the check catalogue (`agent/checks.json`,
-//! from [`crate::check::CATALOGUE`]): `basic.dxf` (no diagnostics), `edit.json` (steps that change
-//! it), one `check-<code>.dxf` per catalogue code, and `expected/` previews of `basic`. Each fixture
+//! from [`crate::check::CATALOGUE`]): `basic.dxf` (no diagnostics) and `basic.kcad` (the same drawing
+//! in the kit's own format, the first of kit.json's `formats`), `edit.json` (steps that change
+//! them), one `check-<code>.dxf` per catalogue code, and `expected/` previews of `basic`. Each fixture
 //! is a small plan built in the drawing database and written as DXF; the damage AUDIT repairs (a
 //! layer, a style or a block that is gone, a reference loop, a shared handle) is made the way a
 //! file damaged elsewhere would hold it.
@@ -152,7 +153,7 @@ fn dxf(d: &Drawing) -> Vec<u8> {
 
 fn edit() -> Value {
     json!({ "steps": [
-        { "command": "line.add", "params": { "points": [[20, 10], [80, 10]] } },
+        { "command": "line.add", "params": { "start": { "x": 20, "y": 10 }, "end": { "x": 80, "y": 10 } } },
     ] })
 }
 
@@ -179,6 +180,8 @@ fn every_fixture_reports_its_code_and_basic_is_clean() {
         std::fs::create_dir_all(out.join("expected")).expect("conformance/expected");
         std::fs::create_dir_all(repo().join("agent")).expect("agent");
         std::fs::write(out.join("basic.dxf"), dxf(&self::basic())).expect("basic");
+        std::fs::write(out.join("basic.kcad"), CadDocument::open("basic.dxf", &dxf(&self::basic())).expect("basic").kcad_bytes().expect("kcad"))
+            .expect("basic.kcad");
         std::fs::write(out.join("edit.json"), format!("{:#}\n", edit())).expect("edit.json");
         std::fs::write(out.join("expected/basic.png"), png(&basic, 1.0)).expect("expected preview");
         std::fs::write(out.join("expected/basic-scale-2.png"), png(&basic, 2.0)).expect("expected preview scale 2");
@@ -203,4 +206,13 @@ fn every_fixture_reports_its_code_and_basic_is_clean() {
         }
     }
     assert!(failures.is_empty(), "fixtures that lose their code in DXF: {failures:#?}");
+}
+
+/// `khp check` edits, checks and previews `basic.kcad`: it is the drawing `basic.dxf` holds.
+#[test]
+fn basic_kcad_is_the_drawing_of_basic_dxf() {
+    let open = |name: &str| CadDocument::open(name, &std::fs::read(repo().join("conformance").join(name)).expect("read")).expect("open");
+    let (dxf, kcad) = (open("basic.dxf"), open("basic.kcad"));
+    assert_eq!(codes(&kcad), Vec::<String>::new(), "basic.kcad is clean");
+    assert_eq!(png(&kcad, 1.0), png(&dxf, 1.0), "the same picture");
 }

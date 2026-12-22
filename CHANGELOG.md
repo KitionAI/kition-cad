@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `cad_check` and `file.audit` report what was damaged in the file and repaired when it was opened,
+  until a save writes the repair. `file.audit {fix: true}` saves it.
+
 ## 0.2.6
 
 - A `.dxf` carries no Kition identity: no save writes the XRECORD `KITION_CAD_DOCUMENT` any more,

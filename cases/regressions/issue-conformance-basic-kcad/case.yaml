@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-conformance-basic-kcad
+feature: cad.agent.act
+intent: >-
+  conformance/ holds the basic drawing in the first format kit.json edits (basic.kcad) as in DXF:
+  the same objects and the same picture, no diagnostics, and conformance/edit.json's steps, in the
+  parameters line.add takes today (start and end), run on it. The shared Agent-ready check passes on
+  these fixtures.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (conformance/basic.kcad missing; line.add refused points)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, filter: basic_kcad_is_the_drawing_of_basic_dxf }
+  - cargo-test: { package: kition-cad, test: agent_ready }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"
