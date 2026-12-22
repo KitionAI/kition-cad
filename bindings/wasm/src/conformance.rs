@@ -166,6 +166,12 @@ fn png(doc: &CadDocument, scale: f64) -> Vec<u8> {
     out.into_inner()
 }
 
+/// The picture `file.render`, the manifest's render command, answers for `cad_inspect { preview }`.
+fn preview(doc: &CadDocument, scale: f64) -> Vec<u8> {
+    let answer = doc.render_view(&json!({ "scale": scale })).expect("file.render");
+    kition_cad_engine::cmd::file::base64_decode(answer["png"].as_str().expect("a picture")).expect("base64")
+}
+
 fn codes(doc: &CadDocument) -> Vec<String> {
     doc.check().into_iter().map(|diagnostic| diagnostic.code).collect()
 }
@@ -183,12 +189,12 @@ fn every_fixture_reports_its_code_and_basic_is_clean() {
         std::fs::write(out.join("basic.kcad"), CadDocument::open("basic.dxf", &dxf(&self::basic())).expect("basic").kcad_bytes().expect("kcad"))
             .expect("basic.kcad");
         std::fs::write(out.join("edit.json"), format!("{:#}\n", edit())).expect("edit.json");
-        std::fs::write(out.join("expected/basic.png"), png(&basic, 1.0)).expect("expected preview");
-        std::fs::write(out.join("expected/basic-scale-2.png"), png(&basic, 2.0)).expect("expected preview scale 2");
+        std::fs::write(out.join("expected/basic.png"), preview(&basic, 1.0)).expect("expected preview");
+        std::fs::write(out.join("expected/basic-scale-2.png"), preview(&basic, 2.0)).expect("expected preview scale 2");
         let tolerance = json!({
             "maxChannelDelta": 2,
-            "maxDifferentPixels": 600,
-            "note": "The engine's own renderer draws the preview; anti-aliased line and glyph edges may differ by a step between platforms."
+            "maxDifferentPixels": 150,
+            "note": "The engine's own renderer draws the preview; anti-aliased line and glyph edges may differ by a step between platforms, on at most about 0.5% of the 220 x 140 picture's pixels."
         });
         std::fs::write(out.join("expected/tolerance.json"), format!("{tolerance:#}\n")).expect("tolerance");
         std::fs::write(repo().join("agent/checks.json"), format!("{:#}\n", catalogue_json())).expect("checks.json");

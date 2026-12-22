@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `kit.json` claims conformance level `agent-ready`: the expected previews in `conformance/expected/`
+  are the ones `cad_inspect` answers.
 - `cad_check` and `file.audit` report what was damaged in the file and repaired when it was opened,
   until a save writes the repair. `file.audit {fix: true}` saves it.
 - `file.audit` answers its report to an agent, and writes nothing without `fix` or when nothing is
