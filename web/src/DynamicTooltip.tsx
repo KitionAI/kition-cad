@@ -65,7 +65,7 @@ export function DynamicTooltip({ dynamic }: { dynamic: DynamicInput }) {
       {/* Native: the tooltip is drawn over the drawing at the crosshair, a view of the command line;
           a press on an option leaves the keyboard in the command line. */}
       {menu ? (
-        <ul className="cad-dynamic-options" role="listbox" aria-label={phrase('Options')} data-testid="cad-dynamic-options">
+        <ul className="cad-dynamic-options" role="listbox" aria-label={phrase('Options')} onPointerEnter={() => dynamic.overList(true)} onPointerLeave={() => dynamic.overList(false)} data-testid="cad-dynamic-options">
           {menu.keywords.map((keyword, index) => (
             <li key={keyword} role="option" aria-selected={index === menu.index}>
               <button

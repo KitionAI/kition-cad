@@ -10,6 +10,9 @@
   its name instead of putting them on layer 0.
 - An Escape pressed on the canvas right after a click no longer clears a command typed quickly
   after it: the editor answered the click first and then gave the Escape to the command line.
+- A prompt's options listed beside the cursor (Down Arrow) can be picked with the mouse. The list hid
+  as the pointer came onto it, so a click made without haste missed it, and could draw a point
+  under it instead.
 - A `.kcad` whose `content.json` is a host's snapshot (it holds a `version`) is refused as `damaged`.
 - `object.query` answers as many entities as fit in one answer of the tools, counts them in
   `returned`, and gives `nextOffset` while more match. Before, a long answer was cut and `returned`

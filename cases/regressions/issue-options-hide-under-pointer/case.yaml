@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-options-hide-under-pointer
+feature: cad.editor.dynamic-input
+intent: >-
+  A prompt's options listed under the tooltip (Down Arrow) stay while the pointer is on them, however
+  long it waits before the click: the click picks the option, and no point is drawn under the list.
+  The list lies over the canvas, so coming onto it counted as leaving the canvas and hid it.
+layer: gate
+source:
+  kind: probe
+  from: a hand walkthrough of the editor (web/tests/dynamic-input.mjs)
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/dynamic-input.mjs, webkit]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [webkit]
+timeout_s: 300
+since: "2026-12-22"

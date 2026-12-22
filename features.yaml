@@ -539,7 +539,7 @@ features:
     status: partial
     commands: [drafting.setDynamicEntry, drafting.dynamicInput]
     paths: [bindings/wasm/src/dynamic_input.rs, bindings/wasm/src/dynamic_input_tests.rs, bindings/wasm/src/handling_tests.rs, bindings/wasm/src/grip_edit.rs, bindings/wasm/src/interaction.rs, bindings/wasm/src/command_line.rs, bindings/wasm/src/tools.rs, bindings/wasm/src/lib.rs, web/src/dynamicInput.ts, web/src/DynamicTooltip.tsx, web/src/cursor.ts, web/src/CadCanvas.tsx, web/src/CommandLine.tsx, web/src/App.tsx, web/tests/dynamic-input.mjs]
-    cases: [cad.editor.dynamic-input/dynamic-input-by-hand, cad.editor.dynamic-input/entry-and-live-values, cad.editor.dynamic-input/hot-grip-boxes]
+    cases: [cad.editor.dynamic-input/dynamic-input-by-hand, cad.editor.dynamic-input/entry-and-live-values, cad.editor.dynamic-input/hot-grip-boxes, regressions/issue-options-hide-under-pointer]
     since: "2026-11-26"
   - id: cad.editor.grips
     title: "Grips and the right-click menus by state in the editor: the grip under the pointer warm and a hot grip red, a drag from a grip clicking it, Space and Enter cycling STRETCH, MOVE, ROTATE, SCALE and MIRROR with Base point, Copy, Undo, Reference and eXit, Ctrl to place copies, Shift for several hot grips, the grip menu with the modes and the grip's own options (Lengthen, Radius at an arc's midpoint, Add vertex, Remove vertex, Convert to Line at a polyline arc segment's midpoint), one undo step per placement (several hot grips together, a STRETCH copy), and the drawing menu by selection (Erase, Move, Copy, Scale, Rotate, Mirror, Draw Order, Group, the object's edit, Deselect All, Properties; or Repeat, Recent Commands, Undo, Redo, Paste, Select All, Pan, Zoom)"

@@ -107,8 +107,10 @@ export class DynamicInput {
   secondLocked: string | null = null
   /** The prompt's options listed under the tooltip (Down Arrow), and the highlighted one. */
   menu: { keywords: string[]; index: number } | null = null
-  /** Whether the pointer is over the canvas (the tooltip shows only then). */
+  /** Whether the pointer is over the canvas (the tooltip shows only then, or over its own list). */
   inside = false
+  /** The pointer is on the options list, which lies over the canvas: the tooltip stays for the click. */
+  private onList = false
   /** The tooltip's element; it is placed and its live values written as the canvas draws. */
   box: HTMLElement | null = null
   live: Live | null = null
@@ -260,6 +262,7 @@ export class DynamicInput {
       const keywords = this.options()
       if (browsingHistory || !keywords.length || !this.inside) return false
       this.menu = { keywords, index: 0 }
+      this.onList = false
       this.notify()
       return true
     }
@@ -299,6 +302,12 @@ export class DynamicInput {
     return edit.text
   }
 
+  /** The pointer came onto the options list, or left it. */
+  overList(on: boolean) {
+    this.onList = on
+    this.paint()
+  }
+
   /** Picks an option of the list with the pointer. */
   choose(keyword: string) {
     this.menu = null
@@ -328,7 +337,7 @@ export class DynamicInput {
     const box = this.box
     if (!box) return
     const at = this.at
-    if (!at || !this.inside || !this.shows()) {
+    if (!at || !(this.inside || (this.menu && this.onList)) || !this.shows()) {
       box.style.visibility = 'hidden'
       return
     }

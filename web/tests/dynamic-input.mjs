@@ -240,6 +240,38 @@ try {
     step('a click picks Close', await until(async () => (await lines()).length === 3) && await idle())
   })
 
+  // The list lies over the canvas: a hand that moves onto it and waits before the click still finds it.
+  await section('options-slow-hand', async () => {
+    const start = await toScreen(60, 260)
+    await command('line')
+    await page.mouse.click(start.x, start.y)
+    await page.mouse.click(start.x + 120, start.y)
+    await page.mouse.click(start.x + 120, start.y - 80)
+    await until(async () => (await lines()).length === 2)
+    await page.mouse.move(start.x + 160, start.y + 60)
+    await page.waitForTimeout(300)
+    await page.keyboard.press('ArrowDown')
+    const close = kit.getByTestId('cad-dynamic-option-Close')
+    await until(() => close.isVisible())
+    const box = await close.boundingBox()
+    // Whether the tooltip was ever hidden from here to the press.
+    await tooltip.evaluate((element) => {
+      window.tooltipHid = 0
+      new MutationObserver(() => { if (element.style.visibility === 'hidden') window.tooltipHid += 1 }).observe(element, { attributes: true, attributeFilter: ['style'] })
+    })
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 })
+    await page.waitForTimeout(300)
+    const hid = await tooltip.evaluate(() => window.tooltipHid)
+    step('the list stays while the pointer is on it', hid === 0 && await shown(), `hidden ${hid} times`)
+    await page.mouse.down()
+    await page.waitForTimeout(60)
+    await page.mouse.up()
+    step('a slow click picks Close and draws nothing under the list', await until(async () => (await lines()).length === 3) && await idle())
+    const line = await lastLine()
+    step('the last segment goes back to the first point', line && near(line[1][0], (await lines())[0][0][0]) && near(line[1][1], (await lines())[0][0][1]), JSON.stringify(line))
+    await page.mouse.move(start.x + 200, start.y + 100)
+  })
+
   // 5. A value prompt has one box: CIRCLE's radius, live from the centre, 12 Enter.
   await section('single', async () => {
     const center = await toScreen(200, 150)
