@@ -10,6 +10,7 @@
   its name instead of putting them on layer 0.
 - An Escape pressed on the canvas right after a click no longer clears a command typed quickly
   after it: the editor answered the click first and then gave the Escape to the command line.
+- A `.kcad` whose `content.json` is a host's snapshot (it holds a `version`) is refused as `damaged`.
 
 ## 0.2.6
 

@@ -23,7 +23,8 @@ Kition CAD edits two kinds of file (`kit.json` `formats`):
   links to other files. An entry the kit does not know is kept and written back. A drawing is
   saved as a `.kcad` only when asked (File › Save as Kition Drawing…, the second `creates` entry)
   and on Kition One. Its two error codes are `not-a-drawing` (not this format) and
-  `newer-version` (too new); `damaged` is the same in every kit.
+  `newer-version` (too new); `damaged` is the same in every kit; a `content.json` with a
+  `version`, which is a host's snapshot, is `damaged` too.
 
 What this page describes is the drawing's **KDM state** (`kit.cad`, `crates/kdm/kdm-model`): the
 `content.json` of a `.kcad`, and the form in which the kit keeps a DXF's drawing in step between

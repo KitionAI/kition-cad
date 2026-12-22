@@ -256,8 +256,8 @@ async fn a_failing_later_step_changes_nothing() {
     let refused = f
         .refused(
             "run",
-            json!({ "target": { "layout": "Layout1" }, "steps": [
-                { "command": "object.move", "on": [f.d.p], "params": { "delta": [5, 5] } },
+            json!({ "steps": [
+                { "command": "object.move", "params": { "ids": [f.d.p], "delta": [5, 5] } },
                 { "command": "object.setProperties", "params": { "ids": [f.d.p], "layer": "Fresh", "dimStyle": "Nope" } },
             ] }),
         )
