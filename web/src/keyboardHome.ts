@@ -3,6 +3,11 @@ import { useEffect } from 'react'
 /** Where the drawing takes the keyboard: the editor frame's root, as after a click on the canvas. */
 const drawing = () => document.querySelector<HTMLElement>('.kui-app')
 
+/** Gives a key to the drawing, as if pressed there; the focus stays where it is. */
+export function toDrawing(event: KeyboardEvent) {
+  drawing()?.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, code: event.code, shiftKey: event.shiftKey, ctrlKey: event.ctrlKey, altKey: event.altKey, metaKey: event.metaKey, repeat: event.repeat, bubbles: true, cancelable: true }))
+}
+
 /** Places that keep the keyboard they take: dialogs, menus and the panels a button opens. */
 const KEEPS = '[role="dialog"], [role="menu"], .kui-drop-panel'
 
@@ -49,7 +54,7 @@ export function useKeyboardHome() {
       event.preventDefault()
       event.stopImmediatePropagation()
       home.focus({ preventScroll: true })
-      home.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, code: event.code, shiftKey: event.shiftKey, ctrlKey: event.ctrlKey, altKey: event.altKey, metaKey: event.metaKey, repeat: event.repeat, bubbles: true, cancelable: true }))
+      toDrawing(event)
     }
     document.addEventListener('click', clicked)
     document.addEventListener('keydown', pressed, true)

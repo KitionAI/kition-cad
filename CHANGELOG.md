@@ -8,6 +8,8 @@
   wrong.
 - Objects on a layer their file does not define keep it: opening the file creates the layer under
   its name instead of putting them on layer 0.
+- An Escape pressed on the canvas right after a click no longer clears a command typed quickly
+  after it: the editor answered the click first and then gave the Escape to the command line.
 
 ## 0.2.6
 

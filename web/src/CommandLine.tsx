@@ -6,6 +6,7 @@ import { SuggestionList } from '@kition/tessera/ui'
 import type { CommandLineState, PromptKind } from './cad'
 import { namesExactly, suggest, useCatalog, type Suggestion } from './commands'
 import type { DynamicInput } from './dynamicInput'
+import { toDrawing } from './keyboardHome'
 
 /** The history lines shown above the command line by default, and the most it can be dragged to. */
 export const HISTORY_ROWS = 3
@@ -329,6 +330,15 @@ export function CommandLine({ line, running, input, history, onCommand, expanded
         onInput={(event) => { setHistoryIndex(null); setTyped(event.currentTarget.value); dynamic.setText(event.currentTarget.value) }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
+          // A key the editor gives back was pressed on the canvas while the engine answered a click,
+          // and this field took the keyboard since: it is the drawing's. Taken here, an Escape
+          // pressed before a command was typed would clear the command.
+          if (!event.nativeEvent.isTrusted) {
+            event.preventDefault()
+            event.stopPropagation()
+            toDrawing(event.nativeEvent)
+            return
+          }
           // The dynamic input's keys first: its options list (Down Arrow), Tab between its boxes,
           // typing in its first box after Tab went back to it.
           if (!event.metaKey && !event.ctrlKey && !event.altKey && !(event.key === 'Tab' && event.shiftKey)) {

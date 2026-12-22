@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-late-escape-clears-line
+feature: cad.editor.command-line
+intent: >-
+  An Escape pressed on the canvas while the engine still answers a click, then a command typed at
+  once: the editor gives the Escape back after the answer, when the command line has the keyboard.
+  It cancels what runs on the canvas and keeps the typed text; before, it cleared the first letters
+  or the whole command. An Escape pressed on the command line still clears it.
+layer: gate
+source:
+  kind: issue
+  from: web/tests/interactions.mjs, which lost typed characters now and then
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/keys.mjs, chromium]
+expected:
+  - actual: out:exec
+    compare: exit
+    value: 0
+tags: [browser]
+requires: [chromium]
+timeout_s: 300
+since: "2026-12-22"

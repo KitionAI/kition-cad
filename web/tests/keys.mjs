@@ -89,6 +89,23 @@ try {
   await until(async () => (await details()).running === 'circle.add')
   step('a button pressed with the keyboard keeps the focus', await kit.getByTestId('cad-tool-circle.add').evaluate((button) => document.activeElement === button))
   await page.keyboard.press('Escape')
+
+  // 6. An Escape pressed on the canvas while the engine answers a click is given back once it has
+  // answered, when the person may be typing already: it cancels, and keeps what was typed after it.
+  await until(async () => (await details()).running == null)
+  const line = kit.getByTestId('cad-command-line')
+  const givenBack = () => line.evaluate((field) => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })))
+  await line.fill('line')
+  await givenBack()
+  step('an Escape given back late keeps the command typed after it', await line.inputValue() === 'line', await line.inputValue())
+  await line.press('Enter')
+  await until(async () => (await details()).running === 'line.add')
+  await line.fill('10,10')
+  await givenBack()
+  step('and still cancels what ran on the canvas', await until(async () => (await details()).running == null))
+  step('with the typed text kept', await line.inputValue() === '10,10', await line.inputValue())
+  await line.press('Escape')
+  step('an Escape pressed on the command line clears it', await line.inputValue() === '')
   step('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } catch (error) {
   step('threw', false, error instanceof Error ? error.message.split('\n')[0] : String(error))
