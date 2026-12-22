@@ -114,6 +114,11 @@ pub struct DocState {
     /// How many steps [`DocState::push_undo`] ever pushed (only grows): the KDM bridge finds the
     /// steps a command pushed by it, since at the limit a push leaves the stack's length as it was.
     pub pushed: u64,
+    /// What was wrong in the file and opening it repaired in [`DocState::doc`]: AUDIT and the check
+    /// report it ([`DocState::file_issues`]) until a save writes the repair.
+    pub repaired: Vec<audit::Issue>,
+    /// AUDIT accepted those repairs: they are to save.
+    pub repairs_accepted: bool,
     /// The drawing's KDM state and what it last saw ([`kdm_bridge`]).
     pub(crate) link: kdm_bridge::Link,
 }
@@ -125,6 +130,8 @@ impl DocState {
         let doc = Arc::new(doc);
         DocState {
             link: kdm_bridge::Link::new(&doc),
+            repaired: Vec::new(),
+            repairs_accepted: false,
             pushed: 0,
             saved: doc.clone(),
             doc,
@@ -144,6 +151,15 @@ impl DocState {
     }
     pub fn is_dirty(&self) -> bool {
         !Arc::ptr_eq(&self.doc, &self.saved)
+    }
+    /// AUDIT accepted what the open repaired and the drawing still has it to save (an undo of that
+    /// AUDIT takes it back).
+    pub fn repairs_to_save(&self) -> bool {
+        self.repairs_accepted && !self.repaired.is_empty() && self.is_dirty()
+    }
+    /// What is wrong in the file, though not in the drawing opened from it, and not accepted yet.
+    pub fn file_issues(&self) -> &[audit::Issue] {
+        if self.repairs_to_save() { &[] } else { &self.repaired }
     }
     /// Pushes a new undo step (clearing its own history's redo steps, never the other scope's;
     /// dropping the oldest past 2000).

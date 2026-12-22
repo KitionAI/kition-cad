@@ -4,6 +4,10 @@
 
 - `cad_check` and `file.audit` report what was damaged in the file and repaired when it was opened,
   until a save writes the repair. `file.audit {fix: true}` saves it.
+- `file.audit` answers its report to an agent, and writes nothing without `fix` or when nothing is
+  wrong.
+- Objects on a layer their file does not define keep it: opening the file creates the layer under
+  its name instead of putting them on layer 0.
 
 ## 0.2.6
 

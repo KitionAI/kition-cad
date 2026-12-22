@@ -210,15 +210,11 @@ fn audit(d: &Drawing) -> Vec<Issue> {
 }
 
 /// What AUDIT finds in `file` and no longer in `opened`, the same drawing after the repairs a host's
-/// open makes (`kdm_model::repair_drawing`), each with what that repair did. It does what AUDIT does
-/// but for a missing layer: AUDIT creates it, the open puts its objects on layer 0.
+/// open makes (`kdm_model::create_missing_layers` and `repair_drawing`), each with what that repair
+/// did: what AUDIT does.
 pub fn repaired_on_open(file: &Drawing, opened: &Drawing) -> Vec<Issue> {
     let left = audit(opened);
-    let mut repaired: Vec<Issue> = audit(file).into_iter().filter(|issue| !left.contains(issue)).collect();
-    for issue in repaired.iter_mut().filter(|issue| issue.kind == "missingLayer") {
-        issue.fix = "its objects are on layer 0".into();
-    }
-    repaired
+    audit(file).into_iter().filter(|issue| !left.contains(issue)).collect()
 }
 
 /// One of AUDIT's findings (`audit` with `fix` repairs every one of them); `repaired` when opening

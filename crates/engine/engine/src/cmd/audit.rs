@@ -23,16 +23,28 @@ pub fn specs() -> Vec<CommandSpec> {
     ]
 }
 
-/// Check the current drawing; with `fix`, repair it (one undo step).
+/// Check the current drawing, and what opening it repaired and its file still has; with `fix`,
+/// repair it and leave the file's repairs to save (one undo step).
 fn run_audit(s: &mut Session, p: &Value) -> Result<Value> {
     let fix = bool_or(p, "fix", false);
     let mut copy = (*s.doc()?).clone();
     let issues = crate::audit::repair(&mut copy);
+    let in_file = s.state()?.file_issues().to_vec();
     // A drawing without errors stays the same object: no undo step, no unsaved changes.
-    if fix && !issues.is_empty() {
-        s.state_mut()?.doc = Arc::new(copy);
+    if fix && !(issues.is_empty() && in_file.is_empty()) {
+        let state = s.state_mut()?;
+        state.doc = Arc::new(copy);
+        state.repairs_accepted = true;
     }
-    Ok(crate::audit::Report { issues, fixed: fix }.to_json())
+    let here = crate::audit::Report { issues, fixed: fix };
+    if in_file.is_empty() {
+        return Ok(here.to_json());
+    }
+    let file = crate::audit::Report { issues: in_file, fixed: fix };
+    let message = format!("In the file, repaired when it was opened:\n{}\nIn the drawing as it is open:\n{}", file.message(), here.message());
+    let mut answer = crate::audit::Report { issues: file.issues.into_iter().chain(here.issues).collect(), fixed: fix }.to_json();
+    answer["message"] = json!(message);
+    Ok(answer)
 }
 
 /// Open a drawing file as tolerantly as the readers allow, then fix what AUDIT finds. The

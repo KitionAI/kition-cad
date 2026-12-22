@@ -43,7 +43,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [cad.agent.recover/dangling-group, regressions/issue-unknown-params, regressions/issue-wrong-form-refused, regressions/issue-check-opened-repairs]
+    cases: [cad.agent.recover/dangling-group, regressions/issue-unknown-params, regressions/issue-wrong-form-refused, regressions/issue-check-opened-repairs, regressions/issue-audit-writes-nothing, regressions/issue-undefined-layer-name]
     since: "2026-11-17"
   - id: cad.agent.draft
     title: An agent works in a draft over a conversation

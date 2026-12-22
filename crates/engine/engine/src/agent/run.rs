@@ -1134,6 +1134,9 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
     match cmd {
         "object.query" => return query(s.doc()?, cmd, &p),
         "file.properties" => return properties(s, &p),
+        // Its report; without `fix`, or with nothing to fix, the drawing stays the object it was,
+        // so nothing is to save.
+        "file.audit" => return Ok(typed_ids(engine(s, step.command, &step.params)?)),
         _ => {}
     }
     if step.space.is_some() && cmd != "viewport.add" {

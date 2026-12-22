@@ -113,13 +113,6 @@ pub fn typed_covered(d: &Drawing, mut at: kition_kit::CoveredAt) -> kition_kit::
     at
 }
 
-/// The `id` of each of AUDIT's issues (a bare handle) as an agent reads it, `entity:<handle>`.
-pub fn type_issue_ids(d: &Drawing, issues: &mut [Value]) {
-    for id in issues.iter_mut().filter_map(|issue| issue.get_mut("id")) {
-        typed_id(d, id);
-    }
-}
-
 /// A finding as an agent reads it: its object by its typed id, its fix in the offered command's
 /// one form (a fix no offered command makes is left out).
 pub fn diagnostic(d: &Drawing, mut found: kition_kit::diagnostics::Diagnostic) -> kition_kit::diagnostics::Diagnostic {

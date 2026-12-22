@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-audit-writes-nothing
+feature: cad.agent.recover
+intent: >-
+  file.audit answers its report ({errors, fixed, issues, message}) and changes nothing without fix,
+  or with it when nothing is wrong: the step says changed false, and the document and the file's
+  bytes stay as they were, for a clean and for a damaged drawing. Before, the call made the drawing
+  a new copy, so the run saved the file in the kit's own form, and the report was lost.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: cad_run with file.audit {} rewrote conformance/basic.dxf
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: opened_repairs, filter: an_audit_that_repairs_nothing_writes_nothing }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

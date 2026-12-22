@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-undefined-layer-name
+feature: cad.agent.recover
+intent: >-
+  Objects on a layer their file does not define stay on that layer, by its name, when a host or the
+  person's editor opens the file, edits it, undoes and saves it: the open creates the layer, and
+  the saved file defines it. The check and AUDIT report the missing layer until a save writes it;
+  opening leaves nothing to save, AUDIT with fix leaves the repair to save, and its undo takes that
+  back. Before, the objects went to layer 0 and the name was lost.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: conformance/check-missing-layer.dxf opened through the headless kit
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: opened_repairs, filter: a_layer_the_file_does_not_define_keeps_its_name }
+  - cargo-test: { package: kition-cad-kit, test: undefined_layer }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

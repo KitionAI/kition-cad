@@ -420,6 +420,24 @@ impl Names {
     }
 }
 
+/// Creates, with default properties, each layer objects of `d` are on and `d` does not define, as
+/// the engine's AUDIT does: for a file being opened, where the name is all that says which objects
+/// belong together. (After a merge [`repair_drawing`] puts such objects on layer `0` instead: the
+/// layer is one someone deleted.) Answers whether it created any.
+pub fn create_missing_layers(d: &mut Drawing) -> bool {
+    let mut known: HashSet<String> = d.layers.iter().map(|l| l.name.to_ascii_lowercase()).collect();
+    let mut missing: Vec<String> = Vec::new();
+    for e in all_entities(d) {
+        let name = &e.common.layer;
+        if !name.trim().is_empty() && known.insert(name.to_ascii_lowercase()) {
+            missing.push(name.clone());
+        }
+    }
+    let created = !missing.is_empty();
+    d.layers.extend(missing.iter().map(|name| Layer::new(name)));
+    created
+}
+
 /// Repairs what a merge can leave inconsistent in `d` (see the module docs). Answers whether it
 /// changed anything; a consistent drawing is left as it is.
 pub fn repair_drawing(d: &mut Drawing) -> bool {

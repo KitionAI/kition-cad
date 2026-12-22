@@ -241,12 +241,6 @@ pub struct CadDocument {
     /// change, it is written back as it was: the kit's own records (its record ids) go into the
     /// file only once the drawing changed.
     foreign: Option<(Vec<u8>, kition_cad_doc::Drawing)>,
-    /// What was wrong in the file and a host's open repaired ([`KitDocument::hosted`]): the check
-    /// reports it until a save writes the repair.
-    repaired_on_open: Vec<kition_cad_engine::audit::Issue>,
-    /// `file.audit {fix: true}` accepted those repairs: they are to save although the drawing here
-    /// is as it was opened.
-    repairs_unsaved: bool,
     /// The command line's history ([`command_line`]): what the person's entries and the commands
     /// they ran wrote, the last [`command_line::HISTORY_LINES`] lines, and how many lines it has
     /// ever had.
@@ -582,8 +576,6 @@ impl CadDocument {
             kept: std::sync::Mutex::default(),
             unproven_record_ids: std::collections::BTreeSet::new(),
             foreign: None,
-            repaired_on_open: Vec::new(),
-            repairs_unsaved: false,
             batch_entities: Default::default(),
             history: std::collections::VecDeque::new(),
             history_serial: 0,
@@ -618,31 +610,6 @@ impl CadDocument {
     pub fn kcad_bytes(&mut self) -> Result<Vec<u8>, String> {
         self.session.version().map_err(engine_error)?;
         self.save(Some("drawing.kcad"))
-    }
-
-    /// `file.audit`'s answer with what the open already repaired and the file still has; with `fix`
-    /// those repairs become the drawing's to save, and the check has nothing left to report.
-    fn audited_with_the_file(&mut self, mut answer: Value, fix: bool) -> Result<Value, String> {
-        if self.repaired_on_open.is_empty() {
-            return Ok(answer);
-        }
-        let in_file = kition_cad_engine::audit::Report { issues: self.repaired_on_open.clone(), fixed: fix };
-        let file = in_file.to_json();
-        let total = |answer: &Value, member: &str| json!(answer[member].as_u64().unwrap_or(0) + file[member].as_u64().unwrap_or(0));
-        (answer["errors"], answer["fixed"]) = (total(&answer, "errors"), total(&answer, "fixed"));
-        let mut issues = file["issues"].as_array().cloned().unwrap_or_default();
-        agent_face::type_issue_ids(self.session.doc().map_err(engine_error)?, &mut issues);
-        issues.extend(answer["issues"].as_array().cloned().unwrap_or_default());
-        answer["issues"] = Value::Array(issues);
-        let here = answer["message"].as_str().unwrap_or_default();
-        let sep = if here.is_empty() { "" } else { "\nIn the drawing as it is open:\n" };
-        answer["message"] = json!(format!("In the file, repaired when it was opened:\n{}{sep}{here}", in_file.message()));
-        if fix {
-            self.repaired_on_open.clear();
-            self.repairs_unsaved = true;
-            self.session.state_mut().map_err(engine_error)?.revision += 1;
-        }
-        Ok(answer)
     }
 
     /// The display list of the space being edited, rebuilt when the drawing changes.
@@ -951,6 +918,10 @@ impl KitDocument for CadDocument {
             }
             *nth = nth.saturating_add(1);
         }
+        // A layer the objects name is created under its name: the drawing's shared state keeps no
+        // object on a layer nobody defines, and would put these on layer 0.
+        let file = drawing.clone();
+        let repaired = if kdm_model::create_missing_layers(&mut drawing) { check::repaired_on_open(&file, &drawing) } else { Vec::new() };
         drawing.ensure_record_ids();
         let unproven_record_ids =
             unproven.into_iter().filter_map(|(ty, record, nth)| drawing.record_id(&ty, &record, nth).map(|id| format!("{ty}:{id}"))).collect();
@@ -970,7 +941,9 @@ impl KitDocument for CadDocument {
         let mut session = Session::empty();
         let title = std::path::Path::new(name).file_stem().map_or_else(|| "Drawing".to_owned(), |stem| stem.to_string_lossy().into_owned());
         session.open_drawing(drawing, &title, Some(name.to_owned()));
-        session.state_mut().map_err(engine_error)?.set_identity(Some(doc_id));
+        let state = session.state_mut().map_err(engine_error)?;
+        state.set_identity(Some(doc_id));
+        state.repaired = repaired;
         let mut document = Self::from_session(session);
         document.unproven_record_ids = unproven_record_ids;
         document.foreign = foreign.zip(document.session.doc().ok().cloned());
@@ -1047,7 +1020,7 @@ impl KitDocument for CadDocument {
     }
 
     fn dirty(&self) -> bool {
-        self.comments_unsaved || self.repairs_unsaved || self.session.state().is_ok_and(kition_cad_engine::DocState::is_dirty)
+        self.comments_unsaved || self.session.state().is_ok_and(kition_cad_engine::DocState::is_dirty)
     }
 
     /// Vectors: drawn at the zoom above 1:1, so lines stay sharp; below, at 1:1 and reduced
@@ -1103,10 +1076,8 @@ impl KitDocument for CadDocument {
         if (agent_face::agent_face() || self.is_agent()) && !kition_cad_engine::agent::catalog::PASSTHROUGH.contains(&command) {
             if let Some(kept) = kition_cad_engine::agent::catalog::find(command) {
                 kition_kit::schema::refuse_unknown(command, &kept.schema, &params)?;
-                let fix = command == "file.audit" && params["fix"] == true;
                 let call = kition_cad_engine::agent::wrap(command, params);
-                let answer = self.bracketed(|doc| doc.run_command(kition_cad_engine::agent::CALL, call))?;
-                return if command == "file.audit" { self.audited_with_the_file(answer, fix) } else { Ok(answer) };
+                return self.bracketed(|doc| doc.run_command(kition_cad_engine::agent::CALL, call));
             }
             if self.is_agent() {
                 return Err(agent_face::closed(command));
@@ -1188,8 +1159,9 @@ impl KitDocument for CadDocument {
         let baseline = kdm_model::decode("drawing.dxf", &bytes).map_err(engine_error)?;
         self.session.reconcile_reread(&baseline, fresh.session.doc().map_err(engine_error)?).map_err(engine_error)?;
         self.unproven_record_ids = fresh.unproven_record_ids.clone();
-        self.repaired_on_open = fresh.repaired_on_open.clone();
-        self.repairs_unsaved = false;
+        let repaired = fresh.session.state().map(|state| state.repaired.clone()).map_err(engine_error)?;
+        let state = self.session.state_mut().map_err(engine_error)?;
+        (state.repaired, state.repairs_accepted) = (repaired, false);
         Ok(true)
     }
 
@@ -1236,13 +1208,13 @@ impl KitDocument for CadDocument {
         if agent_face::agent_face() {
             return self.agent_check();
         }
-        self.session.state().map(|state| check::check_opened(&state.doc, &self.repaired_on_open)).unwrap_or_default()
+        self.session.state().map(|state| check::check_opened(&state.doc, state.file_issues())).unwrap_or_default()
     }
 
     /// What is wrong with the drawing as an agent reads it (`document/check` through the person's
     /// editor, and the headless kit's check): each diagnostic names its object by its tool id.
     fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        let found = self.session.state().map(|state| check::check_opened(&state.doc, &self.repaired_on_open)).unwrap_or_default();
+        let found = self.session.state().map(|state| check::check_opened(&state.doc, state.file_issues())).unwrap_or_default();
         let Ok(d) = self.session.doc() else { return found };
         found.into_iter().map(|diagnostic| agent_face::diagnostic(d, diagnostic)).collect()
     }
@@ -1382,7 +1354,7 @@ impl KitDocument for CadDocument {
                 if let Some((bytes, opened)) = &self.foreign
                     && agent_face::agent_face()
                     && !self.comments_unsaved
-                    && !self.repairs_unsaved
+                    && !state.repairs_to_save()
                     && *state.doc == *opened
                 {
                     return Ok(bytes.clone());
@@ -1419,7 +1391,8 @@ impl KitDocument for CadDocument {
                 let file = state.doc.clone();
                 let doc = std::sync::Arc::make_mut(&mut state.doc);
                 if kdm_model::repair_drawing(doc) {
-                    self.repaired_on_open = check::repaired_on_open(&file, doc);
+                    let repaired = check::repaired_on_open(&file, doc);
+                    state.repaired.extend(repaired);
                 }
                 doc.ensure_record_ids();
                 state.saved = state.doc.clone();
@@ -1434,11 +1407,14 @@ impl KitDocument for CadDocument {
 
     fn mark_saved(&mut self) {
         // Anything written is the drawing as it is here, the repairs of its open included.
-        if self.dirty() {
-            self.repaired_on_open.clear();
-        }
-        if std::mem::take(&mut self.repairs_unsaved) {
-            self.foreign = None;
+        if self.dirty()
+            && let Ok(state) = self.session.state_mut()
+        {
+            if state.repairs_to_save() {
+                self.foreign = None;
+            }
+            state.repaired.clear();
+            state.repairs_accepted = false;
         }
         self.comments_unsaved = false;
         if self.dirty() {

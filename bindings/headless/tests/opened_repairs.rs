@@ -81,3 +81,60 @@ async fn a_saved_edit_writes_the_repairs_too() {
     kits.shutdown().await;
     assert_eq!(in_the_file(&path), Vec::<String>::new());
 }
+
+/// A layer that objects name and the file does not define is opened, and saved, under its name: the
+/// objects do not move to layer 0.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_layer_the_file_does_not_define_keeps_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Plan.dxf");
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/check-missing-layer.dxf"), &path).unwrap();
+    let file = CadDocument::open("Plan.dxf", &std::fs::read(&path).unwrap()).unwrap();
+    let missing = file.check().into_iter().find(|d| d.code == "cad.missing-layer").unwrap().message;
+    let name = missing.split('"').nth(1).unwrap().to_owned();
+    let kit = KitDefinition::from_manifest_text(include_str!("../../../kit.json")).unwrap();
+    let kits = KitManager::new(Some(dir.path().to_path_buf()), vec![(kit, Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-cad"))))]);
+    let query = || json!({ "path": "Plan.dxf", "steps": [{ "command": "object.query" }] });
+    let on = |run: &Value| {
+        let entities = run["completed"][0]["result"]["entities"].as_array().unwrap();
+        entities.iter().filter(|e| e["layer"] == json!(format!("layer:{name}"))).count()
+    };
+    let before = on(&call(&kits, "cad_run", query()).await);
+    assert!(before > 0, "the objects are on `{name}`");
+    call(&kits, "cad_run", json!({ "path": "Plan.dxf", "steps": [{ "command": "file.audit", "params": { "fix": true } }] })).await;
+    assert_eq!(on(&call(&kits, "cad_run", query()).await), before, "the repair keeps them there");
+    kits.shutdown().await;
+    let saved = String::from_utf8(std::fs::read(&path).unwrap()).unwrap();
+    let defined = saved.split("AcDbLayerTableRecord").skip(1).any(|record| record.lines().take(4).any(|line| line.trim() == name));
+    assert!(defined, "the file defines `{name}`");
+}
+
+/// `file.audit` without `fix`, and with it when nothing is wrong, answers its report and writes
+/// nothing: neither the document nor the file changes.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_audit_that_repairs_nothing_writes_nothing() {
+    for (file, params, wrong) in [
+        ("basic.dxf", json!({}), false),
+        ("basic.dxf", json!({ "fix": false }), false),
+        ("basic.dxf", json!({ "fix": true }), false),
+        ("basic.kcad", json!({}), false),
+        ("check-missing-layer.dxf", json!({}), true),
+        ("check-missing-linetype.dxf", json!({}), true),
+        ("check-invalid-geometry.dxf", json!({}), true),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(file);
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance").join(file), &path).unwrap();
+        let original = std::fs::read(&path).unwrap();
+        let kit = KitDefinition::from_manifest_text(include_str!("../../../kit.json")).unwrap();
+        let kits = KitManager::new(Some(dir.path().to_path_buf()), vec![(kit, Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-cad"))))]);
+        let step = json!({ "command": "file.audit", "params": params });
+        let run = call(&kits, "cad_run", json!({ "path": file, "steps": [step] })).await;
+        let step = &run["completed"][0];
+        assert_eq!(step["changed"], false, "{file} {params}: {run}");
+        assert_eq!(step["result"]["errors"].as_u64().map(|n| n > 0), Some(wrong), "{file} {params}: {run}");
+        assert_eq!(step["result"]["fixed"], 0, "{file} {params}: {run}");
+        kits.shutdown().await;
+        assert!(std::fs::read(&path).unwrap() == original, "{file} {params}: the file is as it was");
+    }
+}
