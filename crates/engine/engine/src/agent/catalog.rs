@@ -109,6 +109,11 @@ fn layout() -> Value {
     json!({ "type": "string", "description": "the space it goes in: \"layout:model\" (model space) or a layout's `layout:…` id (left out: model space)" })
 }
 
+/// A space a command must be given, `what` it is to the command.
+fn space(what: &str) -> Value {
+    req(json!({ "type": "string", "description": format!("{what}: \"layout:model\" (model space) or a layout's `layout:…` id") }))
+}
+
 /// The look every new entity takes in the call that makes it; left out, each is by layer (on
 /// layer 0, in model space), never the person's current layer, colour or style.
 fn common(schema: &mut Value) {
@@ -663,7 +668,7 @@ pub fn kept() -> Vec<Kept> {
             "object.changeSpace",
             "Change space",
             "Moves the entities to another space, keeping their coordinates.",
-            vec![ids_of("the entities"), ("layout", req(layout()))],
+            vec![ids_of("the entities"), ("layout", space("the space they go to"))],
             true,
         ),
         command("edit.delete", "Delete", "Deletes the entities.", vec![ids_of("the entities")], true),
@@ -950,7 +955,7 @@ pub fn kept() -> Vec<Kept> {
         command(
             "object.query",
             "Query",
-            "Lists entities with their members as object.set takes them, filtered by `layout` (left out: model space), `kind`, `layer` and `window` (two corners [{x, y}, {x, y}], those inside); `limit`/`offset` page them (left out: 200 from 0).",
+            "Lists entities with their members as object.set takes them, filtered by `layout` (left out: model space), `kind`, `layer` and `window` (two corners [{x, y}, {x, y}], those inside). Answers {count, returned, offset, entities, nextOffset?}: `count` entities match, `returned` of them are in this answer (at most `limit`, and as many as fit in one answer), and while more match `nextOffset` is the `offset` of the next page.",
             vec![
                 ("layout", layout()),
                 (
@@ -964,8 +969,8 @@ pub fn kept() -> Vec<Kept> {
                     "window",
                     json!({ "type": "array", "items": point("a corner"), "description": "two corners [{x, y}, {x, y}]: only entities inside" }),
                 ),
-                ("limit", integer("at most this many (left out: 200)")),
-                ("offset", integer("skip this many (left out: 0)")),
+                ("limit", integer("at most this many (left out: 200); fewer when they do not fit in one answer")),
+                ("offset", integer("skip this many, `nextOffset` of the page before (left out: 0)")),
             ],
             false,
         ),

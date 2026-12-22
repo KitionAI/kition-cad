@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-refusal-texts
+feature: cad.agent.one-way
+intent: >-
+  A refused command reads "... is the editor's, not an agent's command: use <what an agent uses
+  instead>": the text is a thing to use, or "nothing: <why>, <what works>", and it names only
+  commands an agent is offered.
+layer: gate
+source:
+  kind: probe
+  from: "cad_run of the commands kit.json keeps for a person"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: agent_told, filter: a_refusal_names_what_an_agent_runs_in_words_that_read_after_use }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-22"

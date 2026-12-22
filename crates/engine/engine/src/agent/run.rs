@@ -1418,7 +1418,13 @@ fn standard(d: &Drawing, kind: Record) -> Option<String> {
     }
 }
 
-/// `object.query`: entities of one space in the agent's form ([`super::read::entity`]).
+/// The length of the entities one answer of `object.query` holds, as JSON: Kition's run tool cuts a
+/// step's answer to 8,000 bytes, and a cut list would no longer be what `returned` counts.
+const PAGE_BYTES: usize = 7_800;
+
+/// `object.query`: entities of one space in the agent's form ([`super::read::entity`]). `returned`
+/// is how many the answer holds: at most `limit`, and no more than fit ([`PAGE_BYTES`], but
+/// always one); while more match, `nextOffset` says where the next page starts.
 fn query(d: &Drawing, cmd: &str, p: &Value) -> Result<Value> {
     let space = get(p, "layout").map(|v| ids::parse_space(d, cmd, "layout", v)).transpose()?.unwrap_or(Space::Model);
     let kind = crate::cmd::kind_param(cmd, p, "kind")?;
@@ -1443,8 +1449,22 @@ fn query(d: &Drawing, cmd: &str, p: &Value) -> Result<Value> {
         .filter(|e| layer.as_ref().is_none_or(|l| e.common.layer.eq_ignore_ascii_case(l)))
         .filter(|e| window.as_ref().is_none_or(|w| crate::select::in_window(d, e, None, w, false, tol)))
         .collect();
-    let page: Vec<Value> = matches.iter().skip(offset).take(limit).map(|e| super::read::entity(d, e)).collect();
-    Ok(json!({ "count": matches.len(), "returned": page.len(), "offset": offset, "entities": page }))
+    let mut page: Vec<Value> = Vec::new();
+    let mut bytes = 0;
+    for e in matches.iter().skip(offset).take(limit) {
+        let entity = super::read::entity(d, e);
+        bytes += entity.to_string().len() + 1;
+        if bytes > PAGE_BYTES && !page.is_empty() {
+            break;
+        }
+        page.push(entity);
+    }
+    let next = offset + page.len();
+    let mut answer = json!({ "count": matches.len(), "returned": page.len(), "offset": offset, "entities": page });
+    if answer["returned"] != 0 && next < matches.len() {
+        answer["nextOffset"] = json!(next);
+    }
+    Ok(answer)
 }
 
 /// `file.properties`: the facts, and the settings an agent reads and sets.

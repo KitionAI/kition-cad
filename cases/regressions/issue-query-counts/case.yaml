@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-query-counts
+feature: cad.agent.one-way
+intent: >-
+  object.query's `returned` counts the entities its answer holds. The tools cut a step's result that
+  is over 8,000 bytes, and 23 inserts were answered as `count: 23, returned: 23` with 12 of them.
+  The command now answers as many entities as fit, says so in `returned`, keeps `count` as how many
+  match, and gives `nextOffset`, the `offset` of the next page, while more match; the pages together
+  hold every entity once.
+layer: gate
+source:
+  kind: probe
+  from: "cad_run of object.query {kind: insert} on a schematic of 68 entities"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: agent_told, filter: a_query_counts_what_it_answers }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+tags: [headless]
+since: "2026-12-22"
