@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-open-document-premise-ids
+feature: cad.agent.premises
+intent: >-
+  An agent writes with a basis into a drawing a person has open. What the page answers the guard
+  about the step (text, multiline text, a dimension, a move) is word for word what the headless kit
+  answers, by the ids the tools take: textStyle:Standard, not the drawing's own key
+  textstyle:Standard, and entity:<handle>, not the bare handle. Before, every such write with a
+  basis ended as an internal error.
+layer: gate
+source: { kind: issue, from: bindings/wasm/tests/open_document_premises.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: open_document_premises }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60

@@ -188,9 +188,9 @@ Version 0.2.6 · KHP 202612, conformance level `agent-ready`.
 | --- | --- | --- |
 | Lines, polylines, circles, arcs, rectangles and text | Typed commands: some prompt options are not there yet | `.dwg` files |
 | Layers with colours, the current layer, frozen layers | Object snaps, ortho and polar tracking | External references, a block editor and dynamic blocks |
-| Linear, aligned and radius dimensions | Blocks: an agent defines and inserts them; in the editor you select and edit them | Keeping what CAD does not model when it saves another program's `.dxf` |
-| Move, copy, rotate, scale, mirror, polar arrays and hatches | Layouts, viewports, page setup and plotting | Auto-save and crash recovery |
-| Export to PDF, SVG and PNG; an agent that reads, edits and checks the drawing | Dimension styles, leaders and tables | 3D |
+| Linear, aligned and radius dimensions | Blocks: an agent defines and inserts them; in the editor you select and edit them | 3D |
+| Move, copy, rotate, scale, mirror, polar arrays and hatches | Layouts, viewports, page setup and plotting | |
+| Export to PDF, SVG and PNG; an agent that reads, edits and checks the drawing | Dimension styles, leaders and tables | |
 
 Known gaps: [docs/gaps.md](docs/gaps.md). What's next: [docs/roadmap.md](docs/roadmap.md).
 

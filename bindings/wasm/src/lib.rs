@@ -1232,6 +1232,12 @@ impl KitDocument for CadDocument {
         found.into_iter().map(|diagnostic| agent_face::diagnostic(d, diagnostic)).collect()
     }
 
+    /// What the guard of an agent's write asks the page (`ai/premise`) is answered in the agent's
+    /// face, by the ids the headless kit answers (`entity:<handle>`, `textStyle:Standard`).
+    fn as_agent<T>(&self, read: impl FnOnce(&Self) -> T) -> T {
+        agent_face::as_agent(|| read(self))
+    }
+
     fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
         if comments::is_comment(command) {
             let under = self.comment_under(command, params);

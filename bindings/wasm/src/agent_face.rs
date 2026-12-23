@@ -22,9 +22,23 @@ pub fn serve_agents() {
     AGENT_FACE.store(true, Ordering::SeqCst);
 }
 
-/// Whether this process serves the agent's face ([`serve_agents`]).
+thread_local! {
+    /// Set for the length of one call that serves the agent in a process that serves the person
+    /// ([`as_agent`]): the page's engine answering the guard of an agent's write.
+    static CALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether this process serves the agent's face ([`serve_agents`]), or this call does ([`as_agent`]).
 pub fn agent_face() -> bool {
-    AGENT_FACE.load(Ordering::SeqCst)
+    AGENT_FACE.load(Ordering::SeqCst) || CALL.with(std::cell::Cell::get)
+}
+
+/// Runs `call` in the agent's face, whatever the process serves (`KitDocument::as_agent`).
+pub fn as_agent<T>(call: impl FnOnce() -> T) -> T {
+    let before = CALL.with(|flag| flag.replace(true));
+    let answer = call();
+    CALL.with(|flag| flag.set(before));
+    answer
 }
 
 /// The refusal of a command the agent is not offered, run by an agent in the person's editor:

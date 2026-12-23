@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An agent can add text, a dimension or a leader to a drawing you have open. With the `basis` its
+  tools ask for, such a call failed with an internal error, because the open page answered with the
+  drawing's own keys (`textstyle:Standard`) instead of the ids the tools use (`textStyle:Standard`).
 - A comment an agent adds to a `.dxf` without changing the drawing is kept. The answer said it was
   saved, and the comment was gone in the next session. The comment is something to save now, a reply,
   a resolve and a delete too; the `.dxf` keeps its bytes and the threads go into the comments part
