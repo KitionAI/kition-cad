@@ -134,7 +134,12 @@ async fn an_agents_comment_alone_outlives_the_session_in_every_format() {
         assert_eq!(answer["saved"], true, "{file}: {answer}");
         let id = answer["completed"][0]["result"]["id"].clone();
         second.shutdown().await;
+        // The format has no comments: the thread is in the part beside it, the bytes are the file's.
+        let untouched =
+            |when: &str| assert!(!file.ends_with(".dxf") || std::fs::read(dir.join(file)).unwrap() == bytes, "a DXF was written again: {when}");
+        untouched("a comment on an entity");
         let threads = listed(&dir, file).await;
+        untouched("a list of the threads");
         assert_eq!(threads.len(), 1, "{file}: the comment is there in the next session: {threads:?}");
         assert_eq!(threads[0]["anchor"]["ids"], json!([entity]), "{file}: {threads:?}");
 
@@ -147,16 +152,14 @@ async fn an_agents_comment_alone_outlives_the_session_in_every_format() {
             json!({ "command": "comment.resolve", "params": { "id": id, "resolved": true } }),
         ] {
             run(&third, file, json!([step])).await;
+            untouched(step["command"].as_str().unwrap());
         }
         third.shutdown().await;
+        untouched("the session's end");
         let threads = listed(&dir, file).await;
         assert_eq!(threads.len(), 2, "{file}: {threads:?}");
         let thread = threads.iter().find(|thread| thread["id"] == id).unwrap();
         assert_eq!((thread["comments"].as_array().map(Vec::len), &thread["resolved"]), (Some(2), &json!(true)), "{file}: {thread}");
-
-        if file.ends_with(".dxf") {
-            assert!(std::fs::read(dir.join(file)).unwrap() == bytes, "an agent's comments do not write a DXF again");
-        }
 
         // Deleting a thread is the person's (an agent resolves one).
         let fourth = kits(&dir);

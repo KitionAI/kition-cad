@@ -530,7 +530,7 @@ impl CadDocument {
     fn as_opened(&self) -> Option<&[u8]> {
         let state = self.session.state().ok()?;
         let (bytes, opened) = self.foreign.as_ref()?;
-        let kept = (agent_face::agent_face() || self.comments_unsaved) && !state.repairs_to_save() && *state.doc == *opened;
+        let kept = (agent_face::agent_face() || self.comments_unsaved) && !state.repairs_to_save() && state.doc.same_content(opened);
         kept.then_some(bytes.as_slice())
     }
 
@@ -1436,7 +1436,7 @@ impl KitDocument for CadDocument {
             // is marked saved too, but cannot vouch for an unproven outside rewrite.
             self.unproven_record_ids.clear();
             // The file now holds what the kit wrote, its own records included.
-            if self.session.state().is_ok_and(|state| self.foreign.as_ref().is_none_or(|(_, opened)| *state.doc != *opened)) {
+            if self.session.state().is_ok_and(|state| self.foreign.as_ref().is_none_or(|(_, opened)| !state.doc.same_content(opened))) {
                 self.foreign = None;
             }
         }

@@ -101,6 +101,52 @@ impl Default for Drawing {
 }
 
 impl Drawing {
+    /// Whether `other` holds the same drawing: every member but the next free handle, which moves into
+    /// the range of a session's shared state without the drawing changing.
+    pub fn same_content(&self, other: &Self) -> bool {
+        let Self {
+            record_ids,
+            record_ids_used,
+            header,
+            layers,
+            linetypes,
+            text_styles,
+            dim_styles,
+            mleader_styles,
+            table_styles,
+            blocks,
+            model,
+            layouts,
+            views,
+            ucss,
+            layer_states,
+            groups,
+            plot_style_tables,
+            constraints,
+            parametric,
+            handseed: _,
+        } = self;
+        *record_ids == other.record_ids
+            && *record_ids_used == other.record_ids_used
+            && *header == other.header
+            && *layers == other.layers
+            && *linetypes == other.linetypes
+            && *text_styles == other.text_styles
+            && *dim_styles == other.dim_styles
+            && *mleader_styles == other.mleader_styles
+            && *table_styles == other.table_styles
+            && *blocks == other.blocks
+            && *model == other.model
+            && *layouts == other.layouts
+            && *views == other.views
+            && *ucss == other.ucss
+            && *layer_states == other.layer_states
+            && *groups == other.groups
+            && *plot_style_tables == other.plot_style_tables
+            && *constraints == other.constraints
+            && *parametric == other.parametric
+    }
+
     /// An empty drawing with the standard tables (inch-based imperial defaults).
     pub fn new_imperial() -> Self {
         let mut d = Drawing::bare();
