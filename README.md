@@ -182,7 +182,7 @@ LAMP references on the circuit, L4 to L6. The check found nothing wrong. The age
 
 ## Maturity
 
-Version 0.2.6 · KHP 202612, conformance level `agent-ready`.
+Version 0.2.7 · KHP 202612, conformance level `agent-ready`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |

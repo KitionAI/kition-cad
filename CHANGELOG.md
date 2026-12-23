@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.7
+
 - An agent can add text, a dimension or a leader to a drawing you have open. With the `basis` its
   tools ask for, such a call failed with an internal error, because the open page answered with the
   drawing's own keys (`textstyle:Standard`) instead of the ids the tools use (`textStyle:Standard`).
