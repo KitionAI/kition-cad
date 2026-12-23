@@ -93,19 +93,20 @@ async fn a_thread_on_a_dxf_outlives_the_headless_session() {
 
 /// A run of an agent's `steps` on `file`, by the tool an agent calls; its answer.
 async fn run(kits: &KitManager, file: &str, steps: Value) -> Value {
-    kition_kits::tools::call(kits, "cad_run", &json!({ "path": file, "steps": steps }))
-        .await
-        .unwrap()
-        .unwrap_or_else(|error| panic!("{steps}: {error:?}"))
-        .output
+    run_with(kits, json!({ "path": file, "steps": steps })).await
+}
+
+async fn run_with(kits: &KitManager, args: Value) -> Value {
+    kition_kits::tools::call(kits, "cad_run", &args).await.unwrap().unwrap_or_else(|error| panic!("{args}: {error:?}")).output
 }
 
 /// The threads an agent lists on `file` in a session of its own, which it ends.
 async fn listed(dir: &Path, file: &str) -> Vec<Value> {
     let kits = kits(dir);
-    // An agent looks first: a run on a drawing a person changed since is told to.
-    kition_kits::tools::call(&kits, "cad_inspect", &json!({ "path": file })).await.unwrap().unwrap();
-    let answer = run(&kits, file, json!([{ "command": "comment.list" }])).await;
+    // An agent looks first and names what it looked at: a run on a drawing a person changed since
+    // its last call is refused once without it.
+    let looked = kition_kits::tools::call(&kits, "cad_inspect", &json!({ "path": file })).await.unwrap().unwrap().output;
+    let answer = run_with(&kits, json!({ "path": file, "basis": looked["revision"], "steps": [{ "command": "comment.list" }] })).await;
     kits.shutdown().await;
     answer["completed"][0]["result"]["threads"].as_array().cloned().unwrap()
 }
