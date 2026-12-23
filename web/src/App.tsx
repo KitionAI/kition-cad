@@ -125,7 +125,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   useEngineBackdrop(doc, canvas)
   const viewMemory = useRef<RasterView | null>(null)
   const [zoom, setZoom] = useState(1)
-  // The canvas has its first view: the kept view may be restored (viewState.ts).
+  // The canvas has its first view: the kept view may be restored (viewState.ts). `viewMemory` is set
+  // from the first placed view on; one reported before it is overwritten when the canvas is placed.
   const [laidOut, setLaidOut] = useState(false)
   useEffect(() => setLaidOut(false), [doc])
   const keptView = useCadViewState(host, doc, canvas, state?.space ?? null, laidOut)
@@ -412,7 +413,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           statusEnd={state ? <DraftingStatus info={state} readOnly={readOnly} onSettings={() => setSettings(true)} /> : null}
           panels={panel && state ? <LayersPanel info={state} focus={panelFocus} onClose={() => setPanel(false)} /> : null}
         >
-          <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={(value) => { setZoom(value); setLaidOut(true); keptView.moved() }} onProperties={() => showPanel('properties')} onHatch={edit => edit.mode === 'edit' ? drawingLeases.open(edit.handles, () => setHatch(edit)) : setHatch(edit)} draft={commentDraft} />
+          <CadCanvas canvas={canvas} viewMemory={viewMemory} info={state} cursor={cursor} history={history} input={commandInput} onZoom={(value) => { setZoom(value); if (viewMemory.current) setLaidOut(true); keptView.moved() }} onProperties={() => showPanel('properties')} onHatch={edit => edit.mode === 'edit' ? drawingLeases.open(edit.handles, () => setHatch(edit)) : setHatch(edit)} draft={commentDraft} />
           {hatch ? <HatchDialog edit={hatch} onClose={() => { setHatch(null); drawingLeases.close() }} start={startHatch} /> : null}
           {settings && state ? <DraftingSettings info={state} onClose={() => setSettings(false)} /> : null}
           {inserting ? <InsertDialog last={lastInsert} onClose={() => setInserting(false)} onChosen={setLastInsert} /> : null}

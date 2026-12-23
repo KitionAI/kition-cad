@@ -557,7 +557,7 @@ features:
     priority: P2
     status: has
     paths: [web/src/viewState.ts, web/src/App.tsx, web/tests/view-state.mjs]
-    cases: [cad.editor.view-state/reopen]
+    cases: [cad.editor.view-state/reopen, regressions/issue-view-lost-late-size]
     since: "2026-12-03"
   - id: cad.editor.viewer
     title: "Inspect and navigate a read-only drawing"

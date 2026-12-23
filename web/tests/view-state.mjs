@@ -45,6 +45,7 @@ try {
     const state = await kept()
     return state?.v === 1 && state.page === 'Model' && state.camera?.zoom > 0.6
   }, 60), JSON.stringify(await kept()))
+  const zoomKept = (await kept())?.camera?.zoom ?? 0
   step('the file is not changed by the view', (await page.evaluate(() => window.devHost.files.get('Sample.dxf').version)) === fileBefore)
   await page.evaluate(() => window.devHost.reload())
   await ready()
@@ -52,6 +53,30 @@ try {
     const now = await view()
     return near(now.height, left.height, left.height * 0.01) && near(now.center[0], left.center[0], left.height * 0.01) && near(now.center[1], left.center[1], left.height * 0.01)
   }, 100), JSON.stringify({ now: await view(), was: left }))
+  // On a busy machine the canvas can draw before it learns its size: the view is restored after the
+  // canvas is placed, not before, where fitting the drawing would overwrite it.
+  await page.addInitScript(() => {
+    const Real = window.ResizeObserver
+    window.ResizeObserver = class extends Real {
+      constructor(callback) {
+        let waiting = true
+        super((entries, observer) => {
+          if (!waiting || !entries.some((entry) => entry.target.tagName === 'CANVAS')) return callback(entries, observer)
+          setTimeout(() => {
+            waiting = false
+            callback(entries, observer)
+            window.sizedLate = true
+          }, 600)
+        })
+      }
+    }
+  })
+  await page.evaluate(() => window.devHost.reload())
+  await ready()
+  step('the canvas learned its size late', await until(() => kit.locator('body').evaluate(() => window.sizedLate === true)))
+  await page.waitForTimeout(1500)
+  step('opened again so, with the view they left', await until(async () => near((await view()).height, left.height, left.height * 0.01), 30), JSON.stringify({ now: await view(), was: left }))
+  step('and the host still keeps it', near((await kept())?.camera?.zoom ?? 0, zoomKept, zoomKept * 0.01), JSON.stringify(await kept()))
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {
   failures += 1

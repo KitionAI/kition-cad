@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A drawing opened again on a busy machine shows the view you left. It could open fitted to the window
+  instead, and that view was then kept.
 - `kit.json` claims conformance level `agent-ready`: the expected previews in `conformance/expected/`
   are the ones `cad_inspect` answers.
 - `cad_check` and `file.audit` report what was damaged in the file and repaired when it was opened,
