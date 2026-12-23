@@ -146,7 +146,9 @@ may edit deletes any comment, a commenter only their own. A `.kcad` keeps the th
 its content; its comments part is a mirror); a DXF has none, and stays as it was: its comments part
 (`comments.json`) is their home (`kit.json` `collaboration.comments.home`), and the editor brings
 it into the drawing once it opened (`reconcileComments`; a drawing without a KDM state and a part
-without threads makes none). The editor uses the frame's comments panel; the pins
+without threads makes none). A comment written alone is something to save in both formats: the save
+of a DXF gives back the bytes it was opened from (`CadDocument::as_opened`), and the host writes the
+part with it. The editor uses the frame's comments panel; the pins
 (`web/src/CommentPins.tsx`) are page elements over the canvas, never in the drawing's pixels.
 
 By hand (`web/tests/comments-by-hand.mjs`): New Comment comes from the panel, Cmd/Ctrl+Alt+M,

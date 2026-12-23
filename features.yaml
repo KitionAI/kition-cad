@@ -120,14 +120,14 @@ features:
     cases: [cad.file.native/round-trip, cad.file.native/save-as-drawing, cad.file.native/image-paths, cad.file.native/described-values, regressions/issue-kcad-host-snapshot]
     since: "2026-12-03"
   - id: cad.review.comments
-    title: "Comment threads on entities or at a point of a space (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel and pins on the canvas that show their thread beside them; by hand, a thread on the selected entities (quoting the words selected in a text typed in place) or at a point clicked, from the panel, Mod+Alt+M, View › Comments, the drawing menu and the text's comment button; comments are not part of undo; a .kcad keeps them, a DXF has none"
+    title: "Comment threads on entities or at a point of a space (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel and pins on the canvas that show their thread beside them; by hand, a thread on the selected entities (quoting the words selected in a text typed in place) or at a point clicked, from the panel, Mod+Alt+M, View › Comments, the drawing menu and the text's comment button; comments are not part of undo; a .kcad keeps them, a DXF's are kept in the comments part beside it"
     dimension: [collab]
     priority: P1
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kdm/kdm-model/src/comments.rs, crates/kdm/kdm-model/model/schema.json, crates/engine/engine/src/kdm_bridge.rs, bindings/wasm/src/comments.rs, bindings/wasm/tests/comments.rs, web/src/CommentPins.tsx, web/src/CadCanvas.tsx, web/src/InPlaceText.tsx, web/src/ribbon/CommandTab.tsx, web/src/App.tsx, web/src/engine.ts, web/tests/comments.mjs, web/tests/comments-by-hand.mjs, kit.json]
     gap: "A thread is on entities or a point of a space, not on a range of an entity's text (words selected in a text typed in place are its quote); pins on one spot step aside rather than gather into a count; a pin is not dragged to another place (comment.move does it)."
-    cases: [cad.review.comments/threads, regressions/issue-comment-navigation, cad.review.comments/editor, regressions/issue-comment-panel-anchor, cad.review.comments/guard-typed-thread, cad.review.comments/by-hand, cad.review.comments/quote]
+    cases: [cad.review.comments/threads, regressions/issue-comment-navigation, cad.review.comments/editor, regressions/issue-comment-panel-anchor, cad.review.comments/guard-typed-thread, cad.review.comments/by-hand, cad.review.comments/quote, regressions/issue-dxf-comment-alone-kept]
     since: "2026-12-03"
   - id: cad.file.export
     title: "Export the drawing as PDF, SVG or PNG, framed to its extents, from File › Export... (file.export; the agent's cad_export)"

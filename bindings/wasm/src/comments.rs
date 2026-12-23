@@ -161,10 +161,9 @@ impl CadDocument {
         };
         let principal = caller.principal.clone();
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
-        // A `.kcad` keeps the threads: it has something to save now.
-        if self.kcad || self.native.is_some() {
-            self.comments_unsaved = true;
-        }
+        // Something to save now, in every format: a `.kcad` keeps the threads in the file, and a
+        // DXF's go into the comments part beside it, which a host writes with the save.
+        self.comments_unsaved = true;
         Ok(written)
     }
 

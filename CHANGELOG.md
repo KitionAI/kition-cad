@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A comment an agent adds to a `.dxf` without changing the drawing is kept. The answer said it was
+  saved, and the comment was gone in the next session. The comment is something to save now, a reply,
+  a resolve and a delete too; the `.dxf` keeps its bytes and the threads go into the comments part
+  beside it.
 - A drawing opened again on a busy machine shows the view you left. It could open fitted to the window
   instead, and that view was then kept.
 - `kit.json` claims conformance level `agent-ready`: the expected previews in `conformance/expected/`

@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-dxf-comment-alone-kept
+feature: cad.review.comments
+intent: >-
+  An agent that only comments on a drawing keeps the comment, in every format the kit opens: a
+  thread on an entity, one at a point, a reply, a resolve and a delete, each made alone in a session
+  of its own, are what the next session lists. A DXF keeps its bytes; its threads are in the
+  comments part beside it. The answer said `saved: true` and the thread was gone when the kit
+  process ended.
+layer: gate
+source: { kind: issue, from: bindings/headless/tests/document_data.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: document_data, filter: an_agents_comment_alone_outlives_the_session_in_every_format }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-23"
+timeout_s: 60

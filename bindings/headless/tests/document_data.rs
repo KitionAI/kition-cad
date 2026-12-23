@@ -90,3 +90,79 @@ async fn a_thread_on_a_dxf_outlives_the_headless_session() {
     let part: Value = serde_json::from_slice(&std::fs::read(&parts(&dir.join(".kition"))[0]).unwrap()).unwrap();
     assert_eq!(part["threads"][0]["comments"][0]["body"], "Keep the wall straight.", "a later save keeps the thread: {part}");
 }
+
+/// A run of an agent's `steps` on `file`, by the tool an agent calls; its answer.
+async fn run(kits: &KitManager, file: &str, steps: Value) -> Value {
+    kition_kits::tools::call(kits, "cad_run", &json!({ "path": file, "steps": steps }))
+        .await
+        .unwrap()
+        .unwrap_or_else(|error| panic!("{steps}: {error:?}"))
+        .output
+}
+
+/// The threads an agent lists on `file` in a session of its own, which it ends.
+async fn listed(dir: &Path, file: &str) -> Vec<Value> {
+    let kits = kits(dir);
+    // An agent looks first: a run on a drawing a person changed since is told to.
+    kition_kits::tools::call(&kits, "cad_inspect", &json!({ "path": file })).await.unwrap().unwrap();
+    let answer = run(&kits, file, json!([{ "command": "comment.list" }])).await;
+    kits.shutdown().await;
+    answer["completed"][0]["result"]["threads"].as_array().cloned().unwrap()
+}
+
+/// An agent whose run writes comments and nothing else: the save it is told of kept them, on a DXF
+/// as on a `.kcad`, and a DXF's bytes stay as they were (the format has no comments). Before, a
+/// comment left a DXF with nothing to save, so the run answered `saved: true` and kept nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agents_comment_alone_outlives_the_session_in_every_format() {
+    for file in ["Plan.dxf", "Plan.kcad"] {
+        let workspace = tempfile::tempdir().unwrap();
+        let dir = std::fs::canonicalize(workspace.path()).unwrap();
+        let bytes = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance").join(file.replace("Plan", "basic"))).unwrap();
+        std::fs::write(dir.join(file), &bytes).unwrap();
+
+        let first = kits(&dir);
+        let entities = run(&first, file, json!([{ "command": "object.query" }])).await;
+        let entity = entities["completed"][0]["result"]["entities"][0]["id"].clone();
+        assert!(entity.is_string(), "{entities}");
+        first.shutdown().await;
+
+        let second = kits(&dir);
+        let on_entity = json!([{ "command": "comment.add", "params": { "anchor": { "ids": [entity] }, "body": "On the entity" } }]);
+        let answer = run(&second, file, on_entity).await;
+        assert_eq!(answer["saved"], true, "{file}: {answer}");
+        let id = answer["completed"][0]["result"]["id"].clone();
+        second.shutdown().await;
+        let threads = listed(&dir, file).await;
+        assert_eq!(threads.len(), 1, "{file}: the comment is there in the next session: {threads:?}");
+        assert_eq!(threads[0]["anchor"]["ids"], json!([entity]), "{file}: {threads:?}");
+
+        // The same for a comment at a point, a reply and a resolve, each a run of its own.
+        let third = kits(&dir);
+        let at_point = json!({ "anchor": { "page": "layout:model", "point": { "x": 5, "y": 5 } }, "body": "At a point" });
+        for step in [
+            json!({ "command": "comment.add", "params": at_point }),
+            json!({ "command": "comment.reply", "params": { "id": id, "body": "Seen" } }),
+            json!({ "command": "comment.resolve", "params": { "id": id, "resolved": true } }),
+        ] {
+            run(&third, file, json!([step])).await;
+        }
+        third.shutdown().await;
+        let threads = listed(&dir, file).await;
+        assert_eq!(threads.len(), 2, "{file}: {threads:?}");
+        let thread = threads.iter().find(|thread| thread["id"] == id).unwrap();
+        assert_eq!((thread["comments"].as_array().map(Vec::len), &thread["resolved"]), (Some(2), &json!(true)), "{file}: {thread}");
+
+        // Deleting a thread is the person's (an agent resolves one).
+        let fourth = kits(&dir);
+        let view = fourth.open(Caller::User, file).await.unwrap();
+        fourth.execute(Caller::User, view.kit_id, &view.document_id, "comment.delete", params(json!({ "id": id }))).await.unwrap();
+        fourth.save(Caller::User, view.kit_id, &view.document_id).await.unwrap();
+        fourth.shutdown().await;
+        let threads = listed(&dir, file).await;
+        assert_eq!(threads.len(), 1, "{file}: a deleted thread stays deleted: {threads:?}");
+        if file.ends_with(".dxf") {
+            assert!(std::fs::read(dir.join(file)).unwrap() == bytes, "a DXF is not written again for its comments");
+        }
+    }
+}

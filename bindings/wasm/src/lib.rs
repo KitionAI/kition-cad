@@ -252,8 +252,9 @@ pub struct CadDocument {
     native: Option<kdm_model::file::FileBase>,
     /// A drawing made for a `.kcad` file ([`KitDocument::create`]): it saves as one.
     kcad: bool,
-    /// A comment was written since the last save of a file that keeps comments (a `.kcad`): the
-    /// drawing has unsaved changes although the drawing itself is as it was.
+    /// A comment was written since the last save: there is something to save although the drawing
+    /// itself is as it was. A `.kcad` keeps the comment in the file; a DXF's goes into the comments
+    /// part beside it, which a host keeps when it saves the drawing.
     comments_unsaved: bool,
     /// What the person the editor serves may do with comments (`setCommentRole`, KitCommon
     /// CM-C12): every comment command runs with it.
@@ -521,6 +522,16 @@ impl CadDocument {
                 Ok(json!({ "format": format, "path": path, "bytes": bytes.len() }))
             }
         }
+    }
+
+    /// The bytes of the DXF the drawing was opened from, where a save gives them back: the drawing
+    /// is as it was opened, and an agent's tools save it or a comment alone is to save (a DXF has
+    /// none, their home is beside it). They are without the kit's own records (decisions batch 4).
+    fn as_opened(&self) -> Option<&[u8]> {
+        let state = self.session.state().ok()?;
+        let (bytes, opened) = self.foreign.as_ref()?;
+        let kept = (agent_face::agent_face() || self.comments_unsaved) && !state.repairs_to_save() && *state.doc == *opened;
+        kept.then_some(bytes.as_slice())
     }
 
     /// The document of `session`, which reaches no file by path when a host owns every file
@@ -1162,6 +1173,8 @@ impl KitDocument for CadDocument {
         let repaired = fresh.session.state().map(|state| state.repaired.clone()).map_err(engine_error)?;
         let state = self.session.state_mut().map_err(engine_error)?;
         (state.repaired, state.repairs_accepted) = (repaired, false);
+        // The file as it is now, so a save for a comment alone gives back these bytes.
+        self.foreign = fresh.foreign.as_ref().map(|(bytes, _)| bytes.clone()).zip(self.session.doc().ok().cloned());
         Ok(true)
     }
 
@@ -1349,15 +1362,8 @@ impl KitDocument for CadDocument {
                 kdm_model::file::save_file(kdm.kdm_state(), self.native.as_ref()).map_err(engine_error)
             }
             "dxf" => {
-                // Unchanged since it was opened, saved by an agent's tools: the same bytes, without
-                // the kit's own records (decisions batch 4).
-                if let Some((bytes, opened)) = &self.foreign
-                    && agent_face::agent_face()
-                    && !self.comments_unsaved
-                    && !state.repairs_to_save()
-                    && *state.doc == *opened
-                {
-                    return Ok(bytes.clone());
+                if let Some(bytes) = self.as_opened() {
+                    return Ok(bytes.to_vec());
                 }
                 kition_cad_io::write(&state.doc, target).map_err(engine_error)
             }
@@ -1406,8 +1412,10 @@ impl KitDocument for CadDocument {
     }
 
     fn mark_saved(&mut self) {
-        // Anything written is the drawing as it is here, the repairs of its open included.
+        // Anything written is the drawing as it is here, the repairs of its open included; the
+        // bytes it was opened from still hold the damage.
         if self.dirty()
+            && self.as_opened().is_none()
             && let Ok(state) = self.session.state_mut()
         {
             if state.repairs_to_save() {
