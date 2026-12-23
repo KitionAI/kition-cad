@@ -45,7 +45,7 @@ fn the_page_answers_the_guard_by_the_ids_the_headless_kit_answers() {
         (
             "dimension.add",
             json!({ "type": "linear", "p1": { "x": 0, "y": 0 }, "p2": { "x": 100, "y": 0 }, "at": { "x": 50, "y": 20 } }),
-            "dimStyle:Standard",
+            "dimStyle:ISO-25",
         ),
         ("object.move", json!({ "ids": [wall], "delta": { "x": 5, "y": 0 } }), wall.as_str()),
     ];

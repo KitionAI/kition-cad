@@ -154,6 +154,10 @@ async fn an_agents_comment_alone_outlives_the_session_in_every_format() {
         let thread = threads.iter().find(|thread| thread["id"] == id).unwrap();
         assert_eq!((thread["comments"].as_array().map(Vec::len), &thread["resolved"]), (Some(2), &json!(true)), "{file}: {thread}");
 
+        if file.ends_with(".dxf") {
+            assert!(std::fs::read(dir.join(file)).unwrap() == bytes, "an agent's comments do not write a DXF again");
+        }
+
         // Deleting a thread is the person's (an agent resolves one).
         let fourth = kits(&dir);
         let view = fourth.open(Caller::User, file).await.unwrap();
@@ -162,8 +166,5 @@ async fn an_agents_comment_alone_outlives_the_session_in_every_format() {
         fourth.shutdown().await;
         let threads = listed(&dir, file).await;
         assert_eq!(threads.len(), 1, "{file}: a deleted thread stays deleted: {threads:?}");
-        if file.ends_with(".dxf") {
-            assert!(std::fs::read(dir.join(file)).unwrap() == bytes, "a DXF is not written again for its comments");
-        }
     }
 }
