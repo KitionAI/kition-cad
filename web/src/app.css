@@ -149,14 +149,38 @@
 
 .cad-layer-details {
   display: grid;
-  /* The linetype's name (Continuous, DASHDOT) is the longest: its column is the widest, so the
-     names show whole; a colour is a swatch and a short name. */
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 0.9fr);
+  /* Wide enough for the usual linetypes (Continuous, DASHDOT) and lineweights (Default, 0.25 mm)
+     whole; a colour is its swatch, named by its title and in its list. */
+  grid-template-columns: 38px minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 4px;
 }
 
 .cad-layer-details .kui-select {
   min-width: 0;
+}
+
+.cad-layer-details .kui-select select {
+  padding: 0 19px 0 5px;
+}
+
+.cad-layer-details .kui-select-chevron {
+  right: 5px;
+}
+
+/* The swatch lies in the drop-down, whose padding leaves no room for a name cut to a letter. */
+.cad-layer-color {
+  position: relative;
+}
+
+.cad-layer-color .cad-swatch {
+  position: absolute;
+  left: 6px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.cad-layer-details .cad-layer-color select {
+  padding: 0 18px;
 }
 
 .cad-layer-message {

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Layers panel shows a layer's colour as its swatch, with the name in the tooltip and the list. The
+  drop-down was so narrow that it showed the first letter of the name.
+
 ## 0.2.7
 
 - An agent can add text, a dimension or a leader to a drawing you have open. With the `basis` its
