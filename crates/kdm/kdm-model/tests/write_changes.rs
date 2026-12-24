@@ -58,7 +58,7 @@ fn a_draw_order_change_is_one_list_move() {
     let moved = expected.remove(0);
     expected.push(moved);
     assert_eq!(kdm_state.list(&root(), "model").unwrap_or_default(), expected);
-    // That it took exactly one `list_move` is `list::tests` (the list sync counts its operations).
+    // That it took exactly one `list_move` is a test of `kition_kit::kdm::list` (`sync_list` counts its operations).
 }
 
 #[test]
