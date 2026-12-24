@@ -37,6 +37,7 @@ mod dynamic_input;
 #[cfg(test)]
 mod dynamic_input_tests;
 mod files;
+mod fonts;
 mod grip_edit;
 #[cfg(test)]
 mod grip_edit_tests;
@@ -180,6 +181,8 @@ struct Built {
     space: kition_cad_doc::Space,
     /// Built with lineweights and transparency shown (LWDISPLAY, TRANSPARENCYDISPLAY).
     shown: (bool, bool),
+    /// The fonts its text was laid out with ([`kition_cad_fonts::package::epoch`]).
+    fonts: u64,
     list: DisplayList,
 }
 
@@ -189,6 +192,8 @@ pub struct CadDocument {
     // The isolated command machine at the same prompt, for lease planning.
     plan_running: Option<kition_cad_engine::Running>,
     built: RefCell<Option<Built>>,
+    /// Whether the drawing's words were looked through for the package's fonts they need ([`fonts`]).
+    fonts_looked: std::cell::Cell<bool>,
     /// Where the pointer is, in drawing units, and what it snapped to.
     cursor: Option<Vec2>,
     snapped: Option<(Vec2, &'static str)>,
@@ -562,6 +567,7 @@ impl CadDocument {
             session,
             plan_running: None,
             built: RefCell::new(None),
+            fonts_looked: std::cell::Cell::new(false),
             cursor: None,
             snapped: None,
             aim: None,
@@ -631,12 +637,14 @@ impl CadDocument {
         // are drawn while they are on.
         let shown = (self.session.settings.lwdisplay, self.session.settings.transparency_display);
         // The space too: a call context changes it without a new revision.
-        let stale = self.built.borrow().as_ref().is_none_or(|built| built.revision != revision || built.space != space || built.shown != shown);
+        let fonts = kition_cad_fonts::package::epoch();
+        let is_current = |built: &Built| built.revision == revision && built.space == space && built.shown == shown && built.fonts == fonts;
+        let stale = !self.built.borrow().as_ref().is_some_and(is_current);
         if stale {
             let options =
                 kition_cad_render::Options { tolerance: self.tolerance(), lineweights: shown.0, transparency: shown.1, ..Default::default() };
             let list = kition_cad_render::build(&state.doc, &space, &options);
-            *self.built.borrow_mut() = Some(Built { revision, space, shown, list });
+            *self.built.borrow_mut() = Some(Built { revision, space, shown, fonts, list });
         }
         std::cell::Ref::filter_map(self.built.borrow(), Option::as_ref).map_err(|_| "no display list".to_owned())
     }
@@ -1391,6 +1399,26 @@ impl KitDocument for CadDocument {
             }
             _ => Err(format!("the kit cannot save .{extension}; save the drawing as .kcad or .dxf")),
         }
+    }
+
+    fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
+        self.fonts_named()
+    }
+
+    fn add_fonts(files: Vec<kition_kit::fonts::FontFile>) -> usize {
+        fonts::add_fonts(files)
+    }
+
+    fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
+        fonts::set_font_families(families);
+    }
+
+    fn package_fonts(&self) -> Vec<String> {
+        self.package_fonts_needed()
+    }
+
+    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
+        kition_cad_fonts::package::add(file, bytes)
     }
 
     /// The drawing as PDF, SVG or PNG ([`EXPORTS`]), as `file.export` answers it with `options`.

@@ -30,6 +30,8 @@ serde_json = { workspace = true }
 js-sys = "0.3"
 
 [dev-dependencies]
+# Small fonts made in code (tests/lent_fonts.rs).
+kition-fontbook = { workspace = true, features = ["testing"] }
 # Counted ids for tests/deterministic_save.rs (with `KITION_REPRODUCIBLE_IDS`); never in a shipped build.
 kition-kit = { workspace = true, features = ["session", "reproducible-ids"] }
 # The conformance fixtures' expected previews (src/conformance.rs), and exported PNGs.

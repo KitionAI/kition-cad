@@ -1,7 +1,9 @@
-//! TrueType/OpenType text: system fonts found at run time (never bundled), glyph outlines as
-//! closed polylines in CAD text units (text height = cap height).
+//! TrueType/OpenType text: glyph outlines as closed polylines in CAD text units (text height = cap
+//! height).
 //!
-//! Fonts are found by file stem (`arial.ttf`, `msjh.ttc`) and, failing that, by family name
+//! The fonts are the kit's own and those a host lends ([`crate::package`]). Where no host lends any
+//! (`kition-cad` started by a program without them), the engine still looks for the fonts a drawing
+//! names on the computer: they are found by file stem (`arial.ttf`, `msjh.ttc`) and, failing that, by family name
 //! (`Noto Sans CJK TC`) among installed files with a similar name. TrueType collections
 //! (`.ttc` / `.otc`) are scanned too; a stem lookup takes their first face.
 //!
@@ -9,7 +11,7 @@
 //! - [`font_alt`] (`FONTALT`): the font used for a text style font that can't be found (an SHX
 //!   file we don't read, a missing TTF). Empty = the built-in stroke font.
 //! - [`fallback_fonts`] (`FONTFALLBACK`): fonts tried first for characters the text's font
-//!   lacks (CJK in an SHX big font, for example), before the automatic system font search.
+//!   lacks (CJK in an SHX big font, for example), before the kit's own fonts.
 //!
 //! On native builds both start from the `KITION_CAD_FONTALT` / `KITION_CAD_FONTFALLBACK`
 //! environment variables.
@@ -29,14 +31,14 @@ use crate::{Run, Shaped};
 /// One face of a font file (a TrueType collection holds several).
 #[derive(Clone)]
 pub struct Face {
-    pub bytes: Arc<Vec<u8>>,
+    pub bytes: Arc<dyn AsRef<[u8]> + Send + Sync>,
     /// Face index inside a collection (0 for a plain font file).
     pub index: u32,
 }
 
 impl std::fmt::Debug for Face {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Face").field("len", &self.bytes.len()).field("index", &self.index).finish()
+        f.debug_struct("Face").field("len", &self.data().len()).field("index", &self.index).finish()
     }
 }
 
@@ -46,8 +48,12 @@ impl Face {
         FontRef::from_index(&bytes, index).ok()?;
         Some(Face { bytes, index })
     }
+    /// The font file it is in.
+    fn data(&self) -> &[u8] {
+        (*self.bytes).as_ref()
+    }
     fn font(&self) -> Option<FontRef<'_>> {
-        FontRef::from_index(&self.bytes, self.index).ok()
+        FontRef::from_index(self.data(), self.index).ok()
     }
     /// Whether the face maps `c` to a glyph.
     pub fn has_glyph(&self, c: char) -> bool {
@@ -361,22 +367,36 @@ fn key(name: &str) -> String {
 }
 
 /// Names that mean a stroke font: never looked up as TrueType.
-fn is_stroke_name(k: &str) -> bool {
+pub(crate) fn is_stroke_name(k: &str) -> bool {
     k.is_empty() || k.ends_with(".shx") || k == crate::BUILTIN_FONT.to_ascii_lowercase() || k == "txt" || k == "simplex" || k == "romans"
 }
 
-/// A face of an installed (or registered) font by file name or family name. Stroke-font names
-/// (".shx", empty) return `None`.
+/// The fonts found by their names are looked up again: some came.
+pub(crate) fn forget_names() {
+    lock().resolved.clear();
+}
+
+/// The computer's fonts are its host's to lend from here on ([`crate::package::set_lendable`]).
+pub(crate) fn leave_the_computers_fonts() {
+    let mut g = lock();
+    g.paths.clear();
+    g.fallback = Fallback::default();
+}
+
+/// A face by the file name or the family name a drawing stores for it: a font the host lent or one
+/// of the kit's, else an installed (or registered) one. Stroke-font names (".shx", empty) return
+/// `None`.
 pub fn find(name: &str) -> Option<Face> {
     let k = key(name);
     if is_stroke_name(&k) {
         return None;
     }
-    let mut g = lock();
-    if let Some(r) = g.resolved.get(&k) {
+    if let Some(r) = lock().resolved.get(&k) {
         return r.clone();
     }
-    let r = g.lookup(&k);
+    let ours = crate::names::named(name).iter().find_map(crate::package::named);
+    let mut g = lock();
+    let r = ours.or_else(|| g.lookup(&k));
     if g.resolved.len() >= MAX_CACHED_NAMES {
         g.resolved.clear();
     }
@@ -439,8 +459,8 @@ fn wants_fallback(c: char) -> bool {
     !(c.is_whitespace() || c.is_control() || (0xE000..=0xF8FF).contains(&u) || u >= 0xF_0000 || (u & 0xFFFE) == 0xFFFE)
 }
 
-/// A face that has `c`, for text whose own font lacks it: FONTFALLBACK fonts, then FONTALT,
-/// then installed fonts (wide-coverage CJK fonts first). Bounded and cached.
+/// A face that has `c`, for text whose own font lacks it: FONTFALLBACK fonts, then FONTALT, then
+/// the kit's own, then installed fonts (wide-coverage CJK fonts first). Bounded and cached.
 pub fn fallback_for(c: char) -> Option<Face> {
     if !wants_fallback(c) {
         return None;
@@ -453,6 +473,9 @@ pub fn fallback_for(c: char) -> Option<Face> {
         if let Some(f) = find(n).filter(|f| f.has_glyph(c)) {
             return Some(f);
         }
+    }
+    if let Some(face) = crate::package::shipped_for(c) {
+        return Some(face);
     }
     let mut g = lock();
     let i = g.search_fallback(c)?;
@@ -555,7 +578,7 @@ fn cap_height(f: &FontRef) -> f64 {
 /// The outline of `c` in `face` (its missing-glyph shape when unmapped; empty when the face
 /// doesn't parse).
 pub(crate) fn glyph(face: &Face, c: char) -> Arc<GlyphOutline> {
-    let key = (face.bytes.as_ptr() as usize, face.bytes.len(), face.index, c);
+    let key = (face.data().as_ptr() as usize, face.data().len(), face.index, c);
     if let Some(g) = glyph_cache().lock().unwrap_or_else(PoisonError::into_inner).get(&key) {
         return g.clone();
     }

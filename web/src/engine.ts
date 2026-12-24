@@ -25,6 +25,8 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_cad_kit',
     documentClass: 'CadDocument',
+    // The engine names the files a drawing's text needs (engine contract E9c).
+    packageFonts: new URL('./fonts/', document.baseURI).href,
     commentCommands: COMMENT_COMMANDS,
     sharedComments: true,
     // A DXF has no place for comments: the editor reads from kit.json `collaboration.comments.home`

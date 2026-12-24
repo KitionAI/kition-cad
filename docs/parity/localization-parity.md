@@ -18,7 +18,8 @@ Which languages Kition CAD's interface and drawing text support. Work items are 
   fails on any label left in English. Command prompts and their options stay English by design,
   as do engine diagnostics and the command history.
 - **Drawing text:** TrueType/OpenType/`.ttc` through `skrifa` with per-character font fallback
-  and FONTALT, so CJK characters render. DXF text is written with `\U+` escapes so
+  and FONTALT, so CJK characters render, in the editor and in exports, with the fonts the kit ships
+  (Inter, Droid Sans Fallback, Nanum Gothic). DXF text is written with `\U+` escapes so
   non-ASCII survives in R2000 files. Glyphs are placed one per code point: there is **no
   shaping** (Arabic joining, Devanagari conjuncts), **no bidi** (right-to-left order) and **no
   vertical text**. SHX fonts are not read; our stroke font stands in.

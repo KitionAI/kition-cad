@@ -18,6 +18,7 @@ const SANDBOXED: &[&str] = &[];
 fn main() -> std::process::ExitCode {
     // An agent reaches the drawing through this process: it serves the agent's face.
     kition_cad_kit::agent_face::serve_agents();
+    kition_cad::add_shipped_fonts();
     let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), SANDBOXED, kition_cad_kit::EDITOR_STATE) {
         Ok(kit) => kit,
         Err(error) => {

@@ -15,6 +15,7 @@ workspace = true
 
 [dependencies]
 kition-cad-kit = { path = "../wasm" }
+kition-cad-fonts = { workspace = true }
 kition-headless = { workspace = true }
 # The KDM state a .kcad file embeds (file.identity, file.fork).
 kdm-model = { workspace = true }

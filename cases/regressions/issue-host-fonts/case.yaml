@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-host-fonts
+feature: cad.draw.text
+intent: >-
+  A drawing's text is set in the fonts installed where the host runs: the kit names the families of its
+  text styles and of the fonts its multiline text switches to, and takes the files the host lends. A style
+  that names a font by its file (`simkai.ttf`) means its family. A lent font draws only the text that
+  names it, and a font the host has not got is still reported (`cad.font-substituted`).
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: a drawing with text styles in fonts made in code
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: lent_fonts }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+timeout_s: 120
+since: "2026-12-24"

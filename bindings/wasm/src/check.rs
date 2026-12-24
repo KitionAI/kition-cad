@@ -177,7 +177,7 @@ fn erase(handle: Handle) -> serde_json::Value {
 }
 
 /// Every entity: model space, the layouts, and the block definitions.
-fn every_entity(d: &Drawing) -> impl Iterator<Item = &Entity> {
+pub(crate) fn every_entity(d: &Drawing) -> impl Iterator<Item = &Entity> {
     std::iter::once(&d.model)
         .chain(d.layouts.iter().map(|l| &l.entities))
         .chain(d.blocks.values().map(|b| &b.entities))

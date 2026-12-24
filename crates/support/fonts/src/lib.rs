@@ -1,20 +1,23 @@
 //! Kition CAD text layout.
 //!
 //! Turns TEXT and MTEXT into stroke polylines with the built-in single-stroke font
-//! ("Kition CAD Stroke") or glyph outlines of installed TrueType fonts ([`ttf`]), with a
-//! per-character fallback to installed fonts for characters the chosen font lacks. Handles the
+//! ("Kition CAD Stroke") or glyph outlines of TrueType fonts ([`ttf`]): the kit's own and those of
+//! the computer ([`package`]), with a per-character fallback for characters the chosen font lacks.
+//! Handles the
 //! `%%` control codes, alignment modes, width factor, obliquing, MTEXT inline formatting
 //! (paragraphs, stacking, height changes), word wrap and attachment points.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
 mod mtext;
+pub mod names;
+pub mod package;
 mod stroke;
 pub mod ttf;
 
 use kition_cad_geom::{Bounds2, Vec2};
 
-pub use mtext::{MTextColor, MTextLayout, MTextParams, MTextPiece, layout_mtext, layout_mtext_with, plain_mtext};
+pub use mtext::{MTextColor, MTextLayout, MTextParams, MTextPiece, layout_mtext, layout_mtext_with, mtext_fonts, plain_mtext};
 
 /// Name of the built-in font.
 pub const BUILTIN_FONT: &str = "Kition CAD Stroke";
@@ -90,7 +93,7 @@ fn stroke_advance(c: char, h: f64, wf: f64) -> f64 {
 }
 
 /// Shape a single line in the stroke font at `height`, with `width_factor` and `oblique`
-/// (radians). Characters the stroke font lacks are drawn from an installed font that has them
+/// (radians). Characters the stroke font lacks are drawn from a fallback font that has them
 /// (glyph outlines, sized like TrueType text), else as a missing-glyph box.
 pub fn shape_stroke(s: &str, height: f64, width_factor: f64, oblique: f64) -> Shaped {
     let h = if height.is_finite() && height > 0.0 { height } else { 1.0 };
@@ -177,8 +180,8 @@ pub fn line_width(s: &str, height: f64, width_factor: f64) -> f64 {
     (n - stroke::GAP / stroke::CAP * height * width_factor).max(0.0)
 }
 
-/// The font a piece of text is set in: the built-in stroke font or an installed TrueType /
-/// OpenType face (outlines). Either way, characters the font lacks come from a fallback font.
+/// The font a piece of text is set in: the built-in stroke font or a TrueType / OpenType face
+/// (outlines). Either way, characters the font lacks come from a fallback font.
 #[derive(Clone, Debug, Default)]
 pub enum TextFont {
     #[default]
@@ -187,7 +190,7 @@ pub enum TextFont {
 }
 
 impl TextFont {
-    /// Resolve a text style font name: an installed TTF/OTF/TTC when found; else, for a font we
+    /// Resolve a text style font name: a TTF/OTF/TTC when found ([`ttf::find`]); else, for a font we
     /// can't find (an SHX file, a missing TTF), the FONTALT font ([`ttf::font_alt`]) when set;
     /// else the stroke font.
     pub fn resolve(name: &str) -> TextFont {
@@ -202,6 +205,14 @@ impl TextFont {
     }
     pub fn is_outline(&self) -> bool {
         matches!(self, TextFont::Outline(_))
+    }
+    /// Whether the font draws `c` itself; what it does not have a fallback font draws.
+    pub fn has(&self, c: char) -> bool {
+        c.is_whitespace()
+            || match self {
+                TextFont::Stroke => stroke::glyph(c).is_some(),
+                TextFont::Outline(face) => face.has_glyph(c),
+            }
     }
 }
 

@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-package-fonts
+feature: cad.draw.text
+intent: >-
+  Characters the drafting font lacks (Chinese, Japanese, Korean, Russian) are drawn with the kit's own
+  fonts, in the editor as in what the executable exports. The page reads a font file of the kit's package
+  once a drawing's text needs it, before the drawing is first laid out, and draws again when one comes
+  later; a drawing in plain Latin letters reads none. A file that could not be read is not asked for
+  again. Before, the editor had no font but its drafting font, so all such text was boxes.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: a drawing with Chinese, Korean and Russian text
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: package_fonts }
+  - cargo-test: { package: kition-cad, test: fonts }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+timeout_s: 120
+since: "2026-12-24"

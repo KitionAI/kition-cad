@@ -8,8 +8,18 @@ an asset file is missing from this table.
 artwork, fonts, hatch patterns, linetypes, templates or presets.** Every asset is original work by
 Kition contributors, upstream contributors (see NOTICE) or third-party material under an open license (OSI open source, public domain
 / CC0, or Creative Commons that allows redistribution). Screenshots of Autodesk software are never
-committed. This repository has no font build input: the drafting font is generated in code (below),
-and `kit.json` declares no bundled fonts for the editor.
+committed. This repository holds no font file: the drafting font is generated in code (below), and
+the fonts for the characters it lacks come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts)
+(per-file author, source and SHA-256 in its ATTRIBUTION.md). `web/scripts/build-engine.sh` copies
+them, each with its license file, into the package's `fonts/`, where the editor reads the ones a
+drawing's text needs, and `bindings/headless/build.rs` compiles them into the `kition-cad`
+executable. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.
+
+| Font | License | Use |
+|---|---|---|
+| Inter (`Inter-Variable.ttf`) | OFL-1.1 | Latin, Greek and Cyrillic characters the drafting font lacks |
+| Droid Sans Fallback (`DroidSansFallbackFull.ttf`) | Apache-2.0 | Chinese and Japanese text |
+| Nanum Gothic (`NanumGothic-Regular.ttf`) | OFL-1.1 | Korean text |
 
 Nothing is read, disassembled or copied from AutoCAD: nothing inside its bundle is used, and no
 Autodesk fonts (SHX), hatch patterns (`.pat`), linetypes (`.lin`), templates, CUI or PGP files,

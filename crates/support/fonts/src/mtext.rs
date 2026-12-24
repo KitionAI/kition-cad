@@ -184,8 +184,8 @@ fn num(a: &str) -> Option<f64> {
     a.trim().parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// `\fArial|b1|i0|c0|p34;` → the font, trying a bold/italic face first.
-fn font_switch(a: &str) -> Option<TextFont> {
+/// `\fArial|b1|i0|c0|p34;` → the name, bold, italic.
+fn switched_to(a: &str) -> Option<(&str, bool, bool)> {
     let mut parts = a.split('|');
     let name = parts.next().unwrap_or("").trim();
     if name.is_empty() {
@@ -199,6 +199,36 @@ fn font_switch(a: &str) -> Option<TextFont> {
             _ => {}
         }
     }
+    Some((name, bold, italic))
+}
+
+/// The fonts MTEXT `contents` switches to (`\f`), each as [`crate::names::named`] reads a name:
+/// `Arial`, `Arial Bold Italic`.
+pub fn mtext_fonts(contents: &str) -> Vec<String> {
+    let chars: Vec<char> = if contents.contains("\\f") || contents.contains("\\F") { contents.chars().collect() } else { Vec::new() };
+    let mut found = Vec::new();
+    let mut i = 0;
+    while let Some(c) = chars.get(i) {
+        match (c, chars.get(i + 1)) {
+            ('\\', Some('f' | 'F')) => {
+                let (a, next) = arg(&chars, i + 2);
+                if let Some((name, bold, italic)) = switched_to(&a) {
+                    let style = [bold.then_some(" Bold"), italic.then_some(" Italic")].into_iter().flatten().collect::<String>();
+                    found.push(format!("{name}{style}"));
+                }
+                i = next.max(i + 2);
+            }
+            // An escaped backslash starts no code.
+            ('\\', Some(_)) => i += 2,
+            _ => i += 1,
+        }
+    }
+    found
+}
+
+/// The font of a switch, trying a bold/italic face first.
+fn font_switch(a: &str) -> Option<TextFont> {
+    let (name, bold, italic) = switched_to(a)?;
     let style = match (bold, italic) {
         (true, true) => Some("bold italic"),
         (true, false) => Some("bold"),

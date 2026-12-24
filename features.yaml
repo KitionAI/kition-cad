@@ -269,10 +269,10 @@ features:
     priority: P1
     status: partial
     commands: [text.add, multilineText.add, text.edit, textStyle.open, textStyle.list, textStyle.rename, textStyle.delete, textStyle.setCurrent]
-    paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/layout/plotstyle.rs, crates/support/fonts/src/mtext.rs]
+    paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/layout/plotstyle.rs, crates/support/fonts/src/mtext.rs, crates/support/fonts/src/names.rs, crates/support/fonts/src/package.rs, crates/support/fonts/src/ttf.rs, bindings/wasm/src/fonts.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-1, cad.draw.text/dxf-save-reopen]
+    cases: [regressions/issue-1, cad.draw.text/dxf-save-reopen, regressions/issue-package-fonts, regressions/issue-host-fonts]
     since: "2026-11-17"
   - id: cad.draw.centers
     title: "Center marks and center lines"
