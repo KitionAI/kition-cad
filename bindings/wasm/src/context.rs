@@ -147,6 +147,16 @@ impl CadDocument {
         kition_kit::dispatch::role() == Some(kition_kit::dispatch::Role::Agent) || self.session.origin().kind == kition_kit::kdm::OriginKind::Agent
     }
 
+    /// Whether the command `command` running now is in the form `cad_commands` lists: one an agent
+    /// runs (kept for it, or passed through), called by an agent or by a host through the tools
+    /// (`origin: "system"`), on a closed drawing and on an open one. The editor's other commands
+    /// have the editor's form alone.
+    pub(crate) fn listed(&self, command: &str) -> bool {
+        use kition_cad_engine::agent::catalog;
+        (catalog::find(command).is_some() || catalog::PASSTHROUGH.contains(&command))
+            && kition_kit::dispatch::takes_listed_form(self.session.origin().kind)
+    }
+
     /// The editor's state, kept for [`CadDocument::put_back`], as `{snapshot, layout, selection}`.
     pub(crate) fn take_editor_state(&self) -> Value {
         let Some(state) = self.session.editor_state() else { return Value::Null };

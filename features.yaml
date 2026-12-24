@@ -27,7 +27,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [cad.agent.observe/dim-bottom]
+    cases: [cad.agent.observe/dim-bottom, regressions/issue-summary-is-a-size]
     since: "2026-11-17"
   - id: cad.agent.act
     title: An agent organizes objects on layers
@@ -35,7 +35,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [cad.agent.act/walls-layer, regressions/issue-param-types, regressions/issue-read-only-fields, regressions/issue-conformance-basic-kcad]
+    cases: [cad.agent.act/walls-layer, regressions/issue-param-types, regressions/issue-read-only-fields, regressions/issue-conformance-basic-kcad, regressions/issue-host-steps-refused]
     since: "2026-11-17"
   - id: cad.agent.recover
     title: An agent fixes what the check reports

@@ -1062,8 +1062,8 @@ impl KitDocument for CadDocument {
     }
 
     /// Runs `command`. An agent's command (in the headless kit, or `executeAs` with an agent origin
-    /// in the person's editor) runs in the agent's face: an offered command in its one form, any
-    /// other refused naming the agent's way, and the ones passed through (undo, redo, the reads the
+    /// in the person's editor), and a host's step through the tools, runs in the agent's face: an
+    /// offered command in its one form, any other refused naming the agent's way, and the ones passed through (undo, redo, the reads the
     /// tools make) leave the space shown, MSPACE, the views and the selection as they were, also
     /// when they fail ([`context`]). A drawing command ([`acts::takes_place`]) given `layer` or
     /// `layout` draws there and leaves the current layer and the space shown as they were, for
@@ -1081,10 +1081,11 @@ impl KitDocument for CadDocument {
             return self.comment_command(command, &params);
         }
         // The agent's face: an offered command runs as one engine call in its one form, for anyone
-        // the headless kit serves and for an agent in the person's editor (`executeAs` with an
-        // agent origin); a command the catalogue does not offer is refused to an agent (an
-        // allow-list) and runs as the editor's for the host.
-        if (agent_face::agent_face() || self.is_agent()) && !kition_cad_engine::agent::catalog::PASSTHROUGH.contains(&command) {
+        // the headless kit serves, and in the person's editor for an agent (`executeAs` with an
+        // agent origin) and for a host's step through the tools; a command the catalogue does not
+        // offer is refused to an agent (an allow-list) and runs as the editor's for the host.
+        let listed = self.listed(command);
+        if (agent_face::agent_face() || listed || self.is_agent()) && !kition_cad_engine::agent::catalog::PASSTHROUGH.contains(&command) {
             if let Some(kept) = kition_cad_engine::agent::catalog::find(command) {
                 kition_kit::schema::refuse_unknown(command, &kept.schema, &params)?;
                 let call = kition_cad_engine::agent::wrap(command, params);
@@ -1104,7 +1105,7 @@ impl KitDocument for CadDocument {
         {
             refuse_call(command, schema, &params)?;
         }
-        if !self.is_agent() {
+        if !listed && !self.is_agent() {
             return self.run_placed(command, params);
         }
         if context::moves_the_editor(command) {
@@ -1183,6 +1184,21 @@ impl KitDocument for CadDocument {
     /// drawing lacks and `time`. No edit.
     fn set_context(&mut self, context: &kition_kit::CallContext) -> Result<(), String> {
         self.set_call_context(context)
+    }
+
+    /// What is in the drawing: its entities (model space and layouts) and layers, `empty` with no
+    /// entity.
+    fn summary(&self) -> String {
+        let Ok(state) = self.session.state() else { return "empty".to_owned() };
+        let doc = &state.doc;
+        let count = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {many}") };
+        // A layout's viewport shows model space: it is no content of its own.
+        let drawn =
+            doc.layouts.iter().flat_map(|layout| layout.entities.iter()).filter(|e| !matches!(e.kind, kition_cad_doc::EntityKind::Viewport(_)));
+        match doc.model.len() + drawn.count() {
+            0 => "empty".to_owned(),
+            entities => format!("{}, {}", count(entities, "entity", "entities"), count(doc.layers.len(), "layer", "layers")),
+        }
     }
 
     /// The drawing: every space and layer with its id, the current layer, and the editor's state
@@ -2065,13 +2081,16 @@ pub mod web {
             self.0.can_redo()
         }
 
-        /// `origin` is the KDM's commit form, the JSON array `[kind, principal, label]`.
+        /// `origin` is the KDM's commit form, the JSON array `[kind, principal, label]`; `published`
+        /// says the parameters are in the form the kit's tools list (a host's step from the tools).
         #[wasm_bindgen(js_name = executeAs)]
-        pub fn execute_as(&mut self, command: &str, params: &str, origin: &str) -> Result<String, JsError> {
+        pub fn execute_as(&mut self, command: &str, params: &str, origin: &str, published: Option<bool>) -> Result<String, JsError> {
             let params = kition_kit::parse_params(params).map_err(error)?;
             let origin =
                 kition_cad_engine::Origin::decode(origin).ok_or_else(|| error(format!("origin is not [kind, principal, label]: {origin}")))?;
-            self.0.execute_as(command, params, &origin).map(|value| value.to_string()).map_err(error)
+            kition_kit::dispatch::in_page(origin.kind, published.unwrap_or(false), || self.0.execute_as(command, params, &origin))
+                .map(|value| value.to_string())
+                .map_err(error)
         }
 
         /// Draws the drawing on the editor's canvas colour (`#rrggbb`) from now on, and leaves the

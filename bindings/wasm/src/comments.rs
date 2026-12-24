@@ -115,7 +115,8 @@ impl CadDocument {
     pub(crate) fn comment_command(&mut self, command: &str, params: &Value) -> Result<Value, String> {
         // An agent names entities and spaces by their typed ids, a point as {x, y}; the stored
         // anchor keeps the drawing's own references, read back in the agent's form.
-        let agent_form = crate::agent_face::agent_face() && self.is_agent();
+        // So does a host's step through the tools, on a closed drawing and on an open one.
+        let agent_form = self.listed(command);
         if command == "comment.list" {
             let Some(kdm) = self.session.kdm() else { return Ok(json!({ "threads": [] })) };
             if !agent_form {
