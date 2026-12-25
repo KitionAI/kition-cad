@@ -8,11 +8,13 @@ mod dxf_read;
 mod dxf_write;
 pub mod pdf;
 pub mod svg;
+mod unkept;
 
 use kition_cad_doc::{Drawing, Space};
 use kition_cad_geom::Bounds2;
 
 pub use pdf::{PdfOptions, pdf, plot};
+pub use unkept::not_kept;
 
 #[derive(Debug, thiserror::Error)]
 pub enum IoError {

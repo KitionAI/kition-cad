@@ -241,6 +241,9 @@ pub struct CadDocument {
     /// change, it is written back as it was: the kit's own records (its record ids) go into the
     /// file only once the drawing changed.
     foreign: Option<(Vec<u8>, kition_cad_doc::Drawing)>,
+    /// What the DXF the drawing was opened from holds that no file written of the drawing keeps
+    /// ([`kition_cad_io::not_kept`]), for the check to report while the document is open.
+    not_kept: Option<String>,
     /// The command line's history ([`command_line`]): what the person's entries and the commands
     /// they ran wrote, the last [`command_line::HISTORY_LINES`] lines, and how many lines it has
     /// ever had.
@@ -534,6 +537,18 @@ impl CadDocument {
         kept.then_some(bytes.as_slice())
     }
 
+    /// What the check reports: the drawing's ([`check::check_opened`]) and the data of its DXF
+    /// that is not kept ([`check::not_kept`]).
+    fn diagnostics(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
+        let Ok(state) = self.session.state() else { return Vec::new() };
+        let mut found = check::check_opened(&state.doc, state.file_issues());
+        if let Some(lost) = &self.not_kept {
+            let changed = self.foreign.as_ref().is_none_or(|(_, opened)| !state.doc.same_content(opened));
+            check::not_kept(&mut found, lost, changed);
+        }
+        found
+    }
+
     /// The document of `session`, which reaches no file by path when a host owns every file
     /// (`kition_kit::host::hosting`, KHP A29: kition-headless says so before it opens or creates a
     /// drawing, and [`KitDocument::hosted`] after), and whose command line passes
@@ -587,6 +602,7 @@ impl CadDocument {
             kept: std::sync::Mutex::default(),
             unproven_record_ids: std::collections::BTreeSet::new(),
             foreign: None,
+            not_kept: None,
             batch_entities: Default::default(),
             history: std::collections::VecDeque::new(),
             history_serial: 0,
@@ -920,6 +936,7 @@ impl KitDocument for CadDocument {
         let foreign = Some(bytes.to_vec());
         let doc_id = new_doc_id();
         let mut drawing = kition_cad_io::read(bytes, name).map_err(engine_error)?;
+        let not_kept = kition_cad_io::not_kept(bytes, &drawing);
         let mut occurrences = std::collections::BTreeMap::new();
         let mut unproven = Vec::new();
         for (ty, record) in drawing.record_names() {
@@ -958,6 +975,10 @@ impl KitDocument for CadDocument {
         let mut document = Self::from_session(session);
         document.unproven_record_ids = unproven_record_ids;
         document.foreign = foreign.zip(document.session.doc().ok().cloned());
+        if let Some(lost) = &not_kept {
+            document.write_history(&check::not_kept_message(lost));
+        }
+        document.not_kept = not_kept;
         Ok(document)
     }
 
@@ -1153,6 +1174,7 @@ impl KitDocument for CadDocument {
         }
         let mut document = Self::from_session(session);
         document.unproven_record_ids = self.unproven_record_ids.clone();
+        document.not_kept = self.not_kept.clone();
         Ok(document)
     }
 
@@ -1162,6 +1184,7 @@ impl KitDocument for CadDocument {
 
     fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
         self.unproven_record_ids.extend(previous.unproven_record_ids.iter().cloned());
+        self.not_kept = self.not_kept.take().or_else(|| previous.not_kept.clone());
         Ok(())
     }
 
@@ -1170,6 +1193,7 @@ impl KitDocument for CadDocument {
         let baseline = kdm_model::decode("drawing.dxf", &bytes).map_err(engine_error)?;
         self.session.reconcile_reread(&baseline, fresh.session.doc().map_err(engine_error)?).map_err(engine_error)?;
         self.unproven_record_ids = fresh.unproven_record_ids.clone();
+        self.not_kept = fresh.not_kept.clone();
         let repaired = fresh.session.state().map(|state| state.repaired.clone()).map_err(engine_error)?;
         let state = self.session.state_mut().map_err(engine_error)?;
         (state.repaired, state.repairs_accepted) = (repaired, false);
@@ -1221,13 +1245,13 @@ impl KitDocument for CadDocument {
         if agent_face::agent_face() {
             return self.agent_check();
         }
-        self.session.state().map(|state| check::check_opened(&state.doc, state.file_issues())).unwrap_or_default()
+        self.diagnostics()
     }
 
     /// What is wrong with the drawing as an agent reads it (`document/check` through the person's
     /// editor, and the headless kit's check): each diagnostic names its object by its tool id.
     fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        let found = self.session.state().map(|state| check::check_opened(&state.doc, state.file_issues())).unwrap_or_default();
+        let found = self.diagnostics();
         let Ok(d) = self.session.doc() else { return found };
         found.into_iter().map(|diagnostic| agent_face::diagnostic(d, diagnostic)).collect()
     }

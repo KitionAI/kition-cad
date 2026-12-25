@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-dxf-data-not-kept
+feature: cad.file.drawings
+intent: >-
+  A DXF that holds data Kition CAD does not keep (other applications' XDATA and named records,
+  custom drawing properties) says which when it is opened, and again once it is changed. Before,
+  the first saved edit dropped them without a word to the person or the agent.
+layer: gate
+dimension: conversion
+source:
+  kind: probe
+  from: a DXF with XDATA, an extension dictionary, an XRECORD and a custom property, edited by one circle.add
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: data_not_kept }
+  - cargo-test: { package: kition-cad-kit, test: checks }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

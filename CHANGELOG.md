@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Opening a DXF that holds other applications' data or custom drawing properties says that Kition CAD
+  does not keep them: the command line and the check (`cad.data-not-kept`) name them, and the check
+  reports it once more when the drawing is changed. They are still not kept.
 - The Layers panel shows a layer's colour as its swatch, with the name in the tooltip and the list. The
   drop-down was so narrow that it showed the first letter of the name.
 

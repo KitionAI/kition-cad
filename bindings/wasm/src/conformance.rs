@@ -137,6 +137,7 @@ fn fixture(code: &str) -> Drawing {
             .expect("dimension");
             d.add(&Space::Model, Common::default(), EntityKind::Dimension(dimension)).expect("dimension");
         }
+        "cad.data-not-kept" => {}
         "cad.truncated" => {
             for _ in 0..=PER_CODE {
                 d.add(&Space::Model, Common::default(), EntityKind::Text(text(""))).expect("text");
@@ -149,6 +150,20 @@ fn fixture(code: &str) -> Drawing {
 
 fn dxf(d: &Drawing) -> Vec<u8> {
     kition_cad_io::write_dxf(d).into_bytes()
+}
+
+/// The fixture of `code` as a file: the writer keeps no other application's data, so the one that
+/// reports losing it has a line's XDATA put in here.
+fn file(code: &str) -> Vec<u8> {
+    let text = String::from_utf8(dxf(&fixture(code))).expect("DXF text");
+    if code != "cad.data-not-kept" {
+        return text.into_bytes();
+    }
+    // The XDATA follows the line's last group, before the next record begins.
+    let text = text.replace("\r\n", "\n");
+    let line = text.find("\nLINE\n").expect("a line") + 1;
+    let end = line + text[line..].find("\n  0\n").expect("the next record") + 1;
+    format!("{}1001\nACME\n1000\npart-42\n{}", &text[..end], &text[end..]).into_bytes()
 }
 
 fn edit() -> Value {
@@ -201,7 +216,7 @@ fn every_fixture_reports_its_code_and_basic_is_clean() {
     }
     let mut failures = Vec::new();
     for entry in CATALOGUE {
-        let bytes = dxf(&fixture(entry.code));
+        let bytes = file(entry.code);
         let doc = CadDocument::open("fixture.dxf", &bytes).expect("reopen");
         let found = codes(&doc);
         if !found.iter().any(|code| code == entry.code) {
