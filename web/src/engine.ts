@@ -26,7 +26,6 @@ export function engineManifest(): KitModuleManifest {
     module: 'kition_cad_kit',
     documentClass: 'CadDocument',
     // Its fonts are files the kit brings (`resources.lock.json`), read once a drawing's text needs one.
-    locked: true,
     commentCommands: COMMENT_COMMANDS,
     sharedComments: true,
     // A DXF has no place for comments: the editor reads from kit.json `collaboration.comments.home`
