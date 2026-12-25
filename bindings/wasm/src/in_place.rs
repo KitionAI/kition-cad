@@ -43,7 +43,7 @@ pub(super) fn request(doc: &kition_cad_doc::Drawing, e: &Entity) -> Option<Value
         EntityKind::MText(t) => {
             let at = if t.rotation.abs() < 1e-9 { corner(true).unwrap_or(t.insert.xy()) } else { t.insert.xy() };
             let place = kition_cad_engine::TextBox { at, height: t.height, rotation: t.rotation, width: t.width, paragraphs: true };
-            ("paragraphs", t.contents.replace("\\P", "\n"), text_box(&place))
+            ("paragraphs", kition_cad_fonts::mtext_lines(&t.contents), text_box(&place))
         }
         EntityKind::Dimension(d) => {
             // Where the text is drawn, as the renderer places it.
