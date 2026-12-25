@@ -76,7 +76,7 @@ The linked install rewrites `web/pnpm-lock.yaml`; a lockfile changed that way mu
 committed.
 
 The engine build copies the kit's fonts from a kition-fonts checkout beside this repository (or
-`KITION_FONTS_DIR`) into `web/public/fonts/`, and `bindings/headless/build.rs` builds the same ones
+`KITION_FONTS_DIR`) into `web/public/resources/fonts/`, and `bindings/headless/build.rs` builds the same ones
 into `kition-cad`; without the checkout both warn, and the characters the drafting font lacks are
 boxes.
 

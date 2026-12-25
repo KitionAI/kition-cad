@@ -13,7 +13,7 @@ Third-party material
   the CADCraft contributors, MIT License (below).
 - MPL-2.0 crate used unmodified (source on crates.io): acadrust.
 - Inter (Inter-Variable.ttf, compiled into the kition-cad executable and shipped in the editor
-  package's fonts/): Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter),
+  package's resources/fonts/): Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter),
   SIL Open Font License 1.1 (below).
 - Droid Sans Fallback (DroidSansFallbackFull.ttf, shipped the same way): Copyright (c) 2005-2008,
   The Android Open Source Project, Apache License 2.0 (LICENSE).

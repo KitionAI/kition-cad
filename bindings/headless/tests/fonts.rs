@@ -10,11 +10,31 @@ use serde_json::json;
 
 const FILES: [&str; 3] = ["inter/Inter-Variable.ttf", "droid-sans-fallback/DroidSansFallbackFull.ttf", "nanum-gothic/NanumGothic-Regular.ttf"];
 
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for CadDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    CadDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 fn drawn() -> Vec<u8> {
     let mut doc = CadDocument::create("Plan.dxf", 1600, 1000).unwrap();
     let text = "Plan \u{4e00}\u{5c42}\u{5e73}\u{9762}\u{56fe} \u{b3c4}\u{ba74} \u{427}\u{435}\u{440}\u{442}\u{451}\u{436}";
     doc.execute("text.add", json!({ "at": [10, 20], "height": 20, "text": text })).unwrap();
-    assert!(doc.package_fonts().is_empty());
+    assert!(doc.fonts_wanted().is_empty());
     doc.export("png", &json!({})).unwrap()
 }
 
@@ -28,7 +48,7 @@ fn the_executable_draws_with_the_fonts_the_page_reads() {
         .map_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts"), std::path::PathBuf::from);
     for file in FILES {
         let bytes = std::fs::read(fonts.join("fonts").join(file)).unwrap();
-        assert_eq!(CadDocument::add_package_font(file.rsplit('/').next().unwrap(), bytes), 1, "{file}");
+        assert!(give_font(file.rsplit('/').next().unwrap(), bytes), "{file}");
     }
     assert!(drawn() == executable, "the page and the executable draw alike");
 }

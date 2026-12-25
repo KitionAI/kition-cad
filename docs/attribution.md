@@ -11,7 +11,7 @@ Kition contributors, upstream contributors (see NOTICE) or third-party material 
 committed. This repository holds no font file: the drafting font is generated in code (below), and
 the fonts for the characters it lacks come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts)
 (per-file author, source and SHA-256 in its ATTRIBUTION.md). `web/scripts/build-engine.sh` copies
-them, each with its license file, into the package's `fonts/`, where the editor reads the ones a
+them, each with its license file, into the package's `resources/fonts/`, where the editor reads the ones a
 drawing's text needs, and `bindings/headless/build.rs` compiles them into the `kition-cad`
 executable. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.
 

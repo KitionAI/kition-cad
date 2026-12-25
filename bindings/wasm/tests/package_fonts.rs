@@ -12,6 +12,27 @@ use serde_json::{Value, json};
 const INTER: &str = "Inter-Variable.ttf";
 const DROID: &str = "DroidSansFallbackFull.ttf";
 const NANUM: &str = "NanumGothic-Regular.ttf";
+
+/// The font files a document needs of the kit's package, by name.
+trait FontsWanted {
+    fn fonts_wanted(&self) -> Vec<String>;
+}
+
+impl FontsWanted for CadDocument {
+    fn fonts_wanted(&self) -> Vec<String> {
+        font_files(self.package_resources())
+    }
+}
+
+fn font_files(paths: Vec<String>) -> Vec<String> {
+    paths.iter().map(|path| kition_kit::resources::file_of(kition_kit::resources::FONTS, path).expect("a font of the package").to_owned()).collect()
+}
+
+/// Gives the engine a font file of the kit's package: whether it has something new.
+fn give_font(file: &str, bytes: Vec<u8>) -> bool {
+    CadDocument::add_package_resource(&format!("{}/{file}", kition_kit::resources::FONTS), bytes)
+}
+
 /// "Ground floor plan", in Chinese.
 const CHINESE: &str = "\u{4e00}\u{5c42}\u{5e73}\u{9762}\u{56fe}";
 /// "Drawing", in Korean and in Russian.
@@ -26,7 +47,7 @@ fn read(file: &str) -> Vec<u8> {
 }
 
 fn give(file: &str) {
-    assert_eq!(CadDocument::add_package_font(file, read(file)), 1, "{file}");
+    assert!(give_font(file, read(file)), "{file}");
 }
 
 fn run(doc: &mut CadDocument, command: &str, params: Value) {
@@ -71,38 +92,38 @@ fn a_drawing_asks_for_the_fonts_its_text_needs() {
     // A drawing the drafting font draws alone needs none.
     package::as_in_a_page();
     let doc = open(&latin);
-    assert_eq!(doc.package_fonts(), nothing);
+    assert_eq!(doc.fonts_wanted(), nothing);
     let _ = drawn(&doc);
-    assert_eq!(doc.package_fonts(), nothing);
+    assert_eq!(doc.fonts_wanted(), nothing);
 
     // A drawing asks for those of its words before it is drawn; until one came they are boxes. It is
     // laid out again then, whichever file comes first, and stays as it was opened.
     let doc = open(&all);
-    assert_eq!(doc.package_fonts(), [INTER, DROID, NANUM]);
+    assert_eq!(doc.fonts_wanted(), [INTER, DROID, NANUM]);
     assert_eq!(shapes(CHINESE), (CHINESE.chars().count(), 0));
     let revision = doc.revision();
     let boxes = drawn(&doc);
     assert!(boxes != every_font);
     [NANUM, INTER].into_iter().for_each(give);
-    assert_eq!(doc.package_fonts(), [DROID]);
+    assert_eq!(doc.fonts_wanted(), [DROID]);
     let some = drawn(&doc);
     assert!(some != boxes && some != every_font);
     give(DROID);
-    assert_eq!(doc.package_fonts(), nothing);
+    assert_eq!(doc.fonts_wanted(), nothing);
     assert!(drawn(&doc) == every_font);
     assert_eq!((doc.revision(), doc.dirty()), (revision, false));
 
     // Text a command writes: what the page draws of it next asks for its font.
     package::as_in_a_page();
     let mut doc = open(&latin);
-    assert_eq!(doc.package_fonts(), nothing);
+    assert_eq!(doc.fonts_wanted(), nothing);
     run(&mut doc, "text.add", json!({ "at": [10, 80], "height": 20, "text": CHINESE }));
     let _ = drawn(&doc);
-    assert_eq!(doc.package_fonts(), [DROID]);
+    assert_eq!(doc.fonts_wanted(), [DROID]);
 
     // A file that could not be read is not asked for again, and the drawing says nothing of it.
-    assert_eq!(CadDocument::add_package_font(DROID, Vec::new()), 0);
+    assert!(!give_font(DROID, Vec::new()));
     let _ = drawn(&doc);
-    assert_eq!(doc.package_fonts(), nothing);
+    assert_eq!(doc.fonts_wanted(), nothing);
     assert_eq!(shapes(CHINESE), (CHINESE.chars().count(), 0));
 }

@@ -1413,12 +1413,12 @@ impl KitDocument for CadDocument {
         fonts::set_font_families(families);
     }
 
-    fn package_fonts(&self) -> Vec<String> {
-        self.package_fonts_needed()
+    fn package_resources(&self) -> Vec<String> {
+        kition_kit::resources::paths(kition_kit::resources::FONTS, self.package_fonts_needed())
     }
 
-    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
-        kition_cad_fonts::package::add(file, bytes)
+    fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| kition_cad_fonts::package::add(file, bytes) > 0)
     }
 
     /// The drawing as PDF, SVG or PNG ([`EXPORTS`]), as `file.export` answers it with `options`.
