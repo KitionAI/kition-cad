@@ -49,7 +49,7 @@ fn an_agents_replacement_plan_is_refused_and_the_live_drawing_stays() {
             .clone(),
         )
         .unwrap_err();
-    assert!(format!("{refused:?}").contains("use nothing: the tools open, save and export files"), "{refused:?}");
+    assert!(format!("{refused:?}").contains("For an agent there is nothing: the tools open, save and export files"), "{refused:?}");
     let live = kit.model("model.batch", json!({"documentId":opened.id,"ops":[],"load":[{"target":"root","fields":["model"]}]})).unwrap();
     assert_eq!(live["loaded"][0]["fields"]["model"].as_array().unwrap().len(), 2);
 }
