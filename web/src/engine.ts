@@ -1,6 +1,9 @@
 import type { KitModuleManifest } from '@kition/sdk/editor'
 import kit from '../../kit.json'
 
+/** The font files under `fonts/`, in the order the engine gets them. */
+const LAZY_FONTS = ['droid-sans-fallback/DroidSansFallbackFull.ttf', 'nanum-gothic/NanumGothic-Regular.ttf']
+
 /** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
 export const COMMENT_COMMANDS = ['comment.add', 'comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'] as const
 
@@ -27,6 +30,9 @@ export function engineManifest(): KitModuleManifest {
     documentClass: 'CadDocument',
     commentCommands: COMMENT_COMMANDS,
     sharedComments: true,
+    // Chinese and Korean faces (and signs such as ² and ×), given to the engine once a drawing has
+    // a character it cannot draw: a web build has no installed fonts (scripts/build-engine.sh).
+    lazyFonts: LAZY_FONTS.map((file) => new URL(`./fonts/${file}`, document.baseURI).href),
     // A DXF has no place for comments: the editor reads from kit.json `collaboration.comments.home`
     // that its comments part is their home.
     collaboration: kit.collaboration,

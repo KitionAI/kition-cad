@@ -177,6 +177,8 @@ impl Placement {
 /// The display list of the drawing, built once per revision.
 struct Built {
     revision: u64,
+    /// The fonts the engine had ([`kition_cad_fonts::ttf::registered`]).
+    fonts: u64,
     space: kition_cad_doc::Space,
     /// Built with lineweights and transparency shown (LWDISPLAY, TRANSPARENCYDISPLAY).
     shown: (bool, bool),
@@ -623,20 +625,25 @@ impl CadDocument {
         self.save(Some("drawing.kcad"))
     }
 
-    /// The display list of the space being edited, rebuilt when the drawing changes.
+    /// The display list of the space being edited, rebuilt when the drawing or the fonts change.
     fn list(&self) -> Result<std::cell::Ref<'_, Built>, String> {
         let state = self.session.state().map_err(engine_error)?;
         let (revision, space) = (state.revision, state.edit_space());
+        let fonts = kition_cad_fonts::ttf::registered();
         // The status bar's Lineweight and Transparency: the objects' lineweights and transparency
         // are drawn while they are on.
         let shown = (self.session.settings.lwdisplay, self.session.settings.transparency_display);
         // The space too: a call context changes it without a new revision.
-        let stale = self.built.borrow().as_ref().is_none_or(|built| built.revision != revision || built.space != space || built.shown != shown);
+        let stale = self
+            .built
+            .borrow()
+            .as_ref()
+            .is_none_or(|built| built.revision != revision || built.fonts != fonts || built.space != space || built.shown != shown);
         if stale {
             let options =
                 kition_cad_render::Options { tolerance: self.tolerance(), lineweights: shown.0, transparency: shown.1, ..Default::default() };
             let list = kition_cad_render::build(&state.doc, &space, &options);
-            *self.built.borrow_mut() = Some(Built { revision, space, shown, list });
+            *self.built.borrow_mut() = Some(Built { revision, fonts, space, shown, list });
         }
         std::cell::Ref::filter_map(self.built.borrow(), Option::as_ref).map_err(|_| "no display list".to_owned())
     }
@@ -1984,6 +1991,25 @@ impl CadDocument {
     }
 }
 
+/// Gives the engine a font file for the characters its stroke font lacks (the editor's
+/// `lazyFonts`: a web build has no installed fonts); answers how many faces it has, none for bytes
+/// that are not a font.
+pub fn add_font(bytes: &[u8]) -> usize {
+    use kition_cad_fonts::ttf;
+    let faces = ttf::faces(&std::sync::Arc::new(bytes.to_vec())).len();
+    if faces > 0 {
+        // Fonts are searched by name: the ones given keep their order.
+        ttf::register(&format!("given-font-{:04}", ttf::registered()), bytes.to_vec());
+    }
+    faces
+}
+
+/// Whether a character was drawn as a missing glyph since the last call (the editor loads its
+/// `lazyFonts` then).
+pub fn wants_fonts() -> bool {
+    kition_cad_fonts::ttf::take_wanted()
+}
+
 kition_kit::export_kit_document!(CadDocument as "CadDocument");
 kition_kit::export_kit_tools!(CadDocument as "CadDocument");
 kition_kit::export_comment_members!(__kition_kit_export::WebDocument as "CadDocument");
@@ -2004,6 +2030,16 @@ pub mod web {
     /// An origin in the KDM's commit form, the JSON array `[kind, principal, label]`.
     fn origin_of(origin: &str) -> Result<kition_cad_engine::Origin, JsError> {
         kition_cad_engine::Origin::decode(origin).ok_or_else(|| error(format!("origin is not [kind, principal, label]: {origin}")))
+    }
+
+    #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
+    pub fn add_font(bytes: &[u8]) -> u32 {
+        u32::try_from(crate::add_font(bytes)).unwrap_or(u32::MAX)
+    }
+
+    #[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
+    pub fn wants_fonts() -> bool {
+        crate::wants_fonts()
     }
 
     #[wasm_bindgen(js_class = "CadDocument", wasm_bindgen = kition_kit::wasm_bindgen)]

@@ -16,6 +16,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use kition_cad_geom::Vec2;
@@ -119,6 +120,8 @@ struct Db {
     paths: HashMap<String, PathBuf>,
     /// Loaded or registered font file bytes, by lower-case file stem.
     files: HashMap<String, Arc<Vec<u8>>>,
+    /// Stems of the fonts [`register`] was given, in that order.
+    given: Vec<String>,
     /// Name lookups already answered, found or not.
     resolved: HashMap<String, Option<Face>>,
     fallback: Fallback,
@@ -270,8 +273,11 @@ impl Db {
     /// Load the next fallback candidate file. False when none is left or a bound is reached.
     fn load_next_fallback(&mut self) -> bool {
         if self.fallback.order.is_none() {
-            let stems: Vec<String> = self.paths.keys().chain(self.files.keys()).cloned().collect();
-            self.fallback.order = Some(rank_fallback(&stems));
+            let stems: Vec<String> = self.paths.keys().chain(self.files.keys()).filter(|s| !self.given.contains(s)).cloned().collect();
+            // The fonts given to the engine come before the installed ones.
+            let mut order = self.given.clone();
+            order.extend(rank_fallback(&stems));
+            self.fallback.order = Some(order);
         }
         loop {
             if self.fallback.files >= MAX_FALLBACK_FILES || self.fallback.bytes >= MAX_FALLBACK_BYTES {
@@ -346,12 +352,33 @@ pub(crate) fn rank_fallback(stems: &[String]) -> Vec<String> {
     v.into_iter().map(|(_, _, s)| s).collect()
 }
 
+/// How many times [`register`] ran: what was drawn before the last one may show a missing glyph
+/// that the new font has.
+static REGISTERED: AtomicU64 = AtomicU64::new(0);
+/// A character was looked for that no face has, since [`take_wanted`] last asked.
+static WANTED: AtomicBool = AtomicBool::new(false);
+
+pub fn registered() -> u64 {
+    REGISTERED.load(Ordering::Relaxed)
+}
+
+/// Whether a character was drawn as a missing glyph since the last call: a host with more fonts to
+/// register may register them now.
+pub fn take_wanted() -> bool {
+    WANTED.swap(false, Ordering::Relaxed)
+}
+
 /// Register font bytes under a name (web builds and tests).
 pub fn register(name: &str, bytes: Vec<u8>) {
     let mut g = lock();
-    g.files.insert(key(name), Arc::new(bytes));
+    let stem = key(name);
+    if !g.given.contains(&stem) {
+        g.given.push(stem.clone());
+    }
+    g.files.insert(stem, Arc::new(bytes));
     g.resolved.clear();
     g.fallback = Fallback::default();
+    REGISTERED.fetch_add(1, Ordering::Relaxed);
 }
 
 /// Normalise a style font name ("arial.ttf", "Arial", "ARIALBD.TTF") to a lookup key.
@@ -455,7 +482,10 @@ pub fn fallback_for(c: char) -> Option<Face> {
         }
     }
     let mut g = lock();
-    let i = g.search_fallback(c)?;
+    let Some(i) = g.search_fallback(c) else {
+        WANTED.store(true, Ordering::Relaxed);
+        return None;
+    };
     g.fallback.faces.get(i).cloned()
 }
 

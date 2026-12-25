@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-editor-fallback-fonts
+feature: cad.draw.text-labels
+intent: >-
+  The editor's engine has no installed fonts, so it says when a drawing has a character it cannot
+  draw and draws it once the editor gives it a font that has it. Before, it took no fonts: Chinese
+  and Korean text showed as boxes in the editor.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: a drawing with Chinese text in the editor
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, filter: a_character_the_engine_cannot_draw_is_drawn_once_a_font_has_it }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

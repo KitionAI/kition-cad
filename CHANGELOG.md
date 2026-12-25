@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The editor draws Chinese and Korean text in drawings, which showed as boxes: it has no installed
+  fonts, and now loads Droid Sans Fallback and NanumGothic once a drawing has a character it cannot
+  draw. The built editor carries the two fonts, from the kition-fonts checkout.
 - The Layers panel shows a layer's colour as its swatch, with the name in the tooltip and the list. The
   drop-down was so narrow that it showed the first letter of the name.
 
