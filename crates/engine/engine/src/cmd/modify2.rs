@@ -2294,7 +2294,7 @@ fn text_of(k: &EntityKind) -> Option<String> {
     match k {
         EntityKind::Text(t) => Some(t.value.clone()),
         EntityKind::AttDef(a) => Some(a.text.value.clone()),
-        EntityKind::MText(t) => Some(t.contents.replace("\\P", "\n")),
+        EntityKind::MText(t) => Some(kition_cad_fonts::mtext_lines(&t.contents)),
         EntityKind::Dimension(d) => Some(if d.text.is_empty() { "<>".into() } else { d.text.clone() }),
         _ => None,
     }

@@ -1,6 +1,6 @@
 format: 1
 kit: cad
-updated: "2026-12-16"
+updated: "2026-12-25"
 gate_budget_s: 600
 protected: []
 features:
@@ -644,7 +644,7 @@ features:
     commands: [text.add, multilineText.add, file.saveAs, file.open]
     paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/props.rs, crates/formats/io/src/dxf_write.rs, crates/formats/io/src/dxf_read.rs]
     target: "AutoCAD"
-    cases: [cad.draw.text-labels/dxf-save-reopen, regressions/issue-dwg-style-font]
+    cases: [cad.draw.text-labels/dxf-save-reopen, regressions/issue-dwg-style-font, regressions/issue-mtext-plain-text]
     since: "2026-11-17"
   - id: cad.layer.basics
     title: "New layers with a colour, the current layer and frozen layers"

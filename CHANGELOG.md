@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The text an agent gives `multilineText.add`, `leader.add`, `multileader.add` or a paragraph's
+  `object.set` is stored as plain text. A backslash or a brace was read as an MTEXT formatting code,
+  so `D:\Plans\Level {A}` lost letters and braces and broke into two lines. A paragraph that holds
+  formatting codes is still read and written with them. An escaped backslash before a `P` no longer
+  breaks the line in the editor's text box and Properties panel.
 - The Layers panel shows a layer's colour as its swatch, with the name in the tooltip and the list. The
   drop-down was so narrow that it showed the first letter of the name.
 

@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-mtext-plain-text
+feature: cad.draw.text-labels
+intent: >-
+  The text an agent gives a paragraph, a leader or a multileader is plain: a backslash or a brace
+  is stored escaped in the MTEXT and read back as it was given, and a paragraph that holds
+  formatting codes keeps them. Before, `D:\Plans\Level {A}` was stored as it came and read as MTEXT
+  codes: a new line, and letters and braces gone.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: multilineText.add with a Windows path and braces, read back with ezdxf
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: agent_plain_text }
+  - cargo-test: { package: kition-cad-kit, filter: an_escaped_backslash_before_p_does_not_break_a_paragraphs_line }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

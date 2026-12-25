@@ -105,6 +105,10 @@ your draft of the drawing and leave the file as it is; only the person merges or
 | Comments | `comment.add {anchor, body}` (an anchor `{"ids": ["entity:…"]}` on entities, or `{"page": "layout:model", "point": {"x": 20, "y": 30}}` in a space; `label` names the place; `quote` on entities is words of the first one's text the comment is about), `comment.reply {id, body}` and `comment.resolve {id, resolved?}` on a thread (`thread:…`), `comment.edit {id, body}` on one of your comments (`comment:…`), `comment.list {resolved?, author?, space?}` (an anchor reads as it is written, with the space of its entities). `comment.add` answers `{id: "thread:…"}`, `comment.reply` `{id: "comment:…"}`; a comment is written as you, with your name |
 | Undo | `edit.undo`, `edit.redo` (your own steps) |
 
+The `text` of `multilineText.add`, `leader.add`, `multileader.add` and `object.set` is plain: a
+backslash or a brace is that character. A paragraph that already holds MTEXT formatting codes
+(`\f`, `\C`, braces) reads with them, and `object.set` on it takes its text as codes.
+
 `dimension.add` takes one set of members per `type`: `linear {p1, p2, at, rotation?}` (rotation 0
 measures along x, 90 along y), `aligned {p1, p2, at}`, `angular {vertex, p1, p2, at}`,
 `radius` and `diameter {id, at?}` (a circle's or arc's id), `arcLength {id, at}`, `ordinate

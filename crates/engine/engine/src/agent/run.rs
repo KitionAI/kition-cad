@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use kition_cad_doc::{Drawing, EntityKind, Handle, Space};
+use kition_cad_fonts::{mtext_as_plain, mtext_from_plain};
 use kition_cad_geom::Vec2;
 use serde_json::{Map, Value, json};
 
@@ -277,7 +278,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
         }
         "multilineText.add" => {
             let text = opt_str(cmd, p, "text")?.ok_or_else(|| bad(cmd, "`text` is required: the text"))?;
-            let mut e = json!({ "at": p2(pt(cmd, p, "at")?), "text": text });
+            let mut e = json!({ "at": p2(pt(cmd, p, "at")?), "text": mtext_from_plain(text) });
             for key in ["height", "width", "rotation"] {
                 if let Some(v) = opt_num(cmd, p, key)? {
                     e[key] = json!(v);
@@ -355,7 +356,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             let points = ids::points2(cmd, "points", need(cmd, p, "points", "a list of points")?, 2)?;
             let mut e = json!({ "points": points.iter().map(|v| p2(*v)).collect::<Vec<_>>() });
             if let Some(t) = opt_str(cmd, p, "text")? {
-                e["text"] = json!(t);
+                e["text"] = json!(mtext_from_plain(t));
             }
             let id: &'static str = if cmd == "leader.add" { "leader.add" } else { "multileader.add" };
             place(d, cmd, p, Step::of(id, e))
@@ -1158,12 +1159,19 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
             r?;
         }
         "object.set" => {
+            // A paragraph that holds formatting codes is read with them (object.query) and takes
+            // them back; any other takes its text as plain.
+            let formatted: Vec<Handle> = entities(s.doc()?, cmd, &p, "ids")?
+                .into_iter()
+                .filter(|h| matches!(s.doc().ok().and_then(|d| d.entity(*h)).map(|e| &e.kind), Some(EntityKind::MText(t)) if mtext_as_plain(&t.contents).is_none()))
+                .collect();
             let fields = params.as_object().map_or(0, |o| o.len());
             if fields > 1 {
                 engine(s, step.command, &params)?;
             }
             // An attribute definition's text members, which the engine's property command leaves
-            // to the definition dialog: written here, by the names object.query reads.
+            // to the definition dialog, and a plain paragraph's text, which it takes as MTEXT
+            // codes: written here, by the names object.query reads.
             let at = opt_pt(cmd, &p, "at")?;
             let value = opt_str(cmd, &p, "text")?.map(str::to_owned);
             let (height, rotation, width_factor) = (opt_num(cmd, &p, "height")?, opt_num(cmd, &p, "rotation")?, opt_num(cmd, &p, "widthFactor")?);
@@ -1197,6 +1205,11 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
                                     q.y += delta.y;
                                 }
                             }
+                        }
+                        if let (EntityKind::MText(t), Some(v)) = (&mut e.kind, &value)
+                            && !formatted.contains(&h)
+                        {
+                            t.contents = mtext_from_plain(v);
                         }
                     })
                     .map_err(|e| EngineError::Other(e.to_string()))?;

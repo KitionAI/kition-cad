@@ -422,7 +422,7 @@ pub fn kept() -> Vec<Kept> {
                     ("startAngle", number("an arc's start, degrees")),
                     ("endAngle", number("an arc's end, degrees")),
                     ("at", point("the insertion point of a text, paragraph, attribute, block reference or point")),
-                    ("text", text("a text's, paragraph's or attribute's text")),
+                    ("text", text("a text's, paragraph's or attribute's text, plain; a paragraph that holds MTEXT formatting codes is read and written with them")),
                     ("height", number("text height")),
                     ("rotation", number("degrees")),
                     ("widthFactor", number("a text's width factor")),
