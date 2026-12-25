@@ -44,7 +44,7 @@ async fn the_executable_draws_with_the_fonts_the_page_reads() {
     let drawing = drawing();
     let executable = exported(&drawing).await;
 
-    package::as_in_a_page();
+    package::fonts_from_package();
     let page = CadDocument::open("Plan.dxf", &drawing).unwrap();
     let asked = page.package_resources();
     assert_eq!(asked, kition_kit::resources::paths(kition_kit::resources::FONTS, FILES));

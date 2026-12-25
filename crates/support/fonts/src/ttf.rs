@@ -1,11 +1,9 @@
 //! TrueType/OpenType text: glyph outlines as closed polylines in CAD text units (text height = cap
 //! height).
 //!
-//! The fonts are the kit's own and those a host lends ([`crate::package`]). Where no host lends any
-//! (`kition-cad` started by a program without them), the engine still looks for the fonts a drawing
-//! names on the computer: they are found by file stem (`arial.ttf`, `msjh.ttc`) and, failing that, by family name
-//! (`Noto Sans CJK TC`) among installed files with a similar name. TrueType collections
-//! (`.ttc` / `.otc`) are scanned too; a stem lookup takes their first face.
+//! The fonts are the kit's own and those a host lends ([`crate::package`]), found by the file name
+//! (`arial.ttf`, `msjh.ttc`) or the family name (`Noto Sans CJK TC`) a drawing stores. The engine
+//! looks for none on the computer (engine contract E9b).
 //!
 //! Two process-wide settings (per-person settings, not in the drawing) control substitution:
 //! - [`font_alt`] (`FONTALT`): the font used for a text style font that can't be found (an SHX
@@ -17,7 +15,6 @@
 //! environment variables.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use kition_cad_geom::Vec2;
@@ -84,9 +81,6 @@ const MAX_FALLBACK_BYTES: usize = 160 << 20;
 const MAX_FALLBACK_FACES: usize = 256;
 /// Files loaded by one family-name lookup.
 const MAX_FAMILY_FILES: usize = 6;
-/// Total bytes of system font files loaded from disk: a drawing naming many styles can't pull
-/// every installed font into memory.
-const MAX_LOADED_BYTES: usize = 256 << 20;
 const MAX_CACHED_NAMES: usize = 4096;
 const MAX_CACHED_CHARS: usize = 50_000;
 
@@ -120,16 +114,11 @@ const WEIGHT_WORDS: &[&str] = &["thin", "light", "medium", "semibold", "bold", "
 
 #[derive(Default)]
 struct Db {
-    scanned: bool,
-    /// Font files found by the scan, by lower-case file stem.
-    paths: HashMap<String, PathBuf>,
-    /// Loaded or registered font file bytes, by lower-case file stem.
+    /// Registered font file bytes, by lower-case file stem.
     files: HashMap<String, Arc<Vec<u8>>>,
     /// Name lookups already answered, found or not.
     resolved: HashMap<String, Option<Face>>,
     fallback: Fallback,
-    /// Bytes of font files loaded from disk so far (bounded by `MAX_LOADED_BYTES`).
-    loaded_bytes: usize,
 }
 
 /// State of the missing-glyph search.
@@ -149,97 +138,16 @@ struct Fallback {
 
 fn lock() -> MutexGuard<'static, Db> {
     static DB: OnceLock<Mutex<Db>> = OnceLock::new();
-    let mut g = DB.get_or_init(|| Mutex::new(Db::default())).lock().unwrap_or_else(PoisonError::into_inner);
-    if !g.scanned {
-        g.scanned = true;
-        g.paths = scan();
-    }
-    g
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn scan() -> HashMap<String, PathBuf> {
-    let mut out = HashMap::new();
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    if cfg!(target_os = "macos") {
-        dirs.extend(["/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "/Library/Fonts"].map(Into::into));
-        if let Some(h) = std::env::var_os("HOME") {
-            dirs.push(PathBuf::from(h).join("Library/Fonts"));
-        }
-    } else if cfg!(windows) {
-        dirs.push("C:\\Windows\\Fonts".into());
-        if let Some(l) = std::env::var_os("LOCALAPPDATA") {
-            dirs.push(PathBuf::from(l).join("Microsoft\\Windows\\Fonts"));
-        }
-    } else {
-        dirs.extend(["/usr/share/fonts", "/usr/local/share/fonts"].map(Into::into));
-        if let Some(h) = std::env::var_os("HOME") {
-            dirs.push(PathBuf::from(&h).join(".fonts"));
-            dirs.push(PathBuf::from(h).join(".local/share/fonts"));
-        }
-    }
-    let mut stack = dirs;
-    let mut seen = 0usize;
-    while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
-        for e in rd.flatten() {
-            seen += 1;
-            if seen > 20_000 {
-                return out;
-            }
-            let p = e.path();
-            if p.is_dir() {
-                stack.push(p);
-                continue;
-            }
-            let ext = p.extension().map(|x| x.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-            if !matches!(ext.as_str(), "ttf" | "otf" | "ttc" | "otc") {
-                continue;
-            }
-            if let Some(stem) = p.file_stem().map(|s| s.to_string_lossy().to_ascii_lowercase()) {
-                out.entry(stem).or_insert(p);
-            }
-        }
-    }
-    out
-}
-
-#[cfg(target_arch = "wasm32")]
-fn scan() -> HashMap<String, PathBuf> {
-    HashMap::new()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn read_file(path: &std::path::Path) -> Option<Vec<u8>> {
-    /// Font files larger than this are never read.
-    const MAX_FILE_BYTES: u64 = 96 << 20;
-    if std::fs::metadata(path).ok()?.len() > MAX_FILE_BYTES {
-        return None;
-    }
-    std::fs::read(path).ok()
-}
-
-#[cfg(target_arch = "wasm32")]
-fn read_file(_path: &std::path::Path) -> Option<Vec<u8>> {
-    None
+    DB.get_or_init(|| Mutex::new(Db::default())).lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Db {
-    /// Bytes of the font file with this stem, loading it on first use.
-    fn file(&mut self, stem: &str) -> Option<Arc<Vec<u8>>> {
-        if let Some(b) = self.files.get(stem) {
-            return Some(b.clone());
-        }
-        if self.loaded_bytes >= MAX_LOADED_BYTES {
-            return None;
-        }
-        let bytes = Arc::new(read_file(self.paths.get(stem)?)?);
-        self.loaded_bytes = self.loaded_bytes.saturating_add(bytes.len());
-        self.files.insert(stem.to_string(), bytes.clone());
-        Some(bytes)
+    /// Bytes of the registered font file with this stem.
+    fn file(&self, stem: &str) -> Option<Arc<Vec<u8>>> {
+        self.files.get(stem).cloned()
     }
 
-    fn lookup(&mut self, k: &str) -> Option<Face> {
+    fn lookup(&self, k: &str) -> Option<Face> {
         let candidates = [k.to_string(), k.replace(' ', ""), format!("{k} regular"), format!("{}-regular", k.replace(' ', ""))];
         for c in &candidates {
             if let Some(face) = self.file(c).and_then(|b| faces(&b).into_iter().next()) {
@@ -250,15 +158,14 @@ impl Db {
     }
 
     /// A face whose family or full name is `k`, among files with a similar stem.
-    fn by_family(&mut self, k: &str) -> Option<Face> {
+    fn by_family(&self, k: &str) -> Option<Face> {
         let want = norm(k);
         if want.len() < 5 {
             return None;
         }
         let mut stems: Vec<(usize, usize, String)> = self
-            .paths
+            .files
             .keys()
-            .chain(self.files.keys())
             .map(|s| (weight_penalty(s, &want), common_prefix(&norm(s), &want), s.clone()))
             .filter(|(_, p, _)| *p >= 5)
             .collect();
@@ -276,7 +183,7 @@ impl Db {
     /// Load the next fallback candidate file. False when none is left or a bound is reached.
     fn load_next_fallback(&mut self) -> bool {
         if self.fallback.order.is_none() {
-            let stems: Vec<String> = self.paths.keys().chain(self.files.keys()).cloned().collect();
+            let stems: Vec<String> = self.files.keys().cloned().collect();
             self.fallback.order = Some(rank_fallback(&stems));
         }
         loop {
@@ -352,7 +259,7 @@ pub(crate) fn rank_fallback(stems: &[String]) -> Vec<String> {
     v.into_iter().map(|(_, _, s)| s).collect()
 }
 
-/// Register font bytes under a name (web builds and tests).
+/// Register font bytes under a name (tests).
 pub fn register(name: &str, bytes: Vec<u8>) {
     let mut g = lock();
     g.files.insert(key(name), Arc::new(bytes));
@@ -376,15 +283,8 @@ pub(crate) fn forget_names() {
     lock().resolved.clear();
 }
 
-/// The computer's fonts are its host's to lend from here on ([`crate::package::set_lendable`]).
-pub(crate) fn leave_the_computers_fonts() {
-    let mut g = lock();
-    g.paths.clear();
-    g.fallback = Fallback::default();
-}
-
 /// A face by the file name or the family name a drawing stores for it: a font the host lent or one
-/// of the kit's, else an installed (or registered) one. Stroke-font names (".shx", empty) return
+/// of the kit's, else a registered one. Stroke-font names (".shx", empty) return
 /// `None`.
 pub fn find(name: &str) -> Option<Face> {
     let k = key(name);
@@ -471,7 +371,7 @@ fn wants_fallback(c: char) -> bool {
 }
 
 /// A face that has `c`, for text whose own font lacks it: FONTFALLBACK fonts, then FONTALT, then
-/// the kit's own, then installed fonts (wide-coverage CJK fonts first). Bounded and cached. `None`
+/// the kit's own, then registered ones (wide-coverage CJK fonts first). Bounded and cached. `None`
 /// while the file of the kit's font that has it is on its way.
 pub fn fallback_for(c: char) -> Option<Face> {
     if !wants_fallback(c) {

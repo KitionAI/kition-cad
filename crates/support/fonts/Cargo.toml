@@ -13,3 +13,6 @@ workspace = true
 kition-cad-geom = { workspace = true }
 kition-fontbook = { workspace = true }
 skrifa = { workspace = true }
+
+[dev-dependencies]
+kition-resources = { workspace = true }

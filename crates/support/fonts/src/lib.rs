@@ -515,12 +515,15 @@ mod tests {
 
 #[cfg(test)]
 mod ttf_tests {
+    /// A font file the kit brings (`resources.lock.json`).
+    fn font_file(name: &str) -> Vec<u8> {
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        kition_resources::RepositoryFiles::of(&repo).and_then(|files| files.read(&format!("fonts/{name}"))).unwrap()
+    }
+
     #[test]
-    fn system_font_outlines_when_available() {
-        // Skips cleanly when no common system font is installed.
-        let Some(face) = ["Arial", "Helvetica", "DejaVuSans", "Verdana", "LiberationSans-Regular"].iter().find_map(|n| crate::ttf::find(n)) else {
-            return;
-        };
+    fn outlines_of_a_font_are_as_high_as_the_text() {
+        let face = crate::ttf::Face::new(std::sync::Arc::new(font_file("inter/Inter-Variable.ttf")), 0).unwrap();
         let run = crate::ttf::layout_line(&face, "CAD", 1.0, 1.0, 0.0).unwrap();
         assert!(run.strokes.len() >= 3, "glyph contours");
         assert!(run.width > 1.5 && run.width < 4.0, "width {}", run.width);
@@ -590,11 +593,10 @@ mod ttf_tests {
     }
 
     #[test]
-    fn cjk_falls_back_to_an_installed_font_when_available() {
-        // Skips cleanly when no installed font covers CJK.
-        if crate::ttf::fallback_for('\u{4E2D}').is_none() {
-            return;
-        }
+    fn cjk_falls_back_to_the_kits_font() {
+        crate::package::fonts_from_package();
+        assert!(crate::ttf::fallback_for('\u{4E2D}').is_none(), "asked for, not there yet");
+        assert_eq!(crate::package::add("droid-sans-fallback/DroidSansFallbackFull.ttf", font_file("droid-sans-fallback/DroidSansFallbackFull.ttf")), 1);
         let sh = crate::shape_stroke("AB\u{4E2D}\u{6587}", 1.0, 1.0, 0.0);
         assert_eq!(sh.glyphs.len(), 2, "two fallback glyphs");
         assert!(!sh.strokes.iter().any(|s| s.len() == 5 && s.first() == s.last()), "no missing-glyph boxes");

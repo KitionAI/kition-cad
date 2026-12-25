@@ -83,7 +83,7 @@ fn a_drawing_asks_for_the_fonts_its_text_needs() {
     let (latin, all) = (file(&["Plan 1:50"]), file(&["Plan 1:50", CHINESE, KOREAN, RUSSIAN]));
 
     // What an engine with every font from the start draws.
-    package::as_in_a_page();
+    package::fonts_from_package();
     [INTER, DROID, NANUM].into_iter().for_each(give);
     let every_font = drawn(&open(&all));
     assert_eq!(shapes(&format!("AB {CHINESE}{KOREAN}{RUSSIAN}")), (0, CHINESE.chars().count() + KOREAN.chars().count() + RUSSIAN.chars().count()));
@@ -91,7 +91,7 @@ fn a_drawing_asks_for_the_fonts_its_text_needs() {
     let with_the_fonts = width();
 
     // A drawing the drafting font draws alone needs none.
-    package::as_in_a_page();
+    package::fonts_from_package();
     let doc = open(&latin);
     assert_eq!(doc.fonts_wanted(), nothing);
     let _ = drawn(&doc);
@@ -116,7 +116,7 @@ fn a_drawing_asks_for_the_fonts_its_text_needs() {
     assert_eq!((doc.revision(), doc.dirty()), (revision, false));
 
     // Text a command writes: what the page draws of it next asks for its font.
-    package::as_in_a_page();
+    package::fonts_from_package();
     let mut doc = open(&latin);
     assert_eq!(doc.fonts_wanted(), nothing);
     run(&mut doc, "text.add", json!({ "at": [10, 80], "height": 20, "text": CHINESE }));

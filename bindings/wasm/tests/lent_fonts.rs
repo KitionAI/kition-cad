@@ -30,7 +30,7 @@ fn substituted(doc: &CadDocument) -> usize {
 
 #[test]
 fn a_drawing_is_set_in_the_fonts_the_host_lends() {
-    package::as_in_a_page();
+    package::fonts_from_package();
     let mut doc = CadDocument::create("Lent.dxf", 1600, 1000).unwrap();
     assert!(doc.font_families().is_empty(), "the drafting font is the kit's own");
     for (at, (style, font)) in [("Titles", "simkai.ttf"), ("Notes", "Test Sans Bold"), ("Codes", "txt.shx")].into_iter().enumerate() {

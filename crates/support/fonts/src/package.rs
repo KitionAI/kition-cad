@@ -1,5 +1,5 @@
 //! The fonts Kition CAD draws with besides its stroke font: its own, and those of the computer its
-//! host lends. The engine looks for none itself where a host lends them (engine contract E9b).
+//! host lends. The engine looks for none itself (engine contract E9b).
 //!
 //! Its own (Kition platform E9c) are Inter, Droid Sans Fallback for Chinese and Japanese, and Nanum
 //! Gothic for Korean, for the characters a text's font lacks. They are files the kit brings, 6.7 MB
@@ -82,15 +82,10 @@ pub fn lend(files: Vec<(Vec<u8>, Vec<u32>)>) -> usize {
     came(book.lend(files))
 }
 
-/// The families the host can lend. A host that lends any is the only one to look for fonts: the
-/// engine reads none of the computer's from here on.
+/// The families the host can lend.
 pub fn set_lendable(families: Vec<(String, Option<String>)>) {
-    let lends = !families.is_empty();
     fonts().book().set_lendable(families.into_iter().map(|(name, local_name)| Family { name, local_name }).collect());
-    if lends {
-        crate::ttf::leave_the_computers_fonts();
-        came(0);
-    }
+    came(0);
 }
 
 /// The kit's files that text needs and that have not come, by name.
@@ -149,16 +144,8 @@ pub(crate) fn room_to_come(c: char) -> Option<f64> {
 }
 
 /// Has this process draw with the kit's fonts, their files still to come: what a page does from the
-/// start, and `kition-cad` before it serves. Without it a process has none but those lent and the
-/// computer's.
+/// start, and `kition-cad` before it serves. Without it a process has none but those lent.
 pub fn fonts_from_package() {
     fonts().book = Some(new_book(true));
     came(0);
-}
-
-/// [`fonts_from_package`] with no fonts of the computer to look for, as in a page: for the tests.
-#[doc(hidden)]
-pub fn as_in_a_page() {
-    crate::ttf::leave_the_computers_fonts();
-    fonts_from_package();
 }
