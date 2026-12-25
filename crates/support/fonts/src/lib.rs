@@ -454,6 +454,21 @@ mod tests {
     }
 
     #[test]
+    fn areas_volumes_and_sizes_are_drawn_in_the_stroke_font() {
+        // Floor plans write "23.3 m²" and "2×4": a build without installed fonts (the editor's)
+        // drew a box for each of these signs.
+        for c in ['¹', '²', '³', '×', 'µ', 'μ'] {
+            let (w, spec) = stroke::glyph(c).unwrap_or_else(|| panic!("missing glyph {c:?}"));
+            for (x, y) in stroke::strokes(spec).into_iter().flatten() {
+                assert!(x >= 0.0 && x <= w && (-2.0..=6.0).contains(&y), "{c:?} ({x}, {y}) is off the grid");
+            }
+        }
+        let sh = shape_stroke("23.3 m²", 1.0, 1.0, 0.0);
+        assert!(sh.glyphs.is_empty(), "no other font is needed");
+        assert!((line_width("23.3 m²", 1.0, 1.0) - sh.width).abs() < 1e-9);
+    }
+
+    #[test]
     fn glyph_points_stay_in_grid() {
         for c in ' '..='~' {
             let (w, spec) = stroke::glyph(c).unwrap();

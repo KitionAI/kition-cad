@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-stroke-font-signs
+feature: cad.draw.text-labels
+intent: >-
+  The drafting font has the superscript digits, the times sign and the micro sign, so a room area
+  such as `23.3 m²` reads in the editor, which has no installed fonts to take them from. Before, it
+  showed `23.3 m` and a box.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: the room areas of examples/apartment.dxf as the editor draws them
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-fonts, filter: areas_volumes_and_sizes_are_drawn_in_the_stroke_font }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-25"

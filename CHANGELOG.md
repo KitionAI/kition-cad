@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `¹`, `²`, `³`, `×` and `µ` are characters of the drafting font. The editor, which has no installed
+  fonts, drew each as a box, such as the room areas (`23.3 m²`) of the apartment plan.
 - The Layers panel shows a layer's colour as its swatch, with the name in the tooltip and the list. The
   drop-down was so narrow that it showed the first letter of the name.
 
