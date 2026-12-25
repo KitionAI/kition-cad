@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122601
+
 - The editor draws Chinese, Japanese, Korean and Russian text. It had only the kit's drafting font, so every such character was a box. The fonts (Inter, Droid Sans Fallback, Nanum Gothic) are files the kit brings (`resources.lock.json`), in neither of its packages, and a drawing loads only those its text needs. The `kition-cad` executable uses the same files, so exports and previews match the editor.
 - Text styles use the fonts of the computer when the program that runs the kit lends them, also when a style names a font by its file, such as `simkai.ttf`.
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `cad_commands` lists, on a file that is open too, and answer the same ids. The kit read them as its editor's own calls and refused what the guide shows, such as `layer.add`.

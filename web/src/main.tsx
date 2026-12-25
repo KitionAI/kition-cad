@@ -20,7 +20,7 @@ const alone = window.setTimeout(() => {
 const UPSTREAM = import.meta.glob('./i18n/upstream/*.tsv', { query: '?raw', import: 'default' })
 
 // The manifest's `exports` are the export dialog's formats, written by `file.export` (KitCommon CM-F4).
-void connectHost({ id: 'kit.cad', version: '0.2.7', capabilities: ['ai', 'kdm-state', 'lease', 'presence', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display as 'menus' | 'classic', exports: manifest.exports, exportData: manifest.agent.export.data, agent: manifest.agent }).then(async (host) => {
+void connectHost({ id: 'kit.cad', version: '0.2.2026122601', capabilities: ['ai', 'kdm-state', 'lease', 'presence', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display as 'menus' | 'classic', exports: manifest.exports, exportData: manifest.agent.export.data, agent: manifest.agent }).then(async (host) => {
   window.clearTimeout(alone)
   const phrase = withPhrases(await loadPhrases(UPSTREAM, host.init.locale), PHRASES, host.init.locale)
   // No StrictMode: its doubled effects would open the document twice, in two engine workers.
