@@ -77,8 +77,8 @@ committed.
 
 Neither the engine nor the executable holds a font. `kit.json` names the groups the kit draws with
 (`resources`), and `resources.lock.json` lists their files with their SHA-256, license and npm package;
-kition-sdk's `tools/resources.mjs lock --kit .` writes it from a kition-fonts checkout beside this
-repository (or `KITION_FONTS_DIR`). The engine build (`web/scripts/build-engine.sh`) copies them into
+kition-sdk's `tools/resources.mjs lock --kit .` writes it from a kition-resources checkout beside this
+repository (or `KITION_RESOURCES_DIR`). The engine build (`web/scripts/build-engine.sh`) copies them into
 `web/public/resources/`, and `bindings/headless/build.rs` beside the executable it builds, each named by
 its SHA-256; the packages have the list and not the fonts, which the host lends. Until a font came, the
 characters it draws are boxes as wide as they will be.

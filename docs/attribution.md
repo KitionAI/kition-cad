@@ -9,7 +9,7 @@ artwork, fonts, hatch patterns, linetypes, templates or presets.** Every asset i
 Kition contributors, upstream contributors (see NOTICE) or third-party material under an open license (OSI open source, public domain
 / CC0, or Creative Commons that allows redistribution). Screenshots of Autodesk software are never
 committed. This repository holds no font file: the drafting font is generated in code (below), and
-the fonts for the characters it lacks come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts)
+the fonts for the characters it lacks come from [KitionAI/kition-resources](https://github.com/KitionAI/kition-resources)
 (per-file author, source and SHA-256 in its ATTRIBUTION.md). Neither the WebAssembly module nor the
 `kition-cad` executable has one compiled in, and neither package holds one: `resources.lock.json`
 lists them, each with its SHA-256, its license file and the npm package it comes in, and the host

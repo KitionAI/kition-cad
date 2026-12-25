@@ -596,7 +596,10 @@ mod ttf_tests {
     fn cjk_falls_back_to_the_kits_font() {
         crate::package::fonts_from_package();
         assert!(crate::ttf::fallback_for('\u{4E2D}').is_none(), "asked for, not there yet");
-        assert_eq!(crate::package::add("droid-sans-fallback/DroidSansFallbackFull.ttf", font_file("droid-sans-fallback/DroidSansFallbackFull.ttf")), 1);
+        assert_eq!(
+            crate::package::add("droid-sans-fallback/DroidSansFallbackFull.ttf", font_file("droid-sans-fallback/DroidSansFallbackFull.ttf")),
+            1
+        );
         let sh = crate::shape_stroke("AB\u{4E2D}\u{6587}", 1.0, 1.0, 0.0);
         assert_eq!(sh.glyphs.len(), 2, "two fallback glyphs");
         assert!(!sh.strokes.iter().any(|s| s.len() == 5 && s.first() == s.last()), "no missing-glyph boxes");

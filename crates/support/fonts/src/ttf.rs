@@ -163,12 +163,8 @@ impl Db {
         if want.len() < 5 {
             return None;
         }
-        let mut stems: Vec<(usize, usize, String)> = self
-            .files
-            .keys()
-            .map(|s| (weight_penalty(s, &want), common_prefix(&norm(s), &want), s.clone()))
-            .filter(|(_, p, _)| *p >= 5)
-            .collect();
+        let mut stems: Vec<(usize, usize, String)> =
+            self.files.keys().map(|s| (weight_penalty(s, &want), common_prefix(&norm(s), &want), s.clone())).filter(|(_, p, _)| *p >= 5).collect();
         stems.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
         stems.dedup_by(|a, b| a.2 == b.2);
         for (_, _, stem) in stems.into_iter().take(MAX_FAMILY_FILES) {
