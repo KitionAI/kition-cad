@@ -395,13 +395,24 @@ pub fn find(name: &str) -> Option<Face> {
         return r.clone();
     }
     let ours = crate::names::named(name).iter().find_map(crate::package::named);
+    let is_to_come = ours.is_none() && is_to_come(name);
     let mut g = lock();
-    let r = ours.or_else(|| g.lookup(&k));
+    let r = if is_to_come { None } else { ours.or_else(|| g.lookup(&k)) };
     if g.resolved.len() >= MAX_CACHED_NAMES {
         g.resolved.clear();
     }
     g.resolved.insert(k, r.clone());
     r
+}
+
+/// Whether `name` means a font of the kit's whose file is on its way: no other stands in for it.
+fn is_to_come(name: &str) -> bool {
+    crate::names::named(name).iter().any(crate::package::is_name_to_come)
+}
+
+/// Whether a font has the name `name`, also one of the kit's whose file is on its way.
+pub fn is_known(name: &str) -> bool {
+    find(name).is_some() || is_to_come(name)
 }
 
 struct Prefs {
@@ -460,7 +471,8 @@ fn wants_fallback(c: char) -> bool {
 }
 
 /// A face that has `c`, for text whose own font lacks it: FONTFALLBACK fonts, then FONTALT, then
-/// the kit's own, then installed fonts (wide-coverage CJK fonts first). Bounded and cached.
+/// the kit's own, then installed fonts (wide-coverage CJK fonts first). Bounded and cached. `None`
+/// while the file of the kit's font that has it is on its way.
 pub fn fallback_for(c: char) -> Option<Face> {
     if !wants_fallback(c) {
         return None;
@@ -476,6 +488,9 @@ pub fn fallback_for(c: char) -> Option<Face> {
     }
     if let Some(face) = crate::package::shipped_for(c) {
         return Some(face);
+    }
+    if crate::package::room_to_come(c).is_some() {
+        return None;
     }
     let mut g = lock();
     let i = g.search_fallback(c)?;
@@ -606,13 +621,17 @@ pub(crate) fn fallback_glyph(c: char) -> Option<Arc<GlyphOutline>> {
     Some(glyph(&f, c)).filter(|g| g.mapped)
 }
 
-/// The glyph of `c` in `face`, or from a fallback font when `face` lacks it.
+/// The glyph of `c` in `face`, or from a fallback font when `face` lacks it; the missing-glyph shape
+/// of `face`, as wide as the glyph will be, while the file of that font is on its way.
 fn glyph_or_fallback(face: &Face, c: char) -> Arc<GlyphOutline> {
     let g = glyph(face, c);
     if g.mapped || c.is_whitespace() {
         return g;
     }
-    fallback_glyph(c).unwrap_or(g)
+    fallback_glyph(c).unwrap_or_else(|| match crate::package::room_to_come(c) {
+        Some(room) => Arc::new(GlyphOutline { contours: g.contours.clone(), advance: room * g.cap, cap: g.cap, mapped: false }),
+        None => g,
+    })
 }
 
 /// Contours of a glyph scaled so its font's cap height is `h`, at pen position `x`.

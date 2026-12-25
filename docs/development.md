@@ -75,10 +75,13 @@ TypeScript source. A package whose folder is not there stays on npm.
 The linked install rewrites `web/pnpm-lock.yaml`; a lockfile changed that way must not be
 committed.
 
-The engine build copies the kit's fonts from a kition-fonts checkout beside this repository (or
-`KITION_FONTS_DIR`) into `web/public/resources/fonts/`, and `bindings/headless/build.rs` builds the same ones
-into `kition-cad`; without the checkout both warn, and the characters the drafting font lacks are
-boxes.
+Neither the engine nor the executable holds a font. `kit.json` names the groups the kit draws with
+(`resources`), and `resources.lock.json` lists their files with their SHA-256, license and npm package;
+kition-sdk's `tools/resources.mjs lock --kit .` writes it from a kition-fonts checkout beside this
+repository (or `KITION_FONTS_DIR`). The engine build (`web/scripts/build-engine.sh`) copies them into
+`web/public/resources/`, and `bindings/headless/build.rs` beside the executable it builds, each named by
+its SHA-256; the packages have the list and not the fonts, which the host lends. Until a font came, the
+characters it draws are boxes as wide as they will be.
 
 `cargo xtask` is an alias in `.cargo/config.toml` for `cargo run --package xtask --`. Every asset
 file under `assets/` and `examples/` needs a row in

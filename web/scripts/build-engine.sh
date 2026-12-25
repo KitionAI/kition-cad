@@ -11,20 +11,8 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}"
 cd "$repo"
 wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "$web/public/engine"
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
-# The fonts for the characters a text's own font lacks: Inter, Droid Sans Fallback for Chinese and
-# Japanese, Nanum Gothic for Korean, from the kition-fonts checkout next to the repository (or
-# KITION_FONTS_DIR). The engine names the files a drawing's text needs and the editor reads those
-# (web/src/engine.ts).
-fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}/fonts"
-rm -rf "$web/public/resources/fonts"
-if [ -f "$fonts/inter/Inter-Variable.ttf" ] && [ -f "$fonts/droid-sans-fallback/DroidSansFallbackFull.ttf" ]; then
-  mkdir -p "$web/public/resources/fonts"
-  cp "$fonts/inter/Inter-Variable.ttf" "$web/public/resources/fonts/"
-  cp "$fonts/inter/OFL.txt" "$web/public/resources/fonts/Inter-OFL.txt"
-  cp "$fonts/droid-sans-fallback/DroidSansFallbackFull.ttf" "$web/public/resources/fonts/"
-  cp "$fonts/droid-sans-fallback/NOTICE" "$web/public/resources/fonts/DroidSansFallback-NOTICE.txt"
-  cp "$fonts/nanum-gothic/NanumGothic-Regular.ttf" "$web/public/resources/fonts/"
-  cp "$fonts/nanum-gothic/OFL.txt" "$web/public/resources/fonts/NanumGothic-OFL.txt"
-else
-  echo "warning: no kition-fonts checkout at $fonts; Chinese, Japanese and Korean show as boxes" >&2
-fi
+# The files the kit brings that are not in the engine (kit.json `resources`), and their lock, where a
+# page reads them that no host keeps them for: the fonts for the characters a text's own font lacks,
+# Inter, Droid Sans Fallback for Chinese and Japanese, Nanum Gothic for Korean, each once a drawing's
+# text needs it.
+node "${KITION_SDK_DIR:-$repo/../kition-sdk}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"

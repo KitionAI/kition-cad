@@ -582,7 +582,7 @@ fn style_json(st: &kition_cad_doc::TextStyle, current: &str) -> Value {
         "vertical": st.vertical,
         "annotative": st.annotative,
         "current": st.name.eq_ignore_ascii_case(current),
-        "trueType": kition_cad_fonts::TextFont::resolve(&st.font).is_outline(),
+        "trueType": kition_cad_fonts::TextFont::resolve(&st.font).is_outline() || kition_cad_fonts::ttf::is_known(&st.font),
     })
 }
 

@@ -403,7 +403,7 @@ fn fonts(d: &Drawing, found: &mut Found) {
             continue;
         }
         let font = style.font.trim();
-        if font.is_empty() || font.eq_ignore_ascii_case(kition_cad_fonts::BUILTIN_FONT) || kition_cad_fonts::ttf::find(font).is_some() {
+        if font.is_empty() || font.eq_ignore_ascii_case(kition_cad_fonts::BUILTIN_FONT) || kition_cad_fonts::ttf::is_known(font) {
             continue;
         }
         found.push(

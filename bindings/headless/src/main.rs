@@ -18,8 +18,12 @@ const SANDBOXED: &[&str] = &[];
 fn main() -> std::process::ExitCode {
     // An agent reaches the drawing through this process: it serves the agent's face.
     kition_cad_kit::agent_face::serve_agents();
-    kition_cad::add_shipped_fonts();
-    let kit = match KitInfo::from_manifest(include_str!("../../../kit.json"), SANDBOXED, kition_cad_kit::EDITOR_STATE) {
+    // The fonts for the characters a text's own font lacks are files the kit brings, asked of the
+    // host once a drawing's text needs one: the page draws with the same.
+    kition_cad_fonts::package::fonts_from_package();
+    let kit = KitInfo::from_manifest(include_str!("../../../kit.json"), SANDBOXED, kition_cad_kit::EDITOR_STATE)
+        .and_then(|kit| kit.with_resources(include_str!("../../../resources.lock.json")));
+    let kit = match kit {
         Ok(kit) => kit,
         Err(error) => {
             eprintln!("kit: {error}");

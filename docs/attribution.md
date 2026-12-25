@@ -10,10 +10,10 @@ Kition contributors, upstream contributors (see NOTICE) or third-party material 
 / CC0, or Creative Commons that allows redistribution). Screenshots of Autodesk software are never
 committed. This repository holds no font file: the drafting font is generated in code (below), and
 the fonts for the characters it lacks come from [KitionAI/kition-fonts](https://github.com/KitionAI/kition-fonts)
-(per-file author, source and SHA-256 in its ATTRIBUTION.md). `web/scripts/build-engine.sh` copies
-them, each with its license file, into the package's `resources/fonts/`, where the editor reads the ones a
-drawing's text needs, and `bindings/headless/build.rs` compiles them into the `kition-cad`
-executable. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.
+(per-file author, source and SHA-256 in its ATTRIBUTION.md). Neither the WebAssembly module nor the
+`kition-cad` executable has one compiled in, and neither package holds one: `resources.lock.json`
+lists them, each with its SHA-256, its license file and the npm package it comes in, and the host
+lends the ones a drawing's text needs. [NOTICE](../NOTICE) carries their copyright lines and the OFL text.
 
 | Font | License | Use |
 |---|---|---|

@@ -22,7 +22,11 @@ kdm-model = { workspace = true }
 kition-kit = { workspace = true, features = ["session"] }
 kition-kit-server = { workspace = true }
 
+[build-dependencies]
+kition-resources = { workspace = true }
+
 [dev-dependencies]
+kition-resources = { workspace = true }
 serde_json = { workspace = true }
 kition-kits = { workspace = true }
 # file.identity and file.fork through the real process (tests/identity.rs).

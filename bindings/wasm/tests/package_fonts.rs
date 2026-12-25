@@ -1,17 +1,17 @@
 //! Regression (`regressions/issue-package-fonts`): the page draws the characters the drafting font
-//! lacks with the kit's own fonts, files of its package it reads once a drawing's text needs them
+//! lacks with the kit's own fonts, files the kit brings, read once a drawing's text needs them
 //! (Kition platform E9c). Chinese, Japanese, Korean and Russian drew as boxes there. A test binary
 //! of its own, in one test: the fonts are the process's.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
-use kition_cad_fonts::{package, shape_stroke};
+use kition_cad_fonts::{line_width, package, shape_stroke};
 use kition_cad_kit::CadDocument;
 use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
-const INTER: &str = "Inter-Variable.ttf";
-const DROID: &str = "DroidSansFallbackFull.ttf";
-const NANUM: &str = "NanumGothic-Regular.ttf";
+const INTER: &str = "inter/Inter-Variable.ttf";
+const DROID: &str = "droid-sans-fallback/DroidSansFallbackFull.ttf";
+const NANUM: &str = "nanum-gothic/NanumGothic-Regular.ttf";
 
 /// The font files a document needs of the kit's package, by name.
 trait FontsWanted {
@@ -42,8 +42,7 @@ const RUSSIAN: &str = "\u{427}\u{435}\u{440}\u{442}\u{451}\u{436}";
 fn read(file: &str) -> Vec<u8> {
     let fonts = std::env::var_os("KITION_FONTS_DIR")
         .map_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../kition-fonts"), std::path::PathBuf::from);
-    let paths = ["inter", "droid-sans-fallback", "nanum-gothic"].map(|folder| fonts.join("fonts").join(folder).join(file));
-    paths.iter().find_map(|path| std::fs::read(path).ok()).unwrap_or_else(|| panic!("{file} (needs the kition-fonts checkout)"))
+    std::fs::read(fonts.join("fonts").join(file)).unwrap_or_else(|_| panic!("{file} (needs the kition-fonts checkout)"))
 }
 
 fn give(file: &str) {
@@ -88,6 +87,8 @@ fn a_drawing_asks_for_the_fonts_its_text_needs() {
     [INTER, DROID, NANUM].into_iter().for_each(give);
     let every_font = drawn(&open(&all));
     assert_eq!(shapes(&format!("AB {CHINESE}{KOREAN}{RUSSIAN}")), (0, CHINESE.chars().count() + KOREAN.chars().count() + RUSSIAN.chars().count()));
+    let width = || line_width(&format!("AB {CHINESE}{KOREAN}"), 1.0, 1.0);
+    let with_the_fonts = width();
 
     // A drawing the drafting font draws alone needs none.
     package::as_in_a_page();
@@ -101,6 +102,7 @@ fn a_drawing_asks_for_the_fonts_its_text_needs() {
     let doc = open(&all);
     assert_eq!(doc.fonts_wanted(), [INTER, DROID, NANUM]);
     assert_eq!(shapes(CHINESE), (CHINESE.chars().count(), 0));
+    assert!((width() - with_the_fonts).abs() < 1e-3, "the boxes are as wide: {} for {with_the_fonts}", width());
     let revision = doc.revision();
     let boxes = drawn(&doc);
     assert!(boxes != every_font);

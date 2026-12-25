@@ -3,9 +3,9 @@ id: regressions/issue-package-fonts
 feature: cad.draw.text
 intent: >-
   Characters the drafting font lacks (Chinese, Japanese, Korean, Russian) are drawn with the kit's own
-  fonts, in the editor as in what the executable exports. The page reads a font file of the kit's package
-  once a drawing's text needs it, before the drawing is first laid out, and draws again when one comes
-  later; a drawing in plain Latin letters reads none. A file that could not be read is not asked for
+  fonts, in the editor as in what the executable exports. They are files the kit's lock lists; none is
+  compiled in. The page and the executable read a font file once a drawing's text needs it, before the
+  drawing is first laid out, and draw again when one comes later; a drawing in plain Latin letters reads none. A file that could not be read is not asked for
   again. Before, the editor had no font but its drafting font, so all such text was boxes.
 layer: gate
 dimension: function

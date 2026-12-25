@@ -12,12 +12,16 @@ Third-party material
   @dmatviichuk) and sample drawing (examples/apartment.dxf): Copyright (c) 2026 ArtCraft Team and
   the CADCraft contributors, MIT License (below).
 - MPL-2.0 crate used unmodified (source on crates.io): acadrust.
-- Inter (Inter-Variable.ttf, compiled into the kition-cad executable and shipped in the editor
-  package's resources/fonts/): Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter),
+
+The fonts the editor and the kition-cad executable draw the characters with that a text's own font
+lacks are not in their packages: resources.lock.json lists them, each with its license file, and the
+host brings both from the packages it names.
+
+- Inter (Inter-Variable.ttf): Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter),
   SIL Open Font License 1.1 (below).
-- Droid Sans Fallback (DroidSansFallbackFull.ttf, shipped the same way): Copyright (c) 2005-2008,
+- Droid Sans Fallback (DroidSansFallbackFull.ttf): Copyright (c) 2005-2008,
   The Android Open Source Project, Apache License 2.0 (LICENSE).
-- Nanum Gothic (NanumGothic-Regular.ttf, shipped the same way): Copyright (c) 2010, NHN
+- Nanum Gothic (NanumGothic-Regular.ttf): Copyright (c) 2010, NHN
   Corporation (http://www.nhncorp.com), SIL Open Font License 1.1 (below).
 
 MIT License (CADCraft)

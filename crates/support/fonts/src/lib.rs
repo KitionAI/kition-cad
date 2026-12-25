@@ -83,13 +83,16 @@ pub fn char_advance(c: char) -> f64 {
 /// Advance of `c` in the stroke font at height `h` and width factor `wf`; characters the
 /// stroke font lacks take a fallback font's advance when one has them.
 fn stroke_advance(c: char, h: f64, wf: f64) -> f64 {
-    if stroke::glyph(c).is_none()
-        && !c.is_whitespace()
-        && let Some(g) = ttf::fallback_glyph(c)
-    {
-        return g.advance * h / g.cap * wf;
+    if stroke::glyph(c).is_some() || c.is_whitespace() {
+        return char_advance(c) * h * wf;
     }
-    char_advance(c) * h * wf
+    ttf::fallback_glyph(c).map_or_else(|| box_advance(c) * h * wf, |g| g.advance * h / g.cap * wf)
+}
+
+/// Advance, in text heights, of a character drawn as the missing-glyph box: what its font will give
+/// it, when that is one of the kit's whose file is on its way.
+fn box_advance(c: char) -> f64 {
+    package::room_to_come(c).unwrap_or_else(|| char_advance(c))
 }
 
 /// Shape a single line in the stroke font at `height`, with `width_factor` and `oblique`
@@ -128,6 +131,7 @@ pub fn shape_stroke(s: &str, height: f64, width_factor: f64, oblique: f64) -> Sh
                     adv = g.advance * h / g.cap * wf;
                 }
                 None => {
+                    adv = box_advance(c) * h * wf;
                     // Unknown glyph: a small box, like a missing-glyph rectangle.
                     let w = 4.0 * sc * wf;
                     out.strokes.push(vec![Vec2::new(x, 0.0), Vec2::new(x + w, 0.0), Vec2::new(x + w, h), Vec2::new(x, h), Vec2::new(x, 0.0)]);

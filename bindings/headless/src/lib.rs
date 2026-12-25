@@ -1,21 +1,11 @@
 //! What the `kition-cad` executable and its tests share: where a drawing's file keeps its KDM
-//! state (`file.identity`, `file.fork`, `template.instantiate`), and the kit's fonts.
+//! state (`file.identity`, `file.fork`, `template.instantiate`).
 
 use std::sync::Arc;
 
 use kdm_model::kition_kit::session::KitModel;
 use kition_headless::EmbeddedKdmState;
 use kition_kit_server::{ErrorReason, RpcError};
-
-include!(concat!(env!("OUT_DIR"), "/shipped_fonts.rs"));
-
-/// Gives the engine the kit's fonts for the characters a text's own font lacks (Inter, Droid Sans
-/// Fallback for Chinese and Japanese, Nanum Gothic for Korean), built into the executable
-/// (`build.rs`): the editor's page has the same ones in the same order, so an export draws what
-/// the page draws. Answers how many faces were added.
-pub fn add_shipped_fonts() -> usize {
-    kition_cad_fonts::package::ship(SHIPPED)
-}
 
 /// Where a drawing's file keeps its KDM state or its id (`kdm_model::file`).
 pub struct CadFiles;

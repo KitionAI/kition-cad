@@ -2,10 +2,11 @@
 //! host lends. The engine looks for none itself where a host lends them (engine contract E9b).
 //!
 //! Its own (Kition platform E9c) are Inter, Droid Sans Fallback for Chinese and Japanese, and Nanum
-//! Gothic for Korean, for the characters a text's font lacks. In a page they are files of the kit's
-//! package, 6.7 MB together: the engine knows which characters each has before it has any of them,
-//! picks a face as if it had them all, and asks for the file of the one a text needs ([`wanted`]).
-//! `kition-cad` has them built in ([`ship`]).
+//! Gothic for Korean, for the characters a text's font lacks. They are files the kit brings, 6.7 MB
+//! together: the engine knows which characters each has before it has any of them, picks a face as
+//! if it had them all, and asks for the file of the one a text needs ([`wanted`]). Until that came a
+//! character takes the room it will have ([`room_to_come`]) and is drawn as a box; no font of the
+//! computer stands in for it.
 //!
 //! A lent font draws only the text whose style names it.
 
@@ -21,6 +22,8 @@ use crate::ttf::Face;
 
 /// In fallback order: Droid Sans Fallback has no Latin letters, and Nanum Gothic draws what it lacks.
 static PACKAGE: [&PackagedFont; 3] = [&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR];
+/// The cap height of each, in ems: text is set by it.
+const CAP_HEIGHTS: [f64; 3] = [1490.0 / 2048.0, 183.0 / 256.0, 743.0 / 1000.0];
 
 /// The faces, and what was found among them.
 struct Fonts {
@@ -36,10 +39,10 @@ static EPOCH: AtomicU64 = AtomicU64::new(0);
 
 const MAX_CACHED_CHARS: usize = 50_000;
 
-/// A book; in a page the fonts of the package are files still to come.
-fn new_book(in_a_page: bool) -> &'static Fontbook {
+/// A book; with the kit's fonts, whose files are still to come, when `from_package`.
+fn new_book(from_package: bool) -> &'static Fontbook {
     let book: &'static Fontbook = Box::leak(Box::default());
-    if in_a_page {
+    if from_package {
         book.package(&PACKAGE);
     }
     book
@@ -72,13 +75,6 @@ pub fn epoch() -> u64 {
     EPOCH.load(Ordering::SeqCst)
 }
 
-/// Adds the kit's own fonts for a process that has them built in, in the order they stand in for a
-/// text's font. Answers how many faces were added.
-pub fn ship(files: &[&'static [u8]]) -> usize {
-    let book = fonts().book();
-    came(book.ship(files))
-}
-
 /// Adds the faces of font files the host lent, all at once; the faces to add by index, every one
 /// when it lists none. Answers how many faces were added.
 pub fn lend(files: Vec<(Vec<u8>, Vec<u32>)>) -> usize {
@@ -97,19 +93,19 @@ pub fn set_lendable(families: Vec<(String, Option<String>)>) {
     }
 }
 
-/// The files of the package that text needs and that have not come, by name.
+/// The kit's files that text needs and that have not come, by name.
 pub fn wanted() -> Vec<String> {
     fonts().book().wanted().into_iter().map(str::to_owned).collect()
 }
 
-/// Adds a file of the package; `bytes` is empty when it could not be read, and the engine does
+/// Adds a file of the kit's; `bytes` is empty when it could not be read, and the engine does
 /// without it then. Answers how many faces were added.
 pub fn add(file: &str, bytes: Vec<u8>) -> usize {
     let book = fonts().book();
     came(book.unpack(file, bytes))
 }
 
-/// Asks for the files of the package that `text` set in `font` is drawn with and that have not come.
+/// Asks for the kit's files that `text` set in `font` is drawn with and that have not come.
 pub fn want_for(font: &crate::TextFont, text: impl IntoIterator<Item = char>) {
     for c in text {
         if !font.has(c) {
@@ -138,11 +134,31 @@ pub(crate) fn shipped_for(c: char) -> Option<Face> {
     face
 }
 
-/// Has this process use the fonts a page has: the package's, as files still to come, and none lent.
-/// For the tests.
+/// Whether `name` means a font of the kit's whose file is still to come and was asked for.
+pub(crate) fn is_name_to_come(name: &Named) -> bool {
+    let wanted = fonts().book().wanted();
+    PACKAGE.iter().any(|font| wanted.contains(&font.file) && font.is_named(&name.family))
+}
+
+/// The room `c` takes, in text heights, in the font of the kit's that draws it, while its file is
+/// still to come and was asked for ([`shipped_for`]); `None` for a character no such font draws.
+pub(crate) fn room_to_come(c: char) -> Option<f64> {
+    let wanted = fonts().book().wanted();
+    let (font, cap) = PACKAGE.iter().zip(CAP_HEIGHTS).find(|(font, _)| wanted.contains(&font.file) && font.covers(c))?;
+    Some(f64::from(font.room_for(u32::from(c))) / 1000.0 / cap)
+}
+
+/// Has this process draw with the kit's fonts, their files still to come: what a page does from the
+/// start, and `kition-cad` before it serves. Without it a process has none but those lent and the
+/// computer's.
+pub fn fonts_from_package() {
+    fonts().book = Some(new_book(true));
+    came(0);
+}
+
+/// [`fonts_from_package`] with no fonts of the computer to look for, as in a page: for the tests.
 #[doc(hidden)]
 pub fn as_in_a_page() {
-    fonts().book = Some(new_book(true));
     crate::ttf::leave_the_computers_fonts();
-    came(0);
+    fonts_from_package();
 }
