@@ -158,6 +158,7 @@ what the person asked for. `file.audit {fix: true}` repairs every database findi
 | `cad.degenerate-polyline`, `cad.degenerate-hatch` | warning | Draws nothing: delete it or draw it again with real points |
 | `cad.unresolved-xref` | warning | The external reference has no file loaded; tell the person |
 | `cad.far-outside` | warning | A stray entity far from the drawing; `fix` deletes it (check it is not wanted first) |
+| `cad.data-not-kept` | warning | The DXF holds other applications' data or custom properties that a saved change drops; tell the person, who may want a copy of the file first |
 | `cad.hidden-layer` | info | Entities on an off or frozen layer; `fix` turns the layer on (only if the person wants them shown) |
 | `cad.font-substituted` | info | A text style's font is not installed here |
 | `cad.empty-text` | info | `fix` deletes the blank text |

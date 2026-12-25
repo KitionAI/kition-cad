@@ -12,8 +12,8 @@
 //! `cad.duplicate-handle` (and `cad.audit-<kind>` for a kind added later); then
 //! `cad.degenerate-polyline`, `cad.degenerate-hatch`, `cad.empty-text`,
 //! `cad.dimension-text-overridden`, `cad.hidden-layer`, `cad.font-substituted`,
-//! `cad.unresolved-xref`, `cad.far-outside`, and `cad.truncated` when a code is found more often
-//! than [`PER_CODE`] times.
+//! `cad.unresolved-xref`, `cad.far-outside`, `cad.data-not-kept` (of the DXF the drawing was opened
+//! from, [`not_kept`]), and `cad.truncated` when a code is found more often than [`PER_CODE`] times.
 
 use std::collections::BTreeMap;
 
@@ -76,6 +76,11 @@ pub const CATALOGUE: &[Entry] = &[
         Severity::Warning,
         "An object lies far away from the rest of the drawing, so zooming to the extents shows almost nothing.",
     ),
+    entry(
+        "cad.data-not-kept",
+        Severity::Warning,
+        "The DXF holds other applications' data or custom properties that Kition CAD does not keep, so a saved change drops them.",
+    ),
     entry("cad.hidden-layer", Severity::Info, "Objects are on a layer that is off or frozen, so they do not show or plot."),
     entry("cad.font-substituted", Severity::Info, "A text style's font is not available here, so its text is drawn with a substitute."),
     entry("cad.empty-text", Severity::Info, "A text object has no text; erasing it changes nothing on the drawing."),
@@ -132,6 +137,27 @@ pub fn check_opened(d: &Drawing, repaired: &[Issue]) -> Vec<Diagnostic> {
     xrefs(d, &mut found);
     far_outside(d, &mut found);
     found.finish()
+}
+
+/// What a person and an agent are told of the data `lost` ([`kition_cad_io::not_kept`]).
+pub fn not_kept_message(lost: &str) -> String {
+    format!(
+        "Kition CAD does not keep some data of the DXF this drawing was opened from ({lost}). A saved change is written without it: keep a copy of the original file."
+    )
+}
+
+/// Adds `cad.data-not-kept` to the check's `found`, errors first as they are: once for the file,
+/// and once more when the drawing is `changed`, which a call that changed it then answers as new.
+pub fn not_kept(found: &mut Vec<Diagnostic>, lost: &str, changed: bool) {
+    let warning = |about: &str, message: String| Diagnostic::new("cad.data-not-kept", Severity::Warning, message).on(path(about.to_owned()));
+    found.push(warning("file", not_kept_message(lost)));
+    if changed {
+        found.push(warning(
+            "file:changed",
+            format!("The drawing was changed: what is saved of it no longer has this data of the DXF it was opened from: {lost}."),
+        ));
+    }
+    found.sort_by_key(|diagnostic| diagnostic.severity);
 }
 
 #[derive(Default)]

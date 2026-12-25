@@ -90,6 +90,12 @@
     "summary": "An object lies far away from the rest of the drawing, so zooming to the extents shows almost nothing."
   },
   {
+    "code": "cad.data-not-kept",
+    "fixture": "check-data-not-kept.dxf",
+    "severity": "warning",
+    "summary": "The DXF holds other applications' data or custom properties that Kition CAD does not keep, so a saved change drops them."
+  },
+  {
     "code": "cad.hidden-layer",
     "fixture": "check-hidden-layer.dxf",
     "severity": "info",

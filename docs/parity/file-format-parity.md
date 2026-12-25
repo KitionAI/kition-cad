@@ -78,7 +78,7 @@ throughput is the open problem. **DWG ≈ 30% read, ≈ 15% write.**
 | Tables: VPORT, VIEW, UCS, APPID | **not read** | VPORT one record; VIEW and UCS empty; APPID yes | named views and UCSs lost |
 | Objects: LAYOUT, DICTIONARY, XRECORD, TABLESTYLE, DIMASSOC | yes | yes | |
 | Objects: GROUP, MLINESTYLE, MLEADERSTYLE, IMAGEDEF, SCALE, VISUALSTYLE, PLOTSETTINGS, materials, field objects | ignored | not written (ACAD_GROUP empty) | groups lost |
-| Foreign xdata, extension dictionaries, reactors | **not kept** | — | third-party application data lost |
+| Foreign xdata, extension dictionaries, reactors | **not kept** | — | third-party application data lost; the open and the check say so (`cad.data-not-kept`) |
 | Handles and owners | regenerated | consistent | handles change on every save |
 
 **DXF ≈ 50% read, ≈ 30% write** (estimated; weights: common 2D entities 50%, annotation objects
