@@ -12,6 +12,11 @@ Third-party material
   @dmatviichuk) and sample drawing (examples/apartment.dxf): Copyright (c) 2026 ArtCraft Team and
   the CADCraft contributors, MIT License (below).
 - MPL-2.0 crate used unmodified (source on crates.io): acadrust.
+- Fonts the web editor serves from web/public/fonts/ (not in this repository:
+  web/scripts/build-engine.sh copies them unmodified from KitionAI/kition-fonts, each folder with its
+  licence file beside it): Droid Sans Fallback, Copyright Google Corporation 2006 and The Android
+  Open Source Project (Apache License 2.0); NanumGothic, Copyright (c) 2010 NHN Corporation
+  (SIL Open Font License 1.1).
 
 MIT License (CADCraft)
 

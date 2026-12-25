@@ -11,3 +11,16 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}"
 cd "$repo"
 wasm-pack build bindings/wasm --target web --release --no-typescript --out-dir "$web/public/engine"
 rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
+# The editor's lazy fonts (web/src/engine.ts), from the kition-fonts checkout next to the
+# repository (or KITION_FONTS_DIR); never committed here. Each folder is copied whole, the font
+# with its licence beside it.
+kition_fonts="${KITION_FONTS_DIR:-$repo/../kition-fonts}"
+rm -rf "$web/public/fonts"
+for family in droid-sans-fallback nanum-gothic; do
+  if [ -d "$kition_fonts/fonts/$family" ]; then
+    mkdir -p "$web/public/fonts"
+    cp -R "$kition_fonts/fonts/$family" "$web/public/fonts/"
+  else
+    echo "warning: no $family in $kition_fonts; the editor draws Chinese or Korean text as boxes" >&2
+  fi
+done

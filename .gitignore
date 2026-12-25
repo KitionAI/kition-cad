@@ -11,3 +11,6 @@ web/public/engine/
 .claude/settings.local.json
 .claude/worktrees/
 # kition-kit:end
+
+# Copied from kition-fonts by web/scripts/build-engine.sh
+web/public/fonts/
