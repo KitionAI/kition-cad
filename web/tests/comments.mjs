@@ -88,7 +88,7 @@ try {
   step('a new thread on the selection', await startThread('Is this hole needed?'))
   step('the engine holds the thread', await until(async () => (await threads()).length === 1))
   let [thread] = await threads()
-  step('anchored to the circle in model space', thread.anchor.ids?.length === 1 && thread.space === 'Model' && JSON.stringify(thread.at) === JSON.stringify([70, 260]), JSON.stringify(thread))
+  step('anchored to the circle in model space', thread.anchor.ids?.length === 1 && thread.space === 'layout:model' && JSON.stringify(thread.at) === JSON.stringify({ x: 70, y: 260 }), JSON.stringify(thread))
   step('the panel lists it', await until(async () => (await panel().textContent()).includes('Is this hole needed?')))
   step('its pin shows', await until(async () => (await pinAt(thread.id)) !== null))
 
@@ -114,7 +114,7 @@ try {
   // Undo after the comments: the move goes back, the comments stay.
   await kit.locator('.kui-app').first().focus()
   await kit.locator('.kui-app').first().press(`${mod}+KeyZ`)
-  step('Undo takes back the move', await until(async () => JSON.stringify((await threads())[0]?.at) === JSON.stringify([70, 260])), JSON.stringify((await threads())[0]?.at))
+  step('Undo takes back the move', await until(async () => JSON.stringify((await threads())[0]?.at) === JSON.stringify({ x: 70, y: 260 })), JSON.stringify((await threads())[0]?.at))
   step('and leaves both comments', (await threads())[0]?.comments.length === 2)
   await kit.locator('.kui-app').first().press(`${mod}+KeyZ`)
   step('Undo again takes back the circle, not a comment', await until(async () => (await details()).entities === count - 1) && (await threads())[0]?.comments.length === 2, JSON.stringify(await threads()))
@@ -162,7 +162,7 @@ try {
   const theirs = async () => (await threads()).find((item) => item.comments[0]?.body === 'A commenter\'s question')
   step('written as the commenter, at a point of model space', await until(async () => {
     const made = await theirs()
-    return made && made.comments[0].author === 'dev-commenter' && made.space === 'Model' && Array.isArray(made.at) && !made.anchor.ids?.length
+    return made && made.comments[0].author === 'dev-commenter' && made.space === 'layout:model' && Number.isFinite(made.at?.x) && Number.isFinite(made.at?.y) && !made.anchor.ids?.length
   }), JSON.stringify(await threads()))
   step('at the point clicked', await until(async () => {
     const at = await pinAt((await theirs()).id)

@@ -156,7 +156,7 @@ const circleCenter = async () => {
 const circleBox = () => screenBox([205, 100], [265, 160])
 const near = (a, b, by = 3) => Math.abs(a - b) <= by
 /** Whether a thread's `at` is the drawing point `[x, y]` (to a thousandth of a unit). */
-const atPoint = (shown, [x, y]) => Array.isArray(shown) && near(shown[0], x, 1e-3) && near(shown[1], y, 1e-3)
+const atPoint = (shown, [x, y]) => shown != null && near(shown.x, x, 1e-3) && near(shown.y, y, 1e-3)
 const overlaps = (a, b) => a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 const inView = async (point) => {
   const area = await surface.boundingBox()
@@ -188,7 +188,7 @@ const hasPin = async (thread) => {
   for (const pin of await kit.locator('.cad-comment-pin').all()) {
     if (!(await pin.isVisible()) || !/^\d+$/.test(((await pin.textContent()) ?? '').trim())) continue
     const lead = await threadOf(await pin.getAttribute('data-thread'))
-    if (lead && at && atPoint(lead.at, at)) return true
+    if (lead && at && atPoint(lead.at, [at.x, at.y])) return true
   }
   return false
 }
@@ -368,7 +368,7 @@ try {
     check(await until(async () => (await threads()).some((t) => !before.has(t.id))), 'the comment was not posted')
     posted = (await threads()).find((t) => !before.has(t.id))
     await showPanel(false)
-    check(posted.anchor.ids?.length === 1 && posted.space === 'Model' && atPoint(posted.at, CIRCLE.corner), `the thread is not on the circle: ${JSON.stringify(posted)}`)
+    check(posted.anchor.ids?.length === 1 && posted.space === 'layout:model' && atPoint(posted.at, CIRCLE.corner), `the thread is not on the circle: ${JSON.stringify(posted)}`)
     check(await until(async () => pinOn(posted.id, CIRCLE.corner), 30), "no pin at the circle's upper-right corner")
     check(!(await visible(pending)), 'the place is still marked as pending after sending')
   })
