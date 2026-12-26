@@ -321,42 +321,67 @@ fn multibyte_at(chars: &[char], i: usize) -> Option<char> {
     found.next().filter(|c| !c.is_control() && found.next().is_none())
 }
 
-/// Unescape the sequences pre-R2007 DXF uses for characters outside the file's code page:
-/// `\U+XXXX` (four hex digits, one UTF-16 code unit; characters above U+FFFF are a surrogate pair of
-/// escapes) and `\M+nXXXX` ([`multibyte_at`]). Malformed escapes and unpaired surrogates are kept as
-/// literal text.
-fn unescape_unicode(s: &str) -> String {
-    if !s.contains("\\U+") && !s.contains("\\M+") {
-        return s.to_string();
+/// How many of the groups at the start of `tags` hold one text: a long one comes in pieces, each in a
+/// group 3 (or 2, in the cells of a table), and ends in a group 1 (DXF Reference, MTEXT, ACAD_TABLE).
+fn pieces(tags: &[Tag]) -> usize {
+    let Some(code) = tags.first().map(|t| t.code).filter(|code| matches!(*code, 2 | 3)) else { return tags.len().min(1) };
+    let same = tags.iter().take_while(|t| t.code == code).count();
+    same + usize::from(tags.get(same).is_some_and(|t| t.code == 1))
+}
+
+/// The character of a text at `chars[i]`, and how many of them it takes: more than one for the escapes
+/// that a DXF before R2007 has for characters outside its code page. They are `\U+XXXX` (four hex
+/// digits, one UTF-16 code unit; a character above U+FFFF is a surrogate pair of them) and `\M+nXXXX`
+/// ([`multibyte_at`]). A malformed escape and an unpaired surrogate are the text they are.
+fn character_at(chars: &[char], i: usize) -> Option<(char, usize)> {
+    if let Some(ch) = multibyte_at(chars, i) {
+        return Some((ch, 8));
     }
-    let mut out = String::with_capacity(s.len());
-    let chars: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    while let Some(&c) = chars.get(i) {
-        if let Some(ch) = multibyte_at(&chars, i) {
-            out.push(ch);
-            i += 8;
-            continue;
+    if let Some(unit) = escape_at(chars, i) {
+        if let Some(ch) = char::from_u32(unit) {
+            return Some((ch, 7));
         }
-        if let Some(unit) = escape_at(&chars, i) {
-            if let Some(ch) = char::from_u32(unit) {
-                out.push(ch);
-                i += 7;
-                continue;
-            }
-            if (0xD800..0xDC00).contains(&unit)
-                && let Some(low) = escape_at(&chars, i + 7).filter(|u| (0xDC00..0xE000).contains(u))
-                && let Some(ch) = char::from_u32(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00))
-            {
-                out.push(ch);
-                i += 14;
-                continue;
-            }
+        if (0xD800..0xDC00).contains(&unit)
+            && let Some(low) = escape_at(chars, i + 7).filter(|u| (0xDC00..0xE000).contains(u))
+            && let Some(ch) = char::from_u32(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00))
+        {
+            return Some((ch, ESCAPE));
         }
-        out.push(c);
-        i += 1;
     }
-    out
+    chars.get(i).map(|ch| (*ch, 1))
+}
+
+/// The most characters an escape has ([`character_at`]).
+const ESCAPE: usize = 14;
+
+/// The texts of `tags` with their escapes read ([`character_at`]). A program that cuts a long text
+/// may cut an escape: it is read across the [`pieces`], and the first of them has its character.
+fn unescape(mut tags: &mut [Tag]) {
+    while !tags.is_empty() {
+        let length = pieces(tags);
+        let (text, rest) = std::mem::take(&mut tags).split_at_mut(length);
+        unescape_text(text);
+        tags = rest;
+    }
+}
+
+fn unescape_text(text: &mut [Tag]) {
+    let mut pieces: Vec<&mut String> = text.iter_mut().filter_map(|t| if let Value::Str(s) = &mut t.value { Some(s) } else { None }).collect();
+    if !pieces.iter().any(|piece| piece.contains('\\')) {
+        return;
+    }
+    let chars: Vec<char> = pieces.iter().flat_map(|piece| piece.chars()).collect();
+    let (mut at, mut end) = (0, 0);
+    for piece in &mut pieces {
+        end += piece.chars().count();
+        piece.clear();
+        while at < end
+            && let Some((ch, length)) = character_at(&chars, at)
+        {
+            piece.push(ch);
+            at += length;
+        }
+    }
 }
 
 pub fn parse_ascii(text: &str) -> Result<Vec<Tag>> {
@@ -375,12 +400,7 @@ fn parse_ascii_with_limit(text: &str, max_tags: usize) -> Result<Vec<Tag>> {
         }
         let code: i32 = ct.parse().map_err(|_| DxfError::BadCode { line: ln + 1, text: ct.chars().take(40).collect() })?;
         let Some((_, val)) = lines.next() else { return Err(DxfError::Eof) };
-        let v = typed(code, val);
-        let v = match v {
-            Value::Str(s) => Value::Str(unescape_unicode(&s)),
-            o => o,
-        };
-        tags.push(Tag { code, value: v });
+        tags.push(Tag { code, value: typed(code, val) });
         if tags.len() > max_tags {
             return Err(DxfError::TooLarge { tags: tags.len(), limit: max_tags });
         }
@@ -391,6 +411,7 @@ fn parse_ascii_with_limit(text: &str, max_tags: usize) -> Result<Vec<Tag>> {
     if tags.is_empty() {
         return Err(DxfError::NotDxf);
     }
+    unescape(&mut tags);
     Ok(tags)
 }
 
@@ -474,7 +495,7 @@ fn parse_binary_in(b: &[u8], max_tags: usize, encoding: &'static Encoding) -> Re
             code = i32::from(c.i16()?);
         }
         let v = match kind_of(code) {
-            Kind::Str => Value::Str(unescape_unicode(&c.cstr()?)),
+            Kind::Str => Value::Str(c.cstr()?),
             Kind::Real => Value::Real(c.f64()?),
             Kind::Int16 => Value::Int(i64::from(c.i16()?)),
             Kind::Int32 => Value::Int(i64::from(c.i32()?)),
@@ -499,6 +520,7 @@ fn parse_binary_in(b: &[u8], max_tags: usize, encoding: &'static Encoding) -> Re
             break;
         }
     }
+    unescape(&mut tags);
     Ok((tags, c.invalid))
 }
 
@@ -514,13 +536,18 @@ pub fn format_real(v: f64) -> String {
 /// Write tags as ASCII DXF (CRLF line ends, codes right-aligned to 3 as is conventional).
 ///
 /// The output is pure ASCII: non-ASCII characters in strings are written as `\U+XXXX` escapes,
-/// the pre-R2007 convention, so it is correct whatever `$DWGCODEPAGE` the header declares.
+/// the pre-R2007 convention, so it is correct whatever `$DWGCODEPAGE` the header declares. So is a
+/// backslash that would begin such an escape and is the text's own.
 pub fn write_ascii(tags: &[Tag]) -> String {
     let mut out = String::with_capacity(tags.len() * 16);
-    for t in tags {
+    let mut last = 0;
+    for (i, t) in tags.iter().enumerate() {
+        if i == last {
+            last += pieces(tags.get(i..).unwrap_or_default());
+        }
         let _ = write!(out, "{:>3}\r\n", t.code);
         match &t.value {
-            Value::Str(s) => escape_unicode(s, &mut out),
+            Value::Str(s) => escape_unicode(s, tags.get(i + 1..last).unwrap_or_default(), &mut out),
             Value::Real(r) => out.push_str(&format_real(*r)),
             Value::Int(i) => out.push_str(&i.to_string()),
             Value::Bool(b) => out.push_str(&i64::from(*b).to_string()),
@@ -533,18 +560,28 @@ pub fn write_ascii(tags: &[Tag]) -> String {
 
 /// Escape a string for a pre-R2007 DXF, whose text is in the `$DWGCODEPAGE` code page: ASCII
 /// stays as it is and every other character becomes `\U+XXXX` (a surrogate pair of escapes
-/// above U+FFFF), so the bytes are valid in any code page. Line breaks become spaces.
-fn escape_unicode(s: &str, out: &mut String) {
-    for c in s.chars() {
+/// above U+FFFF), so the bytes are valid in any code page. Line breaks become spaces. A backslash
+/// that a reader would take for an escape, with the text of `next`, its later [`pieces`], becomes one
+/// itself.
+fn escape_unicode(s: &str, next: &[Tag], out: &mut String) {
+    let chars: Vec<char> = if s.contains('\\') {
+        let more = next.iter().flat_map(|t| if let Value::Str(s) = &t.value { s.chars() } else { "".chars() });
+        s.chars().chain(more.take(ESCAPE)).collect()
+    } else {
+        Vec::new()
+    };
+    let escape = |c: char, out: &mut String| {
+        let mut units = [0u16; 2];
+        for u in c.encode_utf16(&mut units) {
+            let _ = write!(out, "\\U+{u:04X}");
+        }
+    };
+    for (i, c) in s.chars().enumerate() {
         match c {
             '\r' | '\n' => out.push(' '),
+            '\\' if character_at(&chars, i).is_some_and(|(_, length)| length > 1) => escape(c, out),
             c if c.is_ascii() => out.push(c),
-            c => {
-                let mut units = [0u16; 2];
-                for u in c.encode_utf16(&mut units) {
-                    let _ = write!(out, "\\U+{u:04X}");
-                }
-            }
+            c => escape(c, out),
         }
     }
 }
@@ -814,6 +851,46 @@ mod tests {
             let t = parse(format!("1\n{s}\n0\nEOF\n").as_bytes()).unwrap();
             assert_eq!(t[0].str(), s, "{s:?}");
         }
+    }
+
+    fn joined(tags: &[Tag]) -> String {
+        tags.iter().filter(|t| matches!(t.code, 1..=3)).map(Tag::str).collect()
+    }
+
+    /// A long text comes in pieces of so many characters, wherever that cuts it.
+    #[test]
+    fn an_escape_cut_between_two_groups_of_a_text_is_read_whole() {
+        for (groups, text) in [
+            ("3\na\\M+5BD\n1\nA8b\n", "a\u{5efa}b"),
+            ("2\n\\U+5E\n1\n73\\U+9762\n", "\u{5e73}\u{9762}"),
+            ("3\n\\M\n3\n+5B\n3\nDA8\n1\n\n", "\u{5efa}"),
+            ("3\n\\U+D83D\n1\n\\U+DE00.\n", "\u{1f600}."),
+            // What stays cut, and groups that are not one text.
+            ("3\n\\M+5BD\n1\nG8\n", "\\M+5BDG8"),
+            ("1\n\\M+5BD\n1\nA8\n", "\\M+5BDA8"),
+            ("3\n\\M+5BD\n40\n1.0\n1\nA8\n", "\\M+5BDA8"),
+        ] {
+            let t = parse(format!("{groups}0\nEOF\n").as_bytes()).unwrap();
+            assert_eq!(joined(&t), text, "{groups:?}");
+            assert_eq!(joined(&parse(write_ascii(&t).as_bytes()).unwrap()), text, "{groups:?}, written and read again");
+        }
+    }
+
+    /// A backslash may be written as an escape, and so what follows it is not one.
+    #[test]
+    fn a_text_with_the_characters_of_an_escape_keeps_them() {
+        for (groups, text) in [
+            ("1\n\\U+005CM+5BDA8\n", "\\M+5BDA8"),
+            ("1\n\\U+005CU+0041\\U+00E9\n", "\\U+0041\u{e9}"),
+            ("1\n\\U+005CU+D83D\\U+DE00\n", "\\U+D83D\\U+DE00"),
+            ("3\n\\U+005CM+5BD\n1\nA8\n", "\\M+5BDA8"),
+        ] {
+            let t = parse(format!("{groups}0\nEOF\n").as_bytes()).unwrap();
+            assert_eq!(joined(&t), text, "{groups:?}");
+            assert_eq!(joined(&parse(write_ascii(&t).as_bytes()).unwrap()), text, "{groups:?}, written and read again");
+        }
+        // Every other backslash is written as it is: a formatting code, or an escape no reader knows.
+        assert!(write_ascii(&[Tag::s(1, "{\\H2.5;a}\\P\\M+4B0A1")]).contains("{\\H2.5;a}\\P\\M+4B0A1\r\n"));
     }
 
     #[test]

@@ -5,7 +5,8 @@
 - Text in a DXF older than R2007 is read in the code page the file names, so Chinese, Japanese,
   Korean, Cyrillic, Greek and other text is right, and stays right when the drawing is saved. It was
   read as Latin text, and the first save wrote that. A character written as `\M+nXXXX` is read too,
-  and a file that begins with a UTF-8 mark opens.
+  also where a long text is cut inside it, and a file that begins with a UTF-8 mark opens. A text that
+  has the characters of such an escape itself keeps them through a save.
 - A changed drawing is not saved over a DXF it does not hold all of: text in a code page Kition CAD
   does not know, or not valid in the one the file names, splines off the drawing plane, which show
   flat, and a hatch with more curved edges than one can hold. The editor says what it is as the

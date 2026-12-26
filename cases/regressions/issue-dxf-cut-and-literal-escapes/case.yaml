@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-dxf-cut-and-literal-escapes
+feature: cad.file.drawings
+intent: >-
+  A character that a DXF writes as an escape is read where the file cuts the escape between two
+  groups of a long text, in a multiline text and in a table cell. A text that has the characters
+  of an escape itself (\M+5BDA8), written with its backslash as one, stays that text when the
+  drawing is saved and opened again.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/formats/io/tests/code_page.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-io, test: code_page, filter: an_escape_cut_between_two_groups_is_read_and_saved }
+  - cargo-test: { package: kition-cad-io, test: code_page, filter: a_text_that_only_looks_like_an_escape_stays_it }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

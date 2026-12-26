@@ -2,7 +2,7 @@
 //! read in it, is the same after a save, and a file whose code page is not known says so.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use kition_cad_doc::{Common, Drawing, EntityKind, Line, Space};
+use kition_cad_doc::{Common, Drawing, EntityKind, Line, MText, Space};
 use kition_cad_geom::Vec3;
 
 /// "First floor plan", "dimension" and "wall" in Chinese, as text and as the bytes of code page 936.
@@ -90,4 +90,52 @@ fn text_that_could_not_be_read_is_told() {
         assert_eq!(told, vec![(kind, name)]);
         assert!(!read.unread[0].text.is_empty());
     }
+}
+
+/// The contents of the first multiline text and the first cell of the first table.
+fn long_texts(d: &Drawing) -> (String, String) {
+    let mtext = d.model.iter().find_map(|e| if let EntityKind::MText(t) = &e.kind { Some(t.contents.clone()) } else { None });
+    let cell = d.model.iter().find_map(|e| if let EntityKind::Table(t) = &e.kind { t.cells.first()?.first().map(|c| c.text.clone()) } else { None });
+    (mtext.unwrap(), cell.unwrap())
+}
+
+/// A long text comes in groups of 250 characters, whatever they cut.
+#[test]
+fn an_escape_cut_between_two_groups_is_read_and_saved() {
+    let note = "a".repeat(244);
+    let file = format!(
+        "0\nSECTION\n2\nENTITIES\n0\nMTEXT\n5\nA1\n8\n0\n10\n0.0\n20\n0.0\n40\n2.5\n3\n{note}\\M+5BD\n1\nA8 wall\n0\nACAD_TABLE\n5\nA2\n8\n0\n100\nAcDbTable\n10\n0.0\n20\n0.0\n91\n1\n92\n1\n141\n1.0\n142\n9.0\n171\n1\n2\n{note}\\U+5E\n1\n73 wall\n0\nENDSEC\n0\nEOF\n"
+    );
+    let read = kition_cad_io::read_file(file.as_bytes(), "plan.dxf").unwrap().drawing;
+    let expected = (format!("{note}\u{5efa} wall"), format!("{note}\u{5e73} wall"));
+    assert_eq!(long_texts(&read), expected);
+    let again = kition_cad_io::read_file(&kition_cad_io::write(&read, "plan.dxf").unwrap(), "plan.dxf").unwrap().drawing;
+    assert_eq!(long_texts(&again), expected, "after a save");
+}
+
+/// A text that has the characters of an escape, which a file says by writing the backslash as one.
+#[test]
+fn a_text_that_only_looks_like_an_escape_stays_it() {
+    let plain = "\\M+5BDA8 \\U+0041";
+    let read = kition_cad_io::read_file(&file("AC1015", "", b"0", b"\\U+005CM+5BDA8 \\U+005CU+0041"), "plan.dxf").unwrap().drawing;
+    assert_eq!(text_of(&read).0, plain);
+    let mut again = kition_cad_io::read_file(&kition_cad_io::write(&read, "plan.dxf").unwrap(), "plan.dxf").unwrap().drawing;
+    assert_eq!(text_of(&again).0, plain, "after a save");
+    // Our own cut may go through it too.
+    let note = format!("{}{plain}", "a".repeat(245));
+    let long = MText {
+        insert: Vec3::ZERO,
+        height: 2.5,
+        width: 0.0,
+        attach: 1,
+        rotation: 0.0,
+        style: "Standard".into(),
+        contents: note.clone(),
+        line_spacing: 1.0,
+        line_spacing_exact: false,
+    };
+    again.add(&Space::Model, Common::default(), EntityKind::MText(long)).unwrap();
+    let last = kition_cad_io::read_file(&kition_cad_io::write(&again, "plan.dxf").unwrap(), "plan.dxf").unwrap().drawing;
+    let found = last.model.iter().find_map(|e| if let EntityKind::MText(t) = &e.kind { Some(t.contents.clone()) } else { None });
+    assert_eq!(found, Some(note));
 }
