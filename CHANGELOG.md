@@ -11,8 +11,9 @@
   drawing opens and offers Save as Kition Drawing, and Save As under another name works. A comment
   alone is saved as before, and the file keeps its bytes.
 - Before the first save of a DXF another program wrote, the editor says what the save leaves out of
-  that file: a later release, objects, extended data, classes, the geometry of solids. `cad_check`
-  reports both as `cad.not-kept`.
+  that file: a later release, objects, settings of dimension styles it has no field for (`DIMTOFL`,
+  `DIMATFIT`), extended data, classes, the geometry of solids. `cad_check` reports both as
+  `cad.not-kept`.
 - A hatch bounded by splines keeps those edges, and a leader the height of its points.
 - A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
   with the square of their count.

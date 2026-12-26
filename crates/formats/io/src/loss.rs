@@ -125,7 +125,8 @@ fn is_solid(kind: &str) -> bool {
 }
 
 /// What of the file a DXF written from its drawing goes without: a later release than the one this
-/// crate writes, solids whose geometry is outside their entity, objects, extended data and classes.
+/// crate writes, solids whose geometry is outside their entity, settings of dimension styles the
+/// drawing has no field for, objects, extended data and classes.
 pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
     let mut lost = Vec::new();
     let section = |name: &str| sections.iter().find(|s| s.name == name);
@@ -161,6 +162,7 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
         entries.get(&handle).is_some_and(|name| name.starts_with(dxf_ext::APP))
     };
     let (mut objects, mut kinds, mut apps, mut classes) = (0, BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    let mut settings = BTreeSet::new();
     for s in sections {
         for (kind, tags) in records(s) {
             match s.name.as_str() {
@@ -179,6 +181,9 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
                 "TABLES" | "BLOCKS" | "ENTITIES" | "OBJECTS" => {}
                 _ => continue,
             }
+            if kind == "DIMSTYLE" {
+                settings.extend(dxf_ext::settings_without_field(tags).map(str::to_owned));
+            }
             if !whole.contains(&kind) {
                 for (at, tag) in tags.iter().enumerate().filter(|(_, tag)| tag.code == 1001) {
                     let app = tag.str();
@@ -195,7 +200,9 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
         let text = format!("{} ({name})", counted(objects, "an object", "objects"));
         lost.push(Loss { kind: "objects", name, count: objects, text });
     }
-    for (kind, all, what) in [("xdata", &apps, "the extended data of"), ("classes", &classes, "the classes")] {
+    for (kind, all, what) in
+        [("dimStyles", &settings, "the dimension style settings"), ("xdata", &apps, "the extended data of"), ("classes", &classes, "the classes")]
+    {
         if !all.is_empty() {
             let name = names(all);
             lost.push(Loss { kind, text: format!("{what} {name}"), name, count: all.len() });

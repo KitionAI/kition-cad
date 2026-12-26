@@ -11,7 +11,7 @@ type Strings = (key: string, values?: Record<string, string | number>) => string
 
 /** The kinds of each the editor words itself. */
 export const UNREAD_KINDS = ['codePage', 'noCodePage', 'invalidText', 'flatSpline', 'hatchEdges'] as const
-export const NOT_KEPT_KINDS = ['release', 'solids', 'objects', 'xdata', 'classes'] as const
+export const NOT_KEPT_KINDS = ['release', 'solids', 'objects', 'dimStyles', 'xdata', 'classes'] as const
 
 /** How long the notice shows: long enough to read it and choose. */
 export const LOSS_NOTICE_MS = 30_000

@@ -169,6 +169,49 @@ pub(crate) const DIM_CODES: &[(&str, i32, K)] = &[
 /// DIMSAH: separate arrow blocks in use.
 pub(crate) const DIMSAH: i32 = 173;
 
+/// The dimension variables a DIMSTYLE record may set and a [`DimStyle`] has no field for (DXF
+/// Reference, DIMSTYLE table): the group code, the variable, and its value where a record leaves it
+/// out. One whose group is a handle (320 to 369) names nothing there.
+const DIM_WITHOUT_FIELD: &[(i32, &str, f64)] = &[
+    (49, "DIMFXL", 1.0),
+    (50, "DIMJOGANG", std::f64::consts::FRAC_PI_4),
+    (69, "DIMTFILL", 0.0),
+    (79, "DIMAZIN", 0.0),
+    (90, "DIMARCSYM", 0.0),
+    (145, "DIMTVP", 0.0),
+    (172, "DIMTOFL", 0.0),
+    (174, "DIMTIX", 0.0),
+    (175, "DIMSOXD", 0.0),
+    (270, "DIMUNIT", 2.0),
+    (274, "DIMALTTD", 2.0),
+    (279, "DIMTMOVE", 0.0),
+    (281, "DIMSD1", 0.0),
+    (282, "DIMSD2", 0.0),
+    (283, "DIMTOLJ", 1.0),
+    (286, "DIMALTTZ", 0.0),
+    (287, "DIMFIT", 3.0),
+    (288, "DIMUPT", 0.0),
+    (289, "DIMATFIT", 3.0),
+    (290, "DIMFXLON", 0.0),
+    (294, "DIMTXTDIRECTION", 0.0),
+    (341, "DIMLDRBLK", 0.0),
+    (345, "DIMLTYPE", 0.0),
+    (346, "DIMLTEX1", 0.0),
+    (347, "DIMLTEX2", 0.0),
+    (371, "DIMLWD", -2.0),
+    (372, "DIMLWE", -2.0),
+];
+
+/// The variables a DIMSTYLE record sets, to another value than it has unsaid, that the drawing's
+/// style does not hold.
+pub(crate) fn settings_without_field(tags: &[Tag]) -> impl Iterator<Item = &'static str> {
+    tags.iter().take_while(|t| t.code < 1000).filter_map(|t| {
+        let (code, name, unsaid) = DIM_WITHOUT_FIELD.iter().find(|(code, ..)| *code == t.code)?;
+        let set = if (320..370).contains(code) { !t.str().trim().trim_start_matches('0').is_empty() } else { (t.f64() - unsaid).abs() > 1e-9 };
+        set.then_some(*name)
+    })
+}
+
 pub(crate) fn dim_code(field: &str) -> Option<(i32, K)> {
     DIM_CODES.iter().find(|(f, _, _)| *f == field).map(|(_, c, k)| (*c, *k))
 }

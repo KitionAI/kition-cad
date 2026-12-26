@@ -1,8 +1,8 @@
 //! How a drawing and the DXF it was opened from differ, told before the file is written over. What
 //! the file holds and the drawing does not (text in a code page that is not known, a spline off the
 //! drawing plane) keeps the file from being saved over; what a DXF of ours goes without (a later
-//! release, solids, objects, extended data and classes of other programs) is told, by the check and
-//! in the editor's state, and the save goes on.
+//! release, solids, objects, settings of dimension styles, extended data and classes of other
+//! programs) is told, by the check and in the editor's state, and the save goes on.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::Path;
@@ -83,6 +83,35 @@ fn extended_data_is_held_only_where_it_is_written_again() {
         assert_eq!(told(&doc).iter().any(|text| text.contains("the extended data of ACAD")), said, "{what}");
         let saved = String::from_utf8(doc.save(Some("Site.dxf")).unwrap()).unwrap();
         assert!(!saved.contains("Room 12"), "{what}: what is told is what the save leaves out");
+    }
+}
+
+/// A dimension style holds the settings it has a field for. The file's others were left out of the
+/// save and nothing said so. One that is as it would be unsaid is no loss.
+#[test]
+fn a_dimension_styles_other_settings_are_told() {
+    let file = |settings: &str| {
+        format!(
+            "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nDIMSTYLE\n0\nDIMSTYLE\n105\n27\n100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n2\nSite\n70\n0\n{settings}0\nENDTAB\n0\nENDSEC\n0\nEOF\n"
+        )
+    };
+    let held = "41\n2.5\n77\n1\n173\n1\n340\n11\n";
+    let unsaid = "172\n0\n283\n1\n289\n3\n345\n0\n371\n-2\n";
+    let other = "172\n1\n289\n2\n345\n1F\n371\n30\n";
+    for (what, settings, said) in [
+        ("settings it holds", held.to_owned(), None),
+        ("others as they are unsaid", format!("{held}{unsaid}"), None),
+        ("others", format!("{held}{other}"), Some("DIMATFIT, DIMLTYPE, DIMLWD, DIMTOFL")),
+    ] {
+        let mut doc = CadDocument::open("Site.dxf", file(&settings).as_bytes()).unwrap();
+        edit(&mut doc);
+        let state = doc.inspect().unwrap();
+        let named =
+            state["notKept"].as_array().and_then(|list| list.iter().find(|loss| loss["kind"] == "dimStyles")).map(|loss| loss["name"].clone());
+        assert_eq!(named, said.map(Value::from), "{what}");
+        assert_eq!(told(&doc).iter().any(|text| text.contains("the dimension style settings DIMATFIT")), said.is_some(), "{what}");
+        let saved = doc.save(Some("Site.dxf")).unwrap();
+        assert_eq!(told(&CadDocument::open("Site.dxf", &saved).unwrap()), Vec::<String>::new(), "{what}: the saved file has none of them");
     }
 }
 
