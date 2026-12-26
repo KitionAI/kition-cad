@@ -90,6 +90,12 @@
     "summary": "An object lies far away from the rest of the drawing, so zooming to the extents shows almost nothing."
   },
   {
+    "code": "cad.not-kept",
+    "fixture": "check-not-kept.dxf",
+    "severity": "warning",
+    "summary": "The drawing and the DXF it was opened from do not hold the same: something in the file could not be read, so the file is not saved over, or a save leaves something in it out."
+  },
+  {
     "code": "cad.hidden-layer",
     "fixture": "check-hidden-layer.dxf",
     "severity": "info",

@@ -46,6 +46,7 @@ import { CadCursor } from './cursor'
 import { DraftingStatus, LayoutTabs } from './StatusBar'
 import { useKeyboardHome } from './keyboardHome'
 import { DRAWING_UTILITIES_ICON } from './commandIcons'
+import { LOSS_NOTICE_MS, lossNotice } from './lossNotice'
 import { drawingPathFor, otherFormat } from './saveAs'
 import { useCadViewState } from './viewState'
 
@@ -196,6 +197,27 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
       toast('error', t('drawingWriteFailed'), error instanceof Error ? error.message : String(error))
     }
   }
+  // How the drawing and its file differ, each told once (lossNotice.ts): at the open, what the file
+  // holds and the drawing does not, which keeps it from being saved over; and with the first change,
+  // before the save that follows it, what of the file that save goes without.
+  const unread = state?.unread
+  const notKept = state?.notKept
+  const lossesTold = useRef<{ doc: unknown; groups: Set<string> }>({ doc: null, groups: new Set() })
+  useEffect(() => {
+    if (readOnly || !doc) return
+    if (lossesTold.current.doc !== doc) lossesTold.current = { doc, groups: new Set() }
+    const told = lossesTold.current.groups
+    for (const [group, losses] of [['unread', unread], ['notKept', notKept]] as const) {
+      const notice = told.has(group) ? null : lossNotice(t, group, losses ?? [])
+      if (!notice) continue
+      told.add(group)
+      toast.warning(notice.title, {
+        description: notice.message,
+        duration: LOSS_NOTICE_MS,
+        action: otherFormat(host.init.document.path) ? { label: t('saveAsDrawing'), onClick: () => void saveAsDrawing.current() } : undefined,
+      })
+    }
+  }, [doc, unread, notKept, readOnly, host, t])
   const startRow = useRef<((id: string) => void) | null>(null)
   const runRow = useCallback((id: string) => (startRow.current ? startRow.current(id) : void editor.run(id)), [editor])
   // The File tab (KitCommon CM-S1): the drawing's own rows (page setup, plot styles, and Drawing
@@ -390,8 +412,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           onFit={fitExtents}
           exportOptions={exportOptions}
           commentOptions={commentOptions}
-          // Saves on its own a moment after an edit; a viewer's drawing never saves.
-          autosave={!readOnly}
+          // Saves on its own a moment after an edit; a viewer's drawing never saves. A save the
+          // engine is known to refuse, over a file the drawing does not hold all of, is not tried.
+          autosave={readOnly ? false : { waiting: (unread?.length ?? 0) > 0 }}
           ownKeys={manifest.ui.keys}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey || !editor.enabled('command.runLine')) return false

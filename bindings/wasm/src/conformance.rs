@@ -137,6 +137,8 @@ fn fixture(code: &str) -> Drawing {
             .expect("dimension");
             d.add(&Space::Model, Common::default(), EntityKind::Dimension(dimension)).expect("dimension");
         }
+        // What the drawing cannot hold is added to its file ([`fixture_file`]).
+        "cad.not-kept" => {}
         "cad.truncated" => {
             for _ in 0..=PER_CODE {
                 d.add(&Space::Model, Common::default(), EntityKind::Text(text(""))).expect("text");
@@ -149,6 +151,17 @@ fn fixture(code: &str) -> Drawing {
 
 fn dxf(d: &Drawing) -> Vec<u8> {
     kition_cad_io::write_dxf(d).into_bytes()
+}
+
+/// The fixture of `code` as a file. The label of `cad.not-kept` has another application's data.
+fn fixture_file(code: &str) -> Vec<u8> {
+    let file = kition_cad_io::write_dxf(&fixture(code));
+    if code != "cad.not-kept" {
+        return file.into_bytes();
+    }
+    let label = file.find("Room\r\n").expect("the label");
+    let end = label + file[label..].find("\r\n  0\r\n").expect("its end");
+    format!("{}\r\n1001\r\nROOM_SCHEDULE\r\n1000\r\nRoom 12{}", &file[..end], &file[end..]).into_bytes()
 }
 
 fn edit() -> Value {
@@ -201,7 +214,7 @@ fn every_fixture_reports_its_code_and_basic_is_clean() {
     }
     let mut failures = Vec::new();
     for entry in CATALOGUE {
-        let bytes = dxf(&fixture(entry.code));
+        let bytes = fixture_file(entry.code);
         let doc = CadDocument::open("fixture.dxf", &bytes).expect("reopen");
         let found = codes(&doc);
         if !found.iter().any(|code| code == entry.code) {

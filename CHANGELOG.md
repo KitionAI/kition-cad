@@ -5,6 +5,13 @@
 - Text in a DXF older than R2007 is read in the code page the file names, so Chinese, Japanese,
   Korean, Cyrillic, Greek and other text is right, and stays right when the drawing is saved. It was
   read as Latin text, and the first save wrote that.
+- A drawing that does not hold all of its DXF is not saved over it: text in a code page Kition CAD
+  does not know, or not valid in the one the file names, and splines off the drawing plane, which
+  show flat. The editor says what it is as the drawing opens and offers Save as Kition Drawing, and
+  Save As under another name works.
+- Before the first save of a DXF another program wrote, the editor says what the save leaves out of
+  that file: a later release, objects, extended data, classes, the geometry of solids. `cad_check`
+  reports both as `cad.not-kept`.
 - A hatch bounded by a spline keeps that edge, and a leader the height of its points.
 - A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
   with the square of their count.

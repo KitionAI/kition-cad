@@ -684,13 +684,19 @@ impl Session {
         } else {
             None
         };
+        let (mut unread, mut not_kept) = (Vec::new(), Vec::new());
         let loaded = match &native {
             Some(theirs) => Some(theirs.drawing().clone()),
             None if file.is_empty() => None,
-            None => Some(kdm_model::decode("", file).map_err(kdm_error)?),
+            None => {
+                let read = kdm_model::decode_foreign("", file).map_err(kdm_error)?;
+                (unread, not_kept) = (read.unread, read.not_kept);
+                Some(read.drawing)
+            }
         };
         let index = self.open_snapshot(snapshot)?;
         let st = self.state_mut()?;
+        (st.unread, st.not_kept) = (unread, not_kept);
         if let Some(theirs) = native.as_ref().filter(|_| !file_unchanged) {
             let kdm = st.link.kdm.as_mut().ok_or_else(no_kdm_state)?;
             if kdm.doc_id() == theirs.doc_id() {

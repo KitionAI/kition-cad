@@ -119,6 +119,13 @@ pub struct DocState {
     pub repaired: Vec<audit::Issue>,
     /// AUDIT accepted those repairs: they are to save.
     pub repairs_accepted: bool,
+    /// What the file it was opened from holds and the drawing does not, or not for certain
+    /// ([`kition_cad_io::FileRead::unread`]): the drawing is not saved over that file
+    /// ([`DocState::keeps_file`]).
+    pub unread: Vec<kition_cad_io::Loss>,
+    /// What of that file the DXF of a save goes without ([`kition_cad_io::FileRead::not_kept`]);
+    /// nothing once the file is one of ours.
+    pub not_kept: Vec<kition_cad_io::Loss>,
     /// The drawing's KDM state and what it last saw ([`kdm_bridge`]).
     pub(crate) link: kdm_bridge::Link,
 }
@@ -132,6 +139,8 @@ impl DocState {
             link: kdm_bridge::Link::new(&doc),
             repaired: Vec::new(),
             repairs_accepted: false,
+            unread: Vec::new(),
+            not_kept: Vec::new(),
             pushed: 0,
             saved: doc.clone(),
             doc,
@@ -160,6 +169,17 @@ impl DocState {
     /// What is wrong in the file, though not in the drawing opened from it, and not accepted yet.
     pub fn file_issues(&self) -> &[audit::Issue] {
         if self.repairs_to_save() { &[] } else { &self.repaired }
+    }
+    /// Why a save under `name` is refused: it would write over the file the drawing was opened from
+    /// what the drawing lacks of it.
+    pub fn keeps_file(&self, name: &str) -> std::result::Result<(), String> {
+        if self.unread.is_empty() || self.path.as_deref() != Some(name) {
+            return Ok(());
+        }
+        Err(format!(
+            "{name} is not saved over, because the open drawing does not hold all that is in the file: {}. Save it as a Kition Drawing (.kcad), or as a DXF under another name.",
+            kition_cad_io::list_losses(&self.unread)
+        ))
     }
     /// Pushes a new undo step (clearing its own history's redo steps, never the other scope's;
     /// dropping the oldest past 2000).

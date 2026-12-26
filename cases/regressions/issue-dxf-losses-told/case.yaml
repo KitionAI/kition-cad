@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-dxf-losses-told
+feature: cad.file.drawings
+intent: >-
+  What a DXF of another program holds and a save of its drawing does not is told before the
+  save. A file the drawing does not hold all of (a code page that is not known, a spline off the
+  plane) is not saved over: the save says why, and saving as a Kition Drawing or under another
+  name works. A later release, solids, objects, extended data and classes are told by cad_check
+  (cad.not-kept) and, with the first change, by the editor in the person's language, and the
+  save goes on. A file of the kit's own has nothing to tell.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/not_kept.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: not_kept }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/loss-notice.mjs]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-26"

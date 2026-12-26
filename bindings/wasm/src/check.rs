@@ -13,12 +13,14 @@
 //! `cad.degenerate-polyline`, `cad.degenerate-hatch`, `cad.empty-text`,
 //! `cad.dimension-text-overridden`, `cad.hidden-layer`, `cad.font-substituted`,
 //! `cad.unresolved-xref`, `cad.far-outside`, and `cad.truncated` when a code is found more often
-//! than [`PER_CODE`] times.
+//! than [`PER_CODE`] times. `cad.not-kept` says how the drawing and the file it was opened from
+//! differ.
 
 use std::collections::BTreeMap;
 
 use kition_cad_doc::geom::{Bounds2, PolyVertex, Vec2};
 use kition_cad_doc::{Drawing, Entity, EntityKind, Handle, entity_bounds};
+use kition_cad_engine::DocState;
 use kition_cad_engine::audit::Issue;
 use kition_kit::diagnostics::{Diagnostic, Severity, Target};
 use serde_json::json;
@@ -76,6 +78,11 @@ pub const CATALOGUE: &[Entry] = &[
         Severity::Warning,
         "An object lies far away from the rest of the drawing, so zooming to the extents shows almost nothing.",
     ),
+    entry(
+        "cad.not-kept",
+        Severity::Warning,
+        "The drawing and the DXF it was opened from do not hold the same: something in the file could not be read, so the file is not saved over, or a save leaves something in it out.",
+    ),
     entry("cad.hidden-layer", Severity::Info, "Objects are on a layer that is off or frozen, so they do not show or plot."),
     entry("cad.font-substituted", Severity::Info, "A text style's font is not available here, so its text is drawn with a substitute."),
     entry("cad.empty-text", Severity::Info, "A text object has no text; erasing it changes nothing on the drawing."),
@@ -111,12 +118,33 @@ const FAR: f64 = 1000.0;
 
 /// Everything worth fixing in the drawing, errors first.
 pub fn check(d: &Drawing) -> Vec<Diagnostic> {
-    check_opened(d, &[])
+    drawing(d, &[]).finish()
 }
 
-/// [`check`] of a drawing opened with repairs its file does not hold yet ([`repaired_on_open`]):
-/// what they fixed is still wrong in the file, so it is reported with the rest.
-pub fn check_opened(d: &Drawing, repaired: &[Issue]) -> Vec<Diagnostic> {
+/// [`check`] of the open drawing and its file: what the repairs of its open ([`repaired_on_open`])
+/// fixed and the file still has, what of the file the drawing lacks and what a save leaves out.
+pub fn check_state(state: &DocState) -> Vec<Diagnostic> {
+    let mut found = drawing(&state.doc, state.file_issues());
+    let list = kition_cad_io::list_losses;
+    if !state.unread.is_empty() {
+        let message = format!(
+            "The drawing does not hold all that is in the file it was opened from: {}. A save under the file's own name is refused, so the file keeps it: save the drawing as a Kition Drawing (.kcad), or as a DXF under another name.",
+            list(&state.unread)
+        );
+        found.push(Diagnostic::new("cad.not-kept", Severity::Warning, message));
+    }
+    if !state.not_kept.is_empty() {
+        let message = format!(
+            "A save leaves out what the file has and a DXF Kition CAD writes does not: {}. To leave the file as it is, save the drawing as a Kition Drawing (.kcad), or as a DXF under another name.",
+            list(&state.not_kept)
+        );
+        found.push(Diagnostic::new("cad.not-kept", Severity::Warning, message));
+    }
+    found.finish()
+}
+
+/// What is wrong in the drawing, and what its open repaired (`repaired`).
+fn drawing(d: &Drawing, repaired: &[Issue]) -> Found {
     let mut found = Found::default();
     for issue in repaired {
         audited(issue, true, &mut found);
@@ -131,7 +159,7 @@ pub fn check_opened(d: &Drawing, repaired: &[Issue]) -> Vec<Diagnostic> {
     fonts(d, &mut found);
     xrefs(d, &mut found);
     far_outside(d, &mut found);
-    found.finish()
+    found
 }
 
 #[derive(Default)]

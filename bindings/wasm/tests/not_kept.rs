@@ -1,0 +1,113 @@
+//! How a drawing and the DXF it was opened from differ, told before the file is written over. What
+//! the file holds and the drawing does not (text in a code page that is not known, a spline off the
+//! drawing plane) keeps the file from being saved over; what a DXF of ours goes without (a later
+//! release, solids, objects, extended data and classes of other programs) is told, by the check and
+//! in the editor's state, and the save goes on.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::path::Path;
+
+use kition_cad_kit::CadDocument;
+use kition_kit::KitDocument;
+use serde_json::{Value, json};
+
+/// A drawing another program wrote: R2018, with a class, an object, an entity's extended data and a
+/// solid whose geometry is in a section of its own.
+const FOREIGN: &str = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1032\n0\nENDSEC\n0\nSECTION\n2\nCLASSES\n0\nCLASS\n1\nROOM_TAG\n2\nAcDbRoomTag\n3\nRooms\n90\n0\n91\n1\n280\n0\n281\n0\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n5\nA1\n100\nAcDbEntity\n8\n0\n100\nAcDbLine\n10\n0.0\n20\n0.0\n11\n10.0\n21\n0.0\n1001\nROOM_SCHEDULE\n1000\nRoom 12\n0\n3DSOLID\n5\nA2\n100\nAcDbEntity\n8\n0\n100\nAcDbModelerGeometry\n290\n1\n2\n{B7A7D3C5}\n0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n0\nDICTIONARY\n5\nC\n100\nAcDbDictionary\n281\n1\n3\nROOMS\n350\nD0\n0\nROOM_TABLE\n5\nD0\n330\nC\n0\nENDSEC\n0\nSECTION\n2\nACDSDATA\n70\n2\n71\n2\n0\nENDSEC\n0\nEOF\n";
+
+/// A drawing in a code page this reader does not know, with a spline that climbs.
+const UNREAD: &[u8] = b"0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$DWGCODEPAGE\n3\nANSI_1361\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nTEXT\n5\nA1\n8\n0\n10\n0.0\n20\n0.0\n40\n2.5\n1\n\xb0\xa1\n0\nSPLINE\n5\nB1\n8\n0\n70\n8\n71\n3\n72\n8\n73\n4\n40\n0\n40\n0\n40\n0\n40\n0\n40\n1\n40\n1\n40\n1\n40\n1\n10\n0\n20\n0\n30\n0\n10\n1\n20\n2\n30\n1\n10\n3\n20\n2\n30\n2\n10\n4\n20\n0\n30\n3\n0\nENDSEC\n0\nEOF\n";
+
+fn told(doc: &CadDocument) -> Vec<String> {
+    doc.check().into_iter().filter(|d| d.code == "cad.not-kept").map(|d| d.message).collect()
+}
+
+fn kinds(doc: &CadDocument, key: &str) -> Vec<String> {
+    let state = doc.inspect().unwrap();
+    state[key].as_array().map(|list| list.iter().map(|loss| loss["kind"].as_str().unwrap().to_owned()).collect()).unwrap_or_default()
+}
+
+fn edit(doc: &mut CadDocument) {
+    doc.execute("line.add", json!({ "points": [[0, 5], [10, 5]] })).unwrap();
+}
+
+#[test]
+fn a_file_of_another_program_is_told_before_it_is_saved_without_it() {
+    let mut doc = CadDocument::open("Site.dxf", FOREIGN.as_bytes()).unwrap();
+    let said = told(&doc);
+    assert_eq!(said.len(), 1, "one diagnostic: {said:?}");
+    for word in ["R2018", "a solid", "ROOM_TABLE", "ROOM_SCHEDULE", "ROOM_TAG", ".kcad"] {
+        assert!(said[0].contains(word), "{word}: {}", said[0]);
+    }
+    // The editor has nothing to say until there is a change to save.
+    assert_eq!((kinds(&doc, "unread"), kinds(&doc, "notKept")), (vec![], vec![]));
+    edit(&mut doc);
+    assert_eq!(kinds(&doc, "notKept"), ["release", "solids", "objects", "xdata", "classes"]);
+    // The save goes on, and the file is ours from then on.
+    let saved = doc.save(Some("Site.dxf")).unwrap();
+    doc.mark_saved();
+    edit(&mut doc);
+    assert_eq!((kinds(&doc, "notKept"), told(&doc)), (vec![], vec![]));
+    let again = CadDocument::open("Site.dxf", &saved).unwrap();
+    assert_eq!(told(&again), Vec::<String>::new());
+}
+
+/// A comment on the drawing changes nothing of its file: the bytes it came in are saved.
+#[test]
+fn a_comment_leaves_the_file_as_it_came() {
+    let mut doc = CadDocument::open("Site.dxf", FOREIGN.as_bytes()).unwrap();
+    doc.execute("comment.add", json!({ "anchor": { "page": "Model", "point": [1, 1] }, "body": "Here" })).unwrap();
+    assert!(doc.dirty());
+    assert_eq!(kinds(&doc, "notKept"), Vec::<String>::new());
+    assert_eq!(doc.save(Some("Site.dxf")).unwrap(), FOREIGN.as_bytes());
+}
+
+#[test]
+fn a_file_the_drawing_does_not_hold_all_of_is_not_saved_over() {
+    let mut doc = CadDocument::open("Site.dxf", UNREAD).unwrap();
+    assert_eq!(kinds(&doc, "unread"), ["codePage", "flatSpline"], "told as it opens");
+    let said = told(&doc);
+    assert!(said.len() == 1 && said[0].contains("ANSI_1361") && said[0].contains("spline"), "{said:?}");
+    edit(&mut doc);
+    let refused = doc.save(Some("Site.dxf")).unwrap_err();
+    for word in ["Site.dxf is not saved over", "ANSI_1361", "spline", ".kcad"] {
+        assert!(refused.contains(word), "{word}: {refused}");
+    }
+    // Under another name, and as a Kition Drawing.
+    let copy = doc.save(Some("Site 2.dxf")).unwrap();
+    let kcad = doc.save(Some("Site.kcad")).unwrap();
+    for (name, bytes) in [("Site 2.dxf", copy), ("Site.kcad", kcad)] {
+        let mut again = CadDocument::open(name, &bytes).unwrap();
+        assert_eq!((again.inspect().unwrap()["entities"].clone(), told(&again)), (json!(3), vec![]), "{name}");
+        edit(&mut again);
+        again.save(Some(name)).unwrap();
+    }
+}
+
+/// A drawing opens on the KDM state the host kept beside its file, too: the file is the same one.
+#[test]
+fn a_stored_kdm_state_does_not_hide_what_the_file_has() {
+    let mut doc = CadDocument::open("Site.dxf", UNREAD).unwrap();
+    let snapshot = doc.snapshot().unwrap();
+    let mut again = CadDocument::open_with_kdm_state("Site.dxf", UNREAD, &snapshot, &[]).unwrap();
+    assert_eq!(kinds(&again, "unread"), ["codePage", "flatSpline"]);
+    edit(&mut again);
+    assert!(again.save(Some("Site.dxf")).unwrap_err().contains("is not saved over"));
+    let mut doc = CadDocument::open("Site.dxf", FOREIGN.as_bytes()).unwrap();
+    let snapshot = doc.snapshot().unwrap();
+    let again = CadDocument::open_with_kdm_state("Site.dxf", FOREIGN.as_bytes(), &snapshot, &[]).unwrap();
+    assert_eq!(told(&again).len(), 1);
+}
+
+/// Nothing is told of a file the kit wrote, nor of the drawings it comes with.
+#[test]
+fn a_drawing_of_ours_has_nothing_to_tell() {
+    for name in ["examples/apartment.dxf", "web/public/sample/Sample.dxf", "conformance/basic.dxf"] {
+        let bytes = std::fs::read(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join(name)).unwrap();
+        let mut doc = CadDocument::open(name, &bytes).unwrap();
+        edit(&mut doc);
+        let state: Value = doc.inspect().unwrap();
+        assert_eq!((told(&doc), state.get("unread"), state.get("notKept")), (vec![], None, None), "{name}");
+        doc.save(Some(name)).unwrap();
+    }
+}

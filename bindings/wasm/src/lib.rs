@@ -410,9 +410,14 @@ fn new_doc_id() -> String {
     kdm_model::kition_kit::kdm::DocId::new().to_string()
 }
 
+/// A file name's extension in lower case, empty for none.
+fn extension(name: &str) -> String {
+    std::path::Path::new(name).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
+}
+
 /// Whether `name` is a `.kcad` file's (Kition CAD's own drawing file).
 fn native_name(name: &str) -> bool {
-    std::path::Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("kcad"))
+    extension(name) == "kcad"
 }
 
 fn export_param<'a, T>(params: &'a Value, key: &str, read: fn(&'a Value) -> Option<T>, kind: &str) -> Result<Option<T>, String> {
@@ -626,7 +631,21 @@ impl CadDocument {
     /// Drawing with a DXF open): its KDM state is made first when it has none yet.
     pub fn kcad_bytes(&mut self) -> Result<Vec<u8>, String> {
         self.session.version().map_err(engine_error)?;
-        self.save(Some("drawing.kcad"))
+        self.bytes_as("drawing.kcad")
+    }
+
+    /// The drawing as the bytes of a file named `target`, a `.kcad` (its KDM state's content) or a
+    /// DXF; the drawing and its own file are unchanged.
+    fn bytes_as(&self, target: &str) -> Result<Vec<u8>, String> {
+        let state = self.session.state().map_err(engine_error)?;
+        match extension(target).as_str() {
+            "kcad" => {
+                let kdm = state.kdm().ok_or("the drawing has no KDM state to save as .kcad yet")?;
+                kdm_model::file::save_file(kdm.kdm_state(), self.native.as_ref()).map_err(engine_error)
+            }
+            "dxf" => kition_cad_io::write(&state.doc, target).map_err(engine_error),
+            other => Err(format!("the kit cannot save .{other}; save the drawing as .kcad or .dxf")),
+        }
     }
 
     /// The display list of the space being edited, rebuilt when the drawing changes.
@@ -927,7 +946,7 @@ impl KitDocument for CadDocument {
         }
         let foreign = Some(bytes.to_vec());
         let doc_id = new_doc_id();
-        let mut drawing = kition_cad_io::read(bytes, name).map_err(engine_error)?;
+        let kition_cad_io::FileRead { mut drawing, unread, not_kept } = kition_cad_io::read_file(bytes, name).map_err(engine_error)?;
         let mut occurrences = std::collections::BTreeMap::new();
         let mut unproven = Vec::new();
         for (ty, record) in drawing.record_names() {
@@ -962,7 +981,7 @@ impl KitDocument for CadDocument {
         session.open_drawing(drawing, &title, Some(name.to_owned()));
         let state = session.state_mut().map_err(engine_error)?;
         state.set_identity(Some(doc_id));
-        state.repaired = repaired;
+        (state.repaired, state.unread, state.not_kept) = (repaired, unread, not_kept);
         let mut document = Self::from_session(session);
         document.unproven_record_ids = unproven_record_ids;
         document.foreign = foreign.zip(document.session.doc().ok().cloned());
@@ -1160,6 +1179,9 @@ impl KitDocument for CadDocument {
         if let Some(state) = self.session.editor_state() {
             session.restore_editor_state(&state).map_err(engine_error)?;
         }
+        if let (Ok(state), Ok(forked)) = (self.session.state(), session.state_mut()) {
+            (forked.unread, forked.not_kept) = (state.unread.clone(), state.not_kept.clone());
+        }
         let mut document = Self::from_session(session);
         document.unproven_record_ids = self.unproven_record_ids.clone();
         Ok(document)
@@ -1175,13 +1197,14 @@ impl KitDocument for CadDocument {
     }
 
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
-        let bytes = self.save(Some("drawing.dxf"))?;
+        let bytes = self.as_opened().map_or_else(|| self.bytes_as("drawing.dxf"), |bytes| Ok(bytes.to_vec()))?;
         let baseline = kdm_model::decode("drawing.dxf", &bytes).map_err(engine_error)?;
         self.session.reconcile_reread(&baseline, fresh.session.doc().map_err(engine_error)?).map_err(engine_error)?;
         self.unproven_record_ids = fresh.unproven_record_ids.clone();
-        let repaired = fresh.session.state().map(|state| state.repaired.clone()).map_err(engine_error)?;
+        let file = fresh.session.state().map_err(engine_error)?;
         let state = self.session.state_mut().map_err(engine_error)?;
-        (state.repaired, state.repairs_accepted) = (repaired, false);
+        (state.repaired, state.repairs_accepted) = (file.repaired.clone(), false);
+        (state.unread, state.not_kept) = (file.unread.clone(), file.not_kept.clone());
         // The file as it is now, so a save for a comment alone gives back these bytes.
         self.foreign = fresh.foreign.as_ref().map(|(bytes, _)| bytes.clone()).zip(self.session.doc().ok().cloned());
         Ok(true)
@@ -1245,13 +1268,13 @@ impl KitDocument for CadDocument {
         if agent_face::agent_face() {
             return self.agent_check();
         }
-        self.session.state().map(|state| check::check_opened(&state.doc, state.file_issues())).unwrap_or_default()
+        self.session.state().map(check::check_state).unwrap_or_default()
     }
 
     /// What is wrong with the drawing as an agent reads it (`document/check` through the person's
     /// editor, and the headless kit's check): each diagnostic names its object by its tool id.
     fn agent_check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        let found = self.session.state().map(|state| check::check_opened(&state.doc, state.file_issues())).unwrap_or_default();
+        let found = self.session.state().map(check::check_state).unwrap_or_default();
         let Ok(d) = self.session.doc() else { return found };
         found.into_iter().map(|diagnostic| agent_face::diagnostic(d, diagnostic)).collect()
     }
@@ -1381,24 +1404,17 @@ impl KitDocument for CadDocument {
         disabled
     }
 
-    /// The drawing as a `.kcad` file (its KDM state's content) or as DXF.
+    /// The drawing as a `.kcad` file (its KDM state's content) or as DXF. Over the file it was
+    /// opened from it is refused while the drawing lacks some of what that file holds
+    /// ([`kition_cad_engine::DocState::keeps_file`]).
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
-        let state = self.session.state().map_err(engine_error)?;
         let target = name.unwrap_or("drawing.dxf");
-        let extension = std::path::Path::new(target).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-        match extension.as_str() {
-            "kcad" => {
-                let kdm = state.kdm().ok_or("the drawing has no KDM state to save as .kcad yet")?;
-                kdm_model::file::save_file(kdm.kdm_state(), self.native.as_ref()).map_err(engine_error)
-            }
-            "dxf" => {
-                if let Some(bytes) = self.as_opened() {
-                    return Ok(bytes.to_vec());
-                }
-                kition_cad_io::write(&state.doc, target).map_err(engine_error)
-            }
-            _ => Err(format!("the kit cannot save .{extension}; save the drawing as .kcad or .dxf")),
+        if let Some(bytes) = self.as_opened().filter(|_| extension(target) == "dxf") {
+            return Ok(bytes.to_vec());
         }
+        let state = self.session.state().map_err(engine_error)?;
+        state.keeps_file(name.or(state.path.as_deref()).unwrap_or(target))?;
+        self.bytes_as(target)
     }
 
     fn font_families(&self) -> Vec<kition_kit::fonts::FontUse> {
@@ -1473,6 +1489,7 @@ impl KitDocument for CadDocument {
             }
             state.repaired.clear();
             state.repairs_accepted = false;
+            state.not_kept.clear();
         }
         self.comments_unsaved = false;
         if self.dirty() {
@@ -2023,6 +2040,14 @@ impl CadDocument {
         });
         if !links.is_empty() {
             inspected["links"] = Value::Array(links);
+        }
+        // How the drawing and its file differ, when they do: what it lacks of the file, which is not
+        // saved over then, and, once there is a change to save, what of the file the save goes without.
+        let saves = !state.not_kept.is_empty() && self.dirty() && self.as_opened().is_none();
+        for (key, losses, told) in [("unread", &state.unread, true), ("notKept", &state.not_kept, saves)] {
+            if told && !losses.is_empty() {
+                inspected[key] = losses.iter().map(|l| json!({ "kind": l.kind, "name": l.name, "count": l.count, "text": l.text })).collect();
+            }
         }
         Ok(inspected)
     }

@@ -1,4 +1,5 @@
 import type { KitEngineInfo } from '@kition/sdk/editor'
+import type { Loss } from './lossNotice'
 
 export type Layer = { name: string; on: boolean; frozen: boolean; locked: boolean }
 
@@ -107,6 +108,10 @@ export type CadInfo = {
   layouts: string[]
   /** The space the editor shows: `Model` or a layout's name. */
   space: string
+  /** What the file holds and the drawing does not: the engine refuses to save over it (`lossNotice.ts`). */
+  unread: Loss[]
+  /** What of the file the next save goes without: empty until there is a change to save. */
+  notKept: Loss[]
 }
 
 export function describe(info: KitEngineInfo): CadInfo {
@@ -129,6 +134,8 @@ export function describe(info: KitEngineInfo): CadInfo {
     units: inspected.units?.origin ? inspected.units : null,
     layouts: ((info.inspected as { layouts?: Array<{ name?: string }> }).layouts ?? []).map((layout) => layout.name ?? '').filter(Boolean),
     space: typeof (info.inspected as { space?: unknown }).space === 'string' ? (info.inspected as { space: string }).space : 'Model',
+    unread: inspected.unread ?? [],
+    notKept: inspected.notKept ?? [],
   }
 }
 
