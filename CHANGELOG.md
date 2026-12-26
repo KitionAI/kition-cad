@@ -15,7 +15,8 @@
   that file: a later release, objects, settings of dimension styles it has no field for (`DIMTOFL`,
   `DIMATFIT`), extended data, classes, the geometry of solids. `cad_check` reports both as
   `cad.not-kept`.
-- A hatch bounded by splines keeps those edges, and a leader the height of its points.
+- A hatch bounded by splines keeps those edges, and a leader the height of its points. One bounded by
+  a clockwise part of an ellipse is on the right side of it.
 - A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
   with the square of their count.
 - Renaming a layer renames it in the lists of frozen and coloured layers of layout viewports, on the

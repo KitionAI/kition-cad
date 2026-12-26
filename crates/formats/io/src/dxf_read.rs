@@ -690,11 +690,17 @@ fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
                         let ratio = f(i + 4);
                         let sa = f(i + 5).to_radians();
                         let ea = f(i + 6).to_radians();
+                        let ccw = get(i + 7).map(Tag::i64).unwrap_or(1) != 0;
                         i += 8;
-                        let e = kition_cad_geom::Ellipse { center: c, major: m, ratio, start: sa, end: ea };
+                        // The angles of a clockwise edge count the other way round, as an arc's do.
+                        let (start, end) = if ccw { (sa, ea) } else { (-ea, -sa) };
+                        let e = kition_cad_geom::Ellipse { center: c, major: m, ratio, start, end };
                         let mut pts = Vec::new();
                         if room > 0 {
                             e.tessellate(m.len() * 1e-3, &mut pts);
+                        }
+                        if !ccw {
+                            pts.reverse();
                         }
                         verts.extend(thinned(pts, room).into_iter().map(PolyVertex::new));
                     }

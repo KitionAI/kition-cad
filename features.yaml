@@ -294,7 +294,7 @@ features:
     paths: [crates/engine/engine/src/cmd/hatch.rs, bindings/wasm/src/conformance.rs, crates/engine/engine/src/cmd/machines.rs, crates/kdm/kdm-model/src/repair.rs, crates/engine/doc/src/library.rs, crates/render/render/src/hatch.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-2, cad.draw.hatch/dxf-save-reopen, regressions/issue-hatch-spline-edge]
+    cases: [regressions/issue-2, cad.draw.hatch/dxf-save-reopen, regressions/issue-hatch-spline-edge, regressions/issue-hatch-ellipse-edge]
     since: "2026-11-17"
   - id: cad.dimension.create
     title: "Linear, aligned, radius, diameter, angular, arc, ordinate, continue, baseline and quick dimensions"

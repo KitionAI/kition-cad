@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-hatch-ellipse-edge
+feature: cad.draw.hatch
+intent: >-
+  A hatch bounded by a part of an ellipse is on the side of it that its edge says: the angles of a
+  clockwise edge (group 73 is 0) count clockwise, as a circular arc's do, and the boundary runs
+  from its start to its end. A whole ellipse is the same either way.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/formats/io/tests/hatch_ellipse_edge.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-io, test: hatch_ellipse_edge }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
