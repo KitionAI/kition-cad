@@ -12,9 +12,9 @@
   drawing opens and offers Save as Kition Drawing, and Save As under another name works. A comment
   alone is saved as before, and the file keeps its bytes.
 - Before the first save of a DXF another program wrote, the editor says what the save leaves out of
-  that file: a later release, objects, settings of dimension styles it has no field for (`DIMTOFL`,
-  `DIMATFIT`), extended data, classes, the geometry of solids, the height of wipeouts. `cad_check`
-  reports both as `cad.not-kept`.
+  that file: a later release, objects, dimension settings it has no field for (`DIMTOFL`, `DIMATFIT`),
+  in styles and in the header, extended data, classes, the geometry of solids, the height of wipeouts.
+  `cad_check` reports both as `cad.not-kept`.
 - The arrowheads of dimension styles in a DXF older than R2000, which names their blocks, are shown
   and saved. Every arrow was the closed filled one, and the save dropped the names.
 - A wipeout whose image has more pixels than one, or whose boundary is two corners, is read where the

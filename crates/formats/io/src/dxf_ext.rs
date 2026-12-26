@@ -212,6 +212,35 @@ pub(crate) fn settings_without_field(tags: &[Tag]) -> impl Iterator<Item = &'sta
     })
 }
 
+/// The dimension variables of a header that no style has, with their value where a file leaves them
+/// out (DXF Reference, HEADER section).
+const HEADER_DIM_WITHOUT_FIELD: &[(&str, f64)] =
+    &[("DIMALTMZF", 100.0), ("DIMASO", 1.0), ("DIMASSOC", 2.0), ("DIMMZF", 100.0), ("DIMSAH", 0.0), ("DIMSHO", 1.0), ("DIMTFILLCLR", 0.0)];
+
+/// The `$DIM*` variables a header sets, to another value than they have unsaid, that a DXF of ours
+/// does not have: the current settings for new dimensions ([`kition_cad_doc::DIMVARS`] has those it
+/// writes).
+pub(crate) fn header_settings_without_field(tags: &[Tag]) -> impl Iterator<Item = String> {
+    tags.windows(2).filter_map(|pair| {
+        let [variable, value] = pair else { return None };
+        let name = variable.str().trim().trim_start_matches('$').to_ascii_uppercase();
+        if variable.code != 9 || !name.starts_with("DIM") || name == "DIMSTYLE" || kition_cad_doc::DIMVARS.iter().any(|(held, _)| *held == name) {
+            return None;
+        }
+        let set = match &value.value {
+            kition_cad_dxf::Value::Str(text) | kition_cad_dxf::Value::Hex(text) => {
+                !matches!(text.trim().to_ascii_uppercase().as_str(), "" | "BYBLOCK")
+            }
+            _ => {
+                let of_style = DIM_WITHOUT_FIELD.iter().find(|(_, variable, _)| *variable == name).map(|(.., unsaid)| *unsaid);
+                let unsaid = of_style.or_else(|| HEADER_DIM_WITHOUT_FIELD.iter().find(|(variable, _)| *variable == name).map(|(_, unsaid)| *unsaid));
+                (value.f64() - unsaid.unwrap_or(0.0)).abs() > 1e-9
+            }
+        };
+        set.then_some(name)
+    })
+}
+
 /// The arrow blocks a DIMSTYLE record names (DIMBLK in group 5, DIMBLK1 in 6, DIMBLK2 in 7), as files
 /// before R2000 do; later ones give their handles ([`DIM_CODES`], 342 to 344) and none of these.
 fn arrow_names(tags: &[Tag], release: &str) -> [String; 3] {

@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-dim-header-settings-told
+feature: cad.dimension.styles
+intent: >-
+  The dimension settings of a DXF's header that a save does not write (DIMTOFL, DIMATFIT, DIMASSOC
+  and the like, the settings for new dimensions) are told with those of its dimension styles, by
+  the check and by the editor before the first save. One that is as it would be unsaid is no loss,
+  and the ones a save writes are not told.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/not_kept.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: not_kept, filter: the_headers_other_dimension_settings_are_told }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

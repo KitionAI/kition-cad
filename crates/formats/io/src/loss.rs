@@ -126,8 +126,8 @@ fn is_solid(kind: &str) -> bool {
 
 /// What of the file a DXF written from its drawing goes without: a later release than the one this
 /// crate writes, solids whose geometry is outside their entity, the height of wipeouts (the drawing
-/// has them flat, and they hide the same in plan), settings of dimension styles the drawing has no
-/// field for, objects, extended data and classes.
+/// has them flat, and they hide the same in plan), dimension settings the drawing has no field for,
+/// objects, extended data and classes.
 pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
     let mut lost = Vec::new();
     let section = |name: &str| sections.iter().find(|s| s.name == name);
@@ -163,7 +163,9 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
         entries.get(&handle).is_some_and(|name| name.starts_with(dxf_ext::APP))
     };
     let (mut objects, mut kinds, mut apps, mut classes) = (0, BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    let (mut settings, mut raised) = (BTreeSet::new(), 0);
+    // The header has the settings for new dimensions: the current style's, and what overrides them.
+    let mut settings: BTreeSet<String> = section("HEADER").map(|s| dxf_ext::header_settings_without_field(&s.tags).collect()).unwrap_or_default();
+    let mut raised = 0;
     for s in sections {
         for (kind, tags) in records(s) {
             match s.name.as_str() {
