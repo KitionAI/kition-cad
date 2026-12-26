@@ -167,6 +167,8 @@ fn typed(code: i32, text: &str) -> Value {
     }
 }
 
+/// The byte order mark some programs begin a UTF-8 file with. It is no part of the first group code.
+const UTF8_MARK: &[u8] = b"\xef\xbb\xbf";
 const BINARY_SENTINEL: &[u8] = b"AutoCAD Binary DXF\r\n\x1a\0";
 /// Most group codes read from one file. A `Tag` takes 40 bytes plus its text, so this bounds the
 /// tag list to a few GB; real drawings stay far below (a 10 MB DWG is typically a few million).
@@ -271,6 +273,7 @@ fn parse_text_with_limit(bytes: &[u8], max_tags: usize) -> Result<(Vec<Tag>, Opt
     if let Some(body) = bytes.strip_prefix(BINARY_SENTINEL) {
         return parse_binary_text(body, max_tags);
     }
+    let (marked, bytes) = bytes.strip_prefix(UTF8_MARK).map_or((false, bytes), |rest| (true, rest));
     // Every group code takes two lines (code, value).
     let tags = bytes.iter().filter(|&&b| b == b'\n').count().div_ceil(2);
     if tags > max_tags {
@@ -280,7 +283,8 @@ fn parse_text_with_limit(bytes: &[u8], max_tags: usize) -> Result<(Vec<Tag>, Opt
     if let Ok(text) = std::str::from_utf8(bytes) {
         return Ok((parse_ascii_with_limit(text, max_tags)?, None));
     }
-    let (encoding, doubt) = legacy_encoding(|name, code| header_text(raw_groups(bytes), name, code));
+    let (encoding, doubt) =
+        if marked { (encoding_rs::UTF_8, None) } else { legacy_encoding(|name, code| header_text(raw_groups(bytes), name, code)) };
     let (text, invalid) = encoding.decode_without_bom_handling(bytes);
     let tags = parse_ascii_with_limit(&text, max_tags)?;
     Ok((tags, doubt.or_else(|| invalid.then(|| TextDoubt::InvalidBytes(encoding.name().into())))))
@@ -697,6 +701,22 @@ mod tests {
         for (release, page) in [("AC1021", Some("ANSI_936")), ("AC1015", Some("ANSI_936")), ("AC1032", None), ("AC1009", Some("dos850"))] {
             assert_eq!(read_text(&text_file(release, page, "图 Café".as_bytes())), ("图 Café".into(), None), "{release}");
         }
+    }
+
+    /// Some programs begin a UTF-8 file with a byte order mark; the first group code was not a number
+    /// then, and the file did not open.
+    #[test]
+    fn a_file_with_a_utf8_mark_is_utf8() {
+        let marked = |release, page, text: &[u8]| [b"\xef\xbb\xbf".as_slice(), &text_file(release, page, text)].concat();
+        for (release, page) in [("AC1021", Some("ANSI_936")), ("AC1032", None), ("AC1015", Some("ANSI_936"))] {
+            let file = marked(release, page, "\u{56fe} Caf\u{e9}".as_bytes());
+            assert_eq!(read_text(&file), ("\u{56fe} Caf\u{e9}".into(), None), "{release}");
+            assert_eq!(parse(&file).unwrap(), parse(&text_file(release, page, "\u{56fe} Caf\u{e9}".as_bytes())).unwrap(), "{release}");
+        }
+        // One that is not all valid is still what the mark says, whatever page it names.
+        let file = marked("AC1015", Some("ANSI_936"), b"\xe5\x9b\xbe \xff");
+        assert_eq!(read_text(&file), ("\u{56fe} \u{fffd}".into(), Some(TextDoubt::InvalidBytes("UTF-8".into()))));
+        assert!(parse(b"\xef\xbb\xbf").is_err());
     }
 
     #[test]

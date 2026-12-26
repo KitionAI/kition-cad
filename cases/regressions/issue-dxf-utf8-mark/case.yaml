@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-dxf-utf8-mark
+feature: cad.file.drawings
+intent: >-
+  A DXF that begins with a UTF-8 byte order mark opens as the same drawing as one without it, and
+  its text is read as UTF-8 whatever code page the header names. Bytes that are not valid UTF-8
+  are told.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/formats/dxf/src/lib.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-dxf, filter: a_file_with_a_utf8_mark_is_utf8 }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
