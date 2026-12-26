@@ -412,3 +412,46 @@ fn the_undo_option_inside_a_command_keeps_what_others_did() {
         }
     }
 }
+
+/// PEDIT, SPLINEDIT, LENGTHEN and TEXTEDIT put the object back as it was before their last edit: not
+/// when others changed it since, whose move would go too.
+#[test]
+fn the_undo_option_of_an_editing_command_keeps_what_others_did() {
+    let vertices = json!({ "vertices": [[0, 0], [10, 0], [10, 10]] });
+    let commands = [
+        ("polyline.add", vertices.clone(), vec!["pedit", "5,0", "w", "2"]),
+        ("spline.add", json!({ "control": [[0, 0], [2, 3], [4, 0], [6, 3]] }), vec!["splinedit", "0,0", "r"]),
+        ("line.add", json!({ "points": [[0, 0], [10, 0]] }), vec!["lengthen", "de", "2", "9,0"]),
+        ("text.add", json!({ "at": [0, 0], "height": 2, "text": "A" }), vec!["textedit", "0.5,0.5", "B"]),
+    ];
+    for by in BOTH {
+        for (command, params, typed) in &commands {
+            let what = format!("{typed:?}, the object moved by {by:?}");
+            let mut s = Session::new();
+            s.execute(command, params).unwrap();
+            let object = s.doc().unwrap().model.last().unwrap().handle;
+            let mut room = Room::new(s);
+            let before = room.person.doc().unwrap().entity(object).unwrap().clone();
+            room.typed(typed);
+            assert_ne!(room.person.doc().unwrap().entity(object), Some(&before), "{what}: {:?}", room.person.log);
+            room.others(by, &[("object.move", json!({ "ids": [object.hex()], "delta": [0, 5] }))]);
+            let moved = kdm_model::canonical(room.person.doc().unwrap());
+            room.typed(&["u"]);
+            assert_eq!(kdm_model::canonical(room.person.doc().unwrap()), moved, "{what}: their move stays");
+            assert!(room.person.log.iter().any(|l| l.contains("Something else changed the drawing")), "{what}: {:?}", room.person.log);
+            room.person.cancel();
+            assert_holds(&room.person, &what);
+        }
+        // Decurve goes back to the vertices PEDIT started with, unless others moved them.
+        let mut s = Session::new();
+        s.execute("polyline.add", &vertices).unwrap();
+        let object = s.doc().unwrap().model.last().unwrap().handle;
+        let mut room = Room::new(s);
+        room.typed(&["pedit", "5,0"]);
+        room.others(by, &[("object.move", json!({ "ids": [object.hex()], "delta": [0, 5] }))]);
+        room.typed(&["d", ""]);
+        let EntityKind::LwPolyline(p) = &room.person.doc().unwrap().entity(object).unwrap().kind else { panic!("a polyline") };
+        let at: Vec<(f64, f64)> = p.vertices.iter().map(|v| (v.p.x, v.p.y)).collect();
+        assert_eq!(at, [(0.0, 5.0), (10.0, 5.0), (10.0, 15.0)], "moved by {by:?}");
+    }
+}

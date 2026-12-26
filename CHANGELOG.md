@@ -37,7 +37,8 @@
 - What an agent or a colleague does while a command runs stays when the command is refused, for a
   locked layer or coordinates too large, or fails: only its own edits go back. The whole drawing went
   back to the start of the command. A command that drew nothing meanwhile leaves no Undo step, and the
-  Undo option inside Trim, Extend, Offset, Fillet and Chamfer keeps what others did.
+  Undo option inside Trim, Extend, Offset, Fillet, Chamfer, Lengthen, Edit Polyline, Edit Spline and
+  Edit Text keeps what others did.
 - A command that is refused ends, and says when something it drew stays. A change made from a panel
   in the middle of a command is an Undo step of its own, and so is what the command drew before it:
   one Undo took back both.

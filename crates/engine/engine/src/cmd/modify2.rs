@@ -394,8 +394,9 @@ enum PPhase {
 struct PeditM {
     phase: PPhase,
     h: Option<Handle>,
-    history: Vec<EntityKind>,
-    original: Option<Vec<PolyVertex>>,
+    history: Vec<crate::Before>,
+    /// The vertices the polyline had when it was selected, and the drawing then.
+    original: Option<(crate::Before, Vec<PolyVertex>)>,
     join: SelectPhase,
     vertex: usize,
     vwidth: f64,
@@ -409,20 +410,16 @@ impl PeditM {
             _ => None,
         }
     }
-    fn snapshot(&mut self, s: &Session) {
-        if let Some(h) = self.h
-            && let Ok(e) = curves::entity(s, h)
-        {
-            self.history.push(e.kind);
-        }
-    }
     fn apply(&mut self, s: &mut Session, opt: &str, p: Value) -> Result<()> {
         let h = self.h.ok_or_else(|| other("No polyline."))?;
-        self.snapshot(s);
-        if let Err(e) = pedit_apply(s, h, opt, &p) {
-            self.history.pop();
-            return Err(e);
-        }
+        let before = s.before_step()?;
+        pedit_apply(s, h, opt, &p)?;
+        self.history.push(before);
+        Ok(())
+    }
+    /// Takes the polyline as it is now for the one Decurve goes back to.
+    fn start_from(&mut self, s: &Session, vertices: Vec<PolyVertex>) -> Result<()> {
+        self.original = Some((s.before_step()?, vertices));
         Ok(())
     }
 }
@@ -437,7 +434,9 @@ impl Interactive for PeditM {
             let k = curves::entity(s, *h)?.kind;
             if matches!(k, EntityKind::LwPolyline(_)) {
                 self.h = Some(*h);
-                self.original = self.poly(s).map(|p| p.vertices);
+                if let Some(pl) = self.poly(s) {
+                    self.start_from(s, pl.vertices)?;
+                }
                 self.phase = PPhase::Main;
             }
         }
@@ -489,7 +488,7 @@ impl Interactive for PeditM {
                     self.h = Some(h);
                     match k {
                         EntityKind::LwPolyline(pl) => {
-                            self.original = Some(pl.vertices);
+                            self.start_from(s, pl.vertices)?;
                             self.phase = PPhase::Main;
                         }
                         EntityKind::Line(_) | EntityKind::Arc(_) => self.phase = PPhase::Convert,
@@ -513,8 +512,9 @@ impl Interactive for PeditM {
                 let h = self.h.ok_or_else(|| other("No object."))?;
                 let k = curves::entity(s, h)?.kind;
                 let pl = as_lwpoly(&k).ok_or_else(|| other("Cannot convert."))?;
-                self.original = Some(pl.vertices.clone());
+                let vertices = pl.vertices.clone();
                 set_kind(s, h, EntityKind::LwPolyline(pl))?;
+                self.start_from(s, vertices)?;
                 self.phase = PPhase::Main;
                 Ok(Step::Continue)
             }
@@ -541,25 +541,25 @@ impl Interactive for PeditM {
                     "fit" | "f" => self.apply(s, "fit", json!({}))?,
                     "spline" | "s" => self.apply(s, "spline", json!({}))?,
                     "decurve" | "d" => {
-                        // Within the session, Decurve restores the frame before Fit/Spline.
+                        // Within the session, Decurve restores the frame before Fit/Spline, unless
+                        // others changed the drawing since: they may have changed the polyline.
                         let h = self.h.ok_or_else(|| other("No polyline."))?;
-                        self.snapshot(s);
-                        match (self.poly(s), self.original.clone()) {
-                            (Some(mut pl), Some(orig)) => {
-                                pl.vertices = orig.into_iter().map(|v| PolyVertex { bulge: 0.0, ..v }).collect();
+                        let frame = self.original.as_ref().filter(|(since, _)| !s.changed_beside(since)).map(|(_, vertices)| vertices.clone());
+                        match (self.poly(s), frame) {
+                            (Some(mut pl), Some(frame)) => {
+                                let before = s.before_step()?;
+                                pl.vertices = frame.into_iter().map(|v| PolyVertex { bulge: 0.0, ..v }).collect();
                                 set_kind(s, h, EntityKind::LwPolyline(pl))?;
+                                self.history.push(before);
                             }
-                            _ => {
-                                self.history.pop();
-                                self.apply(s, "decurve", json!({}))?;
-                            }
+                            _ => self.apply(s, "decurve", json!({}))?,
                         }
                     }
                     "ltype gen" | "l" => self.apply(s, "ltypegen", json!({}))?,
                     "reverse" | "r" => self.apply(s, "reverse", json!({}))?,
                     "undo" | "u" => {
-                        if let (Some(h), Some(k)) = (self.h, self.history.pop()) {
-                            set_kind(s, h, k)?;
+                        if let Some(before) = self.history.pop() {
+                            s.back_to(before)?;
                         }
                     }
                     _ => return Err(other("Invalid option keyword.")),
@@ -582,8 +582,9 @@ impl Interactive for PeditM {
                 }
                 SelOutcome::Done(hs) => {
                     let h = self.h.ok_or_else(|| other("No polyline."))?;
-                    self.snapshot(s);
+                    let before = s.before_step()?;
                     let n = pedit_join(s, h, &hs, 0.0)?;
+                    self.history.push(before);
                     s.echo(format!("{n} segments added to polyline"));
                     s.set_selection(vec![h]);
                     self.phase = PPhase::Main;
@@ -742,7 +743,7 @@ fn run_splinedit(s: &mut Session, p: &Value) -> Result<Value> {
 struct SplineditM {
     h: Option<Handle>,
     fit_menu: bool,
-    history: Vec<EntityKind>,
+    history: Vec<crate::Before>,
 }
 
 impl Interactive for SplineditM {
@@ -783,7 +784,7 @@ impl Interactive for SplineditM {
             _ => return Ok(Step::Continue),
         };
         let mut apply = |s: &mut Session, opt: &str| -> Result<()> {
-            let before = curves::entity(s, h)?.kind;
+            let before = s.before_step()?;
             run_splinedit(s, &json!({ "id": h.hex(), "option": opt }))?;
             self.history.push(before);
             Ok(())
@@ -808,8 +809,8 @@ impl Interactive for SplineditM {
             }
             "fit data" | "f" => self.fit_menu = true,
             "undo" | "u" => {
-                if let Some(k) = self.history.pop() {
-                    set_kind(s, h, k)?;
+                if let Some(before) = self.history.pop() {
+                    s.back_to(before)?;
                 }
             }
             "exit" | "x" => {
@@ -1010,7 +1011,7 @@ struct LengthenM {
     phase: LPhase,
     mode: Option<LenMode>,
     dynamic: bool,
-    history: Vec<(Handle, EntityKind)>,
+    history: Vec<crate::Before>,
 }
 
 impl Interactive for LengthenM {
@@ -1106,23 +1107,23 @@ impl Interactive for LengthenM {
                     return Ok(Step::Continue);
                 }
                 let mode = self.mode.ok_or_else(|| other("No lengthen mode."))?;
-                let k = curves::entity(s, h)?.kind;
-                let nk = lengthen_kind(&k, Some(*p), mode)?;
+                let before = s.before_step()?;
+                let nk = lengthen_kind(&curves::entity(s, h)?.kind, Some(*p), mode)?;
                 set_kind(s, h, nk)?;
-                self.history.push((h, k));
+                self.history.push(before);
                 Ok(Step::Continue)
             }
             (LPhase::DynEnd(h, pick), Input::Point(p)) => {
-                let k = curves::entity(s, h)?.kind;
-                let nk = lengthen_kind(&k, Some(pick), LenMode::To(*p))?;
+                let before = s.before_step()?;
+                let nk = lengthen_kind(&curves::entity(s, h)?.kind, Some(pick), LenMode::To(*p))?;
                 set_kind(s, h, nk)?;
-                self.history.push((h, k));
+                self.history.push(before);
                 self.phase = LPhase::Change;
                 Ok(Step::Continue)
             }
             (LPhase::Change, Input::Keyword(_)) => {
-                if let Some((h, k)) = self.history.pop() {
-                    set_kind(s, h, k)?;
+                if let Some(before) = self.history.pop() {
+                    s.back_to(before)?;
                 }
                 Ok(Step::Continue)
             }
@@ -2369,8 +2370,8 @@ fn run_textedit(s: &mut Session, p: &Value) -> Result<Value> {
 #[derive(Default)]
 struct TextEditM {
     h: Option<(Handle, String)>,
-    /// Edits made in this run, newest last: each object as it was before (the Undo option).
-    edits: Vec<(Handle, EntityKind)>,
+    /// The drawing before each edit made in this run, newest last (the Undo option).
+    edits: Vec<crate::Before>,
     /// Single mode: end after one edit (the Mode option; Multiple by default).
     single: bool,
     /// Asking for the edit mode.
@@ -2411,9 +2412,9 @@ impl Interactive for TextEditM {
             }
             (Some((h, _)), Input::Text(t) | Input::Keyword(t)) => {
                 let h = *h;
-                let before = curves::entity(s, h)?.kind;
+                let before = s.before_step()?;
                 set_text(s, h, &t)?;
-                self.edits.push((h, before));
+                self.edits.push(before);
                 self.h = None;
                 Ok(if self.single { Step::Done } else { Step::Continue })
             }
@@ -2424,7 +2425,9 @@ impl Interactive for TextEditM {
             (None, Input::Enter) => Ok(Step::Done),
             (None, Input::Keyword(k)) if k == "Undo" => {
                 match self.edits.pop() {
-                    Some((h, before)) => set_kind(s, h, before)?,
+                    Some(before) => {
+                        s.back_to(before)?;
+                    }
                     None => s.echo("Everything has been undone"),
                 }
                 Ok(Step::Continue)

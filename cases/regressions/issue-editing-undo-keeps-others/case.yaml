@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-editing-undo-keeps-others
+feature: cad.collab.drafts
+intent: >-
+  The Undo option inside PEDIT, SPLINEDIT, LENGTHEN and TEXTEDIT, and Decurve in PEDIT, wrote back
+  the object as it was before their last edit, and with it took away what a colleague or an agent
+  had done to it since. It changes nothing then and says that something else changed the drawing.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/others_beside_command.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: others_beside_command, filter: the_undo_option_of_an_editing_command_keeps_what_others_did }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

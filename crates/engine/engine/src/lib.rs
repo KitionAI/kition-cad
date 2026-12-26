@@ -1245,16 +1245,21 @@ impl Session {
         Ok(Before { doc: st.doc.clone(), others: st.others })
     }
 
+    /// Whether anything but the running command changed the drawing since `before` ([`DocState::others`]).
+    pub(crate) fn changed_beside(&self, before: &Before) -> bool {
+        self.state().is_ok_and(|st| st.others != before.others)
+    }
+
     /// The Undo option of a running command: the drawing as it was `before` its last step, and
     /// whether it is. When anything but the command changed it since (others, or the same person from
     /// a panel), that would go with the step, so nothing changes and the command line says so.
     pub(crate) fn back_to(&mut self, before: Before) -> Result<bool> {
-        let st = self.state_mut()?;
-        if st.others != before.others {
+        if self.changed_beside(&before) {
             self.echo("Something else changed the drawing since that step. End the command to undo it.");
             return Ok(false);
         }
         // Settings changed meanwhile stay.
+        let st = self.state_mut()?;
         let header = st.doc.header.clone();
         st.doc = before.doc;
         self.doc_mut()?.header = header;
