@@ -161,7 +161,7 @@ features:
     status: has
     paths: [bindings/wasm/src/collab.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/kdm_bridge.rs, crates/kdm/kdm-model/src/session.rs, web/tests/drafts.mjs]
     target: "Kit UI protocol section 7 (kdmState/restore); engine contract members mergeChanges, compareChanges, restoreState, changesSince, modelReply, modelBatch, modelDescribe"
-    cases: [cad.collab.drafts/editor, regressions/issue-undo-passed-over-history, regressions/issue-agent-draft-person-undo, regressions/issue-draft-merge-mid-command, regressions/issue-file-caches-person-step, regressions/issue-draft-preview-repaired, regressions/issue-agent-command-mid-command, regressions/issue-merge-changing-nothing, regressions/issue-undo-past-kept-steps]
+    cases: [cad.collab.drafts/editor, regressions/issue-undo-passed-over-history, regressions/issue-agent-draft-person-undo, regressions/issue-draft-merge-mid-command, regressions/issue-file-caches-person-step, regressions/issue-draft-preview-repaired, regressions/issue-agent-command-mid-command, regressions/issue-merge-changing-nothing, regressions/issue-undo-past-kept-steps, regressions/issue-undo-without-kdm-state]
     since: "2026-11-25"
   - id: cad.collab.live
     title: "Ordered co-editing: entity, container and order leases taken from each command's footprint, typing merges, personal undo, peer colours and checkpoints that open unchanged"

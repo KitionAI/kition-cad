@@ -32,8 +32,9 @@
 //! in since.
 //!
 //! A KDM state that refuses a write or an undo is left ([`Session::kdm_resets`]): the drawing keeps
-//! working from its own history snapshots, and the next edit makes a fresh KDM state, which takes
-//! the comment threads of the one that was left.
+//! working from its own history snapshots, as far back as nobody else changed it since
+//! ([`crate::Snapshot::behind`]), and the next edit makes a fresh KDM state, which takes the comment
+//! threads of the one that was left.
 
 use std::sync::Arc;
 
@@ -295,6 +296,13 @@ impl DocState {
         }
     }
 
+    /// The drawing took in changes no step of its history made: no snapshot has them.
+    fn others_came_in(&mut self) {
+        self.others = self.others.saturating_add(1);
+        crate::behind(&mut self.undo);
+        crate::behind(&mut self.redo);
+    }
+
     /// Marks the steps the KDM state holds no more: it keeps fewer steps of a scope than the
     /// history, and the oldest go. Above them are those of a running command no history step has yet.
     fn drop_unheld(&mut self) {
@@ -330,13 +338,14 @@ impl DocState {
     /// takes its view (with every collaborator's edit since) instead. `floor` is the drawing's
     /// next handle before, which the view never lowers. The step, already on the other stack,
     /// counts the KDM state steps the calls left there, and the steps below it whose KDM state steps
-    /// went with it leave their stack ([`DocState::take_kdm_steps`]).
-    pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, scope: UndoScope, floor: u64) {
+    /// went with it leave their stack ([`DocState::take_kdm_steps`]). `false` when the KDM state
+    /// refused and was left: the drawing is the step's own snapshot then.
+    pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, scope: UndoScope, floor: u64) -> bool {
         if steps > 0 && self.link.kdm.is_some() {
             let Some((made, beyond)) = self.take_kdm_steps(steps, undo, scope) else {
                 self.detach_kdm();
                 self.link.mark = self.pushed;
-                return;
+                return false;
             };
             let to = if undo { &mut self.redo } else { &mut self.undo };
             if let Some(e) = to.iter_mut().rev().find(|e| e.scope == scope) {
@@ -351,6 +360,7 @@ impl DocState {
         self.link.synced = self.doc.clone();
         self.link.mark = self.pushed;
         self.trim_kdm();
+        true
     }
 
     /// Puts `from`'s current properties (the current layer, styles…: each person's own, never
@@ -468,6 +478,7 @@ impl Session {
         self.active_kdm(false)?.reread(baseline, fresh).map_err(kdm_error)?;
         let state = self.state_mut()?;
         state.follow_kdm();
+        state.others_came_in();
         state.saved = state.doc.clone();
         Ok(())
     }
@@ -513,9 +524,9 @@ impl Session {
     /// edits so far to the KDM state as its origin's, and holds those KDM state steps away from the
     /// other command's step. Without this, the segments the person had drawn were written with the
     /// agent's command, as the agent's step: the person's Undo of the LINE left them, the agent's
-    /// took them. Answers the drawing whose steps are held, for
+    /// took them. Answers the drawing whose steps are held and where its history is, for
     /// [`Session::give_back_running_edits`].
-    pub(crate) fn hold_running_edits(&mut self) -> Option<u64> {
+    pub(crate) fn hold_running_edits(&mut self) -> Option<(u64, u64)> {
         if self.depth != 0 {
             return None;
         }
@@ -525,14 +536,18 @@ impl Session {
         st.sync_kdm(&running, true, true);
         let pending = std::mem::take(&mut st.link.pending);
         st.link.held = st.link.held.saturating_add(pending);
-        Some(st.uid)
+        st.others = st.others.saturating_add(1);
+        Some((st.uid, st.pushed))
     }
 
     /// After the command [`Session::hold_running_edits`] ran before: the held KDM state steps are
-    /// the running command's again, for the step it pushes when it ends.
-    pub(crate) fn give_back_running_edits(&mut self, held: Option<u64>) {
-        let Some(uid) = held else { return };
+    /// the running command's again, for the step it pushes when it ends. The other command's own
+    /// step has a snapshot with the running command's edits so far.
+    pub(crate) fn give_back_running_edits(&mut self, held: Option<(u64, u64)>) {
+        let Some((uid, pushed)) = held else { return };
         if let Some(st) = self.docs.iter_mut().find(|d| d.uid == uid) {
+            let made = st.pushed_since(pushed);
+            crate::behind(st.undo.get_mut(made).unwrap_or_default());
             let held = std::mem::take(&mut st.link.held);
             st.link.pending = st.link.pending.saturating_add(held);
         }
@@ -638,6 +653,7 @@ impl Session {
         let st = self.state_mut()?;
         if follow {
             st.follow_kdm();
+            st.others_came_in();
         } else if changed && result.is_err() {
             st.detach_kdm();
         }
@@ -701,6 +717,8 @@ impl Session {
             st.push_undo(crate::Snapshot::new(label.to_owned(), before, selection, steps, scope));
             // The step is written already: the bridge has nothing of it left to record.
             st.link.mark = st.pushed;
+        } else if follow {
+            st.others_came_in();
         }
         st.trim_kdm();
         result.map_err(kdm_error)

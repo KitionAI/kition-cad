@@ -1,7 +1,7 @@
 //! Undo and Redo are offered while the drawing's KDM state holds the step, which it does for the
 //! last hundred of each history (the person's, the agents'): an older step is not offered, and
 //! nothing changes. A KDM state that is left (it refused a change) hands its comment threads to the
-//! next.
+//! next, and the drawing goes back by its own snapshots only while they have what others did.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use kdm_model::kition_kit::comments::Caller;
@@ -41,6 +41,8 @@ fn lines(s: &Session) -> usize {
 
 /// Another person's session on the same drawing draws a circle, and `s` takes it in.
 fn collaborators_circle(s: &mut Session) {
+    // What a running command drew so far is in the KDM state first, for the circle to follow it.
+    s.preview_state().unwrap();
     let mut other = Session::empty();
     other.open_snapshot(&s.snapshot().unwrap()).unwrap();
     other.execute("circle.add", &json!({ "center": [20, 10], "radius": 3 })).unwrap();
@@ -293,4 +295,103 @@ fn a_drawing_without_a_kdm_state_goes_back_by_its_own_snapshots() {
     s.undo().unwrap();
     assert_eq!((x(&s, line), s.can_undo_in(UndoScope::Person)), (1.0, false), "the older steps are not the new state's");
     assert_holds(&s, "after the undo");
+}
+
+/// Makes the drawing leave its KDM state: a number that is not finite is one it refuses to hold.
+fn leave_kdm_state(s: &mut Session, line: Handle) {
+    s.doc_mut()
+        .unwrap()
+        .modify_entity(line, |e| {
+            if let EntityKind::Line(l) = &mut e.kind {
+                l.b.x = f64::NAN
+            }
+        })
+        .unwrap();
+    s.sync_kdm();
+    assert!(s.kdm().is_none(), "the state is left");
+}
+
+fn line_at_0(s: &mut Session) -> Handle {
+    let line = s.execute("line.add", &json!({ "points": [[0, 0], [10, 0]] })).unwrap();
+    Handle::parse_hex(line["ids"][0].as_str().unwrap()).unwrap()
+}
+
+fn move_by_1(s: &mut Session, line: Handle) {
+    s.execute("object.move", &json!({ "ids": [line.hex()], "delta": [1, 0] })).unwrap();
+}
+
+/// The snapshots from before a collaborator's edit do not have it: going back to one took it out of
+/// the drawing.
+#[test]
+fn a_drawing_without_a_kdm_state_keeps_what_a_collaborator_did() {
+    let mut s = Session::new();
+    let line = line_at_0(&mut s);
+    move_by_1(&mut s, line);
+    collaborators_circle(&mut s);
+    move_by_1(&mut s, line);
+    leave_kdm_state(&mut s, line);
+    // The move since then goes back, and forth.
+    s.undo().unwrap();
+    assert_eq!((x(&s, line), circles(&s)), (1.0, 1));
+    s.redo().unwrap();
+    assert_eq!((x(&s, line), circles(&s)), (2.0, 1));
+    s.undo().unwrap();
+    // The steps from before the collaborator's circle do not.
+    assert!(!s.can_undo_in(UndoScope::Person), "its snapshot has no circle");
+    assert_eq!(s.undo().unwrap(), None);
+    assert_eq!((x(&s, line), circles(&s)), (1.0, 1), "the collaborator's circle stays");
+}
+
+/// A running command's snapshot is from before it started: what a collaborator or an agent did while
+/// it ran is not in it.
+#[test]
+fn a_command_others_worked_beside_does_not_go_back_without_a_kdm_state() {
+    let agent = |s: &mut Session| {
+        s.execute_as("circle.add", &json!({ "center": [20, 10], "radius": 3 }), &Origin::agent("test")).unwrap();
+    };
+    for (who, beside) in [("a collaborator", collaborators_circle as fn(&mut Session)), ("an agent", agent as fn(&mut Session))] {
+        let mut s = Session::new();
+        let line = line_at_0(&mut s);
+        for text in ["line", "0,5", "10,5"] {
+            s.cmdline(text).unwrap();
+        }
+        beside(&mut s);
+        for text in ["20,5", ""] {
+            s.cmdline(text).unwrap();
+        }
+        assert_eq!((lines(&s), circles(&s)), (3, 1), "{who}");
+        leave_kdm_state(&mut s, line);
+        assert!(!s.can_undo_in(UndoScope::Person), "{who}: the LINE's snapshot has no circle");
+        s.undo_in(UndoScope::Person).unwrap();
+        assert_eq!((lines(&s), circles(&s)), (3, 1), "{who}");
+    }
+}
+
+/// The person's history and the agents' are two: a snapshot of one has what the other took back
+/// since, or lacks what it added.
+#[test]
+fn a_drawing_without_a_kdm_state_keeps_what_the_other_scope_did() {
+    let agent = Origin::agent("test");
+    let circle = |s: &mut Session, x: i32, origin: &Origin| s.execute_as("circle.add", &json!({ "center": [x, 10], "radius": 3 }), origin).unwrap();
+    // The person took a circle back under the agent's.
+    let mut s = Session::new();
+    let line = line_at_0(&mut s);
+    circle(&mut s, 20, &Origin::person("person:local"));
+    circle(&mut s, 40, &agent);
+    s.undo_in(UndoScope::Person).unwrap();
+    let agents = s.doc().unwrap().model.iter().find(|e| matches!(e.kind, EntityKind::Circle(_))).unwrap().handle;
+    leave_kdm_state(&mut s, line);
+    assert!(!s.can_undo_in(UndoScope::Agent), "its snapshot has the circle the person took back");
+    s.undo_in(UndoScope::Agent).unwrap();
+    assert!(circles(&s) == 1 && s.doc().unwrap().entity(agents).is_some(), "the agent's circle stays, the person's does not come back");
+    // The person went on after the agent's undo.
+    let mut s = Session::new();
+    let line = line_at_0(&mut s);
+    circle(&mut s, 40, &agent);
+    s.undo_in(UndoScope::Agent).unwrap();
+    move_by_1(&mut s, line);
+    leave_kdm_state(&mut s, line);
+    assert!(!s.can_redo_in(UndoScope::Agent), "its snapshot has the line where it was");
+    s.redo_in(UndoScope::Agent).unwrap();
+    assert_eq!((x(&s, line), circles(&s)), (1.0, 0), "the person's move stays");
 }
