@@ -1,5 +1,6 @@
 //! A curve through many fit points is built in memory that grows with their count, not with its
-//! square: a drawing says how many there are, and opening it must not run out of memory for it.
+//! square: a drawing says how many there are, and opening it must not run out of memory for it. It
+//! is shown with a segment for every turn.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use kition_cad_geom::{FitOptions, KnotParam, Spline, Vec2};
@@ -43,4 +44,24 @@ fn a_closed_curve_passes_through_many_fit_points() {
     assert!(s.closed);
     assert_eq!(s.control.len(), MANY + 3);
     passes_through(&s, &fit, MANY);
+}
+
+/// The curve was shown with 4000 segments at most, fewer than the points it goes through: whole waves
+/// were cut off.
+#[test]
+fn a_curve_with_many_turns_is_shown_with_all_of_them() {
+    // 12,000 points up and down between y = 0 and y = 1: a chord over a wave is far from both.
+    let wave: Vec<Vec2> = (0..12_000).map(|i| Vec2::new(i as f64, (i % 2) as f64)).collect();
+    let s = Spline::fit_with(&wave, false, FitOptions { knots: KnotParam::Uniform, ..FitOptions::default() });
+    let shown = s.tessellate(1e-3);
+    for (i, q) in wave.iter().enumerate() {
+        // Fit points and pieces are both at even steps of the curve's parameter.
+        let at = i * (shown.len() - 1) / (wave.len() - 1);
+        let nearest = shown[at.saturating_sub(2)..(at + 3).min(shown.len())].iter().map(|p| p.dist(*q)).fold(f64::INFINITY, f64::min);
+        assert!(nearest < 0.35, "the curve is shown {nearest} from {q:?}");
+    }
+    // Far away, where the whole curve is a few pixels, it takes no more than a short one.
+    assert!(s.tessellate(100.0).len() < 1000);
+    let short = Spline::from_fit_points(&wave[..5]);
+    assert!(short.tessellate(1e-3).len() <= 4001);
 }

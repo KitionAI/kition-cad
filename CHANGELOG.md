@@ -20,7 +20,8 @@
 - A hatch bounded by splines keeps those edges, and a leader the height of its points. One bounded by
   a clockwise part of an ellipse is on the right side of it.
 - A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
-  with the square of their count.
+  with the square of their count. It shows every turn: it was drawn and exported with 4000 straight
+  pieces at most.
 - Renaming a layer renames it in the lists of frozen and coloured layers of layout viewports, on the
   attributes of block references, in saved layer states and in the layers Layer Previous and
   Unisolate put back.

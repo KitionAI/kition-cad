@@ -155,7 +155,16 @@ pub(crate) fn osnap_with(
     // meet (lines extended, arcs as full circles: in 2D, the "apparent" crossing of objects
     // that don't reach each other).
     if osmode & (mode::INT | mode::APP) != 0 {
-        let segs: Vec<Vec<Segment>> = near_prims.iter().take(200).map(prim_segments).collect();
+        // Two curves cross near the cursor where chords of both are near it: of the many of an ellipse
+        // or a spline only those count.
+        let near = |p: &Prim| {
+            let mut segs = prim_segments(p);
+            if !extendable(p) {
+                segs.retain(|s| s.closest(cursor).dist(cursor) <= aperture + 1e-9);
+            }
+            segs
+        };
+        let segs: Vec<Vec<Segment>> = near_prims.iter().take(200).map(near).collect();
         let real = if osmode & mode::INT != 0 { mode::INT } else { mode::APP };
         for i in 0..segs.len() {
             for j in i + 1..segs.len() {

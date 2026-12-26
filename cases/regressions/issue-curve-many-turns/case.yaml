@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-curve-many-turns
+feature: cad.draw.curves
+intent: >-
+  A curve through 12,000 points up and down is shown, exported and snapped to with all of its
+  turns, not as 4000 straight pieces that cut across them. Seen from far away it takes no more
+  pieces than show.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: crates/support/geom/tests/many_fit_points.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-geom, test: many_fit_points, filter: a_curve_with_many_turns_is_shown_with_all_of_them }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

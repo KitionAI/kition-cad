@@ -239,7 +239,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/draw.rs, crates/kdm/kdm-model/src/repair.rs, web/src/ribbon/HomeTab.tsx]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [cad.draw.curves/dxf-save-reopen, regressions/issue-many-fit-points]
+    cases: [cad.draw.curves/dxf-save-reopen, regressions/issue-many-fit-points, regressions/issue-curve-many-turns]
     since: "2026-11-17"
   - id: cad.draw.shapes
     title: "Rectangles, polygons, revision clouds and wipeouts"
