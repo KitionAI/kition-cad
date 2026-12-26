@@ -199,6 +199,21 @@ fn a_file_the_drawing_does_not_hold_all_of_is_not_saved_over() {
     }
 }
 
+/// A table larger than a drawing here holds: a save over the file would shorten it.
+#[test]
+fn a_file_whose_table_is_not_read_whole_is_not_saved_over() {
+    let cells: String = (0..10_001).map(|row| format!("171\n1\n1\nRoom {row}\n")).collect();
+    let file = format!(
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nACAD_TABLE\n5\nA1\n8\n0\n100\nAcDbTable\n10\n0.0\n20\n0.0\n91\n10001\n92\n1\n{cells}0\nENDSEC\n0\nEOF\n"
+    );
+    let mut doc = CadDocument::open("Site.dxf", file.as_bytes()).unwrap();
+    assert_eq!(kinds(&doc, "unread"), ["tableCells"]);
+    edit(&mut doc);
+    let refused = doc.save(Some("Site.dxf")).unwrap_err();
+    assert!(refused.contains("is not saved over") && refused.contains("10001 rows by 1 columns"), "{refused}");
+    assert!(doc.save(Some("Site 2.dxf")).is_ok(), "under another name");
+}
+
 /// A drawing opens on the KDM state the host kept beside its file, too: the file is the same one.
 #[test]
 fn a_stored_kdm_state_does_not_hide_what_the_file_has() {

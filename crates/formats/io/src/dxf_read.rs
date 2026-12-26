@@ -446,23 +446,7 @@ fn entity(kind: &str, tags: &[Tag]) -> Option<(Common, EntityKind)> {
             frozen_layers: crate::dxf_ext::read_frozen(tags),
             layer_colors: crate::dxf_ext::read_layer_colors(tags),
         }),
-        "WIPEOUT" => {
-            let (o, u, v) = (t.p(10).xy(), t.p(11).xy(), t.p(12).xy());
-            // Clip vertices are in the pixels of an image, `u` and `v` the vectors of one pixel and 13
-            // and 23 how many there are: from the middle of the top-left one, y pointing down.
-            let pixels = |code: i32| t.f(code).filter(|n| *n > 0.0).unwrap_or(1.0);
-            let (width, height) = (pixels(13), pixels(23));
-            let mut clip = t.pts(14);
-            if clip.len() < 3 {
-                // Two opposite corners of a rectangle; without any, the whole image.
-                let (a, b) = match clip.as_slice() {
-                    [a, b] => (*a, *b),
-                    _ => (Vec2::new(-0.5, -0.5), Vec2::new(width - 0.5, height - 0.5)),
-                };
-                clip = vec![a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
-            }
-            EntityKind::Wipeout(Wipeout { boundary: clip.into_iter().map(|q| o + u * (q.x + 0.5) + v * (height - 0.5 - q.y)).collect() })
-        }
+        "WIPEOUT" => EntityKind::Wipeout(Wipeout { boundary: wipeout_outline(tags).0 }),
         // The file path comes from the IMAGEDEF object (`dxf_image::resolve`).
         "IMAGE" => EntityKind::Image(crate::dxf_image::read_entity(tags)),
         other => EntityKind::Unknown(Unknown {
@@ -473,31 +457,81 @@ fn entity(kind: &str, tags: &[Tag]) -> Option<(Common, EntityKind)> {
     Some((c, k))
 }
 
+/// The outline of a WIPEOUT, and whether the record has another one that is switched off: the wipeout
+/// is an image, which its boundary clips while clipping (280) is on, and all of it hides while it is off.
+pub(crate) fn wipeout_outline(tags: &[Tag]) -> (Vec<Vec2>, bool) {
+    let t = T(tags);
+    let (o, u, v) = (t.p(10).xy(), t.p(11).xy(), t.p(12).xy());
+    // Clip vertices are in the pixels of the image, `u` and `v` the vectors of one pixel and 13 and 23
+    // how many there are: from the middle of the top-left one, y pointing down.
+    let pixels = |code: i32| t.f(code).filter(|n| *n > 0.0).unwrap_or(1.0);
+    let (width, height) = (pixels(13), pixels(23));
+    let corners = |a: Vec2, b: Vec2| vec![a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
+    let image = corners(Vec2::new(-0.5, -0.5), Vec2::new(width - 0.5, height - 0.5));
+    let clip = match t.pts(14).as_slice() {
+        // Two opposite corners of a rectangle; without any, the whole image.
+        [a, b] => corners(*a, *b),
+        [] | [_] => image.clone(),
+        polygon => polygon.to_vec(),
+    };
+    let among = |points: &[Vec2], p: &Vec2| points.iter().any(|q| q.dist(*p) < 1e-6);
+    let same = clip.iter().all(|p| among(&image, p)) && image.iter().all(|p| among(&clip, p));
+    let off = t.i(280) == Some(0);
+    let outline = if off { image } else { clip };
+    (outline.into_iter().map(|q| o + u * (q.x + 0.5) + v * (height - 0.5 - q.y)).collect(), off && !same)
+}
+
+/// The rows and columns of an ACAD_TABLE, as many as the drawing's table has.
+struct TableSize {
+    rows: usize,
+    cols: usize,
+    /// Those the record says it has, where that is more, or where it has cells past them.
+    whole: Option<(i64, i64)>,
+}
+
+/// The most rows, and the most columns, of a table read from a file.
+const MAX_TABLE_SIDE: usize = 10_000;
+
+/// The size a table is read with. A large one the record has no cells for is read without any: nothing
+/// is made of a bare count.
+fn table_size(tags: &[Tag]) -> TableSize {
+    const MAX_CELLS: usize = 1_000_000;
+    let (head, body) = table_parts(tags);
+    let (rows, cols) = (T(head).i(91).unwrap_or(0), T(head).i(92).unwrap_or(0));
+    let side = |n: i64| usize::try_from(n).unwrap_or(0).min(MAX_TABLE_SIDE);
+    let declared = side(rows).saturating_mul(side(cols));
+    let cells = body.iter().filter(|x| x.code == 171).count();
+    let bare = declared > MAX_CELLS || (declared > 10_000 && cells < declared);
+    let read = if bare { (0, 0) } else { (side(rows), side(cols)) };
+    let short = [(rows, read.0), (cols, read.1)].into_iter().any(|(said, held)| usize::try_from(said).unwrap_or(0) > held);
+    TableSize { rows: read.0, cols: read.1, whole: (short || cells > read.0.saturating_mul(read.1)).then_some((rows, cols)) }
+}
+
+/// The rows and columns an ACAD_TABLE says it has, where the drawing does not have all of them.
+pub(crate) fn table_cut(tags: &[Tag]) -> Option<(i64, i64)> {
+    table_size(tags).whole
+}
+
+/// The groups of an ACAD_TABLE before its cells, and those of the cells, row by row, each starting at a
+/// group 171; extended data ends the last one.
+fn table_parts(tags: &[Tag]) -> (&[Tag], &[Tag]) {
+    let start = tags.iter().position(|x| x.code == 100 && x.str() == "AcDbTable").unwrap_or(0);
+    let tail = tags.get(start..).unwrap_or(&[]);
+    let (head, body) = tail.split_at(tail.iter().position(|x| x.code == 171).unwrap_or(tail.len()));
+    (head, body.get(..body.iter().position(|x| x.code >= 1000).unwrap_or(body.len())).unwrap_or(&[]))
+}
+
 /// An ACAD_TABLE entity: sizes, cell texts and merges (DXF Reference), plus Kition CAD's
 /// title/header flags, text height and style name from xdata when present.
 fn acad_table(tags: &[Tag]) -> Table {
-    const MAX_CELLS: usize = 1_000_000;
-    let start = tags.iter().position(|x| x.code == 100 && x.str() == "AcDbTable").unwrap_or(0);
-    let tail = tags.get(start..).unwrap_or(&[]);
-    let first_cell = tail.iter().position(|x| x.code == 171).unwrap_or(tail.len());
-    let head = T(tail.get(..first_cell).unwrap_or(&[]));
-    let mut rows = usize::try_from(head.i(91).unwrap_or(0)).unwrap_or(0).min(10_000);
-    let mut cols = usize::try_from(head.i(92).unwrap_or(0)).unwrap_or(0).min(10_000);
-    // Large declared sizes must be backed by cell records (no allocation from a bare count).
-    let n_cells = tail.iter().filter(|x| x.code == 171).count();
-    let declared = rows.saturating_mul(cols);
-    if declared > MAX_CELLS || (declared > 10_000 && n_cells < declared) {
-        rows = 0;
-        cols = 0;
-    }
+    let (head, body) = table_parts(tags);
+    let head = T(head);
+    let TableSize { rows, cols, .. } = table_size(tags);
     let size = |v: f64| if v.is_finite() && v > 0.0 { v } else { 0.27 };
     let mut row_heights: Vec<f64> = head.all_f(141).into_iter().take(rows).map(size).collect();
     row_heights.resize(rows, 0.27);
     let mut column_widths: Vec<f64> = head.all_f(142).into_iter().take(cols).map(size).collect();
     column_widths.resize(cols, 2.5);
-    // Cells, row-major, each starting at a 171 group; xdata ends the last one.
-    let body = tail.get(first_cell..).unwrap_or(&[]);
-    let body = body.get(..body.iter().position(|x| x.code >= 1000).unwrap_or(body.len())).unwrap_or(&[]);
     let mut flat: Vec<TableCell> = Vec::new();
     let mut i = 0;
     while let Some(t0) = body.get(i) {

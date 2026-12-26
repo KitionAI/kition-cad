@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-dxf-wipeout-boundary-off
+feature: cad.file.drawings
+intent: >-
+  A wipeout whose boundary the DXF keeps switched off hides all of its image, in the drawing and
+  after a save. The boundary the save leaves out is told before.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/formats/io/tests/wipeout_image.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-io, test: wipeout_image, filter: a_boundary_that_is_switched_off_clips_nothing }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/loss-notice.mjs]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-26"

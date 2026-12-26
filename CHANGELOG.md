@@ -9,7 +9,8 @@
   has the characters of such an escape itself keeps them through a save.
 - A changed drawing is not saved over a DXF it does not hold all of: text in a code page Kition CAD
   does not know, or not valid in the one the file names, splines off the drawing plane, which show
-  flat, and a hatch with more curved edges than one can hold. The editor says what it is as the
+  flat, a hatch with more curved edges than one can hold, and a table with more rows, columns or cells
+  than one can hold. The editor says what it is as the
   drawing opens and offers Save as Kition Drawing, and Save As under another name works. A comment
   alone is saved as before, and the file keeps its bytes.
 - Before the first save of a DXF another program wrote, the editor says what the save leaves out of
@@ -20,7 +21,7 @@
   and saved. Every arrow was the closed filled one, and the save dropped the names. In every release
   the arrow of one end counts only while the file says that the ends have their own.
 - A wipeout whose image has more pixels than one, or whose boundary is two corners, is read where the
-  file has it.
+  file has it. One whose boundary is switched off hides all of its image.
 - A hatch bounded by splines keeps those edges, and a leader the height of its points. One bounded by
   a clockwise part of an ellipse is on the right side of it.
 - A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
