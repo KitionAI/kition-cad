@@ -204,30 +204,41 @@ fn code_page(name: &str) -> Option<&'static Encoding> {
     })
 }
 
-/// The text of a header variable, found in the file's bytes: the encoding of everything else
-/// depends on it. Its name, one group code and its value follow each other.
-fn header_text(bytes: &[u8], name: &str, binary: bool) -> Option<String> {
-    let find = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
-    let head = bytes.get(..find(bytes, b"ENDSEC").unwrap_or(bytes.len()))?;
-    let after = head.get(find(head, name.as_bytes())? + name.len()..)?;
-    let value = if binary {
-        after.strip_prefix(b"\0")?.get(2..)?.split(|b| *b == 0).next()?
-    } else {
-        let mut lines = after.split(|b| *b == b'\n');
-        lines.next().filter(|rest| rest.trim_ascii().is_empty())?;
-        lines.nth(1)?
-    };
-    Some(value.trim_ascii().iter().map(|&b| char::from(b)).collect())
+/// The groups of an ASCII file as their codes and bytes: the encoding of the text depends on what
+/// some of them say.
+fn raw_groups(bytes: &[u8]) -> impl Iterator<Item = (i32, &[u8])> {
+    let mut lines = bytes.split(|b| *b == b'\n').map(<[u8]>::trim_ascii);
+    std::iter::from_fn(move || {
+        let code = lines.find(|line| !line.is_empty())?;
+        Some((std::str::from_utf8(code).ok()?.parse::<i32>().ok()?, lines.next()?))
+    })
+}
+
+/// The text of a header variable: in the HEADER section, the group of `code` after the group 9 that
+/// names it. Comments (999) may stand anywhere, and a value may read like a name.
+fn header_text<'a>(groups: impl Iterator<Item = (i32, &'a [u8])>, name: &str, code: i32) -> Option<String> {
+    let mut groups = groups.filter(|(code, _)| *code != 999);
+    loop {
+        groups.find(|group| *group == (0, b"SECTION".as_slice()))?;
+        if groups.next()? == (2, b"HEADER".as_slice()) {
+            break;
+        }
+    }
+    let mut header = groups.take_while(|group| *group != (0, b"ENDSEC".as_slice()));
+    header.find(|group| *group == (9, name.as_bytes()))?;
+    let (_, value) = header.next().filter(|(found, _)| *found == code)?;
+    Some(value.iter().map(|&b| char::from(b)).collect())
 }
 
 /// The first release (`$ACADVER`) whose files are UTF-8: R2007.
 const UTF8_SINCE: &str = "AC1021";
 
-/// How to read a file that is not valid UTF-8, and why that is uncertain.
-fn legacy_encoding(bytes: &[u8], binary: bool) -> (&'static Encoding, Option<TextDoubt>) {
-    let page = header_text(bytes, "$DWGCODEPAGE", binary).filter(|name| !name.is_empty());
+/// How to read a file that is not valid UTF-8, and why that is uncertain. `header` gives the text of
+/// a header variable, whose value is a group of that code.
+fn legacy_encoding(header: impl Fn(&str, i32) -> Option<String>) -> (&'static Encoding, Option<TextDoubt>) {
+    let page = header("$DWGCODEPAGE", 3).filter(|name| !name.is_empty());
     let known = page.as_deref().and_then(code_page);
-    let doubt = if header_text(bytes, "$ACADVER", binary).is_some_and(|release| release.as_str() >= UTF8_SINCE) {
+    let doubt = if header("$ACADVER", 1).is_some_and(|release| release.as_str() >= UTF8_SINCE) {
         Some(TextDoubt::InvalidBytes(encoding_rs::UTF_8.name().into()))
     } else {
         match (page, known) {
@@ -269,7 +280,7 @@ fn parse_text_with_limit(bytes: &[u8], max_tags: usize) -> Result<(Vec<Tag>, Opt
     if let Ok(text) = std::str::from_utf8(bytes) {
         return Ok((parse_ascii_with_limit(text, max_tags)?, None));
     }
-    let (encoding, doubt) = legacy_encoding(bytes, false);
+    let (encoding, doubt) = legacy_encoding(|name, code| header_text(raw_groups(bytes), name, code));
     let (text, invalid) = encoding.decode_without_bom_handling(bytes);
     let tags = parse_ascii_with_limit(&text, max_tags)?;
     Ok((tags, doubt.or_else(|| invalid.then(|| TextDoubt::InvalidBytes(encoding.name().into())))))
@@ -417,7 +428,9 @@ fn parse_binary_text(b: &[u8], max_tags: usize) -> Result<(Vec<Tag>, Option<Text
     if !invalid {
         return Ok((tags, None));
     }
-    let (encoding, doubt) = legacy_encoding(b, true);
+    let groups = || tags.iter().map(|t| (t.code, if let Value::Str(s) = &t.value { s.as_bytes() } else { b"".as_slice() }));
+    let (encoding, doubt) = legacy_encoding(|name, code| header_text(groups(), name, code));
+    drop(tags);
     let (tags, invalid) = parse_binary_in(b, max_tags, encoding)?;
     Ok((tags, doubt.or_else(|| invalid.then(|| TextDoubt::InvalidBytes(encoding.name().into())))))
 }
@@ -691,6 +704,44 @@ mod tests {
         let (tags, doubt) = parse_text(&file("ANSI_936")).unwrap();
         assert_eq!((tags[4].str(), tags[5].str(), doubt), ("建".into(), "联".into(), None));
         assert_eq!(parse_text(&file("mac-roman")).unwrap().1, Some(TextDoubt::UnknownCodePage("mac-roman".into())));
+    }
+
+    /// The bytes `$DWGCODEPAGE` alone name nothing: a comment or another value may hold them too.
+    #[test]
+    fn the_code_page_is_the_value_of_the_header_variable() {
+        type Groups = &'static [(i16, &'static str)];
+        const PAGE: Groups = &[(9, "$DWGCODEPAGE"), (3, "ANSI_936")];
+        // What stands before the header and what is in it.
+        let cases: [(&str, Groups, Groups); 6] = [
+            ("a comment that names a page", &[(999, "$DWGCODEPAGE"), (999, "ANSI_1252")], PAGE),
+            ("a comment that ends a section", &[(999, "ENDSEC")], PAGE),
+            ("another section before", &[(0, "SECTION"), (2, "$DWGCODEPAGE"), (0, "ENDSEC")], PAGE),
+            ("comments between", &[], &[(999, "9"), (9, "$DWGCODEPAGE"), (999, "ANSI_1252"), (3, "ANSI_936")]),
+            ("a value like the name", &[], &[(9, "$PROJECTNAME"), (1, "$DWGCODEPAGE"), (9, "$DWGCODEPAGE"), (3, "ANSI_936")]),
+            ("a value like the end", &[], &[(9, "$PROJECTNAME"), (1, "ENDSEC"), (9, "$DWGCODEPAGE"), (3, "ANSI_936")]),
+        ];
+        for (name, before, inside) in cases {
+            let mut groups: Vec<(i16, &[u8])> = before.iter().map(|(code, value)| (*code, value.as_bytes())).collect();
+            groups.extend([(0, b"SECTION".as_slice()), (999, b"ENDSEC".as_slice()), (2, b"HEADER".as_slice())]);
+            groups.extend(inside.iter().map(|(code, value)| (*code, value.as_bytes())));
+            groups.extend([(0, b"ENDSEC".as_slice()), (1, b"\xbd\xa8".as_slice()), (0, b"EOF".as_slice())]);
+            let (mut ascii, mut binary) = (Vec::new(), BINARY_SENTINEL.to_vec());
+            for (code, value) in groups {
+                ascii.extend_from_slice(format!("{code:>3}\r\n").as_bytes());
+                ascii.extend_from_slice(value);
+                ascii.extend_from_slice(b"\r\n");
+                binary.extend_from_slice(&code.to_le_bytes());
+                binary.extend_from_slice(value);
+                binary.push(0);
+            }
+            for file in [ascii, binary] {
+                let (tags, doubt) = parse_text(&file).unwrap();
+                assert_eq!((tags[tags.len() - 2].str(), doubt), ("\u{5efa}".into(), None), "{name}");
+            }
+        }
+        // A name that is only in a text is no code page.
+        let (_, doubt) = parse_text(b"0\nSECTION\n2\nENTITIES\n1\n$DWGCODEPAGE\n3\nANSI_936\n1\n\xbd\xa8\n0\nEOF\n").unwrap();
+        assert_eq!(doubt, Some(TextDoubt::NoCodePage));
     }
 
     #[test]
