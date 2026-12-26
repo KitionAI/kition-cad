@@ -325,7 +325,7 @@ features:
     status: partial
     commands: [dimension.updateStyle, dimensionStyle.open, dimensionStyle.openManager, dimensionStyle.list, dimensionStyle.rename, dimensionStyle.delete, dimensionStyle.setCurrent, dimensionStyle.override]
     paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/blocks/purge.rs, crates/engine/engine/src/cmd/props/rename.rs]
-    cases: [regressions/issue-cad-own-dimscale, cad.dimension.styles/dxf-save-reopen, regressions/issue-dim-style-settings-told]
+    cases: [regressions/issue-cad-own-dimscale, cad.dimension.styles/dxf-save-reopen, regressions/issue-dim-style-settings-told, regressions/issue-old-dim-arrow-names]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"

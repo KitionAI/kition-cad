@@ -212,6 +212,48 @@ pub(crate) fn settings_without_field(tags: &[Tag]) -> impl Iterator<Item = &'sta
     })
 }
 
+/// The arrow blocks a DIMSTYLE record names (DIMBLK in group 5, DIMBLK1 in 6, DIMBLK2 in 7), as files
+/// before R2000 do; later ones give their handles ([`DIM_CODES`], 342 to 344) and none of these.
+fn arrow_names(tags: &[Tag], release: &str) -> [String; 3] {
+    if release >= "AC1015" {
+        return Default::default();
+    }
+    let name = |code: i32| tags.iter().take_while(|t| t.code < 1000).find(|t| t.code == code).map(|t| t.str().trim().to_owned()).unwrap_or_default();
+    // The record's handle is in group 105. Some programs write it in 5, as other records have it.
+    let own_handle = !tags.iter().any(|t| t.code == 105) && Handle::parse_hex(&name(5)).is_some();
+    [if own_handle { String::new() } else { name(5) }, name(6), name(7)]
+}
+
+/// Whether a DIMSTYLE record has an arrow block of its own for each end (DIMSAH).
+fn separate_arrows(tags: &[Tag]) -> bool {
+    tags.iter().find(|t| t.code == DIMSAH).is_some_and(|t| t.i64() != 0)
+}
+
+/// The style's fields for the arrow blocks its record names ([`arrow_names`]). DIMBLK1 and DIMBLK2
+/// count while DIMSAH is on, and then an end without a name is the closed filled arrow, not DIMBLK.
+pub(crate) fn named_arrows(tags: &[Tag], release: &str) -> Vec<(&'static str, String)> {
+    let [both, first, second] = arrow_names(tags, release);
+    let end = |name: String| if name.is_empty() && !both.is_empty() { "_ClosedFilled".to_owned() } else { name };
+    let mut fields = vec![("arrowBlock", both.clone())];
+    if separate_arrows(tags) {
+        fields.extend([("arrowBlock1", end(first)), ("arrowBlock2", end(second))]);
+    }
+    fields.retain(|(_, name)| !name.is_empty());
+    fields
+}
+
+/// The arrow blocks a record names that a DXF of ours goes without: no block of the drawing
+/// (`has_block`) and no arrow of the format has the name, or DIMSAH leaves it unused.
+pub(crate) fn arrows_without_block(tags: &[Tag], release: &str, has_block: &dyn Fn(&str) -> bool) -> Vec<&'static str> {
+    let [both, first, second] = arrow_names(tags, release);
+    let separate = separate_arrows(tags);
+    [("DIMBLK", both, true), ("DIMBLK1", first, separate), ("DIMBLK2", second, separate)]
+        .into_iter()
+        .filter(|(_, name, used)| !name.is_empty() && !(*used && (has_block(name) || arrow_block_name(name).is_some())))
+        .map(|(variable, ..)| variable)
+        .collect()
+}
+
 pub(crate) fn dim_code(field: &str) -> Option<(i32, K)> {
     DIM_CODES.iter().find(|(f, _, _)| *f == field).map(|(_, c, k)| (*c, *k))
 }

@@ -1471,6 +1471,9 @@ fn tables(tags: &[Tag], d: &mut Drawing, rx: &mut Rx) {
                         fields.insert(field.to_string(), v);
                     }
                 }
+                for (field, block) in crate::dxf_ext::named_arrows(&tg, &d.header.str("ACADVER", "")) {
+                    fields.insert(field.to_string(), block.into());
+                }
                 let mut st = DimStyle { name: name.clone(), annotative: annotative(&tg), ..DimStyle::default() };
                 st.apply_fields(&fields);
                 match d.dim_styles.iter_mut().find(|s| s.name.eq_ignore_ascii_case(&name)) {

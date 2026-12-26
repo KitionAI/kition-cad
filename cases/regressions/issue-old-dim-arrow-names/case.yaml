@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-old-dim-arrow-names
+feature: cad.dimension.styles
+intent: >-
+  The arrow blocks a DXF older than R2000 names in its dimension styles (DIMBLK, DIMBLK1 and
+  DIMBLK2 in groups 5, 6 and 7) are read into the style, so dimensions show them and a save keeps
+  them. A name no block and no arrow of the format has, or that DIMSAH leaves unused, is told
+  before the first save.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: crates/formats/io/tests/dim_arrow_names.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-io, test: dim_arrow_names }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

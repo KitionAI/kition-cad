@@ -183,7 +183,11 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
                 _ => continue,
             }
             match kind.as_str() {
-                "DIMSTYLE" => settings.extend(dxf_ext::settings_without_field(tags).map(str::to_owned)),
+                "DIMSTYLE" => {
+                    let has_block = |name: &str| drawing.blocks.keys().any(|block| block.eq_ignore_ascii_case(name));
+                    let arrows = dxf_ext::arrows_without_block(tags, &release, &has_block);
+                    settings.extend(dxf_ext::settings_without_field(tags).chain(arrows).map(str::to_owned));
+                }
                 // The corner (30) and the two sides (31, 32) of its image.
                 "WIPEOUT" => raised += usize::from(tags.iter().any(|t| (30..=32).contains(&t.code) && t.f64().abs() > 1e-9)),
                 _ => {}

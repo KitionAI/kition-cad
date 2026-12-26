@@ -15,6 +15,8 @@
   that file: a later release, objects, settings of dimension styles it has no field for (`DIMTOFL`,
   `DIMATFIT`), extended data, classes, the geometry of solids, the height of wipeouts. `cad_check`
   reports both as `cad.not-kept`.
+- The arrowheads of dimension styles in a DXF older than R2000, which names their blocks, are shown
+  and saved. Every arrow was the closed filled one, and the save dropped the names.
 - A wipeout whose image has more pixels than one, or whose boundary is two corners, is read where the
   file has it.
 - A hatch bounded by splines keeps those edges, and a leader the height of its points. One bounded by
