@@ -27,9 +27,9 @@
 //! [`DocState::fit_handseed`] moves the drawing's next handle into it, so two people drawing at
 //! once never mint the same handle.
 //!
-//! A step the KDM state does not hold ([`crate::Snapshot::dropped`]: it keeps fewer steps than the
-//! history) goes back to the engine's own snapshot, written to the KDM state as a `system` change,
-//! as long as nothing else changed the drawing since ([`crate::Snapshot::crossed`]).
+//! A step the KDM state does not hold ([`crate::Snapshot::dropped`]: it keeps fewer steps of a scope
+//! than the history) is not offered: the engine's own snapshot from before it lacks whatever came
+//! in since.
 //!
 //! A KDM state that refuses a write or an undo is left ([`Session::kdm_resets`]): the drawing keeps
 //! working from its own history snapshots, and the next edit makes a fresh KDM state, which takes
@@ -75,6 +75,8 @@ pub struct Link {
     /// middle of it ([`Session::hold_running_edits`]): kept from that command's step, they go back
     /// to `pending` when it returns.
     pub(crate) held: u32,
+    /// The scope `pending` and `held` are steps of.
+    pub(crate) running: Option<UndoScope>,
     /// The drawing could not be held in a KDM state (it holds a number that is not finite, or a
     /// handle twice): edits do not try again until a host asks for the KDM state.
     pub(crate) refused: bool,
@@ -82,15 +84,13 @@ pub struct Link {
     /// an opened or new drawing ([`DocState::set_identity`]). Its first KDM state is made as that
     /// document; a file never carries it (document-data D17).
     pub(crate) identity: Option<String>,
-    /// How many changes came in that no step of the history is ([`DocState::cross_history`]).
-    pub(crate) crossings: u64,
     /// The KDM state that was left, until the next one has its comment threads.
     pub(crate) left: Option<CadSession>,
 }
 
 impl Link {
     pub(crate) fn new(doc: &Arc<Drawing>) -> Self {
-        Self { kdm: None, synced: doc.clone(), resets: 0, mark: 0, pending: 0, held: 0, refused: false, identity: None, crossings: 0, left: None }
+        Self { kdm: None, synced: doc.clone(), resets: 0, mark: 0, pending: 0, held: 0, running: None, refused: false, identity: None, left: None }
     }
 }
 
@@ -143,22 +143,24 @@ impl DocState {
                     let after = self.doc.clone();
                     let steps = self.record_kdm(origin, &after).unwrap_or(0);
                     self.link.pending = self.link.pending.saturating_add(steps);
+                    self.link.running = UndoScope::of(origin.kind);
                 }
                 return;
             }
-            let mut steps = std::mem::take(&mut self.link.pending);
+            let mut made = [(self.link.running, std::mem::take(&mut self.link.pending)), (UndoScope::of(origin.kind), 0)];
             if !Arc::ptr_eq(&self.link.synced, &self.doc) {
                 // Nothing the history holds can take this back: the KDM state must not offer it as a
                 // step of the person's either.
-                let onto = self.redo.is_empty() && self.undo.last().is_some_and(|top| !top.dropped);
+                let onto = self.redo.is_empty() && self.undo.last().is_some_and(|top| !top.dropped && Some(top.scope) == made[1].0);
                 let origin = if onto { origin.clone() } else { Origin::system("view") };
                 let after = self.doc.clone();
-                steps = steps.saturating_add(self.record_kdm(&origin, &after).unwrap_or(0));
+                made[1].1 = self.record_kdm(&origin, &after).unwrap_or(0);
             }
-            if steps > 0
-                && let Some(top) = self.undo.last_mut().filter(|top| !top.dropped)
-            {
-                top.steps = top.steps.saturating_add(steps);
+            // Each to the last step of the scope whose steps they are.
+            for (scope, steps) in made {
+                if let Some(last) = self.undo.iter_mut().rev().find(|e| Some(e.scope) == scope).filter(|e| !e.dropped) {
+                    last.steps = last.steps.saturating_add(steps);
+                }
             }
         } else {
             let last = pushed.end.saturating_sub(1);
@@ -286,7 +288,7 @@ impl DocState {
         self.link.kdm = Some(kdm);
     }
 
-    /// No step of the history is one the KDM state holds: each goes back to its own snapshot.
+    /// No step of the history is one the KDM state holds.
     fn none_held(&mut self) {
         for e in self.undo.iter_mut().chain(self.redo.iter_mut()) {
             (e.steps, e.dropped) = (0, true);
@@ -294,15 +296,14 @@ impl DocState {
     }
 
     /// Marks the steps the KDM state holds no more: it keeps fewer steps of a scope than the
-    /// history, and the oldest go. Not in the middle of a command whose steps no history step has.
+    /// history, and the oldest go. Above them are those of a running command no history step has yet.
     fn drop_unheld(&mut self) {
-        if self.link.pending > 0 || self.link.held > 0 {
-            return;
-        }
+        let running = self.link.pending.saturating_add(self.link.held) as usize;
         let Some(kdm) = self.link.kdm.as_ref().map(CadSession::kdm_state) else { return };
         for scope in [UndoScope::Person, UndoScope::Agent] {
-            for (stack, depth) in [(&mut self.undo, kdm.undo_depth(scope)), (&mut self.redo, kdm.redo_depth(scope))] {
-                let mut left = Some(depth);
+            let above = if self.link.running == Some(scope) { running } else { 0 };
+            for (stack, depth) in [(&mut self.undo, kdm.undo_depth(scope).checked_sub(above)), (&mut self.redo, Some(kdm.redo_depth(scope)))] {
+                let mut left = depth;
                 for e in stack.iter_mut().rev().filter(|e| e.scope == scope) {
                     left = left.and_then(|left| left.checked_sub(e.steps as usize));
                     if left.is_none() {
@@ -311,13 +312,6 @@ impl DocState {
                 }
             }
         }
-    }
-
-    /// The drawing changed in a way its history does not go back over: no step's snapshot can be
-    /// put back without undoing that change too.
-    fn cross_history(&mut self) {
-        self.link.crossings = self.link.crossings.saturating_add(1);
-        self.undo.iter_mut().chain(self.redo.iter_mut()).for_each(|e| e.crossed = true);
     }
 
     /// Lets the KDM state forget the steps the history can no longer take, and the history count
@@ -353,23 +347,6 @@ impl DocState {
         if let Some(kdm) = self.link.kdm.as_ref() {
             // The step's own snapshot (the caller set it) holds the current properties it had.
             self.doc = view_of(kdm, floor, &self.doc);
-        }
-        self.link.synced = self.doc.clone();
-        self.link.mark = self.pushed;
-        self.trim_kdm();
-    }
-
-    /// After undo or redo set the drawing to the own snapshot of a step the KDM state does not hold:
-    /// the snapshot stays, and is written to the KDM state as a `system` change. The steps it still
-    /// holds were made on a drawing it did not have then, so every step goes by its snapshot now.
-    pub(crate) fn keep_snapshot(&mut self, floor: u64) {
-        self.none_held();
-        if self.link.kdm.is_some() {
-            if self.doc.handseed < floor {
-                Arc::make_mut(&mut self.doc).handseed = floor;
-            }
-            let after = self.doc.clone();
-            self.record_kdm(&Origin::system("view"), &after);
         }
         self.link.synced = self.doc.clone();
         self.link.mark = self.pushed;
@@ -491,7 +468,6 @@ impl Session {
         self.active_kdm(false)?.reread(baseline, fresh).map_err(kdm_error)?;
         let state = self.state_mut()?;
         state.follow_kdm();
-        state.cross_history();
         state.saved = state.doc.clone();
         Ok(())
     }
@@ -662,7 +638,6 @@ impl Session {
         let st = self.state_mut()?;
         if follow {
             st.follow_kdm();
-            st.cross_history();
         } else if changed && result.is_err() {
             st.detach_kdm();
         }
@@ -726,8 +701,6 @@ impl Session {
             st.push_undo(crate::Snapshot::new(label.to_owned(), before, selection, steps, scope));
             // The step is written already: the bridge has nothing of it left to record.
             st.link.mark = st.pushed;
-        } else if follow {
-            st.cross_history();
         }
         st.trim_kdm();
         result.map_err(kdm_error)

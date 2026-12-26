@@ -2,11 +2,10 @@ format: 1
 id: regressions/issue-undo-past-kept-steps
 feature: cad.collab.drafts
 intent: >-
-  Undo and Redo are offered only while they change the drawing. The KDM state keeps fewer steps
-  than the engine's history: an older step goes back to the engine's own snapshot, written to
-  the KDM state, and the redos come back one by one. Where a collaborator's edit or an agent's
-  step came in since, the snapshot would take that back too, so Undo ends there and the edit
-  stays.
+  Undo and Redo are offered while the KDM state holds the step. It keeps the last hundred steps of
+  the person's history and of the agents', each by itself, and the engine's history more: a step
+  older than those is not offered, and asking for it says there is nothing to undo and changes
+  nothing, so no collaborator's edit, step of the other history or view set since is lost to it.
 layer: gate
 dimension: data-safety
 source:

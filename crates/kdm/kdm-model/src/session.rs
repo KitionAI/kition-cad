@@ -109,10 +109,16 @@ impl CadSession {
         let wrote = self.inner.version() != version;
         let undoable = wrote && !matches!(origin.kind, OriginKind::System | OriginKind::Import);
         if undoable {
-            self.undo_steps = self.undo_steps.saturating_add(1);
-            self.redo_steps = 0;
+            self.count_step();
         }
         Ok(u32::from(undoable))
+    }
+
+    /// Counts a new undo step. It took the redo steps of its own scope, and no other's.
+    fn count_step(&mut self) {
+        self.undo_steps = self.undo_steps.saturating_add(1);
+        let kdm = self.inner.kdm_state();
+        self.redo_steps = self.redo_steps.min(kdm.redo_depth(UndoScope::Person).saturating_add(kdm.redo_depth(UndoScope::Agent)));
     }
 
     /// Writes comment threads (`crate::comments`) as one transaction of `principal` that is no
@@ -345,8 +351,7 @@ impl CadSession {
     fn took_in(&mut self, before: &Version, scope: Option<UndoScope>) -> u32 {
         let undoable = self.inner.version() != *before && scope.is_some();
         if undoable {
-            self.undo_steps = self.undo_steps.saturating_add(1);
-            self.redo_steps = 0;
+            self.count_step();
         }
         u32::from(undoable)
     }
