@@ -21,7 +21,7 @@ pub use groups::ungroup_targets;
 mod hatch;
 pub use hatch::{HOVER_HATCH_LIMIT, boundary_outline, boundary_sources};
 mod inquiry;
-mod layer;
+pub(crate) mod layer;
 mod layout;
 pub use layout::{layout_operation, viewport_layer_names};
 mod measure;

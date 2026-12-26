@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-agent-names-what-stays
+feature: cad.agent.act
+intent: >-
+  An agent's object.move, object.rotate, object.scale, object.mirror, edit.duplicate,
+  object.array or edit.delete that would leave some of its entities as they are (one on a locked
+  layer, one of a kind the drawing only keeps) names them and changes nothing, instead of
+  answering done. A person's Move of a selection takes what it can. A height or a width factor
+  of 0 or less is refused by object.set.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/agent_refusals.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: agent_refusals }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

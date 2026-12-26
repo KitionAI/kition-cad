@@ -15,6 +15,11 @@
 - A hatch bounded by a spline keeps that edge, and a leader the height of its points.
 - A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
   with the square of their count.
+- Renaming a layer renames it in the lists of frozen and coloured layers of layout viewports, on the
+  attributes of block references, in saved layer states and for Layer Previous.
+- An agent's move, rotation, scaling, mirroring, copy, array or deletion that would leave some of its
+  entities as they are, because their layer is locked or their kind is only kept, names them and
+  changes nothing. It answered `done`.
 
 ## 0.2.2026122601
 

@@ -3,7 +3,7 @@
 mod prompts;
 
 use kition_cad_color::Color;
-use kition_cad_doc::{Layer, Lineweight};
+use kition_cad_doc::{Attrib, Drawing, Entity, EntityKind, EntityStore, Layer, Lineweight};
 use serde_json::{Value, json};
 
 use super::machines::SelectRun;
@@ -232,27 +232,77 @@ fn run_set(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(nn) = new_name {
         l.name = nn.clone();
         d.rename_record_id("layer", &old, &nn);
-        // Re-point entities in model space, every layout and every block definition.
-        repoint(&mut d.model, &old, &nn);
-        for layout in &mut d.layouts {
-            repoint(&mut layout.entities, &old, &nn);
-        }
-        for block in d.blocks.values_mut() {
-            if block.entities.iter().any(|e| e.common.layer.eq_ignore_ascii_case(&old)) {
-                repoint(&mut std::sync::Arc::make_mut(block).entities, &old, &nn);
-            }
-        }
-        if cur.eq_ignore_ascii_case(&old) {
-            d.header.set_str("CLAYER", &nn);
-        }
+        rename_layer(d, &old, &nn);
     }
     ok()
 }
 
-fn repoint(store: &mut kition_cad_doc::EntityStore, old: &str, new: &str) {
-    let hs: Vec<_> = store.iter().filter(|e| e.common.layer.eq_ignore_ascii_case(old)).map(|e| e.handle).collect();
-    for h in hs {
-        store.modify(h, |e| e.common.layer = new.to_string());
+/// Whether an entity names the layer `name`: its own, one of its attributes', or in a viewport's
+/// lists of frozen and coloured layers.
+fn names_layer(e: &Entity, name: &str) -> bool {
+    let is = |n: &String| n.eq_ignore_ascii_case(name);
+    let attribute = |a: &Attrib| a.props.layer.as_ref().is_some_and(is);
+    is(&e.common.layer)
+        || match &e.kind {
+            EntityKind::AttDef(a) => attribute(a),
+            EntityKind::Insert(i) => i.attribs.iter().any(attribute),
+            EntityKind::MLeader(m) => m.block.iter().flat_map(|i| &i.attribs).any(attribute),
+            EntityKind::Viewport(v) => v.frozen_layers.iter().any(is) || v.layer_colors.iter().any(|(n, _)| is(n)),
+            _ => false,
+        }
+}
+
+/// Names the layer `new` wherever the entity names `old` ([`names_layer`]).
+pub(crate) fn rename_in(e: &mut Entity, old: &str, new: &str) {
+    let to = |n: &mut String| {
+        if n.eq_ignore_ascii_case(old) {
+            *n = new.to_owned();
+        }
+    };
+    let attributes = |list: &mut Vec<Attrib>| list.iter_mut().filter_map(|a| a.props.layer.as_mut()).for_each(to);
+    to(&mut e.common.layer);
+    match &mut e.kind {
+        EntityKind::AttDef(a) => a.props.layer.iter_mut().for_each(to),
+        EntityKind::Insert(i) => attributes(&mut i.attribs),
+        EntityKind::MLeader(m) => m.block.iter_mut().for_each(|i| attributes(&mut i.attribs)),
+        EntityKind::Viewport(v) => {
+            v.frozen_layers.iter_mut().for_each(to);
+            v.layer_colors.iter_mut().for_each(|(n, _)| to(n));
+        }
+        _ => {}
+    }
+}
+
+/// The layer `old` is `new` everywhere the drawing names it: in model space, every layout and
+/// every block definition ([`names_layer`]), in the saved layer states and the layers Layer
+/// Previous goes back to, and as the current layer.
+fn rename_layer(d: &mut Drawing, old: &str, new: &str) {
+    let repoint = |store: &mut EntityStore| {
+        let users: Vec<_> = store.iter().filter(|e| names_layer(e, old)).map(|e| e.handle).collect();
+        for h in users {
+            store.modify(h, |e| rename_in(e, old, new));
+        }
+    };
+    repoint(&mut d.model);
+    d.layouts.iter_mut().for_each(|layout| repoint(&mut layout.entities));
+    for block in d.blocks.values_mut() {
+        if block.entities.iter().any(|e| names_layer(e, old)) {
+            repoint(&mut std::sync::Arc::make_mut(block).entities);
+        }
+    }
+    // A saved list that has a layer of the new name already keeps both as they were.
+    let saved = |layers: &mut Vec<Layer>| {
+        if old.eq_ignore_ascii_case(new) || !layers.iter().any(|l| l.name.eq_ignore_ascii_case(new)) {
+            layers.iter_mut().filter(|l| l.name.eq_ignore_ascii_case(old)).for_each(|l| l.name = new.to_owned());
+        }
+    };
+    d.layer_states.iter_mut().for_each(|state| saved(&mut state.layers));
+    if let Ok(mut previous) = serde_json::from_str::<Vec<Layer>>(&d.header.str(PREVIOUS, "")) {
+        saved(&mut previous);
+        d.header.set_str(PREVIOUS, &serde_json::to_string(&previous).unwrap_or_default());
+    }
+    if d.header.str("CLAYER", "0").eq_ignore_ascii_case(old) {
+        d.header.set_str("CLAYER", new);
     }
 }
 
@@ -267,14 +317,17 @@ fn run_current(s: &mut Session, p: &Value) -> Result<Value> {
     ok()
 }
 
+/// The header variable that holds the layers Layer Previous goes back to.
+const PREVIOUS: &str = "KITION_CAD_LAYERP";
+
 fn prev_push(d: &mut kition_cad_doc::Drawing) {
     let snap = serde_json::to_string(&d.layers).unwrap_or_default();
-    d.header.set_str("KITION_CAD_LAYERP", &snap);
+    d.header.set_str(PREVIOUS, &snap);
 }
 
 fn run_layerp(s: &mut Session, _p: &Value) -> Result<Value> {
     let d = s.doc_mut()?;
-    let snap = d.header.str("KITION_CAD_LAYERP", "");
+    let snap = d.header.str(PREVIOUS, "");
     let layers: Vec<Layer> = serde_json::from_str(&snap).map_err(|_| bad("layer.previous", "No previous layer state."))?;
     d.layers = layers;
     Ok(json!({"message": "Restored previous layer states."}))

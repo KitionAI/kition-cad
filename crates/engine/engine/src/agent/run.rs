@@ -1124,6 +1124,40 @@ fn set_step(d: &Drawing, cmd: &str, p: &Value) -> Result<Step> {
     Ok(Step::of("object.setProperties", Value::Object(e)))
 }
 
+/// Refuses a call that would leave some of its `ids` as they are, naming each and why: an entity on
+/// a locked layer, which the engine's command passes over for the person who selected it, and one
+/// the drawing keeps as its file wrote it (`unknown`), whose geometry nothing here can move.
+fn refuse_unchangeable(d: &Drawing, cmd: &str, p: &Value) -> Result<()> {
+    let (locks, moves) = match cmd {
+        "object.move" | "object.rotate" | "object.scale" => (true, true),
+        "object.mirror" => (opt_bool(cmd, p, "erase")?.unwrap_or(false), true),
+        "edit.duplicate" | "object.array" => (false, true),
+        "edit.delete" => (true, false),
+        _ => return Ok(()),
+    };
+    let mut left: Vec<String> = Vec::new();
+    for h in entities(d, cmd, p, "ids")? {
+        let Some(entity) = d.entity(h) else { continue };
+        let id = ids::entity(h);
+        match &entity.kind {
+            EntityKind::Unknown(u) if moves => left.push(format!("{id} is a kind of entity Kition CAD keeps but cannot change ({})", u.dxf_type)),
+            _ if locks && d.layer(&entity.common.layer).is_some_and(|l| l.locked) => {
+                left.push(format!("{id} is on the locked layer {}", ids::record(d, Record::Layer, &entity.common.layer)));
+            }
+            _ => {}
+        }
+    }
+    if left.is_empty() {
+        return Ok(());
+    }
+    // A long list is told by its first ids and its length: one answer has to hold it.
+    const NAMED: usize = 20;
+    let more = left.len().saturating_sub(NAMED);
+    left.truncate(NAMED);
+    let more = if more > 0 { format!("; and {more} more") } else { String::new() };
+    Err(bad(cmd, format!("{}{more}. Nothing was changed: leave them out of `ids`, or unlock the layer (layer.set)", left.join("; "))))
+}
+
 /// Runs the offered command `cmd`; answers in typed ids.
 pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
     if !p.is_object() && !p.is_null() {
@@ -1142,6 +1176,7 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
     if step.space.is_some() && cmd != "viewport.add" {
         return create(s, cmd, &p, step);
     }
+    refuse_unchangeable(s.doc()?, cmd, &p)?;
     let before = handles(s.doc()?);
     let layouts_before: Vec<String> = s.doc()?.layouts.iter().map(|l| l.name.clone()).collect();
     let mut params = step.params.clone();

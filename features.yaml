@@ -35,7 +35,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [cad.agent.act/walls-layer, regressions/issue-param-types, regressions/issue-read-only-fields, regressions/issue-conformance-basic-kcad, regressions/issue-host-steps-refused]
+    cases: [cad.agent.act/walls-layer, regressions/issue-param-types, regressions/issue-read-only-fields, regressions/issue-conformance-basic-kcad, regressions/issue-host-steps-refused, regressions/issue-agent-names-what-stays]
     since: "2026-11-17"
   - id: cad.agent.recover
     title: An agent fixes what the check reports
@@ -404,6 +404,7 @@ features:
     paths: [crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/src/cmd/layer/prompts.rs, crates/engine/engine/src/cmd/layout.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.properties): the Layers list makes current, turns on and off, freezes, locks, sets colour, linetype and lineweight, renames and deletes with a reason; the ribbon's layer field. Layer tools (isolate, match, merge, states) run from the Format tab as commands with prompts or parameter dialogs; no case yet proves them end to end in the editor and through save and reopen."
+    cases: [regressions/issue-layer-rename-everywhere]
     since: "2026-11-17"
   - id: cad.layout.paper
     title: "Layouts, viewports, model and paper space"
