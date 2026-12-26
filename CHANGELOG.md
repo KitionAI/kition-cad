@@ -5,23 +5,25 @@
 - Text in a DXF older than R2007 is read in the code page the file names, so Chinese, Japanese,
   Korean, Cyrillic, Greek and other text is right, and stays right when the drawing is saved. It was
   read as Latin text, and the first save wrote that.
-- A drawing that does not hold all of its DXF is not saved over it: text in a code page Kition CAD
-  does not know, or not valid in the one the file names, and splines off the drawing plane, which
-  show flat. The editor says what it is as the drawing opens and offers Save as Kition Drawing, and
-  Save As under another name works.
+- A changed drawing is not saved over a DXF it does not hold all of: text in a code page Kition CAD
+  does not know, or not valid in the one the file names, splines off the drawing plane, which show
+  flat, and a hatch with more curved edges than one can hold. The editor says what it is as the
+  drawing opens and offers Save as Kition Drawing, and Save As under another name works. A comment
+  alone is saved as before, and the file keeps its bytes.
 - Before the first save of a DXF another program wrote, the editor says what the save leaves out of
   that file: a later release, objects, extended data, classes, the geometry of solids. `cad_check`
   reports both as `cad.not-kept`.
-- A hatch bounded by a spline keeps that edge, and a leader the height of its points.
+- A hatch bounded by splines keeps those edges, and a leader the height of its points.
 - A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
   with the square of their count.
 - Renaming a layer renames it in the lists of frozen and coloured layers of layout viewports, on the
-  attributes of block references, in saved layer states and for Layer Previous.
+  attributes of block references, in saved layer states and in the layers Layer Previous and
+  Unisolate put back.
 - An agent's move, rotation, scaling, mirroring, copy, array or deletion that would leave some of its
   entities as they are, because their layer is locked or their kind is only kept, names them and
-  changes nothing. It answered `done`.
-- Undo and Redo are offered only while they change something, also in a long session: past the last
-  hundred steps they did nothing.
+  changes nothing. It answered `done`. A copy in place still copies every kind.
+- Undo and Redo are offered only while they change something. In a long session they were offered past
+  the last hundred steps and did nothing, and so was Redo after an agent had changed the drawing.
 - Comment threads stay when a change is refused and the drawing goes on from a new state.
 
 ## 0.2.2026122601
