@@ -111,6 +111,7 @@ impl CadDocument {
             plan.others = running.others;
             plan.since = running.since.clone();
             plan.edited = running.edited;
+            plan.parted = running.parted;
             preview.session.running = Some(plan);
         }
         if let Some(saved) = agent["state"].as_str() {

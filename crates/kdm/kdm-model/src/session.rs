@@ -10,10 +10,13 @@
 //! referenced by path). Everything here is `Send`.
 
 use kition_cad_doc::Drawing;
-use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, OriginKind, UndoOutcome, UndoScope, Version};
+use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, OriginKind, Tx, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{Damage, KitModel, KitSession, MemoryBlobs};
 
 use crate::{CadModel, Ids, Result, canonical, handle_range, identify_cells, kit_err, next_handle, read_document, write_changes, write_document};
+
+/// Writes a drawing's changes in a transaction ([`CadSession::write`]).
+type WriteChanges<'a> = Box<dyn FnOnce(&mut Tx<'_>) -> Result<()> + 'a>;
 
 /// One open drawing as a KDM state and the engine's view of it. See the module docs.
 pub struct CadSession {
@@ -92,26 +95,49 @@ impl CadSession {
     /// replicated changed or `origin` is a `system`/`import` one (never an undo step). On failure
     /// nothing is written and the view is the KDM state's.
     pub fn record(&mut self, origin: &Origin, after: &Drawing) -> Result<u32> {
-        let mut identified = after.clone();
-        identify_cells(&mut identified);
-        let after = &identified;
-        let before = self.inner.model().drawing.clone();
-        let mut ids = self.inner.model_mut().take_ids();
         let version = self.inner.version();
-        let result = self.inner.record(origin, |tx| write_changes(tx, &before, after, &mut ids).map(|_| ()).map_err(Into::into));
-        if let Err(error) = result {
-            // The id maps may name objects the failed transaction never made: read them again.
-            let model = CadModel::load(self.inner.kdm_state(), &MemoryBlobs::default())?;
-            *self.inner.model_mut() = model;
-            return Err(error);
-        }
-        self.inner.model_mut().adopt(after.clone(), ids);
+        self.write(after, |inner, write| inner.record(origin, write))?;
         let wrote = self.inner.version() != version;
         let undoable = wrote && !matches!(origin.kind, OriginKind::System | OriginKind::Import);
         if undoable {
             self.count_step();
         }
         Ok(u32::from(undoable))
+    }
+
+    /// [`CadSession::record`] into the top undo step of `origin`'s scope, which holds the KDM
+    /// state's newest change (`KdmState::transact_in_step` refuses any other): for a command that is
+    /// written as it goes. Answers whether the step is still one: `false` when, with this, it
+    /// changes nothing.
+    pub fn record_onto(&mut self, origin: &Origin, after: &Drawing) -> Result<bool> {
+        let scope = UndoScope::of(origin.kind).unwrap_or(UndoScope::Person);
+        let held = self.write(after, |inner, write| inner.record_in_step(scope, origin, write))?.1.is_some();
+        if !held {
+            self.undo_steps = self.undo_steps.saturating_sub(1);
+        }
+        Ok(held)
+    }
+
+    /// Hands what differs between the view and `after` to `transact`, which writes it, then makes
+    /// `after` the view. On failure the view is the KDM state's.
+    fn write<R>(&mut self, after: &Drawing, transact: impl FnOnce(&mut KitSession<CadModel>, WriteChanges<'_>) -> Result<R>) -> Result<R> {
+        let mut after = after.clone();
+        identify_cells(&mut after);
+        let before = self.inner.model().drawing.clone();
+        let mut ids = self.inner.model_mut().take_ids();
+        let write = |tx: &mut Tx<'_>| write_changes(tx, &before, &after, &mut ids).map(|_| ()).map_err(Into::into);
+        match transact(&mut self.inner, Box::new(write)) {
+            Ok(value) => {
+                self.inner.model_mut().adopt(after, ids);
+                Ok(value)
+            }
+            Err(error) => {
+                // The id maps may name objects the failed transaction never made: read them again.
+                let model = CadModel::load(self.inner.kdm_state(), &MemoryBlobs::default())?;
+                *self.inner.model_mut() = model;
+                Err(error)
+            }
+        }
     }
 
     /// Counts a new undo step. It took the redo steps of its own scope, and no other's.
@@ -127,7 +153,7 @@ impl CadSession {
     pub fn write_comments<R>(
         &mut self,
         principal: &str,
-        f: impl FnOnce(&CadModel, &mut kition_kit::kdm::Tx<'_>) -> std::result::Result<R, String>,
+        f: impl FnOnce(&CadModel, &mut Tx<'_>) -> std::result::Result<R, String>,
     ) -> std::result::Result<R, String> {
         let origin = Origin::new(OriginKind::System, principal).with_label("comment");
         let mut failed = None;

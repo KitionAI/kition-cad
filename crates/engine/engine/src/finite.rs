@@ -20,24 +20,20 @@ impl Session {
     /// NaN or infinite numbers, put the drawing and selection back and return the error to report.
     pub(crate) fn refuse_non_finite(&mut self, uid: u64, before: &Arc<Drawing>, selection: &[Handle], cmd: &str) -> crate::Result<()> {
         let Some(st) = self.docs.iter_mut().find(|d| d.uid == uid) else { return Ok(()) };
-        let Some(error) = non_finite_change(before, &st.doc, cmd) else { return Ok(()) };
+        let Some(why) = non_finite_change(before, &st.doc) else { return Ok(()) };
         st.doc = before.clone();
         st.selection = selection.to_vec();
-        Err(error)
+        Err(EngineError::BadParams { cmd: cmd.into(), msg: format!("{why}. Nothing was changed") })
     }
 }
 
-/// Why command `cmd` is refused, when an object it changed since `before` has NaN or infinite
-/// numbers.
-pub(crate) fn non_finite_change(before: &Arc<Drawing>, after: &Arc<Drawing>, cmd: &str) -> Option<EngineError> {
+/// Why a command is refused, when an object it changed since `before` has NaN or infinite numbers.
+pub(crate) fn non_finite_change(before: &Arc<Drawing>, after: &Arc<Drawing>) -> Option<String> {
     if Arc::ptr_eq(before, after) {
         return None;
     }
     let h = first_non_finite(before, after)?;
-    Some(EngineError::BadParams {
-        cmd: cmd.into(),
-        msg: format!("the result is too large: object {} would get infinite or undefined coordinates. Nothing was changed", h.hex()),
-    })
+    Some(format!("the result is too large: object {} would get infinite or undefined coordinates", h.hex()))
 }
 
 /// The first object changed between `before` and `after` that has a NaN or infinite number, or

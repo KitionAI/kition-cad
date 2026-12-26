@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-refused-command-ends
+feature: cad.collab.drafts
+intent: >-
+  A command refused for a locked layer or coordinates too large ends, and with it its own Undo
+  option, which put back what the refusal had taken. All it wrote to the KDM state goes back,
+  however many steps that took: more than the KDM state keeps left the first of them, and the
+  message said nothing was changed. Where something has to stay the message says so. A change of
+  the same history in the middle of a command (from a panel, or run for another person) parts it:
+  what the command drew before is a step of its own, so a refusal takes back neither, and Undo
+  takes them back one by one.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/others_beside_command.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: others_beside_command }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

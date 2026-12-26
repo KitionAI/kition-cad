@@ -214,6 +214,16 @@ impl DocState {
         self.redo.retain(|u| u.scope != scope);
         behind(&mut self.redo);
         self.pushed = self.pushed.saturating_add(1);
+        self.drop_oldest();
+    }
+    /// Puts `snapshot` below the steps pushed since [`DocState::pushed`] was `mark`: one step more,
+    /// that came before them.
+    pub(crate) fn insert_undo(&mut self, mark: u64, snapshot: Snapshot) {
+        self.undo.insert(self.pushed_since(mark).start, snapshot);
+        self.pushed = self.pushed.saturating_add(1);
+        self.drop_oldest();
+    }
+    fn drop_oldest(&mut self) {
         let excess = self.undo.len().saturating_sub(2000);
         self.undo.drain(..excess);
     }
@@ -501,7 +511,7 @@ pub struct Running {
     /// Who started it (the session's origin then): its edits are theirs, also when another
     /// origin's command runs before it ends.
     pub origin: Origin,
-    /// [`DocState::others`] when it started: `before` lacks what came in since.
+    /// [`DocState::others`] at `before`, which lacks what came in since.
     pub others: u64,
     /// The drawing as others last left it while the command ran (`before` until they change it).
     /// What the command changed is told from here, and a command that is refused goes back to
@@ -509,14 +519,36 @@ pub struct Running {
     pub since: Arc<Drawing>,
     /// `since` has edits of the command's own.
     pub edited: bool,
+    /// What it drew until a command of the same history ran beside it is a step of its own
+    /// already (`Session::part_running`): `before` is the drawing after that command.
+    pub parted: bool,
+    /// It was refused and `since` still has edits of its own that no undo takes back: the KDM
+    /// state has not all of its steps any more.
+    pub lost: bool,
 }
 
 impl Running {
     /// The command `id`, starting now on the drawing `st`.
     pub(crate) fn new(id: String, machine: Box<dyn Interactive>, st: &DocState, origin: Origin) -> Self {
         let (before, others) = (st.doc.clone(), st.others);
-        Running { id, machine, since: before.clone(), before, selection_before: st.selection.clone(), origin, others, edited: false }
+        Running {
+            id,
+            machine,
+            since: before.clone(),
+            before,
+            selection_before: st.selection.clone(),
+            origin,
+            others,
+            edited: false,
+            parted: false,
+            lost: false,
+        }
     }
+}
+
+/// The label of command `id`'s undo steps.
+pub(crate) fn label_of(id: &str) -> &'static str {
+    find_command(id).map_or("Command", |c| c.label)
 }
 
 /// The drawing before one step of a running command, for the command's own Undo option
@@ -877,14 +909,24 @@ impl Session {
     /// Run a command with JSON parameters (no dialogs). Records undo when the drawing changes.
     /// Afterwards (at the top level) what it changed is written to the drawing's KDM state.
     ///
-    /// Run by another origin (an agent's command) while an interactive command is running, the
-    /// running command's edits so far are written first as its own origin's, and its undo step
-    /// keeps them (`Session::hold_running_edits`). What this command changes stays when the
-    /// running one is refused ([`Running::since`]).
+    /// Run while an interactive command is running, what this command changes stays when the
+    /// running one is refused ([`Running::since`]). The running command's edits so far are written
+    /// first as its own origin's: its undo step keeps them beside an agent's command
+    /// (`Session::hold_running_edits`), and beside one of its own history they are a step of their
+    /// own (`Session::part_running`).
     pub fn execute(&mut self, id: &str, params: &Value) -> Result<Value> {
+        if self.depth == 0 { self.execute_beside(id, params) } else { self.execute_inner(id, params) }
+    }
+
+    /// [`Session::execute`] of a command no other runs: beside the running one, if there is one.
+    fn execute_beside(&mut self, id: &str, params: &Value) -> Result<Value> {
         let beside = self.beside_running();
         let held = self.hold_running_edits();
-        let result = self.top(|s| s.execute_inner(id, params));
+        let result = self.top(|s| {
+            let result = s.execute_inner(id, params);
+            s.part_running(beside.as_ref());
+            result
+        });
         self.give_back_running_edits(held);
         self.came_beside(beside);
         result
@@ -971,7 +1013,7 @@ impl Session {
             // Transparent commands (zoom, pan…) run without cancelling the active one.
             if spec.interactive.is_none() {
                 self.echo(format!(">>{}", spec.label));
-                return self.execute(spec.id, &Value::Null).map(|_| ());
+                return self.execute_beside(spec.id, &Value::Null).map(|_| ());
             }
         }
         if self.running.is_some() {
@@ -1102,20 +1144,27 @@ impl Session {
                 run.machine.begin(self)
             }
         };
-        let step = step.and_then(|step| {
-            self.refuse_running(&mut run, locks::locked_change)?;
+        let refused = step.as_ref().ok().and_then(|step| {
             // The end of the command looks at its result itself. Before that, no such number is to
             // be written: the KDM state takes none.
-            if matches!(step, Step::Continue) && find_command(&run.id).is_some_and(|c| c.undoable) {
-                self.refuse_running(&mut run, finite::non_finite_change)?;
-            }
-            Ok(step)
+            let goes_on = matches!(step, Step::Continue) && find_command(&run.id).is_some_and(|c| c.undoable);
+            let locked = self.refuse_running(&mut run, locks::locked_change);
+            locked.and_then(|()| if goes_on { self.refuse_running(&mut run, finite::non_finite_change) } else { Ok(()) }).err()
         });
         // Redraw what the command has added so far (LINE adds a segment per point), not only when it ends.
         if let Ok(st) = self.state_mut()
             && !Arc::ptr_eq(&run.before, &st.doc)
         {
             st.revision += 1;
+        }
+        if let Some(e) = refused {
+            // The command ends: what it knows of its own steps (its points, its Undo) went with them.
+            self.echo(cmd::typed_error(&e));
+            self.echo("*Cancel*");
+            self.rejected_inputs = self.rejected_inputs.wrapping_add(1);
+            self.pending_window = None;
+            self.record_running(run);
+            return Ok(());
         }
         match step {
             Ok(Step::Continue) => {
@@ -1181,11 +1230,11 @@ impl Session {
         if let Ok(d) = self.doc_mut() {
             d.ensure_record_ids();
         }
-        let label = find_command(&run.id).map(|c| c.label).unwrap_or("Command");
+        let label = label_of(&run.id).to_string();
         let scope = self.undo_scope();
         if let Ok(st) = self.state_mut() {
             let behind = st.others != run.others;
-            st.push_undo(Snapshot { behind, ..Snapshot::new(label.to_string(), run.before, run.selection_before, 0, scope) });
+            st.push_undo(Snapshot { behind, dropped: run.lost, ..Snapshot::new(label, run.before, run.selection_before, 0, scope) });
             st.revision += 1;
         }
     }
@@ -1197,12 +1246,12 @@ impl Session {
     }
 
     /// The Undo option of a running command: the drawing as it was `before` its last step, and
-    /// whether it is. When others changed it since, their work would go with the step, so nothing
-    /// changes and the command line says so.
+    /// whether it is. When anything but the command changed it since (others, or the same person from
+    /// a panel), that would go with the step, so nothing changes and the command line says so.
     pub(crate) fn back_to(&mut self, before: Before) -> Result<bool> {
         let st = self.state_mut()?;
         if st.others != before.others {
-            self.echo("Others changed the drawing since that step. End the command to undo it.");
+            self.echo("Something else changed the drawing since that step. End the command to undo it.");
             return Ok(false);
         }
         // Settings changed meanwhile stay.

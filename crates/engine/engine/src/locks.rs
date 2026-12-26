@@ -8,15 +8,15 @@ use crate::{EngineError, Session};
 impl Session {
     pub(crate) fn refuse_locked_changes(&mut self, uid: u64, before: &Arc<Drawing>, selection: &[Handle], command: &str) -> crate::Result<()> {
         let Some(state) = self.docs.iter_mut().find(|d| d.uid == uid) else { return Ok(()) };
-        let Some(error) = locked_change(before, &state.doc, command) else { return Ok(()) };
+        let Some(why) = locked_change(before, &state.doc) else { return Ok(()) };
         state.doc = before.clone();
         state.selection = selection.to_vec();
-        Err(error)
+        Err(EngineError::BadParams { cmd: command.into(), msg: format!("{why}. Nothing was changed") })
     }
 }
 
-/// Why `command` is refused, when it changed an object on a layer that is locked in `before`.
-pub(crate) fn locked_change(before: &Arc<Drawing>, after: &Arc<Drawing>, command: &str) -> Option<EngineError> {
+/// Why a command is refused, when it changed an object on a layer that is locked in `before`.
+pub(crate) fn locked_change(before: &Arc<Drawing>, after: &Arc<Drawing>) -> Option<String> {
     if Arc::ptr_eq(before, after) || !before.layers.iter().any(|layer| layer.locked) {
         return None;
     }
@@ -33,7 +33,7 @@ pub(crate) fn locked_change(before: &Arc<Drawing>, after: &Arc<Drawing>, command
             now.is_none_or(|now| !Arc::ptr_eq(now, *old) && !follows_a_rename(before, after, old, now))
                 || before.space_of(old.handle) != after.space_of(old.handle)
         })?;
-    Some(EngineError::BadParams { cmd: command.into(), msg: format!("object {} is on a locked layer. Nothing was changed", locked.handle.hex()) })
+    Some(format!("object {} is on a locked layer", locked.handle.hex()))
 }
 
 /// Whether all that changed in `old` is the new name of layers it names in its lists (a viewport's

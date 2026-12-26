@@ -13,9 +13,10 @@
 //! pruned, constraints re-solved, associative dimensions updated) and the panic guard's rollback
 //! are all replicated, each in the transaction of the step they belong to. A running interactive
 //! command is written when it ends, as the one step it is (an import in the middle of it writes
-//! it so far first; the step then undoes every transaction it took). One that is refused in the
-//! end, or fails, takes back its own edits and those transactions, and what others changed while
-//! it ran stays ([`Running::since`]).
+//! it so far first; the step then undoes every transaction it took). One that is refused, or
+//! fails, ends: its own edits and those transactions go back, and what others changed while it ran
+//! stays ([`Running::since`]). When another command of the same history changes the drawing
+//! beside it, what it drew until then becomes a step of its own first ([`Session::part_running`]).
 //!
 //! Undo is per person: each history step remembers how many KDM state undo steps it took
 //! ([`crate::Snapshot::steps`]); undo and redo step the KDM state that many times and take the
@@ -61,6 +62,11 @@ fn no_kdm_state() -> EngineError {
     EngineError::Other("the drawing has no KDM state and none could be made".into())
 }
 
+/// Whose history the steps of `origin` are in (KitModel M12a).
+pub(crate) fn scope_of(origin: &Origin) -> UndoScope {
+    UndoScope::of(origin.kind).unwrap_or(UndoScope::Person)
+}
+
 /// The drawing a command runs in, before a call that may change it beside the command
 /// ([`Session::beside_running`]).
 pub(crate) struct Beside {
@@ -70,7 +76,8 @@ pub(crate) struct Beside {
     since: Arc<Drawing>,
     /// [`DocState::pushed`].
     pushed: u64,
-    /// The call is the same person's as the running command.
+    /// The call is of the running command's own history: the same person's, or for a person's
+    /// command anyone else's who is no agent.
     own: bool,
 }
 
@@ -92,8 +99,11 @@ pub struct Link {
     /// [`DocState::pushed`] when the bridge last looked.
     pub(crate) mark: u64,
     /// KDM state steps written for a running command before it ended (an import in the middle of
-    /// it): they belong to the step it pushes.
+    /// it): they belong to the step it pushes. They are the newest of their scope.
     pub(crate) pending: u32,
+    /// The KDM state's version once the newest of `pending` was written: while it is this one, the
+    /// command's next edits join that step.
+    pub(crate) written: Option<Version>,
     /// KDM state steps of a running command written before another origin's command ran in the
     /// middle of it ([`Session::hold_running_edits`]): kept from that command's step, they go back
     /// to `pending` when it returns.
@@ -113,7 +123,19 @@ pub struct Link {
 
 impl Link {
     pub(crate) fn new(doc: &Arc<Drawing>) -> Self {
-        Self { kdm: None, synced: doc.clone(), resets: 0, mark: 0, pending: 0, held: 0, running: None, refused: false, identity: None, left: None }
+        Self {
+            kdm: None,
+            synced: doc.clone(),
+            resets: 0,
+            mark: 0,
+            pending: 0,
+            written: None,
+            held: 0,
+            running: None,
+            refused: false,
+            identity: None,
+            left: None,
+        }
     }
 }
 
@@ -162,11 +184,9 @@ impl DocState {
         }
         if pushed.is_empty() {
             if live {
-                if force && !Arc::ptr_eq(&self.link.synced, &self.doc) {
+                if force {
                     let after = self.doc.clone();
-                    let steps = self.record_kdm(origin, &after).unwrap_or(0);
-                    self.link.pending = self.link.pending.saturating_add(steps);
-                    self.link.running = UndoScope::of(origin.kind);
+                    self.record_running(origin, &after);
                 }
                 return;
             }
@@ -197,7 +217,8 @@ impl DocState {
                     }
                 }
                 if let Some(e) = self.undo.get_mut(i) {
-                    e.steps = steps;
+                    // A command's first part has its own already ([`Session::part_running`]).
+                    e.steps = e.steps.saturating_add(steps);
                 }
             }
         }
@@ -238,6 +259,36 @@ impl DocState {
                 None
             }
         }
+    }
+
+    /// Writes what a running command, `origin`'s, drew so far: the drawing `after`. All it writes
+    /// until something else is written is one step of the KDM state, which keeps few of a scope.
+    fn record_running(&mut self, origin: &Origin, after: &Arc<Drawing>) {
+        if Arc::ptr_eq(&self.link.synced, after) {
+            return;
+        }
+        let newest = self.link.kdm.as_ref().map(CadSession::version);
+        if self.link.pending > 0
+            && newest.is_some()
+            && newest == self.link.written
+            && let Some(kdm) = self.link.kdm.as_mut()
+        {
+            match kdm.record_onto(origin, after) {
+                Ok(held) => {
+                    self.link.synced = after.clone();
+                    self.link.pending = self.link.pending.saturating_sub(u32::from(!held));
+                }
+                Err(error) => {
+                    log::warn!("the drawing KDM state refused an edit: {error}");
+                    self.detach_kdm();
+                }
+            }
+        } else {
+            let steps = self.record_kdm(origin, after).unwrap_or(0);
+            self.link.pending = self.link.pending.saturating_add(steps);
+        }
+        self.link.running = UndoScope::of(origin.kind);
+        self.link.written = self.link.kdm.as_ref().map(CadSession::version);
     }
 
     /// The KDM state, made now from the current drawing if there is none yet (anything not written
@@ -453,20 +504,22 @@ impl DocState {
     /// Takes back in the KDM state what it was given of a running command ([`Link::pending`]), for a
     /// command that is refused: the drawing (now as others last left it) becomes its view, with all
     /// that others did. `floor` is the drawing's next handle before, which the view never lowers.
-    /// `false` when there was nothing to take back, or the KDM state refused and was left.
-    fn unwrite_running(&mut self, floor: u64) -> bool {
+    /// Answers whether that was all of it: the KDM state keeps few steps of a scope, and of a
+    /// command others worked beside more often than that the first are gone. `None` when there was
+    /// nothing to take back, or the KDM state refused and was left.
+    fn unwrite_running(&mut self, floor: u64) -> Option<bool> {
         if self.link.pending == 0 || self.link.kdm.is_none() {
-            return false;
+            return None;
         }
         // Writing the command took the redo steps of its scope: the history is told before the
         // command's own come onto that stack.
         self.drop_unheld();
         let steps = std::mem::take(&mut self.link.pending);
         let scope = self.link.running.unwrap_or(UndoScope::Person);
-        let Some(beyond) = self.take_running_steps(steps, scope) else {
+        let Some((all, beyond)) = self.take_running_steps(steps, scope) else {
             self.detach_kdm();
             self.link.mark = self.pushed;
-            return false;
+            return None;
         };
         self.take_below(true, scope, beyond);
         if let Some(kdm) = self.link.kdm.as_ref() {
@@ -475,15 +528,15 @@ impl DocState {
         self.link.synced = self.doc.clone();
         self.link.mark = self.pushed;
         self.trim_kdm();
-        true
+        Some(all)
     }
 
     /// Undoes the newest `steps` KDM state steps of `scope`, a running command's. A call that finds
     /// nothing left to change in them (others erased what they drew) goes on to the history's step
-    /// below ([`DocState::take_kdm_steps`]): that one is made again at once. Answers how many steps
-    /// of the history's the KDM state dropped on the way, all with nothing left to change; `None`
-    /// when it refused (the caller leaves it).
-    fn take_running_steps(&mut self, steps: u32, scope: UndoScope) -> Option<usize> {
+    /// below ([`DocState::take_kdm_steps`]): that one is made again at once. Answers whether the KDM
+    /// state had them all, and how many steps of the history's it dropped on the way, all with
+    /// nothing left to change; `None` when it refused (the caller leaves it).
+    fn take_running_steps(&mut self, steps: u32, scope: UndoScope) -> Option<(bool, usize)> {
         let kdm = self.link.kdm.as_mut()?;
         let want = steps as usize;
         let mut taken = 0usize;
@@ -498,7 +551,7 @@ impl DocState {
                 taken -= 1;
             }
         }
-        Some(taken.saturating_sub(want))
+        Some((taken >= want, taken.saturating_sub(want)))
     }
 
     /// The history steps of `scope` below an undone (or redone) one whose `beyond` KDM state steps
@@ -595,19 +648,16 @@ impl Session {
         std::mem::replace(&mut self.origin, origin)
     }
 
-    /// Before a top-level command of another origin than the running interactive command's (an
-    /// agent's command while the person is in the middle of LINE): writes the running command's
-    /// edits so far to the KDM state as its origin's, and holds those KDM state steps away from the
-    /// other command's step. Without this, the segments the person had drawn were written with the
+    /// Before a command of the other history than the running interactive command's (an agent's
+    /// command while the person is in the middle of LINE): writes the running command's edits so far
+    /// to the KDM state as its origin's, and holds those KDM state steps away from the other
+    /// command's step. Without this, the segments the person had drawn were written with the
     /// agent's command, as the agent's step: the person's Undo of the LINE left them, the agent's
     /// took them. Answers the drawing whose steps are held and where its history is, for
     /// [`Session::give_back_running_edits`].
     pub(crate) fn hold_running_edits(&mut self) -> Option<(u64, u64)> {
-        if self.depth != 0 {
-            return None;
-        }
-        let origin = self.origin();
-        let running = self.running.as_ref().filter(|run| run.origin != origin)?.origin.clone();
+        let scope = self.undo_scope();
+        let running = self.running.as_ref().filter(|run| scope_of(&run.origin) != scope)?.origin.clone();
         let st = self.state_mut().ok()?;
         st.sync_kdm(&running, true, true);
         let pending = std::mem::take(&mut st.link.pending);
@@ -628,21 +678,48 @@ impl Session {
         }
     }
 
-    /// The drawing of the running command, before a top-level call that may change it beside that
-    /// command: for [`Session::came_beside`]. `None` when no command is running, and for what a
-    /// command runs itself.
+    /// The drawing of the running command, before a call that may change it beside that command: for
+    /// [`Session::part_running`] and [`Session::came_beside`]. `None` when no command is running (one
+    /// that runs another itself is not, while it does).
     pub(crate) fn beside_running(&self) -> Option<Beside> {
-        let run = self.running.as_ref().filter(|_| self.depth == 0)?;
+        let run = self.running.as_ref()?;
         let st = self.state().ok()?;
-        Some(Beside { uid: st.uid, doc: st.doc.clone(), since: run.since.clone(), pushed: st.pushed, own: run.origin == self.origin() })
+        let own = scope_of(&run.origin) == self.undo_scope();
+        Some(Beside { uid: st.uid, doc: st.doc.clone(), since: run.since.clone(), pushed: st.pushed, own })
+    }
+
+    /// After a command of the running one's own history made its step beside it: what the running
+    /// command drew until then becomes a step of its own, below that one. So each step takes back
+    /// what it names, the KDM state's steps of the running command stay the newest of their scope,
+    /// and a refusal takes back only what the command draws from here on.
+    pub(crate) fn part_running(&mut self, beside: Option<&Beside>) {
+        let Some(beside) = beside.filter(|beside| beside.own) else { return };
+        let Some(run) = self.running.as_mut().filter(|run| Arc::ptr_eq(&run.since, &beside.since)) else { return };
+        let Some(st) = self.docs.iter_mut().find(|d| d.uid == beside.uid && d.pushed != beside.pushed) else { return };
+        if !run.edited && Arc::ptr_eq(&beside.since, &beside.doc) {
+            return;
+        }
+        let resets = st.link.resets;
+        st.record_running(&run.origin, &beside.doc);
+        let steps = std::mem::take(&mut st.link.pending);
+        let (behind, dropped) = (st.others != run.others, st.link.resets != resets);
+        let label = crate::label_of(&run.id).to_owned();
+        let part = crate::Snapshot::new(label, run.before.clone(), run.selection_before.clone(), steps, scope_of(&run.origin));
+        st.insert_undo(beside.pushed, crate::Snapshot { behind, dropped, ..part });
+        if dropped {
+            // The KDM state refused and was left with both steps: the next one starts from the
+            // drawing now.
+            st.link.mark = st.pushed;
+        }
+        run.parted = true;
     }
 
     /// After the call [`Session::beside_running`] was asked before: what it changed is not the
     /// running command's, which tells its own edits from here on ([`Running::since`]).
     ///
-    /// A command of the same person's took the running command's edits so far into its own undo step
-    /// ([`DocState::sync_kdm`]); one that makes no step (a view inside a layout viewport) is part of
-    /// the running command.
+    /// A command of the same history left the running one's edits so far in a step of their own
+    /// ([`Session::part_running`]); one that makes no step (a view inside a layout viewport) is part
+    /// of the running command.
     pub(crate) fn came_beside(&mut self, beside: Option<Beside>) {
         let Some(beside) = beside else { return };
         // Not a command started since.
@@ -651,25 +728,30 @@ impl Session {
         if Arc::ptr_eq(&beside.doc, &st.doc) || (beside.own && beside.pushed == st.pushed) {
             return;
         }
+        st.others = st.others.saturating_add(1);
+        if beside.own {
+            (run.before, run.selection_before, run.others) = (st.doc.clone(), st.selection.clone(), st.others);
+        }
         run.edited = !beside.own && (run.edited || !Arc::ptr_eq(&beside.since, &beside.doc));
         run.since = st.doc.clone();
-        st.others = st.others.saturating_add(1);
     }
 
     /// Takes back what the running command `run` changed, and nothing else: the drawing is as it was
-    /// before the command, with what others did to it since. Its edits before theirs are in the KDM
-    /// state, which undoes them. A drawing without one (it holds a number or a handle twice that no
-    /// KDM state takes) keeps those: `run.edited` says so, and the command has a step for them.
+    /// before the command (or before its last part, [`Session::part_running`]), with what others did
+    /// to it since. Its edits before theirs are in the KDM state, which undoes them. A drawing
+    /// without one (it holds a number or a handle twice that no KDM state takes) keeps those, and
+    /// one whose KDM state has not all of them any more keeps the first: `run.edited` says so, and
+    /// the command has a step for them.
     pub(crate) fn take_back(&mut self, run: &mut Running) {
         let Ok(st) = self.state_mut() else { return };
         let floor = st.doc.handseed;
         let clean = Arc::ptr_eq(&run.since, &st.saved) && !run.edited;
         st.doc = run.since.clone();
-        if st.unwrite_running(floor) {
-            run.edited = false;
-            if clean {
-                st.saved = st.doc.clone();
-            }
+        let all = st.unwrite_running(floor);
+        run.lost = all == Some(false);
+        run.edited = run.lost || (run.edited && all.is_none());
+        if clean && all == Some(true) {
+            st.saved = st.doc.clone();
         }
         run.since = st.doc.clone();
         st.selection = run.selection_before.iter().copied().filter(|h| st.doc.entity(*h).is_some()).collect();
@@ -677,12 +759,18 @@ impl Session {
     }
 
     /// Refuses what the running command `run` changed since others last changed the drawing, when
-    /// `check` finds a reason: its edits are taken back ([`Session::take_back`]).
-    pub(crate) fn refuse_running(&mut self, run: &mut Running, check: fn(&Arc<Drawing>, &Arc<Drawing>, &str) -> Option<EngineError>) -> Result<()> {
+    /// `check` finds a reason: its edits are taken back ([`Session::take_back`]). The answer says
+    /// what of them stays.
+    pub(crate) fn refuse_running(&mut self, run: &mut Running, check: fn(&Arc<Drawing>, &Arc<Drawing>) -> Option<String>) -> Result<()> {
         let Ok(st) = self.state() else { return Ok(()) };
-        let Some(error) = check(&run.since, &st.doc, &run.id) else { return Ok(()) };
+        let Some(why) = check(&run.since, &st.doc) else { return Ok(()) };
         self.take_back(run);
-        Err(error)
+        let left = match (run.edited, run.parted) {
+            (true, _) => "What it drew first could not be taken back and stays",
+            (false, true) => "What it drew before the change made beside it stays, as a step of its own that Undo takes back",
+            (false, false) => "Nothing was changed",
+        };
+        Err(EngineError::BadParams { cmd: run.id.clone(), msg: format!("{why}. {left}") })
     }
 
     /// [`Session::execute`] as `origin` (a person, an agent): the KDM state records the edit as
