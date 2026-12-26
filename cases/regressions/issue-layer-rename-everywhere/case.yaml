@@ -4,8 +4,8 @@ feature: cad.layer.manage
 intent: >-
   A renamed layer keeps its new name wherever the drawing names it: the frozen and coloured
   layers of a layout viewport, also of one on a locked layer, the attributes of a block
-  reference, saved layer states and the layers Layer Previous goes back to. One Undo takes all
-  of it back.
+  reference, saved layer states and the layers Layer Previous and Unisolate go back to. One Undo
+  takes all of it back.
 layer: gate
 dimension: function
 source:

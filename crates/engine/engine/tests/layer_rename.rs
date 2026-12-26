@@ -1,11 +1,11 @@
 //! A renamed layer keeps its name everywhere the drawing uses it: also in the lists of a layout
 //! viewport (frozen and coloured layers), on attributes, in saved layer states and in the layers
-//! Layer Previous goes back to.
+//! Layer Previous and Unisolate go back to.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use kition_cad_engine::Session;
 use kition_cad_engine::doc::color::Color;
-use kition_cad_engine::doc::{EntityKind, Handle, LayerState, Space, Viewport};
+use kition_cad_engine::doc::{Drawing, EntityKind, Handle, LayerState, Space, Viewport};
 use serde_json::json;
 
 /// A drawing with the layers Walls and Doors and a layout whose viewport, on `on`, freezes Walls
@@ -45,6 +45,22 @@ fn viewport(s: &Session, h: Handle) -> Viewport {
     }
 }
 
+/// A reference to a block with an attribute definition; its attribute is on Walls.
+fn reference(s: &mut Session) -> Handle {
+    let tag = s.execute("attribute.define", &json!({ "at": [80, 0], "tag": "CODE", "default": "A1", "height": 2 })).unwrap()["id"].clone();
+    s.execute("block.addDialog", &json!({ "name": "Door", "base": [80, 0], "ids": [tag], "keep": "delete" })).unwrap();
+    let insert = s.execute("block.insert", &json!({ "name": "Door", "at": [80, 0] })).unwrap()["id"].clone();
+    let insert = Handle::parse_hex(insert.as_str().unwrap()).unwrap();
+    s.doc_mut()
+        .unwrap()
+        .modify_entity(insert, |e| {
+            let EntityKind::Insert(i) = &mut e.kind else { panic!("a reference") };
+            i.attribs[0].props.layer = Some("Walls".into());
+        })
+        .unwrap();
+    insert
+}
+
 #[test]
 fn a_viewport_keeps_a_renamed_layer_frozen_and_coloured() {
     let (mut s, h) = drawing("Views");
@@ -70,18 +86,9 @@ fn a_viewport_on_a_locked_layer_follows_the_new_name() {
 #[test]
 fn saved_layers_and_attributes_follow_the_new_name() {
     let (mut s, _) = drawing("Views");
-    // A block with an attribute definition on Walls, and a reference whose attribute is on Walls.
-    let tag = s.execute("attribute.define", &json!({ "at": [80, 0], "tag": "CODE", "default": "A1", "height": 2 })).unwrap()["id"].clone();
-    s.execute("block.addDialog", &json!({ "name": "Door", "base": [80, 0], "ids": [tag], "keep": "delete" })).unwrap();
-    let insert = s.execute("block.insert", &json!({ "name": "Door", "at": [80, 0] })).unwrap()["id"].clone();
-    let insert = Handle::parse_hex(insert.as_str().unwrap()).unwrap();
+    let insert = reference(&mut s);
     {
         let d = s.doc_mut().unwrap();
-        d.modify_entity(insert, |e| {
-            let EntityKind::Insert(i) = &mut e.kind else { panic!("a reference") };
-            i.attribs[0].props.layer = Some("Walls".into());
-        })
-        .unwrap();
         let layers = d.layers.clone();
         d.layer_states.push(LayerState { name: "Survey".into(), layers });
     }
@@ -98,4 +105,40 @@ fn saved_layers_and_attributes_follow_the_new_name() {
     s.execute("layer.previous", &json!({})).unwrap();
     let names: Vec<&str> = s.doc().unwrap().layers.iter().map(|l| l.name.as_str()).collect();
     assert!(names.contains(&"Outer walls") && !names.contains(&"Walls"), "{names:?}");
+}
+
+/// Unisolate puts a whole list of layers back. That list had the old name, so what followed the new
+/// one named a layer that was gone, here and in the saved file.
+#[test]
+fn a_layer_renamed_while_another_is_isolated_keeps_its_new_name() {
+    let (mut s, _) = drawing("Views");
+    reference(&mut s);
+    s.execute("layer.setCurrent", &json!({ "name": "Doors" })).unwrap();
+    let door = s.execute("line.add", &json!({ "points": [[0, 20], [10, 20]] })).unwrap()["ids"][0].clone();
+    s.execute("layer.isolate", &json!({ "ids": [door] })).unwrap();
+    assert!(!s.doc().unwrap().layer("Walls").unwrap().on);
+    s.execute("layer.set", &json!({ "name": "Walls", "newName": "Outer walls" })).unwrap();
+    s.execute("layer.unisolate", &json!({})).unwrap();
+    let here = s.doc().unwrap();
+    let file = kition_cad_io::read(&kition_cad_io::write(here, "plan.dxf").unwrap(), "plan.dxf").unwrap();
+    for (d, which) in [(here, "here"), (&file, "in the file")] {
+        assert!(d.layer("Outer walls").unwrap().on && d.layer("Walls").is_none(), "{which}: {:?}", d.layers);
+        let (viewports, attributes) = names_used(d);
+        for names in [&viewports, &attributes] {
+            assert!(names.contains(&"Outer walls") && names.iter().all(|name| d.layer(name).is_some()), "{which}: {names:?}");
+        }
+    }
+}
+
+/// The layers a drawing's viewports freeze, and those its attributes are on.
+fn names_used(d: &Drawing) -> (Vec<&str>, Vec<&str>) {
+    let (mut viewports, mut attributes) = (Vec::new(), Vec::new());
+    for e in d.model.iter().chain(d.layouts.iter().flat_map(|layout| layout.entities.iter())) {
+        match &e.kind {
+            EntityKind::Viewport(v) => viewports.extend(v.frozen_layers.iter().map(String::as_str)),
+            EntityKind::Insert(i) => attributes.extend(i.attribs.iter().filter_map(|a| a.props.layer.as_deref())),
+            _ => {}
+        }
+    }
+    (viewports, attributes)
 }

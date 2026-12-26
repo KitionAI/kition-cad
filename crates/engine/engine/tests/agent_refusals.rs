@@ -2,7 +2,7 @@
 //! nothing; the person's commands go on passing over them.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use kition_cad_engine::doc::{Common, Drawing, EntityKind, Space, Unknown};
+use kition_cad_engine::doc::{Common, Drawing, EntityKind, Handle, RawTag, Space, Unknown};
 use kition_cad_engine::{Session, agent};
 use serde_json::{Value, json};
 
@@ -22,7 +22,11 @@ fn drawing() -> (Session, [String; 3]) {
     let kept = s
         .doc_mut()
         .unwrap()
-        .add(&Space::Model, Common::default(), EntityKind::Unknown(Unknown { dxf_type: "MLINE".into(), tags: Vec::new() }))
+        .add(
+            &Space::Model,
+            Common::default(),
+            EntityKind::Unknown(Unknown { dxf_type: "MLINE".into(), tags: vec![RawTag { code: 2, value: "WALL".into() }] }),
+        )
         .unwrap();
     s.execute("layer.set", &json!({ "name": "Held", "locked": true })).unwrap();
     (s, [free, locked, format!("entity:{}", kept.hex())])
@@ -69,6 +73,25 @@ fn what_cannot_be_changed_is_named_and_nothing_is_changed() {
     refused(&mut s, "edit.delete", json!({ "ids": [free, locked] }), &[&locked], &free);
     call(&mut s, "object.move", json!({ "ids": [free], "delta": { "x": 100, "y": 0 } })).unwrap();
     call(&mut s, "edit.delete", json!({ "ids": [free, kept] })).unwrap();
+}
+
+/// A copy in place moves nothing, so what the drawing only keeps is copied with the rest: every copy
+/// of it was refused, also one without a `delta`.
+#[test]
+fn a_copy_in_place_also_copies_what_the_drawing_only_keeps() {
+    let (mut s, [free, _, kept]) = drawing();
+    let kind = |s: &Session, id: &str| {
+        let handle = Handle::parse_hex(id.trim_start_matches("entity:")).unwrap();
+        s.doc().unwrap().entity(handle).unwrap().kind.clone()
+    };
+    for params in [json!({ "ids": [free, kept] }), json!({ "ids": [free, kept], "delta": { "x": 0, "y": 0 } })] {
+        let made = call(&mut s, "edit.duplicate", params).unwrap();
+        let [line, copy] = made["ids"].as_array().unwrap().as_slice() else { panic!("two copies: {made}") };
+        let (line, copy) = (line.as_str().unwrap(), copy.as_str().unwrap());
+        assert!(copy != kept && kind(&s, copy) == kind(&s, &kept), "{copy} has all of {kept}");
+        assert_eq!(kind(&s, line), kind(&s, &free));
+    }
+    refused(&mut s, "edit.duplicate", json!({ "ids": [free, kept], "delta": { "x": 0, "y": 0.5 } }), &[&kept, "MLINE"], &free);
 }
 
 /// The person's Move of a selection takes what it can, as before.

@@ -275,7 +275,7 @@ pub(crate) fn rename_in(e: &mut Entity, old: &str, new: &str) {
 
 /// The layer `old` is `new` everywhere the drawing names it: in model space, every layout and
 /// every block definition ([`names_layer`]), in the saved layer states and the layers Layer
-/// Previous goes back to, and as the current layer.
+/// Previous and Unisolate go back to, and as the current layer.
 fn rename_layer(d: &mut Drawing, old: &str, new: &str) {
     let repoint = |store: &mut EntityStore| {
         let users: Vec<_> = store.iter().filter(|e| names_layer(e, old)).map(|e| e.handle).collect();
@@ -297,9 +297,11 @@ fn rename_layer(d: &mut Drawing, old: &str, new: &str) {
         }
     };
     d.layer_states.iter_mut().for_each(|state| saved(&mut state.layers));
-    if let Ok(mut previous) = serde_json::from_str::<Vec<Layer>>(&d.header.str(PREVIOUS, "")) {
-        saved(&mut previous);
-        d.header.set_str(PREVIOUS, &serde_json::to_string(&previous).unwrap_or_default());
+    for kept in [PREVIOUS, ISOLATED] {
+        if let Ok(mut layers) = serde_json::from_str::<Vec<Layer>>(&d.header.str(kept, "")) {
+            saved(&mut layers);
+            d.header.set_str(kept, &serde_json::to_string(&layers).unwrap_or_default());
+        }
     }
     if d.header.str("CLAYER", "0").eq_ignore_ascii_case(old) {
         d.header.set_str("CLAYER", new);
@@ -319,6 +321,8 @@ fn run_current(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The header variable that holds the layers Layer Previous goes back to.
 const PREVIOUS: &str = "KITION_CAD_LAYERP";
+/// The header variable that holds the layers Unisolate goes back to.
+const ISOLATED: &str = "KITION_CAD_LAYISO";
 
 fn prev_push(d: &mut kition_cad_doc::Drawing) {
     let snap = serde_json::to_string(&d.layers).unwrap_or_default();
@@ -396,7 +400,7 @@ fn run_layiso(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let d = s.doc_mut()?;
     prev_push(d);
-    d.header.set_str("KITION_CAD_LAYISO", &serde_json::to_string(&d.layers).unwrap_or_default());
+    d.header.set_str(ISOLATED, &serde_json::to_string(&d.layers).unwrap_or_default());
     for l in &mut d.layers {
         if !keep.iter().any(|k| k.eq_ignore_ascii_case(&l.name)) {
             l.on = false;
@@ -410,7 +414,7 @@ fn run_layiso(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_layuniso(s: &mut Session, _p: &Value) -> Result<Value> {
     let d = s.doc_mut()?;
-    let snap = d.header.str("KITION_CAD_LAYISO", "");
+    let snap = d.header.str(ISOLATED, "");
     let layers: Vec<Layer> = serde_json::from_str(&snap).map_err(|_| bad("layer.unisolate", "No isolated layers."))?;
     d.layers = layers;
     ok()

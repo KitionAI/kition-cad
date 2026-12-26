@@ -1131,7 +1131,9 @@ fn refuse_unchangeable(d: &Drawing, cmd: &str, p: &Value) -> Result<()> {
     let (locks, moves) = match cmd {
         "object.move" | "object.rotate" | "object.scale" => (true, true),
         "object.mirror" => (opt_bool(cmd, p, "erase")?.unwrap_or(false), true),
-        "edit.duplicate" | "object.array" => (false, true),
+        // A copy in place moves nothing: what the drawing keeps as it came is copied as it came.
+        "edit.duplicate" => (false, get(p, "delta").is_some() && delta(cmd, p, "delta")? != Vec2::ZERO),
+        "object.array" => (false, true),
         "edit.delete" => (true, false),
         _ => return Ok(()),
     };
