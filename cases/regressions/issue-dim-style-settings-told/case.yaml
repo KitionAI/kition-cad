@@ -15,6 +15,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-cad-kit, test: not_kept, filter: a_dimension_styles_other_settings_are_told }
+  - cargo-test: { package: kition-cad-kit, test: not_kept, filter: the_settings_nothing_is_told_of_are_in_the_save }
   - exec:
       cmd: [pnpm, --dir, web, exec, node, tests/loss-notice.mjs]
 expected:

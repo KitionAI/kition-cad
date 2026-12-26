@@ -143,6 +143,49 @@ fn the_headers_other_dimension_settings_are_told() {
     }
 }
 
+/// What is not told is in the save: the settings of a style and of the header with their values, and the
+/// arrow blocks and the text font by what their handles name.
+#[test]
+fn the_settings_nothing_is_told_of_are_in_the_save() {
+    let record = |kind: &str, handle: &str, name: &str, rest: &str| format!("0\n{kind}\n5\n{handle}\n2\n{name}\n{rest}");
+    let table = |kind: &str, records: &str| format!("0\nTABLE\n2\n{kind}\n{records}0\nENDTAB\n");
+    let settings = "40\n2.0\n41\n2.5\n77\n1\n173\n1\n271\n3\n340\n11\n342\n1B\n343\n1C\n344\n1B\n";
+    let header = "9\n$DIMSCALE\n40\n50.0\n9\n$DIMTXT\n40\n3.5\n9\n$DIMTAD\n70\n1\n9\n$DIMBLK\n1\n_Oblique\n";
+    let tables = [
+        table("STYLE", &record("STYLE", "11", "Notes", "3\nromans.shx\n")),
+        table("DIMSTYLE", &format!("0\nDIMSTYLE\n105\n27\n2\nSite\n70\n0\n{settings}")),
+        table("BLOCK_RECORD", &[record("BLOCK_RECORD", "1B", "_Oblique", ""), record("BLOCK_RECORD", "1C", "_Dot", "")].concat()),
+    ];
+    let file =
+        format!("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n{header}0\nENDSEC\n0\nSECTION\n2\nTABLES\n{}0\nENDSEC\n0\nEOF\n", tables.concat());
+    let mut doc = CadDocument::open("Site.dxf", file.as_bytes()).unwrap();
+    edit(&mut doc);
+    assert_eq!(kinds(&doc, "notKept"), Vec::<String>::new());
+    let saved = String::from_utf8(doc.save(Some("Site.dxf")).unwrap()).unwrap();
+    let lines: Vec<&str> = saved.lines().map(str::trim).collect();
+    let groups: Vec<(&str, &str)> = lines.chunks(2).filter_map(|pair| Some((*pair.first()?, *pair.get(1)?))).collect();
+    // The groups of the record of this type and name, and the name of the record with a handle.
+    let record_of = |kind: &str, name: &str| -> Vec<(&str, &str)> {
+        let starts = groups.iter().enumerate().filter(|(_, group)| **group == ("0", kind)).map(|(i, _)| i + 1);
+        let mut found = starts.map(|start| groups[start..].iter().copied().take_while(|(code, _)| *code != "0").collect::<Vec<_>>());
+        found.find(|record| record.contains(&("2", name))).unwrap_or_else(|| panic!("no {kind} {name}"))
+    };
+    let style = record_of("DIMSTYLE", "Site");
+    let value = |code: &str| style.iter().find(|group| group.0 == code).map(|group| group.1).unwrap_or_default();
+    for (code, held) in [("40", "2.0"), ("41", "2.5"), ("77", "1"), ("173", "1"), ("271", "3")] {
+        assert_eq!(value(code), held, "group {code} of the style");
+    }
+    for (code, kind, name) in
+        [("340", "STYLE", "Notes"), ("342", "BLOCK_RECORD", "_Oblique"), ("343", "BLOCK_RECORD", "_Dot"), ("344", "BLOCK_RECORD", "_Oblique")]
+    {
+        assert!(record_of(kind, name).contains(&("5", value(code))), "group {code} is the handle of {name}");
+    }
+    for (variable, code, held) in [("$DIMSCALE", "40", "50.0"), ("$DIMTXT", "40", "3.5"), ("$DIMTAD", "70", "1"), ("$DIMBLK", "1", "_Oblique")] {
+        let at = groups.iter().position(|group| *group == ("9", variable)).unwrap_or_else(|| panic!("no {variable}"));
+        assert_eq!(groups[at + 1], (code, held), "{variable}");
+    }
+}
+
 /// A comment on the drawing changes nothing of its file: the bytes it came in are saved, also where
 /// the drawing does not hold all of them, and also when it was opened on the KDM state the host stored
 /// (that open kept no bytes, so the comment waited for a save that was refused).
