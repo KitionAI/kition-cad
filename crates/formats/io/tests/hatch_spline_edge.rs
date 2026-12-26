@@ -1,8 +1,9 @@
 //! A hatch bounded by a spline keeps that edge: its degree (94), its knots and weights by their
-//! counts (95, 73) and its control points by theirs (96), then its fit data.
+//! counts (95, 73) and its control points by theirs (96), then its fit data. All curved edges of a
+//! hatch share one number of vertices, which a save and the next opening keep.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use kition_cad_doc::EntityKind;
+use kition_cad_doc::{Drawing, EntityKind};
 use kition_cad_geom::Vec2;
 
 /// A drawing with one hatch whose boundary path holds `edges`, `count` of them.
@@ -27,7 +28,10 @@ fn knots(list: &[f64]) -> String {
 
 /// The one boundary of the drawing's hatch.
 fn boundary(bytes: &[u8]) -> Vec<Vec2> {
-    let d = kition_cad_io::read(bytes, "plan.dxf").unwrap();
+    boundary_of(&kition_cad_io::read(bytes, "plan.dxf").unwrap())
+}
+
+fn boundary_of(d: &Drawing) -> Vec<Vec2> {
     let hatch = d.model.iter().find_map(|e| if let EntityKind::Hatch(h) = &e.kind { Some(h) } else { None }).expect("the hatch");
     let [boundary] = hatch.loops.as_slice() else { panic!("one boundary: {:?}", hatch.loops) };
     boundary.vertices.iter().map(|v| v.p).collect()
@@ -74,4 +78,46 @@ fn a_loop_of_one_closed_spline_keeps_the_curve() {
         assert!((p.len() - 10.0).abs() < 0.05, "a circle of radius 10 about the origin: {p:?}");
     }
     assert!(has(&boundary, 0.0, 10.0) && has(&boundary, -10.0, 0.0) && has(&boundary, 0.0, -10.0), "all the way round: {boundary:?}");
+}
+
+/// Every curved edge was sampled by itself, with up to 4000 points: the save wrote more vertices than
+/// the reader takes in one boundary, and the last edges were gone when the file was opened again.
+#[test]
+fn hundreds_of_spline_edges_are_all_there_after_a_save() {
+    // Arches of 1000 by 500 side by side, each a curve of degree 2, and the straight way back.
+    let arch = |i: u32| {
+        let x = f64::from(i) * 1000.0;
+        let control = points(10, &[(x, 0.0), (x + 500.0, 1000.0), (x + 1000.0, 0.0)]);
+        format!("72\n4\n94\n2\n73\n0\n74\n0\n95\n6\n96\n3\n{}{control}", knots(&[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]))
+    };
+    let edges: String = (0..300).map(arch).chain([line((300_000.0, 0.0), (0.0, 0.0))]).collect();
+    let read = kition_cad_io::read_file(&hatch(301, &edges), "plan.dxf").unwrap();
+    assert_eq!(read.unread, vec![], "nothing of the hatch is missing");
+    let before = boundary_of(&read.drawing);
+    let after = boundary(&kition_cad_io::write(&read.drawing, "plan.dxf").unwrap());
+    assert_eq!(after.len(), before.len(), "every vertex, after a save");
+    for (when, boundary) in [("opened", before), ("saved and opened again", after)] {
+        for i in 0..300 {
+            let middle = f64::from(i) * 1000.0 + 500.0;
+            assert!(has(&boundary, middle, 500.0), "the middle of arch {i}, {when}");
+        }
+    }
+}
+
+/// More curve than one hatch holds: the edges there is room for stay as they are after a save, and
+/// the others are told, so that the file is not saved over.
+#[test]
+fn curved_edges_past_what_a_hatch_holds_are_told() {
+    let wave = |i: u32| {
+        let control: String = (0..50_000).map(|k| format!("10\n{}\n20\n{}\n", i * 50_000 + k, k % 2)).collect();
+        format!("72\n4\n94\n3\n73\n0\n74\n0\n95\n0\n96\n50000\n{control}")
+    };
+    let edges: String = (0..10).map(wave).collect();
+    let read = kition_cad_io::read_file(&hatch(10, &edges), "plan.dxf").unwrap();
+    let told: Vec<(&str, usize)> = read.unread.iter().map(|loss| (loss.kind, loss.count)).collect();
+    assert_eq!(told, vec![("hatchEdges", 2)]);
+    let before = boundary_of(&read.drawing);
+    assert!((700_000..1_000_000).contains(&before.len()), "{} vertices", before.len());
+    let after = boundary(&kition_cad_io::write(&read.drawing, "plan.dxf").unwrap());
+    assert_eq!(after.len(), before.len(), "what the drawing holds is in the file it writes");
 }

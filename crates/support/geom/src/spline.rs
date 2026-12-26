@@ -94,11 +94,21 @@ impl Spline {
         if !self.is_valid() {
             return self.control.clone();
         }
-        let (lo, hi) = self.domain();
+        self.sampled(self.segments(tol))
+    }
+
+    /// How many segments show the curve to about `tol`, at most 4000.
+    pub fn segments(&self, tol: f64) -> usize {
         // Control-polygon length guides the sample count.
         let poly: f64 = self.control.windows(2).map(|w| w.first().zip(w.get(1)).map(|(a, b)| a.dist(*b)).unwrap_or(0.0)).sum();
         let n = ((poly / tol.max(1e-9)).sqrt() * 2.0).clamp(8.0, 2000.0) as usize * self.degree.max(1);
-        let n = n.min(4000);
+        n.min(4000)
+    }
+
+    /// The curve as `n` segments of the same length in its parameter, from its start to its end.
+    pub fn sampled(&self, n: usize) -> Vec<Vec2> {
+        let (lo, hi) = self.domain();
+        let n = n.max(1);
         (0..=n).map(|i| self.eval(lo + (hi - lo) * i as f64 / n as f64)).collect()
     }
 

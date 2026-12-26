@@ -385,6 +385,15 @@ pub(crate) fn read_dstyle(tags: &[Tag], styles: &HashMap<String, String>, blocks
     out
 }
 
+/// Whether the `ACAD` xdata of a dimension is what [`read_dstyle`] reads of it and nothing else: its
+/// overrides, each of a variable the drawing has.
+pub(crate) fn only_overrides(x: &[Tag]) -> bool {
+    let known = |code: i64| i32::try_from(code).is_ok_and(|code| code == DIMSAH || dim_field(code).is_some());
+    let [name, open, list @ .., close] = x else { return false };
+    let named = name.code == 1000 && name.str().trim().eq_ignore_ascii_case("DSTYLE") && open.code == 1002 && close.code == 1002;
+    named && list.chunks(2).all(|pair| matches!(pair, [code, _] if code.code == 1070 && known(code.i64())))
+}
+
 /// Xdata marker of the paper-space viewport (id 1) the writer adds to layouts that have none;
 /// Kition CAD keeps that viewport implicit, so the reader drops it.
 pub(crate) const PAPER_VIEW: &str = "PAPERVIEW";

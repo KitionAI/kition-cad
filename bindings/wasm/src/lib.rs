@@ -535,12 +535,14 @@ impl CadDocument {
     }
 
     /// The bytes of the DXF the drawing was opened from, where a save gives them back: the drawing
-    /// is as it was opened, and an agent's tools save it or a comment alone is to save (a DXF has
-    /// none, their home is beside it). They are without the kit's own records (decisions batch 4).
+    /// is as it was opened, and an agent's tools save it, a comment alone is to save (a DXF has
+    /// none, their home is beside it) or the drawing lacks some of the file. They are without the
+    /// kit's own records (decisions batch 4).
     fn as_opened(&self) -> Option<&[u8]> {
         let state = self.session.state().ok()?;
         let (bytes, opened) = self.foreign.as_ref()?;
-        let kept = (agent_face::agent_face() || self.comments_unsaved) && !state.repairs_to_save() && state.doc.same_content(opened);
+        let asked = agent_face::agent_face() || self.comments_unsaved || !state.unread.is_empty();
+        let kept = asked && !state.repairs_to_save() && state.doc.same_content(opened);
         kept.then_some(bytes.as_slice())
     }
 
@@ -2043,8 +2045,12 @@ impl CadDocument {
         }
         // How the drawing and its file differ, when they do: what it lacks of the file, which is not
         // saved over then, and, once there is a change to save, what of the file the save goes without.
-        let saves = !state.not_kept.is_empty() && self.dirty() && self.as_opened().is_none();
-        for (key, losses, told) in [("unread", &state.unread, true), ("notKept", &state.not_kept, saves)] {
+        let differs = !state.unread.is_empty() || !state.not_kept.is_empty();
+        let rewrites = differs && self.dirty() && self.as_opened().is_none();
+        if rewrites && !state.unread.is_empty() {
+            inspected["saveRefused"] = json!(true);
+        }
+        for (key, losses, told) in [("unread", &state.unread, true), ("notKept", &state.not_kept, rewrites)] {
             if told && !losses.is_empty() {
                 inspected[key] = losses.iter().map(|l| json!({ "kind": l.kind, "name": l.name, "count": l.count, "text": l.text })).collect();
             }

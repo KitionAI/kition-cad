@@ -3,11 +3,13 @@ id: regressions/issue-dxf-losses-told
 feature: cad.file.drawings
 intent: >-
   What a DXF of another program holds and a save of its drawing does not is told before the
-  save. A file the drawing does not hold all of (a code page that is not known, a spline off the
-  plane) is not saved over: the save says why, and saving as a Kition Drawing or under another
-  name works. A later release, solids, objects, extended data and classes are told by cad_check
-  (cad.not-kept) and, with the first change, by the editor in the person's language, and the
-  save goes on. A file of the kit's own has nothing to tell.
+  save. A changed drawing is not saved over a file it does not hold all of (a code page that is
+  not known, a spline off the plane): the save says why, also for the same file by another
+  spelling of its name, and saving as a Kition Drawing or under another name works. A later
+  release, solids, objects, extended data (of any application where the kit does not write it
+  again) and classes are told by cad_check (cad.not-kept) and, with the first change, by the
+  editor in the person's language, and the save goes on. A comment alone is saved with the
+  file's own bytes, however the drawing was opened. A file of the kit's own has nothing to tell.
 layer: gate
 dimension: data-safety
 source:

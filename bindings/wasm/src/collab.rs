@@ -60,6 +60,10 @@ impl CadDocument {
             Ok(session) if file_doc.as_ref().is_none_or(|id| session.doc_id().as_ref() == Some(id)) => {
                 let mut document = Self::from_session(session);
                 document.native = native.map(|file| file.base);
+                // The drawing is the DXF's: a save of a comment alone gives its bytes back, as after `open`.
+                if document.native.is_none() && !bytes.is_empty() {
+                    document.foreign = Some(bytes.to_vec()).zip(document.session.doc().ok().cloned());
+                }
                 Ok(document)
             }
             _ => Self::open(name, bytes),

@@ -108,8 +108,10 @@ export type CadInfo = {
   layouts: string[]
   /** The space the editor shows: `Model` or a layout's name. */
   space: string
-  /** What the file holds and the drawing does not: the engine refuses to save over it (`lossNotice.ts`). */
+  /** What the file holds and the drawing does not: a changed drawing is not saved over it (`lossNotice.ts`). */
   unread: Loss[]
+  /** The change there is to save would be saved over such a file, which the engine refuses. */
+  saveRefused: boolean
   /** What of the file the next save goes without: empty until there is a change to save. */
   notKept: Loss[]
 }
@@ -135,6 +137,7 @@ export function describe(info: KitEngineInfo): CadInfo {
     layouts: ((info.inspected as { layouts?: Array<{ name?: string }> }).layouts ?? []).map((layout) => layout.name ?? '').filter(Boolean),
     space: typeof (info.inspected as { space?: unknown }).space === 'string' ? (info.inspected as { space: string }).space : 'Model',
     unread: inspected.unread ?? [],
+    saveRefused: inspected.saveRefused ?? false,
     notKept: inspected.notKept ?? [],
   }
 }

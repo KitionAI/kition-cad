@@ -27,6 +27,11 @@ fn kinds(doc: &CadDocument, key: &str) -> Vec<String> {
     state[key].as_array().map(|list| list.iter().map(|loss| loss["kind"].as_str().unwrap().to_owned()).collect()).unwrap_or_default()
 }
 
+/// Whether the editor is told that the next save over the file is refused.
+fn save_refused(doc: &CadDocument) -> bool {
+    doc.inspect().unwrap()["saveRefused"] == json!(true)
+}
+
 fn edit(doc: &mut CadDocument) {
     doc.execute("line.add", json!({ "points": [[0, 5], [10, 5]] })).unwrap();
 }
@@ -52,14 +57,63 @@ fn a_file_of_another_program_is_told_before_it_is_saved_without_it() {
     assert_eq!(told(&again), Vec::<String>::new());
 }
 
-/// A comment on the drawing changes nothing of its file: the bytes it came in are saved.
+/// The writer writes `ACAD` data of its own on a dimension (its overrides), so that application's data
+/// passed for held wherever it stood, and a save left it out unsaid.
+#[test]
+fn extended_data_is_held_only_where_it_is_written_again() {
+    let file = |entity: &str, data: &str| {
+        format!(
+            "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\n{entity}\n1001\nACAD\n{data}0\nENDSEC\n0\nEOF\n"
+        )
+    };
+    let line = "LINE\n5\nA1\n8\n0\n10\n0.0\n20\n0.0\n11\n10.0\n21\n0.0";
+    let dimension = "DIMENSION\n5\nA2\n8\n0\n10\n0.0\n20\n5.0\n70\n1\n13\n0.0\n23\n0.0\n14\n10.0\n24\n0.0";
+    let (size, unknown) = ("1070\n41\n1040\n3.5\n", "1070\n289\n1070\n2\n");
+    let overrides = |list: &str| format!("1000\nDSTYLE\n1002\n{{\n{list}1002\n}}\n");
+    for (what, entity, data, said) in [
+        ("another program's data on a line", line, "1000\nRoom 12\n".to_owned(), true),
+        ("a dimension's overrides", dimension, overrides(size), false),
+        ("an override the drawing does not have", dimension, overrides(&format!("{size}{unknown}")), true),
+        ("other data on a dimension", dimension, "1000\nRoom 12\n1070\n1\n1070\n2\n".to_owned(), true),
+    ] {
+        let mut doc = CadDocument::open("Site.dxf", file(entity, &data).as_bytes()).unwrap();
+        edit(&mut doc);
+        let expected: &[&str] = if said { &["xdata"] } else { &[] };
+        assert_eq!(kinds(&doc, "notKept"), expected, "{what}");
+        assert_eq!(told(&doc).iter().any(|text| text.contains("the extended data of ACAD")), said, "{what}");
+        let saved = String::from_utf8(doc.save(Some("Site.dxf")).unwrap()).unwrap();
+        assert!(!saved.contains("Room 12"), "{what}: what is told is what the save leaves out");
+    }
+}
+
+/// A comment on the drawing changes nothing of its file: the bytes it came in are saved, also where
+/// the drawing does not hold all of them, and also when it was opened on the KDM state the host stored
+/// (that open kept no bytes, so the comment waited for a save that was refused).
 #[test]
 fn a_comment_leaves_the_file_as_it_came() {
-    let mut doc = CadDocument::open("Site.dxf", FOREIGN.as_bytes()).unwrap();
-    doc.execute("comment.add", json!({ "anchor": { "page": "Model", "point": [1, 1] }, "body": "Here" })).unwrap();
-    assert!(doc.dirty());
-    assert_eq!(kinds(&doc, "notKept"), Vec::<String>::new());
-    assert_eq!(doc.save(Some("Site.dxf")).unwrap(), FOREIGN.as_bytes());
+    for file in [FOREIGN.as_bytes(), UNREAD] {
+        let snapshot = CadDocument::open("Site.dxf", file).unwrap().snapshot().unwrap();
+        let stored = CadDocument::open_with_kdm_state("Site.dxf", file, &snapshot, &[]).unwrap();
+        for (how, mut doc) in [("opened", CadDocument::open("Site.dxf", file).unwrap()), ("opened with its state", stored)] {
+            doc.execute("comment.add", json!({ "anchor": { "page": "Model", "point": [1, 1] }, "body": "Here" })).unwrap();
+            assert!(doc.dirty());
+            assert_eq!((kinds(&doc, "notKept"), save_refused(&doc)), (vec![], false), "{how}: the editor saves it by itself");
+            assert_eq!(doc.save(None).unwrap(), file, "{how}");
+            assert_eq!(doc.save(Some("Site.dxf")).unwrap(), file, "{how}");
+            doc.mark_saved();
+            assert!(!doc.dirty());
+            edit(&mut doc);
+            assert_eq!(save_refused(&doc), file == UNREAD, "{how}: a changed drawing");
+            assert_eq!(doc.save(Some("Site.dxf")).is_err(), file == UNREAD, "{how}: a changed drawing");
+        }
+    }
+}
+
+/// Saving a drawing nobody changed takes nothing from its file either.
+#[test]
+fn a_save_without_a_change_is_not_refused() {
+    let doc = CadDocument::open("Site.dxf", UNREAD).unwrap();
+    assert_eq!(doc.save(Some("Site.dxf")).unwrap(), UNREAD);
 }
 
 #[test]
@@ -72,6 +126,10 @@ fn a_file_the_drawing_does_not_hold_all_of_is_not_saved_over() {
     let refused = doc.save(Some("Site.dxf")).unwrap_err();
     for word in ["Site.dxf is not saved over", "ANSI_1361", "spline", ".kcad"] {
         assert!(refused.contains(word), "{word}: {refused}");
+    }
+    // The same file by another spelling: on many disks the save would write over it all the same.
+    for name in ["site.DXF", "./Site.dxf", "plans//Site.dxf"] {
+        assert!(doc.save(Some(name)).unwrap_err().contains("is not saved over"), "{name}");
     }
     // Under another name, and as a Kition Drawing.
     let copy = doc.save(Some("Site 2.dxf")).unwrap();

@@ -414,7 +414,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
           commentOptions={commentOptions}
           // Saves on its own a moment after an edit; a viewer's drawing never saves. A save the
           // engine is known to refuse, over a file the drawing does not hold all of, is not tried.
-          autosave={readOnly ? false : { waiting: (unread?.length ?? 0) > 0 }}
+          autosave={readOnly ? false : { waiting: state?.saveRefused ?? false }}
           ownKeys={manifest.ui.keys}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.altKey || !editor.enabled('command.runLine')) return false

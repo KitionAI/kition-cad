@@ -1,6 +1,6 @@
 //! DXF → Drawing.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use kition_cad_color::{Color, Rgb};
 use kition_cad_doc::*;
@@ -543,12 +543,70 @@ fn acad_table(tags: &[Tag]) -> Table {
     t
 }
 
+/// The most vertices one boundary of a hatch is read with.
+const MAX_BOUNDARY: usize = 1_000_000;
+/// The most points the curved edges of one hatch become, below what one boundary is read with: the
+/// drawing holds every boundary as vertices, and a save writes them so.
+const MAX_CURVE_POINTS: usize = 900_000;
+
+/// How many segments each curved edge (an elliptic arc or a spline) of a hatch's boundaries becomes
+/// at most, by the index of its group 72; 0 for an edge there is no room for. The edges share
+/// [`MAX_CURVE_POINTS`] by the points that define them (10, 11), each point 2 to 32 segments.
+pub(crate) fn curve_segments(tags: &[Tag]) -> BTreeMap<usize, usize> {
+    let mut curves: BTreeMap<usize, usize> = BTreeMap::new();
+    // Whether the boundary is a polyline, whose 72 is no edge's; the curved edge the groups are of.
+    let (mut polyline, mut curved, mut straight) = (false, None, 0usize);
+    for (i, tag) in tags.iter().enumerate() {
+        match tag.code {
+            92 => (polyline, curved) = (tag.i64() & 2 != 0, None),
+            75 | 98 | 1001 => curved = None,
+            72 if !polyline && matches!(tag.i64(), 3 | 4) => {
+                curves.insert(i, 0);
+                curved = Some(i);
+            }
+            72 if !polyline => {
+                straight += 1;
+                curved = None;
+            }
+            10 | 11 => {
+                if let Some(points) = curved.and_then(|at| curves.get_mut(&at)) {
+                    *points += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    // A straight edge or an arc is two vertices at most.
+    let most = MAX_CURVE_POINTS.min(MAX_BOUNDARY.saturating_sub(2 * straight));
+    let points: usize = curves.values().map(|points| (*points).max(1)).sum();
+    let each = (most.saturating_sub(curves.len()) / points.max(1)).clamp(2, 32);
+    let mut left = most;
+    for segments in curves.values_mut() {
+        *segments = (*segments).max(1) * each;
+        match left.checked_sub(*segments + 1) {
+            Some(rest) => left = rest,
+            None => *segments = 0,
+        }
+    }
+    curves
+}
+
+/// At most `n` + 1 of the points, spread evenly from the first to the last.
+fn thinned(points: Vec<Vec2>, n: usize) -> Vec<Vec2> {
+    let last = points.len().saturating_sub(1);
+    if last <= n || n == 0 {
+        return points;
+    }
+    (0..=n).filter_map(|i| points.get(i * last / n).copied()).collect()
+}
+
 fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
     let (origin, background) = hatch_xdata(tags);
     let pattern = t.s(2).unwrap_or_else(|| "SOLID".into());
     let solid = t.i(70).unwrap_or(0) == 1;
     let n_loops = t.i(91).unwrap_or(0).clamp(0, 100_000) as usize;
     let mut loops = Vec::new();
+    let curves = curve_segments(tags);
     // Walk the boundary data after the 91 tag.
     let start = tags.iter().position(|x| x.code == 91).map(|i| i + 1)?;
     let mut i = start;
@@ -568,7 +626,7 @@ fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
             while get(i).is_some_and(|x| x.code != 93) {
                 i += 1;
             }
-            let n = get(i)?.i64().clamp(0, 1_000_000) as usize;
+            let n = get(i)?.i64().clamp(0, MAX_BOUNDARY as i64) as usize;
             i += 1;
             for _ in 0..n {
                 let x = get(i).filter(|t| t.code == 10)?.f64();
@@ -586,13 +644,14 @@ fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
             while get(i).is_some_and(|x| x.code != 93) {
                 i += 1;
             }
-            let n = get(i)?.i64().clamp(0, 1_000_000) as usize;
+            let n = get(i)?.i64().clamp(0, MAX_BOUNDARY as i64) as usize;
             i += 1;
             for _ in 0..n {
                 while get(i).is_some_and(|x| x.code != 72) {
                     i += 1;
                 }
                 let ty = get(i)?.i64();
+                let room = curves.get(&i).copied().unwrap_or(0);
                 i += 1;
                 let f = |i: usize| get(i).map(Tag::f64).unwrap_or(0.0);
                 match ty {
@@ -634,11 +693,13 @@ fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
                         i += 8;
                         let e = kition_cad_geom::Ellipse { center: c, major: m, ratio, start: sa, end: ea };
                         let mut pts = Vec::new();
-                        e.tessellate(m.len() * 1e-3, &mut pts);
-                        verts.extend(pts.into_iter().map(PolyVertex::new));
+                        if room > 0 {
+                            e.tessellate(m.len() * 1e-3, &mut pts);
+                        }
+                        verts.extend(thinned(pts, room).into_iter().map(PolyVertex::new));
                     }
                     4 => {
-                        verts.extend(spline_edge(tags, &mut i, verts.last().map(|v| v.p)).into_iter().map(PolyVertex::new));
+                        verts.extend(spline_edge(tags, &mut i, verts.last().map(|v| v.p), room).into_iter().map(PolyVertex::new));
                     }
                     _ => {}
                 }
@@ -676,8 +737,9 @@ fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
 /// boundary path data): 94 degree, 73 rational, 74 periodic, 95 and 96 the counts of the knots (40)
 /// and the control points (10, 20, a weight 42) that follow, then from R2010 on 97 fit points (11,
 /// 21) and the end tangents (12, 13). `at` is left after them. `from` is where the boundary stands,
-/// a point the edge does not repeat.
-fn spline_edge(tags: &[Tag], at: &mut usize, from: Option<Vec2>) -> Vec<Vec2> {
+/// a point the edge does not repeat. It is `room` segments at most ([`curve_segments`]), and nothing
+/// for 0.
+fn spline_edge(tags: &[Tag], at: &mut usize, from: Option<Vec2>, room: usize) -> Vec<Vec2> {
     let take = |at: &mut usize, code: i32| {
         let tag = tags.get(*at).filter(|t| t.code == code)?;
         *at += 1;
@@ -710,13 +772,19 @@ fn spline_edge(tags: &[Tag], at: &mut usize, from: Option<Vec2>) -> Vec<Vec2> {
         sp.fit_opts.start_tangent = point(at, 12);
         sp.fit_opts.end_tangent = point(at, 13);
     }
+    if room == 0 {
+        return Vec::new();
+    }
     if sp.weights.len() != sp.control.len() {
         sp.weights.clear();
     }
     if !sp.is_valid() {
         sp = if sp.control.len() >= 2 { Spline::from_control(sp.control, degree) } else { Spline::fit_with(&sp.fit, closed, sp.fit_opts) };
     }
-    let mut points = sp.tessellate(1e-3);
+    // The same number in every span of the knots: where two of them meet is a vertex.
+    let spans = sp.knots.windows(2).filter(|pair| pair.first() < pair.get(1)).count().max(1);
+    let n = sp.segments(1e-3).max(4 * spans).min(room);
+    let mut points = if sp.is_valid() { sp.sampled(if n < spans { n } else { n - n % spans }) } else { sp.control };
     if points.first().zip(from).is_some_and(|(first, from)| first.near(from, 1e-9)) {
         points.remove(0);
     }

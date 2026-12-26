@@ -1,7 +1,7 @@
 /**
  * How a drawing and the file it was opened from differ, as the person reads it. The engine names, in
  * the drawing's state, what the file holds and the drawing does not (`unread`: the file is not saved
- * over then) and what of it the DXF of a save goes without (`notKept`: the rest is saved); each has
+ * over then) and what of it the DXF of a save goes without (`notKept`: the save goes on); each has
  * a sentence of the editor's own (`unread.<kind>`, `notKept.<kind>` in `strings.ts`). Pure, so Node
  * runs it (tests/loss-notice.mjs).
  */
@@ -10,7 +10,7 @@ export type Loss = { kind: string; name: string; count: number; text: string }
 type Strings = (key: string, values?: Record<string, string | number>) => string
 
 /** The kinds of each the editor words itself. */
-export const UNREAD_KINDS = ['codePage', 'noCodePage', 'invalidText', 'flatSpline'] as const
+export const UNREAD_KINDS = ['codePage', 'noCodePage', 'invalidText', 'flatSpline', 'hatchEdges'] as const
 export const NOT_KEPT_KINDS = ['release', 'solids', 'objects', 'xdata', 'classes'] as const
 
 /** How long the notice shows: long enough to read it and choose. */

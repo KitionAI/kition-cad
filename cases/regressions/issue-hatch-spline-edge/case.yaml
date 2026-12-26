@@ -5,7 +5,8 @@ intent: >-
   A hatch boundary with a spline edge keeps the curve: a loop of three lines and an arch, and a
   loop of one closed rational spline followed by its fit points. The edge's degree, its knots,
   control points and weights are read by their counts; before, the knots were read as points and
-  the hatch lost the edge.
+  the hatch lost the edge. All curved edges of a hatch share one number of vertices, fewer than a
+  boundary is read with: 300 spline edges are all there after a save, and edges past it are told.
 layer: gate
 dimension: conversion
 source:

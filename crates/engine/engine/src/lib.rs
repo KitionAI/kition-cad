@@ -20,6 +20,7 @@ pub mod kdm_bridge;
 mod locks;
 pub mod pointmod;
 pub mod prompt;
+mod same_file;
 pub mod sample;
 pub mod select;
 pub mod snap;
@@ -180,9 +181,9 @@ impl DocState {
         if self.repairs_to_save() { &[] } else { &self.repaired }
     }
     /// Why a save under `name` is refused: it would write over the file the drawing was opened from
-    /// what the drawing lacks of it.
+    /// what the drawing lacks of it. Another spelling of that file's name is that file's.
     pub fn keeps_file(&self, name: &str) -> std::result::Result<(), String> {
-        if self.unread.is_empty() || self.path.as_deref() != Some(name) {
+        if self.unread.is_empty() || !self.path.as_deref().is_some_and(|path| same_file::same_file(path, name)) {
             return Ok(());
         }
         Err(format!(

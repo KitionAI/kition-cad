@@ -54,7 +54,8 @@ fn records(section: &Section) -> impl Iterator<Item = (String, &[Tag])> {
 }
 
 /// What the file holds and its drawing does not, or not for certain: text whose code page is not
-/// known, and the heights of a spline, which the drawing holds in the plane z = 0.
+/// known, the heights of a spline, which the drawing holds in the plane z = 0, and the curved edges
+/// of a hatch past the points it holds.
 pub(crate) fn unread(sections: &[Section], doubt: Option<&TextDoubt>) -> Vec<Loss> {
     let mut lost = Vec::new();
     let told = |kind, name: &str, text: String| Loss { kind, name: name.to_owned(), count: 0, text };
@@ -70,10 +71,21 @@ pub(crate) fn unread(sections: &[Section], doubt: Option<&TextDoubt>) -> Vec<Los
     }
     // Points and end tangents: control (30), fit (31), start (32) and end (33).
     let raised = |tags: &[Tag]| tags.iter().any(|t| (30..=33).contains(&t.code) && t.f64().abs() > 1e-9);
-    let flat = sections.iter().filter(|s| s.name != "OBJECTS").flat_map(records).filter(|(kind, tags)| kind == "SPLINE" && raised(tags)).count();
+    let (mut flat, mut edges) = (0, 0);
+    for (kind, tags) in sections.iter().filter(|s| s.name != "OBJECTS").flat_map(records) {
+        match kind.as_str() {
+            "SPLINE" => flat += usize::from(raised(tags)),
+            "HATCH" => edges += crate::dxf_read::curve_segments(tags).values().filter(|segments| **segments == 0).count(),
+            _ => {}
+        }
+    }
     if flat > 0 {
         let text = counted(flat, "the height of a spline, which Kition CAD holds flat", "splines' heights, which Kition CAD holds flat");
         lost.push(Loss { kind: "flatSpline", name: String::new(), count: flat, text });
+    }
+    if edges > 0 {
+        let text = counted(edges, "a curved edge of a hatch", "curved edges of hatches");
+        lost.push(Loss { kind: "hatchEdges", name: String::new(), count: edges, text: format!("{text}, more than Kition CAD holds in one hatch") });
     }
     lost
 }
@@ -93,9 +105,19 @@ const OBJECTS: &[&str] = &[
     "RASTERVARIABLES",
 ];
 
-/// The applications whose extended data the drawing holds.
-const APPS: &[&str] =
-    &["ACAD", dxf_ext::APP, dxf_ext::RECORD_ID_APP, "AcadAnnotative", dxf_ext::LAYER_TRANSPARENCY_APP, dxf_ext::LAYER_DESCRIPTION_APP];
+/// Whether the drawing holds the extended data (`data`) that a record of `kind` has of `app`, so that
+/// a DXF of ours has it again: our own, and what the writer makes of a dimension's overrides, a
+/// layer's properties and a style's.
+fn held(kind: &str, app: &str, data: &[Tag]) -> bool {
+    let of = |known: &str| app.eq_ignore_ascii_case(known);
+    match kind {
+        _ if of(dxf_ext::APP) || of(dxf_ext::RECORD_ID_APP) => true,
+        "DIMENSION" => of("ACAD") && dxf_ext::only_overrides(data),
+        "LAYER" => of(dxf_ext::LAYER_TRANSPARENCY_APP) || of(dxf_ext::LAYER_DESCRIPTION_APP),
+        "STYLE" | "DIMSTYLE" => of("AcadAnnotative"),
+        _ => false,
+    }
+}
 
 /// Entities whose geometry a file of R2013 or later holds outside the entity, in `ACDSDATA`.
 fn is_solid(kind: &str) -> bool {
@@ -158,8 +180,13 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
                 _ => continue,
             }
             if !whole.contains(&kind) {
-                let of = tags.iter().filter(|t| t.code == 1001).map(Tag::str);
-                apps.extend(of.filter(|app| !APPS.iter().any(|known| app.trim().eq_ignore_ascii_case(known))));
+                for (at, tag) in tags.iter().enumerate().filter(|(_, tag)| tag.code == 1001) {
+                    let app = tag.str();
+                    let data = tags.get(at + 1..).unwrap_or_default().split(|tag| tag.code == 1001).next().unwrap_or_default();
+                    if !held(&kind, app.trim(), data) {
+                        apps.insert(app);
+                    }
+                }
             }
         }
     }
