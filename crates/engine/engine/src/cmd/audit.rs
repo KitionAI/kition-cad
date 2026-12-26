@@ -62,9 +62,9 @@ fn run_recover(s: &mut Session, p: &Value) -> Result<Value> {
         (None, None) => return Err(bad("file.recover", "`path` or `data` (base64) is required")),
     };
     let hooks = file::io().ok_or_else(|| bad("file.recover", "file formats are not available in this build"))?;
-    let d = (hooks.read)(&bytes, &name).map_err(|e| bad("file.recover", format!("{name} can't be read: {e}")))?;
+    let read = (hooks.read)(&bytes, &name).map_err(|e| bad("file.recover", format!("{name} can't be read: {e}")))?;
     let title = std::path::Path::new(&name).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| name.clone());
-    let i = s.open_drawing(d, &title, path);
+    let i = file::open_read(s, read, &title, path)?;
     let st = s.state_mut()?;
     let report = crate::audit::fix(Arc::make_mut(&mut st.doc));
     if report.issues.is_empty() {

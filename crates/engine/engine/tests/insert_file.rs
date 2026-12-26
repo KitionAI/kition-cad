@@ -41,7 +41,7 @@ fn read(bytes: &[u8], _name: &str) -> Result<Drawing, String> {
 }
 
 fn hooks() {
-    set_io(IoHooks { read, write: |_, _| Err("no writer in this test".into()) });
+    set_io(IoHooks { read: |bytes, name| read(bytes, name).map(Into::into), write: |_, _| Err("no writer in this test".into()) });
 }
 
 /// Write a test drawing file with $INSBASE `base`; returns its path.

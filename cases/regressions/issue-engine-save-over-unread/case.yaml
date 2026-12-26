@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-engine-save-over-unread
+feature: cad.file.drawings
+intent: >-
+  The engine's own Save and Save As, which a program without a host uses, do not write over the
+  file a drawing was opened from while the drawing does not hold all of it, whichever command
+  opened it and however the name is spelled. Saving under another name works, and that file is the
+  drawing's from then on.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/save_over_unread.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: save_over_unread }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

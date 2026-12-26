@@ -41,6 +41,13 @@ pub struct FileRead {
     pub not_kept: Vec<Loss>,
 }
 
+/// A drawing that is all its file holds.
+impl From<Drawing> for FileRead {
+    fn from(drawing: Drawing) -> Self {
+        FileRead { drawing, unread: Vec::new(), not_kept: Vec::new() }
+    }
+}
+
 /// Read a drawing; the format comes from the content (DXF ASCII/binary) or the name.
 pub fn read(bytes: &[u8], name: &str) -> Result<Drawing> {
     read_file(bytes, name).map(|file| file.drawing)

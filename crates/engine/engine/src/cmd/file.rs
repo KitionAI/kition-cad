@@ -12,7 +12,9 @@ use crate::{Result, Session};
 
 /// File format hooks (installed by the app so the engine stays I/O-agnostic and wasm-safe).
 pub struct IoHooks {
-    pub read: fn(&[u8], &str) -> std::result::Result<Drawing, String>,
+    /// The drawing of a file and how it differs from it: one that is not all the file holds is not
+    /// saved over it ([`crate::DocState::keeps_file`]).
+    pub read: fn(&[u8], &str) -> std::result::Result<kition_cad_io::FileRead, String>,
     pub write: fn(&Drawing, &str) -> std::result::Result<Vec<u8>, String>,
 }
 
@@ -80,8 +82,16 @@ fn file_name(path: &str) -> String {
 
 pub(crate) fn open_bytes(s: &mut Session, bytes: &[u8], name: &str, path: Option<String>) -> Result<usize> {
     let hooks = io().ok_or_else(|| bad("file.open", "file formats are not available in this build"))?;
-    let d = (hooks.read)(bytes, name).map_err(|e| bad("file.open", e))?;
-    Ok(s.open_drawing(d, &file_name(name), path))
+    let file = (hooks.read)(bytes, name).map_err(|e| bad("file.open", e))?;
+    open_read(s, file, &file_name(name), path)
+}
+
+/// Opens what a file was read as, with how the drawing differs from it.
+pub(crate) fn open_read(s: &mut Session, file: kition_cad_io::FileRead, title: &str, path: Option<String>) -> Result<usize> {
+    let i = s.open_drawing(file.drawing, title, path);
+    let st = s.state_mut()?;
+    (st.unread, st.not_kept) = (file.unread, file.not_kept);
+    Ok(i)
 }
 
 fn run_open(s: &mut Session, p: &Value) -> Result<Value> {
@@ -131,6 +141,7 @@ fn run_closeall(s: &mut Session, _p: &Value) -> Result<Value> {
 
 pub(crate) fn save_to(s: &mut Session, path: &str) -> Result<usize> {
     s.files_by_path("save")?;
+    s.state()?.keeps_file(path).map_err(|e| bad("save", e))?;
     let hooks = io().ok_or_else(|| bad("save", "file formats are not available in this build"))?;
     let bytes = (hooks.write)(s.doc()?, path).map_err(|e| bad("save", e))?;
     commit_save(s, path, &bytes, store)
@@ -169,6 +180,9 @@ fn commit_save(s: &mut Session, path: &str, bytes: &[u8], store: impl FnOnce(&st
     st.saved = st.doc.clone();
     st.path = Some(path.to_string());
     st.title = file_name(path);
+    // The drawing's file is the one just written, which holds what the drawing does.
+    st.unread.clear();
+    st.not_kept.clear();
     Ok(bytes.len())
 }
 

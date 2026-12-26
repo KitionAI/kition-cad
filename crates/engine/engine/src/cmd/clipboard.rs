@@ -157,7 +157,7 @@ pub fn load_system_text(s: &mut Session, text: &str) -> bool {
         return false;
     }
     let Some(hooks) = super::file::io() else { return false };
-    let Ok(src) = (hooks.read)(text.as_bytes(), "clipboard.dxf") else { return false };
+    let Ok(src) = (hooks.read)(text.as_bytes(), "clipboard.dxf").map(|file| file.drawing) else { return false };
     if src.model.is_empty() || src.model.len() > MAX_SYSTEM_OBJECTS {
         return false;
     }
