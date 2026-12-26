@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-comments-of-a-left-state
+feature: cad.review.comments
+intent: >-
+  A KDM state that refuses a change is left and the next one made from the drawing: the comment
+  threads are still read in between, and the next state has them, each on the entity or the
+  layout it was on.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/undo_past_state.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: undo_past_state, filter: comment_threads }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -141,6 +141,30 @@ impl CadSession {
         self.inner.reconcile_comments(part)
     }
 
+    /// Takes the comment threads of `earlier`, the KDM state this drawing left, each on what it
+    /// was on: this KDM state gave the entities and layouts new objects, found here by handle and
+    /// by name. Answers whether there were any.
+    pub fn take_threads(&mut self, earlier: &CadSession) -> Result<bool> {
+        let (was, now) = (&earlier.model().ids, &self.model().ids);
+        let entity = |id: &str| was.entities.local(&ObjectId::from_string(id)).and_then(|h| now.entity(h));
+        let layout = |id: &str| {
+            let name = was.layouts.iter().find(|(_, slot)| slot.object.as_str() == id).map(|(name, _)| name)?;
+            now.layouts.get(name).map(|slot| &slot.object)
+        };
+        let mut threads = kition_kit::session::state(earlier.kdm_state())?;
+        for anchor in threads.values_mut().filter_map(|object| object.get_mut("anchor")) {
+            for id in anchor.get_mut("ids").and_then(serde_json::Value::as_array_mut).into_iter().flatten() {
+                if let Some(object) = id.as_str().and_then(entity) {
+                    *id = object.as_str().into();
+                }
+            }
+            if let Some(object) = anchor.get("page").and_then(serde_json::Value::as_str).and_then(layout) {
+                anchor["page"] = object.as_str().into();
+            }
+        }
+        self.put_comments(threads)
+    }
+
     /// Makes this KDM state's comment threads and comments those of `file` (a `.kcad` file's
     /// content, opened as a KDM state of the same document): the threads `file` lacks are deleted,
     /// its own are written, as one `system` transaction labelled `import` that is no undo step.
@@ -148,6 +172,12 @@ impl CadSession {
     /// was stored: a `.kcad` file holds its comments, and the file wins (data model 7.3). Answers
     /// whether anything changed.
     pub fn take_comments(&mut self, file: &KdmState) -> Result<bool> {
+        self.put_comments(kition_kit::session::state(file)?)
+    }
+
+    /// Makes the comment threads and comments of `theirs`, the objects of a state of this document,
+    /// this KDM state's.
+    fn put_comments(&mut self, theirs: kition_kit::session::State) -> Result<bool> {
         use kition_kit::session::{state, write_state};
         let is_comment = |object: &serde_json::Value| {
             kition_kit::kdm::comment::is_comment_type(object.get("$type").and_then(serde_json::Value::as_str).unwrap_or_default())
@@ -155,7 +185,7 @@ impl CadSession {
         let before = state(self.inner.kdm_state())?;
         let mut after = before.clone();
         after.retain(|_, object| !is_comment(object));
-        after.extend(state(file)?.into_iter().filter(|(_, object)| is_comment(object)));
+        after.extend(theirs.into_iter().filter(|(_, object)| is_comment(object)));
         if before == after {
             return Ok(false);
         }

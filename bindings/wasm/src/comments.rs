@@ -118,7 +118,7 @@ impl CadDocument {
         // So does a host's step through the tools, on a closed drawing and on an open one.
         let agent_form = self.listed(command);
         if command == "comment.list" {
-            let Some(kdm) = self.session.kdm() else { return Ok(json!({ "threads": [] })) };
+            let Some(kdm) = self.session.threads_kdm() else { return Ok(json!({ "threads": [] })) };
             if !agent_form {
                 return kdm_model::comments::list(kdm.model(), kdm.kdm_state(), params);
             }
@@ -218,7 +218,7 @@ impl CadDocument {
 
     /// The `thread:…` id of the thread holding the comment whose object id is `identity`.
     fn thread_of(&self, identity: &str) -> Option<String> {
-        let kdm = self.session.kdm()?;
+        let kdm = self.session.threads_kdm()?;
         let threads = kition_kit::kdm::comment::threads(kdm.kdm_state()).ok()?;
         let thread = threads.iter().find(|thread| thread.comments.iter().any(|comment| comment.id.as_str() == identity))?;
         Some(kition_kit::comments::thread_id(&thread.id))
@@ -258,7 +258,7 @@ impl CadDocument {
     /// id and where it shows, `at`, as `{x, y}`.
     fn agent_threads(&self, listed: &mut Value) {
         use kition_cad_engine::agent::ids::{self, Record};
-        let (Ok(d), Some(kdm)) = (self.session.doc(), self.session.kdm()) else { return };
+        let (Ok(d), Some(kdm)) = (self.session.doc(), self.session.threads_kdm()) else { return };
         let model = kdm.model();
         let layout_of_page = |page: &str| -> Option<String> {
             if page.eq_ignore_ascii_case(kdm_model::comments::MODEL) {

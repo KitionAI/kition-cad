@@ -86,11 +86,24 @@ pub struct Snapshot {
     pub doc: Arc<Drawing>,
     pub selection: Vec<Handle>,
     /// How many of the drawing's KDM state undo steps this step took ([`kdm_bridge`]): 0 for a
-    /// step that changed nothing the KDM state keeps, or that was taken before a reset.
+    /// step that changed nothing the KDM state keeps, or that it does not hold (`dropped`).
     pub steps: u32,
     /// Whose history the step is in (KitModel M12a): the person's, or the agents' working for
     /// them, as the origin of the command that made it.
     pub scope: UndoScope,
+    /// The KDM state does not hold the step: it keeps fewer steps than this history, or is another
+    /// one than the step was written to. Going back over the step puts `doc` back.
+    pub dropped: bool,
+    /// The drawing changed since in a way the history does not go back over before this step (a
+    /// collaborator's edit came in, a step was undone from under later ones): putting `doc` back
+    /// would undo that too, so it is not done.
+    pub crossed: bool,
+}
+
+impl Snapshot {
+    fn new(label: String, doc: Arc<Drawing>, selection: Vec<Handle>, steps: u32, scope: UndoScope) -> Self {
+        Snapshot { label, doc, selection, steps, scope, dropped: false, crossed: false }
+    }
 }
 
 /// One open drawing.
@@ -187,6 +200,7 @@ impl DocState {
         let scope = snapshot.scope;
         self.undo.push(snapshot);
         self.redo.retain(|u| u.scope != scope);
+        self.redo.iter_mut().for_each(|u| u.crossed = true);
         self.pushed = self.pushed.saturating_add(1);
         let excess = self.undo.len().saturating_sub(2000);
         self.undo.drain(..excess);
@@ -194,25 +208,42 @@ impl DocState {
     /// [`Session::undo_in`] for a step under the other scope's later ones (index `i` of the undo,
     /// or with `redo` the redo, stack): the KDM state undoes (or redoes) its transactions and the
     /// drawing becomes the KDM state's view, keeping the later steps. A step the KDM state does not
-    /// hold can't be taken back without the later steps, so there is nothing to do (`None`).
+    /// hold can't be taken back without the later steps, so there is nothing to do (`None`). One
+    /// that changed nothing the KDM state keeps changed the person's own current properties: they
+    /// are put back.
     fn restore_under(&mut self, redo: bool, i: usize, scope: UndoScope) -> Option<String> {
-        let steps = (if redo { &self.redo } else { &self.undo }).get(i)?.steps;
+        let step = (if redo { &self.redo } else { &self.undo }).get(i)?;
+        let (steps, own) = (step.steps, step.doc.clone());
         let before = self.doc.clone();
-        let (made, beyond) = self.replay_kdm(steps, !redo, scope)?;
-        let u = if redo { self.redo.remove(i) } else { self.undo.remove(i) };
-        let label = u.label.clone();
-        let cur = Snapshot { label: u.label, doc: before.clone(), selection: self.selection.clone(), steps: made, scope };
-        if redo {
-            self.undo.push(cur)
+        let (made, beyond) = if steps == 0 {
+            self.take_current(&own);
+            (0, 0)
         } else {
-            self.redo.push(cur)
-        }
+            self.replay_kdm(steps, !redo, scope)?
+        };
+        let (from, to) = if redo { (&mut self.redo, &mut self.undo) } else { (&mut self.undo, &mut self.redo) };
+        let u = from.remove(i);
+        from.iter_mut().skip(i).chain(to.iter_mut()).for_each(|later| later.crossed = true);
+        let label = u.label.clone();
+        to.push(Snapshot::new(u.label, before.clone(), self.selection.clone(), made, scope));
         self.take_below(!redo, scope, beyond);
         self.trim_kdm();
         self.follow_layout(&before);
         self.selection.retain(|h| self.doc.entity(*h).is_some());
         self.revision += 1;
         Some(label)
+    }
+    /// Whether the last step of `scope` can be undone (or with `redo` redone), exactly as
+    /// [`Session::undo_in`] would do it: one the KDM state does not hold only when it is the last of
+    /// all and nothing else changed the drawing since.
+    fn can_step(&self, redo: bool, scope: UndoScope) -> bool {
+        let from = if redo { &self.redo } else { &self.undo };
+        let Some(i) = from.iter().rposition(|u| u.scope == scope) else { return false };
+        from.get(i).is_some_and(|u| !u.dropped || (!u.crossed && i + 1 == from.len()))
+    }
+    /// Differs once a step was pushed, or a change came in that no step of the history is.
+    pub(crate) fn history_mark(&self) -> (u64, u64) {
+        (self.pushed, self.link.crossings)
     }
     /// The undo stack's indexes of the steps pushed since [`DocState::pushed`] was `mark` that are
     /// still on it (the newest ones).
@@ -459,6 +490,8 @@ pub struct Running {
     /// Who started it (the session's origin then): its edits are theirs, also when another
     /// origin's command runs before it ends.
     pub origin: Origin,
+    /// [`DocState::history_mark`] when it started.
+    pub(crate) mark: (u64, u64),
 }
 
 /// A pending window/crossing selection started by a click on empty space.
@@ -874,7 +907,7 @@ impl Session {
             && let Some(st) = self.docs.iter_mut().find(|d| d.uid == uid)
             && !Arc::ptr_eq(&doc, &st.doc)
         {
-            st.push_undo(Snapshot { label: spec.label.to_string(), doc, selection: sel, steps: 0, scope });
+            st.push_undo(Snapshot::new(spec.label.to_string(), doc, sel, 0, scope));
             st.revision += 1;
         }
         result
@@ -917,8 +950,9 @@ impl Session {
                 let st = self.state()?;
                 let before = st.doc.clone();
                 let selection_before = st.selection.clone();
+                let mark = st.history_mark();
                 let origin = self.origin();
-                self.running = Some(Running { id: spec.id.to_string(), machine, before, selection_before, origin });
+                self.running = Some(Running { id: spec.id.to_string(), machine, before, selection_before, origin, mark });
                 self.pending_window = None;
                 // Some commands complete immediately (e.g. ERASE with a pickfirst selection).
                 self.feed(None)?;
@@ -1110,7 +1144,9 @@ impl Session {
         if let Ok(st) = self.state_mut()
             && !Arc::ptr_eq(&run.before, &st.doc)
         {
-            st.push_undo(Snapshot { label: label.to_string(), doc: run.before, selection: run.selection_before, steps: 0, scope });
+            // What came in while the command ran is not in the drawing it started from.
+            let crossed = st.history_mark() != run.mark;
+            st.push_undo(Snapshot { crossed, ..Snapshot::new(label.to_string(), run.before, run.selection_before, 0, scope) });
             st.revision += 1;
         }
     }
@@ -1400,17 +1436,19 @@ impl Session {
             }
             let later: Vec<Snapshot> = st.undo.drain(range.start + 1..).collect();
             if let Some(step) = st.undo.last_mut() {
-                step.steps = later.iter().fold(step.steps, |sum, u| sum.saturating_add(u.steps));
+                step.dropped = step.dropped || later.iter().any(|u| u.dropped);
+                step.steps = if step.dropped { 0 } else { later.iter().fold(step.steps, |sum, u| sum.saturating_add(u.steps)) };
             }
         });
     }
 
-    /// Whether the active drawing has a step to undo (or redo) in `scope`.
+    /// Whether the active drawing has a step to undo (or redo) in `scope`: one that
+    /// [`Session::undo_in`] takes back.
     pub fn can_undo_in(&self, scope: UndoScope) -> bool {
-        self.state().is_ok_and(|st| st.undo.iter().any(|u| u.scope == scope))
+        self.state().is_ok_and(|st| st.can_step(false, scope))
     }
     pub fn can_redo_in(&self, scope: UndoScope) -> bool {
-        self.state().is_ok_and(|st| st.redo.iter().any(|u| u.scope == scope))
+        self.state().is_ok_and(|st| st.can_step(true, scope))
     }
 
     fn restore(&mut self, redo: bool, scope: UndoScope) -> Result<Option<String>> {
@@ -1419,6 +1457,9 @@ impl Session {
         let st = self.state_mut()?;
         // Whatever is not written yet belongs to the step on top.
         st.sync_kdm(&origin, false, live);
+        if !st.can_step(redo, scope) {
+            return Ok(None);
+        }
         let from = if redo { &st.redo } else { &st.undo };
         let Some(i) = from.iter().rposition(|u| u.scope == scope) else { return Ok(None) };
         if i + 1 < from.len() {
@@ -1429,11 +1470,15 @@ impl Session {
         let (from, to) = if redo { (&mut st.redo, &mut st.undo) } else { (&mut st.undo, &mut st.redo) };
         let Some(snap) = from.pop() else { return Ok(None) };
         let label = snap.label.clone();
-        to.push(Snapshot { label: label.clone(), doc: st.doc.clone(), selection: st.selection.clone(), steps: snap.steps, scope });
+        to.push(Snapshot { dropped: snap.dropped, ..Snapshot::new(label.clone(), st.doc.clone(), st.selection.clone(), snap.steps, scope) });
         let before = st.doc.clone();
         let reference = snap.doc.clone();
         st.doc = snap.doc;
-        st.step_kdm(snap.steps, !redo, scope, before.handseed);
+        if snap.dropped {
+            st.keep_snapshot(before.handseed);
+        } else {
+            st.step_kdm(snap.steps, !redo, scope, before.handseed);
+        }
         // The KDM state's result is a new copy: when it holds just what the step's own snapshot did
         // (no collaborator's edit came in between), a drawing saved at that snapshot is clean again.
         if Arc::ptr_eq(&reference, &st.saved) && !Arc::ptr_eq(&st.doc, &reference) {

@@ -20,6 +20,9 @@
 - An agent's move, rotation, scaling, mirroring, copy, array or deletion that would leave some of its
   entities as they are, because their layer is locked or their kind is only kept, names them and
   changes nothing. It answered `done`.
+- Undo and Redo are offered only while they change something, also in a long session: past the last
+  hundred steps they did nothing.
+- Comment threads stay when a change is refused and the drawing goes on from a new state.
 
 ## 0.2.2026122601
 

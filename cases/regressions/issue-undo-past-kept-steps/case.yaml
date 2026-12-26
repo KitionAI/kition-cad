@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-undo-past-kept-steps
+feature: cad.collab.drafts
+intent: >-
+  Undo and Redo are offered only while they change the drawing. The KDM state keeps fewer steps
+  than the engine's history: an older step goes back to the engine's own snapshot, written to
+  the KDM state, and the redos come back one by one. Where a collaborator's edit or an agent's
+  step came in since, the snapshot would take that back too, so Undo ends there and the edit
+  stays.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/undo_past_state.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: undo_past_state }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

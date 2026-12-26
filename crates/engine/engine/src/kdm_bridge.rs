@@ -27,8 +27,13 @@
 //! [`DocState::fit_handseed`] moves the drawing's next handle into it, so two people drawing at
 //! once never mint the same handle.
 //!
+//! A step the KDM state does not hold ([`crate::Snapshot::dropped`]: it keeps fewer steps than the
+//! history) goes back to the engine's own snapshot, written to the KDM state as a `system` change,
+//! as long as nothing else changed the drawing since ([`crate::Snapshot::crossed`]).
+//!
 //! A KDM state that refuses a write or an undo is left ([`Session::kdm_resets`]): the drawing keeps
-//! working from its own history snapshots, and the next edit makes a fresh KDM state.
+//! working from its own history snapshots, and the next edit makes a fresh KDM state, which takes
+//! the comment threads of the one that was left.
 
 use std::sync::Arc;
 
@@ -77,11 +82,15 @@ pub struct Link {
     /// an opened or new drawing ([`DocState::set_identity`]). Its first KDM state is made as that
     /// document; a file never carries it (document-data D17).
     pub(crate) identity: Option<String>,
+    /// How many changes came in that no step of the history is ([`DocState::cross_history`]).
+    pub(crate) crossings: u64,
+    /// The KDM state that was left, until the next one has its comment threads.
+    pub(crate) left: Option<CadSession>,
 }
 
 impl Link {
     pub(crate) fn new(doc: &Arc<Drawing>) -> Self {
-        Self { kdm: None, synced: doc.clone(), resets: 0, mark: 0, pending: 0, held: 0, refused: false, identity: None }
+        Self { kdm: None, synced: doc.clone(), resets: 0, mark: 0, pending: 0, held: 0, refused: false, identity: None, crossings: 0, left: None }
     }
 }
 
@@ -141,12 +150,13 @@ impl DocState {
             if !Arc::ptr_eq(&self.link.synced, &self.doc) {
                 // Nothing the history holds can take this back: the KDM state must not offer it as a
                 // step of the person's either.
-                let origin = if self.redo.is_empty() && !self.undo.is_empty() { origin.clone() } else { Origin::system("view") };
+                let onto = self.redo.is_empty() && self.undo.last().is_some_and(|top| !top.dropped);
+                let origin = if onto { origin.clone() } else { Origin::system("view") };
                 let after = self.doc.clone();
                 steps = steps.saturating_add(self.record_kdm(&origin, &after).unwrap_or(0));
             }
             if steps > 0
-                && let Some(top) = self.undo.last_mut()
+                && let Some(top) = self.undo.last_mut().filter(|top| !top.dropped)
             {
                 top.steps = top.steps.saturating_add(steps);
             }
@@ -166,6 +176,9 @@ impl DocState {
                 }
             }
         }
+        if self.link.refused {
+            self.none_held();
+        }
         self.fit_handseed();
         self.trim_kdm();
     }
@@ -179,7 +192,7 @@ impl DocState {
                 return Some(0);
             }
             match CadSession::create_as(&self.link.synced, self.link.identity.as_deref()) {
-                Ok(kdm) => self.link.kdm = Some(kdm),
+                Ok(kdm) => self.attach_kdm(kdm),
                 Err(error) => {
                     log::warn!("the drawing can't be held in a KDM state: {error}");
                     self.link.refused = true;
@@ -209,9 +222,10 @@ impl DocState {
         if self.link.kdm.is_none() {
             match CadSession::create_as(&self.doc, self.link.identity.as_deref()) {
                 Ok(kdm) => {
-                    self.link.kdm = Some(kdm);
+                    self.attach_kdm(kdm);
                     self.link.synced = self.doc.clone();
                     self.link.refused = false;
+                    self.none_held();
                     self.fit_handseed();
                 }
                 Err(error) => {
@@ -250,21 +264,66 @@ impl DocState {
     pub(crate) fn detach_kdm(&mut self) {
         // The drawing stays the same Kition document: the next KDM state is made under its id, so
         // the file it saves to keeps naming it.
-        if let Some(kdm) = self.link.kdm.as_ref() {
+        if let Some(kdm) = self.link.kdm.take() {
             self.link.identity = Some(kdm.doc_id().to_string());
+            self.link.left = Some(kdm);
         }
-        self.link.kdm = None;
         self.link.resets = self.link.resets.saturating_add(1);
         self.link.synced = self.doc.clone();
         self.link.pending = 0;
         self.link.held = 0;
+        self.none_held();
+    }
+
+    /// Makes `kdm` the drawing's KDM state, with the comment threads of the one it left.
+    fn attach_kdm(&mut self, mut kdm: CadSession) {
+        if let Some(left) = self.link.left.take()
+            && let Err(error) = kdm.take_threads(&left)
+        {
+            log::warn!("the comment threads of the drawing's earlier KDM state could not be taken over: {error}");
+            self.link.left = Some(left);
+        }
+        self.link.kdm = Some(kdm);
+    }
+
+    /// No step of the history is one the KDM state holds: each goes back to its own snapshot.
+    fn none_held(&mut self) {
         for e in self.undo.iter_mut().chain(self.redo.iter_mut()) {
-            e.steps = 0;
+            (e.steps, e.dropped) = (0, true);
         }
     }
 
-    /// Lets the KDM state forget the steps the history can no longer take.
+    /// Marks the steps the KDM state holds no more: it keeps fewer steps of a scope than the
+    /// history, and the oldest go. Not in the middle of a command whose steps no history step has.
+    fn drop_unheld(&mut self) {
+        if self.link.pending > 0 || self.link.held > 0 {
+            return;
+        }
+        let Some(kdm) = self.link.kdm.as_ref().map(CadSession::kdm_state) else { return };
+        for scope in [UndoScope::Person, UndoScope::Agent] {
+            for (stack, depth) in [(&mut self.undo, kdm.undo_depth(scope)), (&mut self.redo, kdm.redo_depth(scope))] {
+                let mut left = Some(depth);
+                for e in stack.iter_mut().rev().filter(|e| e.scope == scope) {
+                    left = left.and_then(|left| left.checked_sub(e.steps as usize));
+                    if left.is_none() {
+                        (e.steps, e.dropped) = (0, true);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The drawing changed in a way its history does not go back over: no step's snapshot can be
+    /// put back without undoing that change too.
+    fn cross_history(&mut self) {
+        self.link.crossings = self.link.crossings.saturating_add(1);
+        self.undo.iter_mut().chain(self.redo.iter_mut()).for_each(|e| e.crossed = true);
+    }
+
+    /// Lets the KDM state forget the steps the history can no longer take, and the history count
+    /// none it holds no more.
     pub(crate) fn trim_kdm(&mut self) {
+        self.drop_unheld();
         let sum = |v: &[crate::Snapshot]| v.iter().map(|e| e.steps as usize).sum::<usize>();
         let undo = sum(&self.undo).saturating_add(self.link.pending as usize).saturating_add(self.link.held as usize);
         let redo = sum(&self.redo);
@@ -298,6 +357,38 @@ impl DocState {
         self.link.synced = self.doc.clone();
         self.link.mark = self.pushed;
         self.trim_kdm();
+    }
+
+    /// After undo or redo set the drawing to the own snapshot of a step the KDM state does not hold:
+    /// the snapshot stays, and is written to the KDM state as a `system` change. The steps it still
+    /// holds were made on a drawing it did not have then, so every step goes by its snapshot now.
+    pub(crate) fn keep_snapshot(&mut self, floor: u64) {
+        self.none_held();
+        if self.link.kdm.is_some() {
+            if self.doc.handseed < floor {
+                Arc::make_mut(&mut self.doc).handseed = floor;
+            }
+            let after = self.doc.clone();
+            self.record_kdm(&Origin::system("view"), &after);
+        }
+        self.link.synced = self.doc.clone();
+        self.link.mark = self.pushed;
+        self.trim_kdm();
+    }
+
+    /// Puts `from`'s current properties (the current layer, styles…: each person's own, never
+    /// replicated, [`kdm_model::CURRENT_VARS`]) into the drawing, as part of its view: not an edit,
+    /// so a clean drawing stays clean and nothing is written to the KDM state.
+    pub(crate) fn take_current(&mut self, from: &Drawing) {
+        let clean = Arc::ptr_eq(&self.doc, &self.saved);
+        let synced = Arc::ptr_eq(&self.doc, &self.link.synced);
+        kdm_model::carry_current(from, Arc::make_mut(&mut self.doc));
+        if clean {
+            self.saved = self.doc.clone();
+        }
+        if synced {
+            self.link.synced = self.doc.clone();
+        }
     }
 
     /// A step under the other scope's later ones: the KDM state undoes (or redoes) the step's
@@ -389,22 +480,9 @@ impl DocState {
 }
 
 impl Session {
-    /// Puts `from`'s current properties (the current layer, styles…: each person's own, never
-    /// replicated, [`kdm_model::CURRENT_VARS`]) into the active drawing, as part of its view: not
-    /// an edit, so a clean drawing stays clean and nothing is written to the KDM state.
+    /// [`DocState::take_current`] of the active drawing.
     pub fn carry_current(&mut self, from: &Drawing) -> Result<()> {
-        let st = self.state_mut()?;
-        let clean = Arc::ptr_eq(&st.doc, &st.saved);
-        let synced = Arc::ptr_eq(&st.doc, &st.link.synced);
-        let mut d = (*st.doc).clone();
-        kdm_model::carry_current(from, &mut d);
-        st.doc = Arc::new(d);
-        if clean {
-            st.saved = st.doc.clone();
-        }
-        if synced {
-            st.link.synced = st.doc.clone();
-        }
+        self.state_mut()?.take_current(from);
         Ok(())
     }
 
@@ -413,6 +491,7 @@ impl Session {
         self.active_kdm(false)?.reread(baseline, fresh).map_err(kdm_error)?;
         let state = self.state_mut()?;
         state.follow_kdm();
+        state.cross_history();
         state.saved = state.doc.clone();
         Ok(())
     }
@@ -497,6 +576,13 @@ impl Session {
         self.state().ok()?.kdm()
     }
 
+    /// The KDM state that has the active drawing's comment threads: its own, or the one it left
+    /// until it has made the next.
+    pub fn threads_kdm(&self) -> Option<&CadSession> {
+        let link = &self.state().ok()?.link;
+        link.kdm.as_ref().or(link.left.as_ref())
+    }
+
     /// How many times the active drawing left its KDM state. Hosts watch this: the next edit's
     /// fresh KDM state is a new KDM document collaborators must join from its snapshot.
     pub fn kdm_resets(&self) -> u64 {
@@ -576,6 +662,7 @@ impl Session {
         let st = self.state_mut()?;
         if follow {
             st.follow_kdm();
+            st.cross_history();
         } else if changed && result.is_err() {
             st.detach_kdm();
         }
@@ -636,9 +723,11 @@ impl Session {
             && steps > 0
             && let Some(scope) = result.as_ref().ok().and_then(|(scope, _)| *scope)
         {
-            st.push_undo(crate::Snapshot { label: label.to_owned(), doc: before, selection, steps, scope });
+            st.push_undo(crate::Snapshot::new(label.to_owned(), before, selection, steps, scope));
             // The step is written already: the bridge has nothing of it left to record.
             st.link.mark = st.pushed;
+        } else if follow {
+            st.cross_history();
         }
         st.trim_kdm();
         result.map_err(kdm_error)
