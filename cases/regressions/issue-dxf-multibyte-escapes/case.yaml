@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-dxf-multibyte-escapes
+feature: cad.file.drawings
+intent: >-
+  A character written in a DXF as \M+nXXXX, the bytes of an East Asian code page (1 Shift JIS, 2
+  Big5, 3 Korean, 5 GBK), is that character in the drawing, and stays it when the drawing is
+  saved. One in the page this reader does not know (4, Johab), and what only looks like an escape,
+  stay the text they are.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/formats/dxf/src/lib.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-dxf, filter: multibyte_escapes_are_the_character_they_name }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

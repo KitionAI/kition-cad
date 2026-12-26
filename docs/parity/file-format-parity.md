@@ -52,8 +52,8 @@ throughput is the open problem. **DWG ≈ 30% read, ≈ 15% write.**
 | R12 binary | read, write | **no** (binary parser expects R13+ 2-byte group codes) | no |
 | R13–R2018, ASCII | read, write each of 2000/2004/2007/2010/2013/2018 | yes, one reader for all versions | **R2000 (AC1015) only** |
 | R13–R2018, binary | read, write | yes | **no** (ASCII only) |
-| Code pages (`$DWGCODEPAGE`, ANSI_932/936/949/950/125x) | yes | **no**: UTF-8, else Latin-1, so pre-2007 CJK and Cyrillic files are garbled | writes `\U+` escapes, which is correct |
-| `\U+`/`\M+` escapes | yes | `\U+` yes; `\M+` not checked | `\U+` yes |
+| Code pages (`$DWGCODEPAGE`, ANSI_874/932/936/949/950/125x) | yes | yes; a file in another page opens and is not saved over | writes `\U+` escapes, which is correct |
+| `\U+`/`\M+` escapes | yes | yes; `\M+4` (Johab) stays as it is written | `\U+` yes |
 
 ### DXF content: read and write by object type
 

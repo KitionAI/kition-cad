@@ -298,17 +298,42 @@ fn escape_at(chars: &[char], i: usize) -> Option<u32> {
     hex.iter().try_fold(0u32, |acc, c| Some(acc * 16 + c.to_digit(16)?))
 }
 
-/// Unescape the `\U+XXXX` sequences pre-R2007 DXF uses for characters outside the file's code
-/// page (four hex digits, one UTF-16 code unit; characters above U+FFFF are a surrogate pair of
-/// escapes). Malformed escapes and unpaired surrogates are kept as literal text.
+/// The character of the `\M+nXXXX` escape starting at `chars[i]`, if there is one: the bytes XXXX
+/// of a character in the East Asian code page n names (1 Shift JIS, 2 Big5, 3 Korean, 5 GBK; 4 is
+/// Johab, which this reader does not know). A character of one byte has 00 before it.
+fn multibyte_at(chars: &[char], i: usize) -> Option<char> {
+    let ['\\', 'M', '+', page, hex @ ..] = chars.get(i..i + 8)? else { return None };
+    let encoding = match page {
+        '1' => encoding_rs::SHIFT_JIS,
+        '2' => encoding_rs::BIG5,
+        '3' => encoding_rs::EUC_KR,
+        '5' => encoding_rs::GBK,
+        _ => return None,
+    };
+    let code = hex.iter().try_fold(0u16, |code, c| Some((code << 4) | u16::try_from(c.to_digit(16)?).ok()?))?;
+    let bytes = code.to_be_bytes();
+    let text = encoding.decode_without_bom_handling_and_without_replacement(bytes.strip_prefix(&[0]).unwrap_or(&bytes))?;
+    let mut found = text.chars();
+    found.next().filter(|c| !c.is_control() && found.next().is_none())
+}
+
+/// Unescape the sequences pre-R2007 DXF uses for characters outside the file's code page:
+/// `\U+XXXX` (four hex digits, one UTF-16 code unit; characters above U+FFFF are a surrogate pair of
+/// escapes) and `\M+nXXXX` ([`multibyte_at`]). Malformed escapes and unpaired surrogates are kept as
+/// literal text.
 fn unescape_unicode(s: &str) -> String {
-    if !s.contains("\\U+") {
+    if !s.contains("\\U+") && !s.contains("\\M+") {
         return s.to_string();
     }
     let mut out = String::with_capacity(s.len());
     let chars: Vec<char> = s.chars().collect();
     let mut i = 0;
     while let Some(&c) = chars.get(i) {
+        if let Some(ch) = multibyte_at(&chars, i) {
+            out.push(ch);
+            i += 8;
+            continue;
+        }
         if let Some(unit) = escape_at(&chars, i) {
             if let Some(ch) = char::from_u32(unit) {
                 out.push(ch);
@@ -748,6 +773,27 @@ mod tests {
     fn surrogate_pair_escapes() {
         let t = parse(b"1\n\\U+D83D\\U+DE00 \\u+56fe\\U+53f7\n0\nEOF\n").unwrap();
         assert_eq!(t[0].str(), "😀 \\u+56fe号");
+    }
+
+    /// Files of East Asian versions name a character by its code page and bytes.
+    #[test]
+    fn multibyte_escapes_are_the_character_they_name() {
+        for (escaped, text) in [
+            ("\\M+18C9A\\M+1927A \\M+100B1", "\u{5efa}\u{7bc9} \u{ff71}"),
+            ("\\M+2ABD8\\M+2BF76", "\u{5efa}\u{7bc9}"),
+            ("\\M+3B0C7\\M+3C3E0", "\u{ac74}\u{cd95}"),
+            ("A\\M+5BDA8\\M+5d6fe\\U+0031", "A\u{5efa}\u{7b51}1"),
+        ] {
+            let t = parse(format!("1\n{escaped}\n0\nEOF\n").as_bytes()).unwrap();
+            assert_eq!(t[0].str(), text, "{escaped}");
+            let again = parse(write_ascii(&t).as_bytes()).unwrap();
+            assert_eq!(again[0].str(), text, "{escaped}, written and read again");
+        }
+        // No such page, no such character, two characters, or no four digits: text like any other.
+        for s in ["\\M+4B0A1", "\\M+6BDA8", "\\M+5FFFF", "\\M+14142", "\\M+10000", "\\M+5BDA", "\\M+5", "\\M+", "\\M+5BDG8", "\\M+\\U+0"] {
+            let t = parse(format!("1\n{s}\n0\nEOF\n").as_bytes()).unwrap();
+            assert_eq!(t[0].str(), s, "{s:?}");
+        }
     }
 
     #[test]
