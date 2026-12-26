@@ -2,7 +2,7 @@
 //! ([`unread`]), and what of it no DXF this crate writes has ([`not_kept`]). A save in place loses
 //! both, so whoever saves asks first.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use kition_cad_doc::{Drawing, EntityKind};
 use kition_cad_dxf::{Section, Tag, TextDoubt};
@@ -127,8 +127,8 @@ fn is_solid(kind: &str) -> bool {
 /// What of the file a DXF written from its drawing goes without: a later release than the one this
 /// crate writes, solids whose geometry is outside their entity, the height of wipeouts (the drawing
 /// has them flat, and they hide the same in plan), dimension settings the drawing has no field for,
-/// objects, extended data and classes.
-pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
+/// objects, extended data and classes. `by_handle` has the names of the file's block records.
+pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing, by_handle: &HashMap<String, String>) -> Vec<Loss> {
     let mut lost = Vec::new();
     let section = |name: &str| sections.iter().find(|s| s.name == name);
     let release = drawing.header.str("ACADVER", "");
@@ -157,7 +157,7 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
         let text = counted(solids, "the geometry of a solid", "solids' geometry");
         lost.push(Loss { kind: "solids", name: String::new(), count: solids, text });
     }
-    let entries: std::collections::HashMap<String, String> = section("OBJECTS").map(|s| dxf_ext::dictionary_names(&s.tags)).unwrap_or_default();
+    let entries: HashMap<String, String> = section("OBJECTS").map(|s| dxf_ext::dictionary_names(&s.tags)).unwrap_or_default();
     let ours = |tags: &[Tag]| {
         let handle = tags.iter().find(|t| t.code == 5).map(|t| t.str().trim().to_ascii_uppercase()).unwrap_or_default();
         entries.get(&handle).is_some_and(|name| name.starts_with(dxf_ext::APP))
@@ -186,8 +186,8 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
             }
             match kind.as_str() {
                 "DIMSTYLE" => {
-                    let has_block = |name: &str| drawing.blocks.keys().any(|block| block.eq_ignore_ascii_case(name));
-                    let arrows = dxf_ext::arrows_without_block(tags, &release, &has_block);
+                    let has = |name: &str| drawing.blocks.keys().any(|block| block.eq_ignore_ascii_case(name));
+                    let arrows = dxf_ext::arrows_not_kept(tags, &release, &dxf_ext::Blocks { has: &has, by_handle });
                     settings.extend(dxf_ext::settings_without_field(tags).chain(arrows).map(str::to_owned));
                 }
                 // The corner (30) and the two sides (31, 32) of its image.

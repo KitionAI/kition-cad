@@ -241,16 +241,45 @@ pub(crate) fn header_settings_without_field(tags: &[Tag]) -> impl Iterator<Item 
     })
 }
 
-/// The arrow blocks a DIMSTYLE record names (DIMBLK in group 5, DIMBLK1 in 6, DIMBLK2 in 7), as files
-/// before R2000 do; later ones give their handles ([`DIM_CODES`], 342 to 344) and none of these.
-fn arrow_names(tags: &[Tag], release: &str) -> [String; 3] {
-    if release >= "AC1015" {
-        return Default::default();
+/// The names of the blocks of a file: whether it has one, and of which its handles are.
+pub(crate) struct Blocks<'a> {
+    /// Whether the file has a block of the name.
+    pub has: &'a dyn Fn(&str) -> bool,
+    /// The handle of each BLOCK_RECORD (upper case) and the name of its block.
+    pub by_handle: &'a HashMap<String, String>,
+}
+
+/// The first group of `code` in a DIMSTYLE record.
+fn setting(tags: &[Tag], code: i32) -> String {
+    tags.iter().take_while(|t| t.code < 1000).find(|t| t.code == code).map(|t| t.str().trim().to_owned()).unwrap_or_default()
+}
+
+/// Whether `name`, which a DIMSTYLE record before R2000 has in group 5, may be the record's handle and
+/// not the name of its arrow block: the handle is in group 105, but some programs write it in 5, as
+/// other records have it. A block of that name tells that it is one.
+fn may_be_handle(tags: &[Tag], name: &str, blocks: &Blocks) -> bool {
+    !tags.iter().any(|t| t.code == 105) && Handle::parse_hex(name).is_some() && !(blocks.has)(name)
+}
+
+/// The names of the arrow blocks of a DIMSTYLE record: for both ends (DIMBLK) and for each (DIMBLK1,
+/// DIMBLK2). It gives their handles ([`DIM_CODES`], 342 to 344), or their names in the groups 5, 6 and 7,
+/// as files before R2000 do.
+fn arrow_blocks(tags: &[Tag], release: &str, blocks: &Blocks) -> [String; 3] {
+    let by_handle = |code: i32| {
+        let handle = setting(tags, code).to_ascii_uppercase();
+        if handle.is_empty() || handle == "0" { String::new() } else { blocks.by_handle.get(&handle).cloned().unwrap_or_default() }
+    };
+    let mut found = [342, 343, 344].map(by_handle);
+    if release < "AC1015" {
+        let both = setting(tags, 5);
+        let both = if may_be_handle(tags, &both, blocks) { String::new() } else { both };
+        for (block, name) in found.iter_mut().zip([both, setting(tags, 6), setting(tags, 7)]) {
+            if !name.is_empty() {
+                *block = name;
+            }
+        }
     }
-    let name = |code: i32| tags.iter().take_while(|t| t.code < 1000).find(|t| t.code == code).map(|t| t.str().trim().to_owned()).unwrap_or_default();
-    // The record's handle is in group 105. Some programs write it in 5, as other records have it.
-    let own_handle = !tags.iter().any(|t| t.code == 105) && Handle::parse_hex(&name(5)).is_some();
-    [if own_handle { String::new() } else { name(5) }, name(6), name(7)]
+    found
 }
 
 /// Whether a DIMSTYLE record has an arrow block of its own for each end (DIMSAH).
@@ -258,28 +287,31 @@ fn separate_arrows(tags: &[Tag]) -> bool {
     tags.iter().find(|t| t.code == DIMSAH).is_some_and(|t| t.i64() != 0)
 }
 
-/// The style's fields for the arrow blocks its record names ([`arrow_names`]). DIMBLK1 and DIMBLK2
-/// count while DIMSAH is on, and then an end without a name is the closed filled arrow, not DIMBLK.
-pub(crate) fn named_arrows(tags: &[Tag], release: &str) -> Vec<(&'static str, String)> {
-    let [both, first, second] = arrow_names(tags, release);
-    let end = |name: String| if name.is_empty() && !both.is_empty() { "_ClosedFilled".to_owned() } else { name };
-    let mut fields = vec![("arrowBlock", both.clone())];
-    if separate_arrows(tags) {
-        fields.extend([("arrowBlock1", end(first)), ("arrowBlock2", end(second))]);
-    }
-    fields.retain(|(_, name)| !name.is_empty());
-    fields
+/// The style's fields for the arrow blocks of its record ([`arrow_blocks`]). DIMBLK1 and DIMBLK2 count
+/// while DIMSAH is on, and then an end without a block is the closed filled arrow, not DIMBLK.
+pub(crate) fn arrow_fields(tags: &[Tag], release: &str, blocks: &Blocks) -> [(&'static str, String); 3] {
+    let [both, first, second] = arrow_blocks(tags, release, blocks);
+    let end = |name: String| match (separate_arrows(tags), name.is_empty() && !both.is_empty()) {
+        (false, _) => String::new(),
+        (true, true) => "_ClosedFilled".to_owned(),
+        (true, false) => name,
+    };
+    let (first, second) = (end(first), end(second));
+    [("arrowBlock", both), ("arrowBlock1", first), ("arrowBlock2", second)]
 }
 
-/// The arrow blocks a record names that a DXF of ours goes without: no block of the drawing
-/// (`has_block`) and no arrow of the format has the name, or DIMSAH leaves it unused.
-pub(crate) fn arrows_without_block(tags: &[Tag], release: &str, has_block: &dyn Fn(&str) -> bool) -> Vec<&'static str> {
-    let [both, first, second] = arrow_names(tags, release);
+/// The arrow blocks a record has that a DXF of ours goes without: no block of the drawing and no arrow
+/// of the format has the name, what stands for the name may be a handle, or DIMSAH leaves the block of
+/// an end unused, and it is another one than DIMBLK.
+pub(crate) fn arrows_not_kept(tags: &[Tag], release: &str, blocks: &Blocks) -> Vec<&'static str> {
+    let [both, first, second] = arrow_blocks(tags, release, blocks);
     let separate = separate_arrows(tags);
-    [("DIMBLK", both, true), ("DIMBLK1", first, separate), ("DIMBLK2", second, separate)]
+    let gone = |name: &str| !name.is_empty() && !(blocks.has)(name) && arrow_block_name(name).is_none();
+    let end = |name: &str| if separate { gone(name) } else { !name.is_empty() && !name.eq_ignore_ascii_case(&both) };
+    let unclear = release < "AC1015" && may_be_handle(tags, &setting(tags, 5), blocks);
+    [("DIMBLK", unclear || gone(&both)), ("DIMBLK1", end(&first)), ("DIMBLK2", end(&second))]
         .into_iter()
-        .filter(|(_, name, used)| !name.is_empty() && !(*used && (has_block(name) || arrow_block_name(name).is_some())))
-        .map(|(variable, ..)| variable)
+        .filter_map(|(variable, lost)| lost.then_some(variable))
         .collect()
 }
 

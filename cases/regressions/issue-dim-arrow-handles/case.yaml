@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-dim-arrow-handles
+feature: cad.file.drawings
+intent: >-
+  The arrow of each end of a dimension style counts only while the DXF says that the ends have
+  arrows of their own (DIMSAH), whether the file gives the blocks by name or, since R2000, by
+  handle, and a save keeps the arrows; a block of an end that is not in use is told before the
+  first save. In a file older than R2000 whose style records have no handle, a block named FACE or
+  A1 is the arrow and not a handle; where no block has the name, it is told.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: crates/formats/io/tests/dim_arrow_names.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-io, test: dim_arrow_names, filter: a_later_files_arrow_handles_follow_the_same_rule }
+  - cargo-test: { package: kition-cad-io, test: dim_arrow_names, filter: an_end_without_its_own_arrow_is_saved_with_the_styles }
+  - cargo-test: { package: kition-cad-io, test: dim_arrow_names, filter: a_block_whose_name_reads_like_a_handle_is_the_arrow }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

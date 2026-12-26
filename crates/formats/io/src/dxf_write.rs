@@ -1834,12 +1834,15 @@ fn write_with(d: &Drawing, for_dwg: bool) -> String {
         w.s(2, &s.name);
         w.i(70, 0);
         let v = serde_json::to_value(s).unwrap_or_default();
+        let own = [&s.arrow_block1, &s.arrow_block2].map(|name| !name.trim().is_empty());
         for (field, code, kind) in dxf_ext::DIM_CODES {
-            if let Some(enc) = v.get(*field).and_then(|x| cx.encode(*kind, x)) {
+            // Once one end has an arrow of its own (DIMSAH), so has the other: here it has DIMBLK's.
+            let field = if matches!((*field, own), ("arrowBlock1", [false, true]) | ("arrowBlock2", [true, false])) { "arrowBlock" } else { *field };
+            if let Some(enc) = v.get(field).and_then(|x| cx.encode(*kind, x)) {
                 w.dimval(*code, enc, false);
             }
         }
-        if !s.arrow_block1.trim().is_empty() || !s.arrow_block2.trim().is_empty() {
+        if own.contains(&true) {
             w.i(dxf_ext::DIMSAH, 1);
         }
         if s.annotative {

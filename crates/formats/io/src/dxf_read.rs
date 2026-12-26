@@ -951,6 +951,8 @@ struct Rx {
     styles: HashMap<String, String>,
     /// BLOCK_RECORD handle (upper case) → block name.
     brs: HashMap<String, String>,
+    /// Upper-case names of the blocks in the BLOCKS section, known before the tables are read.
+    block_names: std::collections::HashSet<String>,
     /// Upper-case block name → (insertion units, explodable) from its BLOCK_RECORD.
     block_props: HashMap<String, (u8, bool)>,
     /// Upper-case names of anonymous `*T` blocks drawn by ACAD_TABLE entities.
@@ -1471,7 +1473,8 @@ fn tables(tags: &[Tag], d: &mut Drawing, rx: &mut Rx) {
                         fields.insert(field.to_string(), v);
                     }
                 }
-                for (field, block) in crate::dxf_ext::named_arrows(&tg, &d.header.str("ACADVER", "")) {
+                let blocks = crate::dxf_ext::Blocks { has: &|name| rx.block_names.contains(&name.to_ascii_uppercase()), by_handle: &rx.brs };
+                for (field, block) in crate::dxf_ext::arrow_fields(&tg, &d.header.str("ACADVER", ""), &blocks) {
                     fields.insert(field.to_string(), block.into());
                 }
                 let mut st = DimStyle { name: name.clone(), annotative: annotative(&tg), ..DimStyle::default() };
@@ -1543,6 +1546,17 @@ pub fn read(bytes: &[u8]) -> Result<FileRead> {
     let mut layout_objs: Vec<(String, u32, String, PageSetup)> = Vec::new();
     let mut entities = Vec::new();
     let mut objs = Objects::default();
+    for s in secs.iter().filter(|s| s.name == "BLOCKS") {
+        let mut named = true;
+        for t in &s.tags {
+            if t.code == 0 {
+                named = t.str() != "BLOCK";
+            } else if t.code == 2 && !named {
+                named = true;
+                rx.block_names.insert(t.str().to_ascii_uppercase());
+            }
+        }
+    }
     for s in &secs {
         match s.name.as_str() {
             "HEADER" => header(&s.tags, &mut d),
@@ -1699,7 +1713,7 @@ pub fn read(bytes: &[u8]) -> Result<FileRead> {
         d.bump_handseed(Handle(h.0.saturating_sub(1)));
     }
     // A file without layer 0 keeps it missing: AUDIT's `missingTableEntry`, which the check reports.
-    let (unread, not_kept) = (crate::loss::unread(&secs, doubt.as_ref()), crate::loss::not_kept(&secs, &d));
+    let (unread, not_kept) = (crate::loss::unread(&secs, doubt.as_ref()), crate::loss::not_kept(&secs, &d, &rx.brs));
     Ok(FileRead { drawing: d, unread, not_kept })
 }
 
