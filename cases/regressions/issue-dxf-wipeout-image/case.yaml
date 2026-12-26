@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-dxf-wipeout-image
+feature: cad.draw.shapes
+intent: >-
+  A wipeout read from a DXF hides the area its image has there: its clip boundary is in the pixels
+  of that image, however many it has, and may be a polygon, two corners of a rectangle or nothing,
+  for the whole image. The drawing has wipeouts flat, so the height of one off the drawing plane
+  is told before a save.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/formats/io/tests/wipeout_image.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-io, test: wipeout_image }
+  - exec:
+      cmd: [pnpm, --dir, web, exec, node, tests/loss-notice.mjs]
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+  - actual: out:exec
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -250,7 +250,7 @@ features:
     paths: [crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/machines.rs, crates/engine/engine/src/cmd/hatch.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [cad.draw.shapes/dxf-save-reopen]
+    cases: [cad.draw.shapes/dxf-save-reopen, regressions/issue-dxf-wipeout-image]
     since: "2026-11-17"
   - id: cad.draw.points
     title: "Points, divide and measure"

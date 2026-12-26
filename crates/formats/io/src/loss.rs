@@ -125,8 +125,9 @@ fn is_solid(kind: &str) -> bool {
 }
 
 /// What of the file a DXF written from its drawing goes without: a later release than the one this
-/// crate writes, solids whose geometry is outside their entity, settings of dimension styles the
-/// drawing has no field for, objects, extended data and classes.
+/// crate writes, solids whose geometry is outside their entity, the height of wipeouts (the drawing
+/// has them flat, and they hide the same in plan), settings of dimension styles the drawing has no
+/// field for, objects, extended data and classes.
 pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
     let mut lost = Vec::new();
     let section = |name: &str| sections.iter().find(|s| s.name == name);
@@ -162,7 +163,7 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
         entries.get(&handle).is_some_and(|name| name.starts_with(dxf_ext::APP))
     };
     let (mut objects, mut kinds, mut apps, mut classes) = (0, BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    let mut settings = BTreeSet::new();
+    let (mut settings, mut raised) = (BTreeSet::new(), 0);
     for s in sections {
         for (kind, tags) in records(s) {
             match s.name.as_str() {
@@ -181,8 +182,11 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
                 "TABLES" | "BLOCKS" | "ENTITIES" | "OBJECTS" => {}
                 _ => continue,
             }
-            if kind == "DIMSTYLE" {
-                settings.extend(dxf_ext::settings_without_field(tags).map(str::to_owned));
+            match kind.as_str() {
+                "DIMSTYLE" => settings.extend(dxf_ext::settings_without_field(tags).map(str::to_owned)),
+                // The corner (30) and the two sides (31, 32) of its image.
+                "WIPEOUT" => raised += usize::from(tags.iter().any(|t| (30..=32).contains(&t.code) && t.f64().abs() > 1e-9)),
+                _ => {}
             }
             if !whole.contains(&kind) {
                 for (at, tag) in tags.iter().enumerate().filter(|(_, tag)| tag.code == 1001) {
@@ -194,6 +198,10 @@ pub(crate) fn not_kept(sections: &[Section], drawing: &Drawing) -> Vec<Loss> {
                 }
             }
         }
+    }
+    if raised > 0 {
+        let text = counted(raised, "the height of a wipeout", "wipeouts' heights");
+        lost.push(Loss { kind: "flatWipeout", name: String::new(), count: raised, text });
     }
     if objects > 0 {
         let name = names(&kinds);

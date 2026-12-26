@@ -447,12 +447,21 @@ fn entity(kind: &str, tags: &[Tag]) -> Option<(Common, EntityKind)> {
             layer_colors: crate::dxf_ext::read_layer_colors(tags),
         }),
         "WIPEOUT" => {
-            let o = t.p(10);
-            let u = t.p(11);
-            let v = t.p(12);
-            // Clip vertices are in pixel space: origin at the image's top-left corner, y pointing down.
-            let pts: Vec<Vec2> = t.pts(14).into_iter().map(|q| o.xy() + u.xy() * (q.x + 0.5) + v.xy() * (0.5 - q.y)).collect();
-            EntityKind::Wipeout(Wipeout { boundary: pts })
+            let (o, u, v) = (t.p(10).xy(), t.p(11).xy(), t.p(12).xy());
+            // Clip vertices are in the pixels of an image, `u` and `v` the vectors of one pixel and 13
+            // and 23 how many there are: from the middle of the top-left one, y pointing down.
+            let pixels = |code: i32| t.f(code).filter(|n| *n > 0.0).unwrap_or(1.0);
+            let (width, height) = (pixels(13), pixels(23));
+            let mut clip = t.pts(14);
+            if clip.len() < 3 {
+                // Two opposite corners of a rectangle; without any, the whole image.
+                let (a, b) = match clip.as_slice() {
+                    [a, b] => (*a, *b),
+                    _ => (Vec2::new(-0.5, -0.5), Vec2::new(width - 0.5, height - 0.5)),
+                };
+                clip = vec![a, Vec2::new(b.x, a.y), b, Vec2::new(a.x, b.y)];
+            }
+            EntityKind::Wipeout(Wipeout { boundary: clip.into_iter().map(|q| o + u * (q.x + 0.5) + v * (height - 0.5 - q.y)).collect() })
         }
         // The file path comes from the IMAGEDEF object (`dxf_image::resolve`).
         "IMAGE" => EntityKind::Image(crate::dxf_image::read_entity(tags)),
