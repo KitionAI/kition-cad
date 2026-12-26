@@ -340,10 +340,15 @@ pub fn decode(name: &str, bytes: &[u8]) -> Result<Drawing> {
         let opened = file::open_file(bytes)?;
         return Ok(CadSession::open_snapshot(&opened.content)?.drawing().clone());
     }
-    let mut d = kition_cad_io::read(bytes, if name.is_empty() { "drawing.dxf" } else { name }).map_err(kit_err)?;
-    dedupe_handles(&mut d);
-    identify_cells(&mut d);
-    Ok(d)
+    decode_foreign(name, bytes).map(|read| read.drawing)
+}
+
+/// [`decode`] of a DXF (or DWG), with how the drawing differs from the file.
+pub fn decode_foreign(name: &str, bytes: &[u8]) -> Result<kition_cad_io::FileRead> {
+    let mut read = kition_cad_io::read_file(bytes, if name.is_empty() { "drawing.dxf" } else { name }).map_err(kit_err)?;
+    dedupe_handles(&mut read.drawing);
+    identify_cells(&mut read.drawing);
+    Ok(read)
 }
 
 /// Gives every entity whose handle is 0 or already used (after its first use) a fresh handle,

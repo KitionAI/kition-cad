@@ -193,3 +193,74 @@ pub(crate) fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
     }
     Some(x)
 }
+
+/// One equation: its columns with their factors, in ascending order of column, and its right side.
+pub(crate) type SparseRow = (Vec<(usize, f64)>, Vec2);
+
+/// Solves as many equations as unknowns where each names only a few of them, near each other or at
+/// the two ends (the points of a curve, open or closed). Gaussian elimination with partial pivoting
+/// over the stored factors alone, so memory and time grow with the number of rows, not its square.
+pub(crate) fn solve_sparse(rows: Vec<SparseRow>) -> Option<Vec<Vec2>> {
+    let n = rows.len();
+    // The rows still to reduce, under their first column.
+    let mut waiting: Vec<Vec<SparseRow>> = vec![Vec::new(); n];
+    for row in rows {
+        waiting.get_mut(row.0.first()?.0)?.push(row);
+    }
+    let mut reduced: Vec<SparseRow> = Vec::with_capacity(n);
+    for column in 0..n {
+        let mut here = std::mem::take(waiting.get_mut(column)?);
+        // More rows than the columns they name depend on each other: there is no one solution.
+        let mut named: Vec<usize> = here.iter().flat_map(|row| row.0.iter().map(|cell| cell.0)).collect();
+        named.sort_unstable();
+        named.dedup();
+        if here.len() > named.len() {
+            return None;
+        }
+        let first = |row: &SparseRow| row.0.first().map_or(0.0, |cell| cell.1.abs());
+        let (at, _) = here.iter().enumerate().max_by(|a, b| first(a.1).total_cmp(&first(b.1)))?;
+        let pivot = here.swap_remove(at);
+        let (&(_, factor), tail) = pivot.0.split_first()?;
+        if factor.abs() < 1e-14 {
+            return None;
+        }
+        for (cells, right) in here {
+            let (&(_, value), rest) = cells.split_first()?;
+            let f = value / factor;
+            let left = if f == 0.0 { rest.to_vec() } else { minus(rest, tail, f) };
+            waiting.get_mut(left.first()?.0)?.push((left, right - pivot.1 * f));
+        }
+        reduced.push(pivot);
+    }
+    let mut x = vec![Vec2::ZERO; n];
+    for (column, (cells, right)) in reduced.iter().enumerate().rev() {
+        let ((_, factor), tail) = cells.split_first()?;
+        let known = tail.iter().fold(Vec2::ZERO, |sum, (k, v)| sum + x.get(*k).copied().unwrap_or_default() * *v);
+        *x.get_mut(column)? = (*right - known) / *factor;
+    }
+    Some(x)
+}
+
+/// `a - b * f` over their columns.
+fn minus(a: &[(usize, f64)], b: &[(usize, f64)], f: f64) -> Vec<(usize, f64)> {
+    let mut out = Vec::with_capacity(a.len() + b.len());
+    let (mut a, mut b) = (a.iter().peekable(), b.iter().peekable());
+    loop {
+        match (a.peek().copied(), b.peek().copied()) {
+            (Some(&(i, v)), Some(&(j, w))) if i == j => {
+                out.push((i, v - f * w));
+                a.next();
+                b.next();
+            }
+            (Some(&(i, v)), next) if next.is_none_or(|(j, _)| i < *j) => {
+                out.push((i, v));
+                a.next();
+            }
+            (_, Some(&(j, w))) => {
+                out.push((j, -f * w));
+                b.next();
+            }
+            _ => return out,
+        }
+    }
+}

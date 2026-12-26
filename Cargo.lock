@@ -878,6 +878,7 @@ dependencies = [
 name = "kition-cad-dxf"
 version = "0.2.2026122601"
 dependencies = [
+ "encoding_rs",
  "thiserror",
 ]
 

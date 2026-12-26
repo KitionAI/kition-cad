@@ -6,12 +6,14 @@ mod dxf_ext;
 mod dxf_image;
 mod dxf_read;
 mod dxf_write;
+mod loss;
 pub mod pdf;
 pub mod svg;
 
 use kition_cad_doc::{Drawing, Space};
 use kition_cad_geom::Bounds2;
 
+pub use loss::{Loss, list as list_losses};
 pub use pdf::{PdfOptions, pdf, plot};
 
 #[derive(Debug, thiserror::Error)]
@@ -28,11 +30,29 @@ fn ext(name: &str) -> String {
     std::path::Path::new(name).extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
 }
 
+/// A drawing and how it differs from the file it was read from.
+#[derive(Debug)]
+pub struct FileRead {
+    pub drawing: Drawing,
+    /// What the file holds and the drawing does not, or not for certain: a save over the file
+    /// would lose it, so the drawing is not saved over it.
+    pub unread: Vec<Loss>,
+    /// What of the file a DXF written from any drawing goes without.
+    pub not_kept: Vec<Loss>,
+}
+
 /// Read a drawing; the format comes from the content (DXF ASCII/binary) or the name.
 pub fn read(bytes: &[u8], name: &str) -> Result<Drawing> {
+    read_file(bytes, name).map(|file| file.drawing)
+}
+
+/// [`read`], and how the drawing differs from the file.
+pub fn read_file(bytes: &[u8], name: &str) -> Result<FileRead> {
     if kition_cad_dwg::is_dwg(bytes) {
         let dxf = kition_cad_dwg::dwg_to_dxf(bytes).map_err(IoError::Format)?;
-        return dxf_read::read(&dxf).map_err(|e| IoError::Format(format!("{e} (in the DXF converted from this DWG)")));
+        let read = dxf_read::read(&dxf).map_err(|e| IoError::Format(format!("{e} (in the DXF converted from this DWG)")))?;
+        // The objects and classes of that DXF are the converter's.
+        return Ok(FileRead { not_kept: Vec::new(), ..read });
     }
     match ext(name).as_str() {
         "dxf" | "" => dxf_read::read(bytes),
@@ -118,7 +138,7 @@ pub fn png_view(extents: &Bounds2, width: u32, height: u32, window: Option<Bound
 }
 
 pub fn read_dxf(bytes: &[u8]) -> Result<Drawing> {
-    dxf_read::read(bytes)
+    dxf_read::read(bytes).map(|file| file.drawing)
 }
 pub fn write_dxf(d: &Drawing) -> String {
     dxf_write::write(d)

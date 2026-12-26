@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::spline::{basis, find_span, solve};
+use crate::spline::{SparseRow, basis, find_span, solve, solve_sparse};
 use crate::{Mat3, Spline, Vec2};
 
 /// How fit points are spaced in parameter space (the SPLINE `Knots` option).
@@ -155,7 +155,8 @@ impl Spline {
                     }
                 }
                 // Other writers use the parameters themselves as interior knots.
-                u.len() > 2 && u.iter().skip(1).take(u.len() - 2).all(|q| norm.iter().any(|k| close(*k, *q)))
+                u.len() > 2
+                    && u.iter().skip(1).take(u.len() - 2).all(|q| norm.get(norm.partition_point(|k| *k <= q - 1e-6)).is_some_and(|k| close(*k, *q)))
             })
             .unwrap_or(KnotParam::Chord)
     }
@@ -230,38 +231,21 @@ fn open_fit(fit: &[Vec2], opts: FitOptions) -> Spline {
 fn interpolate(fit: &[Vec2], u: &[f64], d0: Option<Vec2>, d1: Option<Vec2>) -> Option<Spline> {
     let (p, knots) = interp_knots(u, d0.is_some(), d1.is_some());
     let m = knots.len().checked_sub(p + 1)?;
-    let mut a = vec![vec![0.0; m]; m];
-    let (mut xs, mut ys) = (vec![0.0; m], vec![0.0; m]);
-    let mut row = 0;
-    let mut put = |coeffs: &[(usize, f64)], rhs: Vec2, a: &mut Vec<Vec<f64>>| {
-        if let Some(r) = a.get_mut(row) {
-            for (j, v) in coeffs {
-                if let Some(c) = r.get_mut(*j) {
-                    *c += *v;
-                }
-            }
-        }
-        if let (Some(x), Some(y)) = (xs.get_mut(row), ys.get_mut(row)) {
-            (*x, *y) = (rhs.x, rhs.y);
-        }
-        row += 1;
-    };
+    let mut rows: Vec<SparseRow> = Vec::with_capacity(m);
     for (ui, q) in u.iter().zip(fit) {
         let span = find_span(m - 1, p, *ui, &knots);
-        let coeffs: Vec<(usize, f64)> = basis(span, *ui, p, &knots).into_iter().enumerate().map(|(k, v)| (span + k - p, v)).collect();
-        put(&coeffs, *q, &mut a);
+        rows.push((basis(span, *ui, p, &knots).into_iter().enumerate().map(|(k, v)| (span + k - p, v)).collect(), *q));
     }
     // Clamped ends: C'(0) = p / u_(p+1) (P1 - P0), C'(1) = p / (1 - u_(m-1)) (P_(m-1) - P_(m-2)).
     if let Some(d) = d0 {
         let c = p as f64 / knots.get(p + 1).copied().unwrap_or(1.0).max(1e-12);
-        put(&[(0, -c), (1, c)], d, &mut a);
+        rows.push((vec![(0, -c), (1, c)], d));
     }
     if let Some(d) = d1 {
         let c = p as f64 / (1.0 - knots.get(m - 1).copied().unwrap_or(0.0)).max(1e-12);
-        put(&[(m - 2, -c), (m - 1, c)], d, &mut a);
+        rows.push((vec![(m - 2, -c), (m - 1, c)], d));
     }
-    let (cx, cy) = (solve(a.clone(), xs)?, solve(a, ys)?);
-    let control: Vec<Vec2> = cx.into_iter().zip(cy).map(|(x, y)| Vec2::new(x, y)).collect();
+    let control = solve_sparse(rows)?;
     if control.iter().any(|c| !c.x.is_finite() || !c.y.is_finite()) {
         return None;
     }
@@ -426,20 +410,24 @@ fn closed_fit(fit: &[Vec2], kind: KnotParam) -> Spline {
     let m = n + p;
     let knots = periodic_knots(&t, n, p);
     // Interpolation at t_i; control index k and k + n are the same unknown.
-    let mut a = vec![vec![0.0; n]; n];
-    for (i, row) in a.iter_mut().enumerate() {
-        let u = t.get(i).copied().unwrap_or(0.0);
-        let span = find_span(m - 1, p, u, &knots);
-        for (k, v) in basis(span, u, p, &knots).iter().enumerate() {
-            if let Some(cell) = row.get_mut((span + k - p) % n) {
-                *cell += *v;
+    let rows: Vec<SparseRow> = pts
+        .iter()
+        .zip(&t)
+        .map(|(q, u)| {
+            let span = find_span(m - 1, p, *u, &knots);
+            let mut cells: Vec<(usize, f64)> = Vec::with_capacity(p + 1);
+            for (k, v) in basis(span, *u, p, &knots).into_iter().enumerate() {
+                let column = (span + k - p) % n;
+                match cells.iter_mut().find(|cell| cell.0 == column) {
+                    Some(cell) => cell.1 += v,
+                    None => cells.push((column, v)),
+                }
             }
-        }
-    }
-    let xs: Vec<f64> = pts.iter().map(|q| q.x).collect();
-    let ys: Vec<f64> = pts.iter().map(|q| q.y).collect();
-    let (Some(cx), Some(cy)) = (solve(a.clone(), xs), solve(a, ys)) else { return fallback(&pts) };
-    let mut control: Vec<Vec2> = cx.into_iter().zip(cy).map(|(x, y)| Vec2::new(x, y)).collect();
+            cells.sort_unstable_by_key(|cell| cell.0);
+            (cells, *q)
+        })
+        .collect();
+    let Some(mut control) = solve_sparse(rows) else { return fallback(&pts) };
     if control.iter().any(|c| !c.x.is_finite() || !c.y.is_finite()) {
         return fallback(&pts);
     }

@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-dxf-code-page
+feature: cad.file.drawings
+intent: >-
+  The text of a DXF older than R2007 is read in the code page its $DWGCODEPAGE names (ANSI_936,
+  950, 932, 949, 874, 1250 to 1258), and one that is UTF-8 as UTF-8 whatever it says. A drawing
+  in code page 936 with a line added and saved has the same text and layer names when it is
+  opened again, its escapes the text's own characters. A code page that is not known, none at
+  all, and bytes that are not valid in it are told, and the drawing opens.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/formats/io/tests/code_page.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-dxf }
+  - cargo-test: { package: kition-cad-io, test: code_page }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

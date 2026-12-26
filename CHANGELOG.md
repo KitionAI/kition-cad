@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Text in a DXF older than R2007 is read in the code page the file names, so Chinese, Japanese,
+  Korean, Cyrillic, Greek and other text is right, and stays right when the drawing is saved. It was
+  read as Latin text, and the first save wrote that.
+- A hatch bounded by a spline keeps that edge, and a leader the height of its points.
+- A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
+  with the square of their count.
+
 ## 0.2.2026122601
 
 - The editor draws Chinese, Japanese, Korean and Russian text. It had only the kit's drafting font, so every such character was a box. The fonts (Inter, Droid Sans Fallback, Nanum Gothic) are files the kit brings (`resources.lock.json`), in neither of its packages, and a drawing loads only those its text needs. The `kition-cad` executable uses the same files, so exports and previews match the editor.

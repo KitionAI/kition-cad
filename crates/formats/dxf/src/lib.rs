@@ -4,10 +4,15 @@
 //! flat list of [`Tag`]s, splits them into sections and entities, and writes tags back. Mapping
 //! tags to a drawing model is left to the caller. Written from Autodesk's published DXF
 //! Reference; depends on nothing else in the workspace.
+//!
+//! A file's text is UTF-8 from R2007 on, and before that in the code page its `$DWGCODEPAGE`
+//! names; [`parse_text`] says when it could not be read for certain.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
 use std::fmt::Write as _;
+
+use encoding_rs::Encoding;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DxfError {
@@ -167,13 +172,71 @@ const BINARY_SENTINEL: &[u8] = b"AutoCAD Binary DXF\r\n\x1a\0";
 /// tag list to a few GB; real drawings stay far below (a 10 MB DWG is typically a few million).
 pub const MAX_TAGS: usize = 50_000_000;
 
-/// Decode bytes as text: UTF-8 when valid (borrowed, no copy), otherwise Latin-1 (old ANSI_1252
-/// files).
-fn decode_text(b: &[u8]) -> std::borrow::Cow<'_, str> {
-    match std::str::from_utf8(b) {
-        Ok(s) => std::borrow::Cow::Borrowed(s),
-        Err(_) => std::borrow::Cow::Owned(b.iter().map(|&c| char::from(c)).collect()),
-    }
+/// Why the text of a file is a guess: its characters may not be the ones it was written with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TextDoubt {
+    /// It names a code page this reader does not know.
+    UnknownCodePage(String),
+    /// It is not UTF-8 and names no code page.
+    NoCodePage,
+    /// Some of its bytes are no character of the encoding it is in, which this names.
+    InvalidBytes(String),
+}
+
+/// The encoding of a `$DWGCODEPAGE`.
+fn code_page(name: &str) -> Option<&'static Encoding> {
+    Some(match name.trim().to_ascii_uppercase().as_str() {
+        "ANSI_874" => encoding_rs::WINDOWS_874,
+        "ANSI_932" => encoding_rs::SHIFT_JIS,
+        "ANSI_936" => encoding_rs::GBK,
+        "ANSI_949" => encoding_rs::EUC_KR,
+        "ANSI_950" => encoding_rs::BIG5,
+        "ANSI_1250" => encoding_rs::WINDOWS_1250,
+        "ANSI_1251" => encoding_rs::WINDOWS_1251,
+        "ANSI_1252" => encoding_rs::WINDOWS_1252,
+        "ANSI_1253" => encoding_rs::WINDOWS_1253,
+        "ANSI_1254" => encoding_rs::WINDOWS_1254,
+        "ANSI_1255" => encoding_rs::WINDOWS_1255,
+        "ANSI_1256" => encoding_rs::WINDOWS_1256,
+        "ANSI_1257" => encoding_rs::WINDOWS_1257,
+        "ANSI_1258" => encoding_rs::WINDOWS_1258,
+        _ => return None,
+    })
+}
+
+/// The text of a header variable, found in the file's bytes: the encoding of everything else
+/// depends on it. Its name, one group code and its value follow each other.
+fn header_text(bytes: &[u8], name: &str, binary: bool) -> Option<String> {
+    let find = |b: &[u8], what: &[u8]| b.windows(what.len()).position(|w| w == what);
+    let head = bytes.get(..find(bytes, b"ENDSEC").unwrap_or(bytes.len()))?;
+    let after = head.get(find(head, name.as_bytes())? + name.len()..)?;
+    let value = if binary {
+        after.strip_prefix(b"\0")?.get(2..)?.split(|b| *b == 0).next()?
+    } else {
+        let mut lines = after.split(|b| *b == b'\n');
+        lines.next().filter(|rest| rest.trim_ascii().is_empty())?;
+        lines.nth(1)?
+    };
+    Some(value.trim_ascii().iter().map(|&b| char::from(b)).collect())
+}
+
+/// The first release (`$ACADVER`) whose files are UTF-8: R2007.
+const UTF8_SINCE: &str = "AC1021";
+
+/// How to read a file that is not valid UTF-8, and why that is uncertain.
+fn legacy_encoding(bytes: &[u8], binary: bool) -> (&'static Encoding, Option<TextDoubt>) {
+    let page = header_text(bytes, "$DWGCODEPAGE", binary).filter(|name| !name.is_empty());
+    let known = page.as_deref().and_then(code_page);
+    let doubt = if header_text(bytes, "$ACADVER", binary).is_some_and(|release| release.as_str() >= UTF8_SINCE) {
+        Some(TextDoubt::InvalidBytes(encoding_rs::UTF_8.name().into()))
+    } else {
+        match (page, known) {
+            (_, Some(_)) => None,
+            (Some(name), None) => Some(TextDoubt::UnknownCodePage(name)),
+            (None, None) => Some(TextDoubt::NoCodePage),
+        }
+    };
+    (known.unwrap_or(encoding_rs::WINDOWS_1252), doubt)
 }
 
 /// Parse a DXF file (ASCII or binary).
@@ -181,19 +244,35 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Tag>> {
     parse_with_limit(bytes, MAX_TAGS)
 }
 
+/// [`parse`], and why the text read may not be the file's.
+pub fn parse_text(bytes: &[u8]) -> Result<(Vec<Tag>, Option<TextDoubt>)> {
+    parse_text_with_limit(bytes, MAX_TAGS)
+}
+
 /// [`parse`] with an explicit group-code limit. For ASCII DXF the limit is checked up front from
 /// the line count, before the text is decoded or any tag allocated, so an oversized file fails in
 /// milliseconds instead of after it has filled memory.
 pub fn parse_with_limit(bytes: &[u8], max_tags: usize) -> Result<Vec<Tag>> {
+    Ok(parse_text_with_limit(bytes, max_tags)?.0)
+}
+
+fn parse_text_with_limit(bytes: &[u8], max_tags: usize) -> Result<(Vec<Tag>, Option<TextDoubt>)> {
     if let Some(body) = bytes.strip_prefix(BINARY_SENTINEL) {
-        return parse_binary_with_limit(body, max_tags);
+        return parse_binary_text(body, max_tags);
     }
     // Every group code takes two lines (code, value).
     let tags = bytes.iter().filter(|&&b| b == b'\n').count().div_ceil(2);
     if tags > max_tags {
         return Err(DxfError::TooLarge { tags, limit: max_tags });
     }
-    parse_ascii_with_limit(&decode_text(bytes), max_tags)
+    // Valid UTF-8 is what it is, whatever code page an old file names.
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return Ok((parse_ascii_with_limit(text, max_tags)?, None));
+    }
+    let (encoding, doubt) = legacy_encoding(bytes, false);
+    let (text, invalid) = encoding.decode_without_bom_handling(bytes);
+    let tags = parse_ascii_with_limit(&text, max_tags)?;
+    Ok((tags, doubt.or_else(|| invalid.then(|| TextDoubt::InvalidBytes(encoding.name().into())))))
 }
 
 /// The four hex digits of a `\U+XXXX` escape starting at `chars[i]`, if there is one.
@@ -278,6 +357,9 @@ fn parse_ascii_with_limit(text: &str, max_tags: usize) -> Result<Vec<Tag>> {
 struct Cur<'a> {
     b: &'a [u8],
     p: usize,
+    encoding: &'static Encoding,
+    /// A string had bytes that are no character of `encoding`.
+    invalid: bool,
 }
 
 impl Cur<'_> {
@@ -315,22 +397,34 @@ impl Cur<'_> {
         while self.p < self.b.len() && self.b.get(self.p) != Some(&0) {
             self.p += 1;
         }
-        let s = decode_text(self.b.get(start..self.p).unwrap_or(&[])).into_owned();
+        let (s, invalid) = self.encoding.decode_without_bom_handling(self.b.get(start..self.p).unwrap_or(&[]));
+        self.invalid |= invalid;
         if self.p >= self.b.len() {
             return Err(DxfError::Eof);
         }
         self.p += 1;
-        Ok(s)
+        Ok(s.into_owned())
     }
 }
 
 /// Binary DXF (R13+: 2-byte group codes).
 pub fn parse_binary(b: &[u8]) -> Result<Vec<Tag>> {
-    parse_binary_with_limit(b, MAX_TAGS)
+    Ok(parse_binary_text(b, MAX_TAGS)?.0)
 }
 
-fn parse_binary_with_limit(b: &[u8], max_tags: usize) -> Result<Vec<Tag>> {
-    let mut c = Cur { b, p: 0 };
+fn parse_binary_text(b: &[u8], max_tags: usize) -> Result<(Vec<Tag>, Option<TextDoubt>)> {
+    let (tags, invalid) = parse_binary_in(b, max_tags, encoding_rs::UTF_8)?;
+    if !invalid {
+        return Ok((tags, None));
+    }
+    let (encoding, doubt) = legacy_encoding(b, true);
+    let (tags, invalid) = parse_binary_in(b, max_tags, encoding)?;
+    Ok((tags, doubt.or_else(|| invalid.then(|| TextDoubt::InvalidBytes(encoding.name().into())))))
+}
+
+/// The tags with their strings read in `encoding`, and whether all of them are valid in it.
+fn parse_binary_in(b: &[u8], max_tags: usize, encoding: &'static Encoding) -> Result<(Vec<Tag>, bool)> {
+    let mut c = Cur { b, p: 0, encoding, invalid: false };
     let mut tags = Vec::new();
     while c.p < b.len() {
         let mut code = i32::from(c.i16()?);
@@ -363,7 +457,7 @@ fn parse_binary_with_limit(b: &[u8], max_tags: usize) -> Result<Vec<Tag>> {
             break;
         }
     }
-    Ok(tags)
+    Ok((tags, c.invalid))
 }
 
 /// Format a real the way DXF writers usually do (shortest round-trip, with a decimal point).
@@ -522,6 +616,81 @@ mod tests {
         assert_eq!(t[0].str(), "Café");
         let t = parse(b"1\nCaf\xe9\n0\nEOF\n").unwrap();
         assert_eq!(t[0].str(), "Café");
+    }
+
+    /// A file of `release` with one text, whose bytes are given.
+    fn text_file(release: &str, page: Option<&str>, text: &[u8]) -> Vec<u8> {
+        let mut out = format!("0\r\nSECTION\r\n2\r\nHEADER\r\n9\r\n$ACADVER\r\n1\r\n{release}\r\n").into_bytes();
+        if let Some(page) = page {
+            out.extend_from_slice(format!("9\r\n$DWGCODEPAGE\r\n  3\r\n{page}\r\n").as_bytes());
+        }
+        out.extend_from_slice(b"0\r\nENDSEC\r\n1\r\n");
+        out.extend_from_slice(text);
+        out.extend_from_slice(b"\r\n0\r\nEOF\r\n");
+        out
+    }
+
+    fn read_text(file: &[u8]) -> (String, Option<TextDoubt>) {
+        let (tags, doubt) = parse_text(file).unwrap();
+        (tags.iter().find(|t| t.code == 1 && !t.str().starts_with("AC10")).unwrap().str(), doubt)
+    }
+
+    #[test]
+    fn text_is_read_in_the_code_page_the_file_names() {
+        for (page, bytes, text) in [
+            ("ANSI_936", b"\xbd\xa8\xd6\xfe".as_slice(), "建筑"),
+            ("ansi_936", b"\x81\x5c \xbd\xa8", "乗 建"),
+            ("ANSI_950", b"\xab\xd8\xbf\x76", "建築"),
+            ("ANSI_932", b"\x8c\x9a\x92\x7a \x95\x5c", "建築 表"),
+            ("ANSI_949", b"\xb0\xc7\xc3\xe0", "건축"),
+            ("ANSI_1251", b"\xcf\xeb\xe0\xed", "План"),
+            ("ANSI_1250", b"\xb9\xea", "ąę"),
+            ("ANSI_1252", b"Caf\xe9 5\x80", "Café 5€"),
+            ("ANSI_1253", b"\xd3\xf7", "Σχ"),
+            ("ANSI_1254", b"\xde\xfd", "Şı"),
+            ("ANSI_874", b"\xe1\xba", "แบ"),
+        ] {
+            assert_eq!(read_text(&text_file("AC1018", Some(page), bytes)), (text.into(), None), "{page}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_utf8_is_read_as_utf8() {
+        for (release, page) in [("AC1021", Some("ANSI_936")), ("AC1015", Some("ANSI_936")), ("AC1032", None), ("AC1009", Some("dos850"))] {
+            assert_eq!(read_text(&text_file(release, page, "图 Café".as_bytes())), ("图 Café".into(), None), "{release}");
+        }
+    }
+
+    #[test]
+    fn text_that_is_a_guess_says_why() {
+        let doubt = |release, page, bytes: &[u8]| read_text(&text_file(release, page, bytes)).1;
+        assert_eq!(doubt("AC1009", Some("dos932"), b"\x8c\x9a"), Some(TextDoubt::UnknownCodePage("dos932".into())));
+        assert_eq!(doubt("AC1009", None, b"\x8c\x9a"), Some(TextDoubt::NoCodePage));
+        assert_eq!(doubt("AC1015", Some("ANSI_936"), b"\xbd\xa8 \xff"), Some(TextDoubt::InvalidBytes("GBK".into())));
+        // A name nobody needed: every byte is ASCII.
+        assert_eq!(doubt("AC1009", Some("dos932"), b"PLAN \\U+5EFA"), None);
+        // R2007 and later are UTF-8; one that is not is shown in the page it names.
+        let file = text_file("AC1024", Some("ANSI_936"), b"\xbd\xa8");
+        assert_eq!(read_text(&file), ("建".into(), Some(TextDoubt::InvalidBytes("UTF-8".into()))));
+    }
+
+    #[test]
+    fn a_binary_file_names_its_code_page_too() {
+        let file = |page: &str| {
+            let mut b = BINARY_SENTINEL.to_vec();
+            // The second text alone is valid UTF-8 as well: the file is read in one encoding.
+            let strings: [(i16, &[u8]); 7] =
+                [(0, b"SECTION"), (2, b"HEADER"), (9, b"$DWGCODEPAGE"), (3, page.as_bytes()), (1, b"\xbd\xa8"), (1, b"\xc1\xaa"), (0, b"EOF")];
+            for (code, text) in strings {
+                b.extend_from_slice(&code.to_le_bytes());
+                b.extend_from_slice(text);
+                b.push(0);
+            }
+            b
+        };
+        let (tags, doubt) = parse_text(&file("ANSI_936")).unwrap();
+        assert_eq!((tags[4].str(), tags[5].str(), doubt), ("建".into(), "联".into(), None));
+        assert_eq!(parse_text(&file("mac-roman")).unwrap().1, Some(TextDoubt::UnknownCodePage("mac-roman".into())));
     }
 
     #[test]

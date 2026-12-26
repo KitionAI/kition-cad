@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-dxf-heights
+feature: cad.file.drawings
+intent: >-
+  A leader keeps the height of each of its points through an open and a save. A spline with a
+  point off the plane z = 0, which the drawing has no place for, is told once with how many
+  there are, and the drawing opens.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/formats/io/tests/heights.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-io, test: heights }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

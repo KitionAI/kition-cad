@@ -1361,6 +1361,25 @@ pub fn write_for_dwg(d: &Drawing) -> String {
     write_with(d, true)
 }
 
+/// The release (`$ACADVER`) of the files this crate writes: R2000.
+pub(crate) const RELEASE: &str = "AC1015";
+
+/// The classes a file declares when it has something of them: DXF name, C++ name, proxy flags, and
+/// whether they are entities.
+pub(crate) const CLASSES: &[(&str, &str, i64, bool)] = &[
+    ("TABLESTYLE", "AcDbTableStyle", 4095, false),
+    ("MLEADERSTYLE", "AcDbMLeaderStyle", 4095, false),
+    ("ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault", 0, false),
+    ("ACDBPLACEHOLDER", "AcDbPlaceHolder", 0, false),
+    ("ACAD_TABLE", "AcDbTable", 1025, true),
+    ("DIMASSOC", "AcDbDimAssoc", 0, false),
+    ("WIPEOUT", "AcDbWipeout", 127, true),
+    ("IMAGE", "AcDbRasterImage", 127, true),
+    ("IMAGEDEF", "AcDbRasterImageDef", 0, false),
+    ("IMAGEDEF_REACTOR", "AcDbRasterImageDefReactor", 1, false),
+    ("RASTERVARIABLES", "AcDbRasterVariables", 0, false),
+];
+
 /// The DXF of `d`. It never carries a Kition file identity (document-data D17): a document id an
 /// older build wrote (the XRECORD `KITION_CAD_DOCUMENT`) is not read, so a save drops it.
 fn write_with(d: &Drawing, for_dwg: bool) -> String {
@@ -1553,7 +1572,7 @@ fn write_with(d: &Drawing, for_dwg: bool) -> String {
     w.s(0, "SECTION");
     w.s(2, "HEADER");
     w.s(9, "$ACADVER");
-    w.s(1, "AC1015");
+    w.s(1, RELEASE);
     w.s(9, "$DWGCODEPAGE");
     w.s(3, "ANSI_1252");
     let ext = d.extents(&Space::Model).union(&drawn_dims);
@@ -1577,28 +1596,14 @@ fn write_with(d: &Drawing, for_dwg: bool) -> String {
     // ---------------- CLASSES ----------------
     w.s(0, "SECTION");
     w.s(2, "CLASSES");
-    let mut classes = vec![
-        ("TABLESTYLE", "AcDbTableStyle", 4095, false),
-        ("MLEADERSTYLE", "AcDbMLeaderStyle", 4095, false),
-        ("ACDBDICTIONARYWDFLT", "AcDbDictionaryWithDefault", 0, false),
-        ("ACDBPLACEHOLDER", "AcDbPlaceHolder", 0, false),
-    ];
-    if !cx.tables.is_empty() {
-        classes.push(("ACAD_TABLE", "AcDbTable", 1025, true));
-    }
-    if !cx.assoc.is_empty() {
-        classes.push(("DIMASSOC", "AcDbDimAssoc", 0, false));
-    }
-    if every.iter().any(|e| matches!(e.kind, EntityKind::Wipeout(_))) {
-        classes.push(("WIPEOUT", "AcDbWipeout", 127, true));
-    }
-    if !cx.images.is_empty() {
-        classes.push(("IMAGE", "AcDbRasterImage", 127, true));
-        classes.push(("IMAGEDEF", "AcDbRasterImageDef", 0, false));
-        classes.push(("IMAGEDEF_REACTOR", "AcDbRasterImageDefReactor", 1, false));
-        classes.push(("RASTERVARIABLES", "AcDbRasterVariables", 0, false));
-    }
-    for (dxf_name, cpp, proxy, is_entity) in classes {
+    let used = |name: &str| match name {
+        "ACAD_TABLE" => !cx.tables.is_empty(),
+        "DIMASSOC" => !cx.assoc.is_empty(),
+        "WIPEOUT" => every.iter().any(|e| matches!(e.kind, EntityKind::Wipeout(_))),
+        "IMAGE" | "IMAGEDEF" | "IMAGEDEF_REACTOR" | "RASTERVARIABLES" => !cx.images.is_empty(),
+        _ => true,
+    };
+    for &(dxf_name, cpp, proxy, is_entity) in CLASSES.iter().filter(|class| used(class.0)) {
         w.s(0, "CLASS");
         w.s(1, dxf_name);
         w.s(2, cpp);

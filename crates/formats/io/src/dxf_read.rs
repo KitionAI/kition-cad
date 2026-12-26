@@ -7,7 +7,7 @@ use kition_cad_doc::*;
 use kition_cad_dxf::{Tag, records, sections};
 use kition_cad_geom::{PolyVertex, Spline, Vec2, Vec3};
 
-use crate::{IoError, Result};
+use crate::{FileRead, IoError, Result};
 
 /// Value lookup helpers over an entity's tags.
 struct T<'a>(&'a [Tag]);
@@ -35,6 +35,20 @@ impl T<'_> {
         let xs = self.all_f(code);
         let ys = self.all_f(code + 10);
         xs.into_iter().zip(ys).map(|(x, y)| Vec2::new(x, y)).collect()
+    }
+    /// The points of a repeated group, each with the height that follows it (0 for none).
+    fn pts3(&self, code: i32) -> Vec<Vec3> {
+        let mut points: Vec<Vec3> = Vec::new();
+        for tag in self.0 {
+            if tag.code == code {
+                points.push(Vec3::new(tag.f64(), 0.0, 0.0));
+            } else if let Some(p) = points.last_mut().filter(|_| tag.code == code + 10) {
+                p.y = tag.f64();
+            } else if let Some(p) = points.last_mut().filter(|_| tag.code == code + 20) {
+                p.z = tag.f64();
+            }
+        }
+        points
     }
 }
 
@@ -395,7 +409,7 @@ fn entity(kind: &str, tags: &[Tag]) -> Option<(Common, EntityKind)> {
             })
         }
         "LEADER" => EntityKind::Leader(Leader {
-            vertices: t.pts(10).into_iter().map(|p| p.to3(0.0)).collect(),
+            vertices: t.pts3(10),
             arrow: t.i(71).unwrap_or(1) != 0,
             spline: t.i(72).unwrap_or(0) != 0,
             style: t.s(3).unwrap_or_else(|| "Standard".into()),
@@ -624,25 +638,7 @@ fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
                         verts.extend(pts.into_iter().map(PolyVertex::new));
                     }
                     4 => {
-                        // Spline edge: 94 degree, 73 rational, 74 periodic, 95 knots, 96 ctrl.
-                        let _deg = get(i).map(Tag::i64).unwrap_or(3);
-                        while get(i).is_some_and(|x| x.code != 96) {
-                            i += 1;
-                        }
-                        let nc = get(i).map(Tag::i64).unwrap_or(0).clamp(0, 100_000) as usize;
-                        i += 1;
-                        let mut ctrl = Vec::new();
-                        for _ in 0..nc {
-                            if get(i).is_some_and(|t| t.code == 10) {
-                                ctrl.push(Vec2::new(f(i), f(i + 1)));
-                                i += 2;
-                                if get(i).is_some_and(|t| t.code == 42) {
-                                    i += 1;
-                                }
-                            }
-                        }
-                        let sp = Spline::from_control(ctrl, 3);
-                        verts.extend(sp.tessellate(1e-3).into_iter().map(PolyVertex::new));
+                        verts.extend(spline_edge(tags, &mut i, verts.last().map(|v| v.p)).into_iter().map(PolyVertex::new));
                     }
                     _ => {}
                 }
@@ -674,6 +670,57 @@ fn hatch(tags: &[Tag], t: &T) -> Option<EntityKind> {
         background,
         pattern_lines,
     }))
+}
+
+/// The points of a hatch boundary's spline edge, whose groups start at `at` (DXF Reference, HATCH
+/// boundary path data): 94 degree, 73 rational, 74 periodic, 95 and 96 the counts of the knots (40)
+/// and the control points (10, 20, a weight 42) that follow, then from R2010 on 97 fit points (11,
+/// 21) and the end tangents (12, 13). `at` is left after them. `from` is where the boundary stands,
+/// a point the edge does not repeat.
+fn spline_edge(tags: &[Tag], at: &mut usize, from: Option<Vec2>) -> Vec<Vec2> {
+    let take = |at: &mut usize, code: i32| {
+        let tag = tags.get(*at).filter(|t| t.code == code)?;
+        *at += 1;
+        Some(tag)
+    };
+    let point = |at: &mut usize, code: i32| {
+        let x = take(at, code)?.f64();
+        Some(Vec2::new(x, take(at, code + 10).map_or(0.0, Tag::f64)))
+    };
+    let degree = take(at, 94).map_or(3, Tag::i64).clamp(1, 10) as usize;
+    take(at, 73);
+    let closed = take(at, 74).is_some_and(|t| t.i64() != 0);
+    let (knots, controls) = (take(at, 95).map_or(0, Tag::i64), take(at, 96).map_or(0, Tag::i64));
+    let mut sp = Spline { degree, closed, ..Spline::default() };
+    for _ in 0..knots {
+        let Some(knot) = take(at, 40) else { break };
+        sp.knots.push(knot.f64());
+    }
+    for _ in 0..controls {
+        let Some(control) = point(at, 10) else { break };
+        sp.control.push(control);
+        sp.weights.extend(take(at, 42).map(Tag::f64));
+    }
+    // A 97 with no fit point after it counts the boundary's source objects instead.
+    if tags.get(*at).is_some_and(|t| t.code == 97) && tags.get(*at + 1).is_some_and(|t| t.code == 11) {
+        *at += 1;
+        while let Some(fit) = point(at, 11) {
+            sp.fit.push(fit);
+        }
+        sp.fit_opts.start_tangent = point(at, 12);
+        sp.fit_opts.end_tangent = point(at, 13);
+    }
+    if sp.weights.len() != sp.control.len() {
+        sp.weights.clear();
+    }
+    if !sp.is_valid() {
+        sp = if sp.control.len() >= 2 { Spline::from_control(sp.control, degree) } else { Spline::fit_with(&sp.fit, closed, sp.fit_opts) };
+    }
+    let mut points = sp.tessellate(1e-3);
+    if points.first().zip(from).is_some_and(|(first, from)| first.near(from, 1e-9)) {
+        points.remove(0);
+    }
+    points
 }
 
 /// Upper bounds on a HATCH's pattern definition lines and on the dashes of one line.
@@ -1390,9 +1437,10 @@ fn ltype_pattern(tags: &[Tag], styles: &HashMap<String, String>) -> Vec<DashElem
     out
 }
 
-/// Read a DXF file into a drawing.
-pub fn read(bytes: &[u8]) -> Result<Drawing> {
-    let tags = kition_cad_dxf::parse(bytes).map_err(|e| IoError::Format(e.to_string()))?;
+/// Read a DXF file into a drawing, with what of the file the drawing lacks and what a save of it
+/// leaves out.
+pub fn read(bytes: &[u8]) -> Result<FileRead> {
+    let (tags, doubt) = kition_cad_dxf::parse_text(bytes).map_err(|e| IoError::Format(e.to_string()))?;
     let secs = sections(&tags);
     if secs.is_empty() {
         return Err(IoError::Format("no sections found".into()));
@@ -1565,7 +1613,8 @@ pub fn read(bytes: &[u8]) -> Result<Drawing> {
         d.bump_handseed(Handle(h.0.saturating_sub(1)));
     }
     // A file without layer 0 keeps it missing: AUDIT's `missingTableEntry`, which the check reports.
-    Ok(d)
+    let (unread, not_kept) = (crate::loss::unread(&secs, doubt.as_ref()), crate::loss::not_kept(&secs, &d));
+    Ok(FileRead { drawing: d, unread, not_kept })
 }
 
 /// Non-graphical objects applied once every entity is placed.

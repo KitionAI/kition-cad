@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-many-fit-points
+feature: cad.draw.curves
+intent: >-
+  A curve through 200,000 fit points, open, with end tangents, or closed, passes through them and
+  is solved in memory that grows with their count. A matrix the square of the count is more than
+  a machine has.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/support/geom/tests/many_fit_points.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-geom, test: many_fit_points }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
