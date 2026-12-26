@@ -65,3 +65,17 @@ fn a_curve_with_many_turns_is_shown_with_all_of_them() {
     let short = Spline::from_fit_points(&wave[..5]);
     assert!(short.tessellate(1e-3).len() <= 4001);
 }
+
+/// Its knots were looked at from the first to the last for each point shown: 160 billion of them here.
+#[test]
+fn a_curve_of_many_pieces_is_shown_at_once() {
+    let s = Spline::fit_with(&spiral(MANY), false, FitOptions { knots: KnotParam::Uniform, ..FitOptions::default() });
+    let start = std::time::Instant::now();
+    let shown = s.tessellate(1e-3);
+    assert!(start.elapsed() < std::time::Duration::from_secs(30), "{:?}", start.elapsed());
+    assert!(shown.len() > 4 * (MANY - 4), "{} points", shown.len());
+    assert!(shown.first().is_some_and(|p| p.dist(s.eval(0.0)) < 1e-9) && shown.last().is_some_and(|p| p.dist(s.eval(1.0)) < 1e-9));
+    // One that is not valid is where it was before: its control points.
+    let broken = Spline { knots: Vec::new(), ..s };
+    assert_eq!(broken.eval(0.5), broken.control[0]);
+}

@@ -26,7 +26,8 @@
   a clockwise part of an ellipse is on the right side of it.
 - A drawing with a spline of many thousand fit points opens. Its curve was solved in memory that grew
   with the square of their count. It shows every turn: it was drawn and exported with 4000 straight
-  pieces at most.
+  pieces at most. Object snap, Trim and the measurements look at the pieces of two such curves that
+  are near each other, not at every pair of them.
 - Renaming a layer renames it in the lists of frozen and coloured layers of layout viewports, on the
   attributes of block references, in saved layer states and in the layers Layer Previous and
   Unisolate put back.

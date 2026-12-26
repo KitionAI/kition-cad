@@ -635,11 +635,12 @@ pub fn sub_spline(sp: &Spline, a: f64, b: f64) -> Option<Spline> {
 /// Parameter of the point on the spline nearest `p`.
 pub fn spline_param_of(sp: &Spline, p: Vec2) -> f64 {
     let (lo, hi) = sp.domain();
+    let at = sp.curve();
     let n = 400;
     let mut best = (f64::INFINITY, lo);
     for i in 0..=n {
         let t = lo + (hi - lo) * i as f64 / n as f64;
-        let d = sp.eval(t).dist(p);
+        let d = at(t).dist(p);
         if d < best.0 {
             best = (d, t);
         }
@@ -649,7 +650,7 @@ pub fn spline_param_of(sp: &Spline, p: Vec2) -> f64 {
     for _ in 0..60 {
         let m1 = a + (b - a) / 3.0;
         let m2 = b - (b - a) / 3.0;
-        if sp.eval(m1).dist(p) < sp.eval(m2).dist(p) {
+        if at(m1).dist(p) < at(m2).dist(p) {
             b = m2;
         } else {
             a = m1;

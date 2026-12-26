@@ -34,11 +34,12 @@ impl Param<'_> {
             return Vec::new();
         }
         let h = (hi - lo) * 1e-7;
+        let at = s.curve();
         let d = |t: f64| {
             let (a, b) = ((t - h).max(lo), (t + h).min(hi));
-            if b > a { (s.eval(b) - s.eval(a)) / (b - a) } else { Vec2::ZERO }
+            if b > a { (at(b) - at(a)) / (b - a) } else { Vec2::ZERO }
         };
-        f(&Param { lo, hi, at: &|t| s.eval(t), d: &d })
+        f(&Param { lo, hi, at: &at, d: &d })
     }
 
     fn param(&self, i: usize) -> f64 {

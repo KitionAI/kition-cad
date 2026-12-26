@@ -67,11 +67,21 @@ impl Spline {
         (lo, hi)
     }
 
-    /// Evaluate at parameter `t` (de Boor via basis functions).
+    /// Evaluate at parameter `t`. This looks at all of the knots: for many points of a curve take
+    /// [`Spline::curve`].
     pub fn eval(&self, t: f64) -> Vec2 {
-        if !self.is_valid() {
-            return self.control.first().copied().unwrap_or_default();
-        }
+        self.curve()(t)
+    }
+
+    /// The curve as a function of its parameter, checked once and not at every point. One that is not
+    /// valid is its first control point everywhere.
+    pub fn curve(&self) -> impl Fn(f64) -> Vec2 + '_ {
+        let valid = self.is_valid();
+        move |t| if valid { self.at(t) } else { self.control.first().copied().unwrap_or_default() }
+    }
+
+    /// The point at parameter `t` of a valid curve (de Boor via basis functions).
+    fn at(&self, t: f64) -> Vec2 {
         let n = self.control.len() - 1;
         let (lo, hi) = self.domain();
         let t = t.clamp(lo, hi);
@@ -116,7 +126,8 @@ impl Spline {
     pub fn sampled(&self, n: usize) -> Vec<Vec2> {
         let (lo, hi) = self.domain();
         let n = n.max(1);
-        (0..=n).map(|i| self.eval(lo + (hi - lo) * i as f64 / n as f64)).collect()
+        let at = self.curve();
+        (0..=n).map(|i| at(lo + (hi - lo) * i as f64 / n as f64)).collect()
     }
 
     pub fn bounds(&self) -> Bounds2 {

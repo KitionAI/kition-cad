@@ -9,7 +9,7 @@
 //!   arcs, ellipses and splines it is measured on the curve flattened to within a millionth of the
 //!   two objects' size. Entities that cross are 0 apart.
 //! - `{intersections: [a, b]}`: the points where two entities cross (exact for lines, circles and
-//!   arcs; flattened curves otherwise), each once.
+//!   arcs; flattened curves otherwise), each once and 10,000 at most.
 //! - `{overlaps: {layout?}}`: pairs of objects of a space (Model unless `layout` names one) that
 //!   draw the same geometry: `duplicate` when their properties are the same too (what OVERKILL
 //!   deletes), `same-geometry` when they differ (another layer or colour). Nothing is deleted.
@@ -18,7 +18,7 @@
 //! entities or the text's insertion point instead.
 
 use kition_cad_doc::{Drawing, Entity, Handle, Prim, Space};
-use kition_cad_geom::{Bounds2, Line, Segment, Vec2};
+use kition_cad_geom::{Bounds2, Line, Segment, SegmentBoxes, Vec2};
 use serde_json::{Value, json};
 
 use super::{CommandSpec, bad, point_value};
@@ -28,6 +28,8 @@ const CMD: &str = "object.measure";
 
 /// The most curve pieces one object is flattened into for a distance.
 const MAX_PIECES: usize = 20_000;
+/// The most points `intersections` answers.
+const MAX_CROSSINGS: usize = 10_000;
 /// The most objects `overlaps` compares in one space.
 const MAX_OVERLAP_OBJECTS: usize = 200_000;
 
@@ -163,22 +165,13 @@ fn samples(segs: &[Segment], points: &[Vec2], tol: f64) -> Vec<Vec2> {
 }
 
 /// The point of `segs`/`points` nearest `p`, and its distance.
-fn nearest(segs: &[Segment], points: &[Vec2], p: Vec2) -> Option<(Vec2, f64)> {
-    segs.iter().map(|s| s.closest(p)).chain(points.iter().copied()).map(|q| (q, q.dist(p))).min_by(|a, b| a.1.total_cmp(&b.1))
+fn nearest(segs: &SegmentBoxes, points: &[Vec2], p: Vec2) -> Option<(Vec2, f64)> {
+    segs.nearest(p).into_iter().chain(points.iter().map(|q| (*q, q.dist(p)))).min_by(|a, b| a.1.total_cmp(&b.1))
 }
 
-fn crossings(a: &[Segment], b: &[Segment], eps: f64) -> Vec<Vec2> {
-    let mut out: Vec<Vec2> = Vec::new();
-    for sa in a {
-        for sb in b {
-            for p in kition_cad_geom::intersect_segments(sa, sb) {
-                if p.is_finite() && !out.iter().any(|q| q.dist(p) <= eps) {
-                    out.push(p);
-                }
-            }
-        }
-    }
-    out
+/// The points where `a` and `b` cross, a place of two of their pieces as often as they have it.
+fn crossings<'a>(a: &'a [Segment], b: &'a SegmentBoxes<'a>) -> impl Iterator<Item = Vec2> + 'a {
+    a.iter().flat_map(move |sa| b.crossing(sa).flat_map(move |sb| kition_cad_geom::intersect_segments(sa, sb))).filter(|p| p.is_finite())
 }
 
 fn distance(d: &Drawing, v: &Value) -> Result<Value> {
@@ -187,19 +180,20 @@ fn distance(d: &Drawing, v: &Value) -> Result<Value> {
     let tol = size * 1e-6;
     let (sa, pa) = shape(d, &a, tol)?;
     let (sb, pb) = shape(d, &b, tol)?;
-    if let Some(p) = crossings(&sa, &sb, tol).first() {
-        return Ok(json!({ "distance": 0.0, "from": point_json(*p), "to": point_json(*p) }));
+    let (near_a, near_b) = (SegmentBoxes::new(&sa), SegmentBoxes::new(&sb));
+    if let Some(p) = crossings(&sa, &near_b).next() {
+        return Ok(json!({ "distance": 0.0, "from": point_json(p), "to": point_json(p) }));
     }
     let mut best: Option<(f64, Vec2, Vec2)> = None;
     for from in samples(&sa, &pa, tol) {
-        if let Some((to, dist)) = nearest(&sb, &pb, from)
+        if let Some((to, dist)) = nearest(&near_b, &pb, from)
             && best.is_none_or(|(b, ..)| dist < b)
         {
             best = Some((dist, from, to));
         }
     }
     for to in samples(&sb, &pb, tol) {
-        if let Some((from, dist)) = nearest(&sa, &pa, to)
+        if let Some((from, dist)) = nearest(&near_a, &pa, to)
             && best.is_none_or(|(b, ..)| dist < b)
         {
             best = Some((dist, from, to));
@@ -217,8 +211,18 @@ fn intersections(d: &Drawing, v: &Value) -> Result<Value> {
     let tol = size_of(d, &[&a, &b]) * 1e-9;
     let (sa, _) = shape(d, &a, tol.max(1e-12) * 1e3)?;
     let (sb, _) = shape(d, &b, tol.max(1e-12) * 1e3)?;
-    let points: Vec<Value> = crossings(&sa, &sb, tol.max(1e-12)).into_iter().map(point_json).collect();
-    Ok(json!({ "points": points }))
+    let eps = tol.max(1e-12);
+    let mut points: Vec<Vec2> = Vec::new();
+    for p in crossings(&sa, &SegmentBoxes::new(&sb)) {
+        if points.iter().any(|q| q.dist(p) <= eps) {
+            continue;
+        }
+        if points.len() >= MAX_CROSSINGS {
+            return Err(bad(CMD, format!("the two cross in more than {MAX_CROSSINGS} points")));
+        }
+        points.push(p);
+    }
+    Ok(json!({ "points": points.into_iter().map(point_json).collect::<Vec<_>>() }))
 }
 
 fn overlaps(d: &Drawing, v: &Value) -> Result<Value> {

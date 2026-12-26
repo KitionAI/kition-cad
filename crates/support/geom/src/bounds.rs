@@ -73,6 +73,14 @@ impl Bounds2 {
     pub fn intersects(&self, o: &Bounds2) -> bool {
         !(self.is_empty() || o.is_empty() || o.min.x > self.max.x || o.max.x < self.min.x || o.min.y > self.max.y || o.max.y < self.min.y)
     }
+    /// The part both have, empty where they have none.
+    pub fn common(&self, o: &Bounds2) -> Bounds2 {
+        Bounds2 { min: self.min.max(o.min), max: self.max.min(o.max) }
+    }
+    /// How far `p` is from the box, 0 inside and infinite for an empty one.
+    pub fn distance(&self, p: Vec2) -> f64 {
+        if self.is_empty() { f64::INFINITY } else { p.max(self.min).min(self.max).dist(p) }
+    }
     pub fn expand(&self, d: f64) -> Bounds2 {
         if self.is_empty() {
             return *self;

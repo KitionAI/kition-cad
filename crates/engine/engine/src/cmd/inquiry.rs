@@ -1,7 +1,7 @@
 //! Inquiry: DIST, ID, LIST, AREA, drawing inspection for agents.
 
 use kition_cad_doc::{EntityKind, Handle};
-use kition_cad_geom::{Polyline, Vec2};
+use kition_cad_geom::{Bounds2, Polyline, Vec2};
 use serde_json::{Value, json};
 
 use super::*;
@@ -212,12 +212,13 @@ fn object_area(s: &Session, h: Handle) -> Result<(f64, f64)> {
         EntityKind::Hatch(hh) => {
             // Odd parity, as drawn: a loop nested inside an odd number of other loops is an unfilled island.
             let geoms: Vec<Polyline> = hh.loops.iter().map(|l| Polyline { vertices: l.vertices.clone(), closed: true }).collect();
-            let polys: Vec<Vec<Vec2>> = geoms.iter().map(|g| g.tessellate(1e-3)).collect();
+            let polys: Vec<(Bounds2, Vec<Vec2>)> =
+                geoms.iter().map(|g| g.tessellate(1e-3)).map(|points| (Bounds2::from_points(points.iter().copied()), points)).collect();
             let mut total = (0.0, 0.0);
             for (i, g) in geoms.iter().enumerate() {
-                let probe = polys.get(i).and_then(|p| p.first().copied());
-                let depth =
-                    probe.map_or(0, |pt| polys.iter().enumerate().filter(|(j, q)| *j != i && kition_cad_geom::point_in_polygon(q, pt)).count());
+                let probe = polys.get(i).and_then(|(_, points)| points.first().copied());
+                let around = |pt: Vec2, (bounds, points): &(Bounds2, Vec<Vec2>)| bounds.contains(pt) && kition_cad_geom::point_in_polygon(points, pt);
+                let depth = probe.map_or(0, |pt| polys.iter().enumerate().filter(|(j, other)| *j != i && around(pt, other)).count());
                 total.0 += if depth % 2 == 0 { g.area().abs() } else { -g.area().abs() };
                 total.1 += g.len();
             }

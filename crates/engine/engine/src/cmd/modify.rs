@@ -3,7 +3,8 @@
 
 use kition_cad_doc::{Entity, EntityKind, Handle, Prim};
 use kition_cad_geom::{
-    Arc, Circle, Line, Mat3, PolyVertex, Polyline, Segment, TAU, Vec2, angle_in_sweep, ccw_sweep, intersect_ext, line_line_infinite, norm_angle,
+    Arc, Circle, Line, Mat3, PolyVertex, Polyline, Segment, SegmentBoxes, TAU, Vec2, angle_in_sweep, ccw_sweep, intersect_ext, line_line_infinite,
+    norm_angle,
 };
 use serde_json::{Value, json};
 
@@ -904,9 +905,10 @@ fn trim_polyline(p: &kition_cad_doc::LwPolyline, cut: &[Segment], pick: Vec2) ->
     let mut acc = 0.0;
     let mut tp = 0.0;
     let mut best = f64::INFINITY;
+    let near = SegmentBoxes::new(cut);
     for s in &segs {
         let len = s.len();
-        for x in cut.iter().flat_map(|c| intersect_ext(s, c, false)) {
+        for x in near.crossing(s).flat_map(|c| intersect_ext(s, c, false)) {
             ts.push(acc + param_on(s, x) * len);
         }
         let c = s.closest(pick);

@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-many-chords-at-once
+feature: cad.draw.curves
+intent: >-
+  Two curves of 40,000 turns each are drawn, snapped to where they cross, trimmed at the crossings
+  beside the pick and measured without a wait: only the pieces near each other are looked at. A
+  measurement of more crossings than an answer holds is refused.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/many_chords.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-geom, test: many_fit_points, filter: a_curve_of_many_pieces_is_shown_at_once }
+  - cargo-test: { package: kition-cad-engine, test: many_chords }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

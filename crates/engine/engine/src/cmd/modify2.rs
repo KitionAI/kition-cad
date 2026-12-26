@@ -4,7 +4,8 @@
 
 use kition_cad_doc::{Common, Drawing, Entity, EntityKind, Handle, LwPolyline, MAX_BLOCK_DEPTH, Space};
 use kition_cad_geom::{
-    Arc, Ellipse, Line, Mat3, PolyVertex, Polyline, Segment, Spline, TAU, Vec2, ccw_sweep, intersect_ext, line_circle, line_line_infinite, norm_angle,
+    Arc, Ellipse, Line, Mat3, PolyVertex, Polyline, Segment, SegmentBoxes, Spline, TAU, Vec2, ccw_sweep, intersect_ext, line_circle,
+    line_line_infinite, norm_angle,
 };
 use serde_json::{Value, json};
 
@@ -193,11 +194,8 @@ pub(crate) fn spline_vertices(vs: &[PolyVertex], closed: bool, segs: usize) -> V
         }
     } else {
         let sp = Spline::from_control(pts.clone(), 3);
-        let (lo, hi) = sp.domain();
         let m = (segs * (n - 1)).min(MAX_GEN);
-        for k in 0..=m {
-            out.push(sp.eval(lo + (hi - lo) * k as f64 / m as f64));
-        }
+        out.extend(sp.sampled(m));
     }
     out.into_iter().map(PolyVertex::new).collect()
 }
@@ -688,10 +686,8 @@ fn spline_open(sp: &Spline) -> Spline {
 }
 
 pub(crate) fn spline_to_poly(sp: &Spline, precision: usize) -> LwPolyline {
-    let (lo, hi) = sp.domain();
     let n = (precision.clamp(1, 99) * sp.control.len().max(2)).min(MAX_GEN);
-    let vs = (0..=n).map(|i| PolyVertex::new(sp.eval(lo + (hi - lo) * i as f64 / n as f64))).collect::<Vec<_>>();
-    let mut vs = vs;
+    let mut vs: Vec<PolyVertex> = sp.sampled(n).into_iter().map(PolyVertex::new).collect();
     if sp.closed && vs.len() > 2 {
         vs.pop();
     }
@@ -2011,11 +2007,12 @@ fn ellipse_kind(e: &Ellipse) -> EntityKind {
 /// as curve parameters refined by bisection on the exact curve.
 fn hits_on(eval: &dyn Fn(f64) -> Vec2, ts: &[f64], cut: &[Segment]) -> Vec<f64> {
     let mut out = Vec::new();
+    let near = SegmentBoxes::new(cut);
     for w in ts.windows(2) {
         let (Some(t0), Some(t1)) = (w.first().copied(), w.get(1).copied()) else { continue };
         let (a, b) = (eval(t0), eval(t1));
         let sg = Segment::Line(Line::new(a, b));
-        for c in cut {
+        for c in near.crossing(&sg) {
             for x in intersect_ext(&sg, c, false) {
                 let f = Line::new(a, b).param_of(x).clamp(0.0, 1.0);
                 out.push(refine_hit(eval, c, t0, t1, t0 + (t1 - t0) * f));
@@ -2110,7 +2107,7 @@ pub(crate) fn trim_other(k: &EntityKind, cut: &[Segment], pick: Vec2) -> Result<
             let (lo_d, hi_d) = sp.domain();
             let n = 512;
             let params: Vec<f64> = (0..=n).map(|i| lo_d + (hi_d - lo_d) * i as f64 / n as f64).collect();
-            let eval = |t: f64| sp.eval(t);
+            let eval = sp.curve();
             let mut ts: Vec<f64> =
                 hits_on(&eval, &params, cut).into_iter().filter(|t| *t > lo_d + 1e-9 * (hi_d - lo_d) && *t < hi_d - 1e-9 * (hi_d - lo_d)).collect();
             ts.sort_by(f64::total_cmp);

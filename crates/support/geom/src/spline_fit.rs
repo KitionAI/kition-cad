@@ -319,7 +319,8 @@ fn approximate(fit: &[Vec2], u: &[f64], d0: Option<Vec2>, d1: Option<Vec2>, tol:
 }
 
 fn max_deviation(s: &Spline, fit: &[Vec2], u: &[f64]) -> f64 {
-    fit.iter().zip(u).map(|(q, t)| s.eval(*t).dist(*q)).fold(0.0, f64::max)
+    let at = s.curve();
+    fit.iter().zip(u).map(|(q, t)| at(*t).dist(*q)).fold(0.0, f64::max)
 }
 
 fn least_squares(fit: &[Vec2], u: &[f64], m: usize, p: usize, d0: Option<Vec2>, d1: Option<Vec2>) -> Option<Spline> {

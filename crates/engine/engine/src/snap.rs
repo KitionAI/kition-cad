@@ -4,7 +4,7 @@ mod curves;
 pub mod tracking;
 
 use kition_cad_doc::{Drawing, EntityKind, Insert, MAX_BLOCK_DEPTH, Prim, Space};
-use kition_cad_geom::{Bounds2, Circle, Ellipse, Mat3, PI, Segment, Vec2, intersect_ext};
+use kition_cad_geom::{Bounds2, Circle, Ellipse, Mat3, PI, Segment, SegmentBoxes, Vec2, intersect_ext};
 use serde::Serialize;
 
 /// OSMODE bits.
@@ -166,30 +166,60 @@ pub(crate) fn osnap_with(
         };
         let segs: Vec<Vec<Segment>> = near_prims.iter().take(200).map(near).collect();
         let real = if osmode & mode::INT != 0 { mode::INT } else { mode::APP };
-        for i in 0..segs.len() {
-            for j in i + 1..segs.len() {
-                // Extending a tessellated ellipse or spline chord means nothing.
-                let extend = osmode & mode::APP != 0 && [i, j].iter().all(|k| near_prims.get(*k).is_some_and(extendable));
-                for a in segs.get(i).into_iter().flatten() {
-                    for b in segs.get(j).into_iter().flatten() {
-                        for x in intersect_ext(&fix_circle(a), &fix_circle(b), false) {
-                            if x.dist(cursor) <= aperture {
-                                cands.push((real, x));
-                            }
-                        }
-                        if extend {
-                            for x in intersect_ext(a, b, true) {
-                                if x.is_finite() && x.dist(cursor) <= aperture {
-                                    cands.push((mode::APP, x));
-                                }
-                            }
-                        }
-                    }
+        cands.extend(nearest_crossing(&segs, cursor, aperture).map(|x| (real, x)));
+        if osmode & mode::APP != 0 {
+            // Extending a tessellated ellipse or spline chord means nothing.
+            let whole: Vec<&Segment> = near_prims.iter().zip(&segs).filter(|(p, _)| extendable(p)).flat_map(|(_, segs)| segs).collect();
+            for (i, a) in whole.iter().enumerate() {
+                for b in whole.iter().skip(i + 1) {
+                    let met = intersect_ext(a, b, true).into_iter().filter(|x| x.is_finite() && x.dist(cursor) <= aperture);
+                    cands.extend(met.map(|x| (mode::APP, x)));
                 }
             }
         }
     }
     finish(cands, &near_prims, cursor, aperture, osmode, base, deferred)
+}
+
+/// The most pairs of pieces one search for a crossing looks at. Those nearest the cursor come first.
+const MAX_CROSSING_PAIRS: usize = 1_000_000;
+
+/// The place nearest `cursor`, within `aperture`, where two of the curves cross. A crossing is on both
+/// pieces, so once one is found the pieces farther from the cursor than it have none that is nearer.
+fn nearest_crossing(curves: &[Vec<Segment>], cursor: Vec2, aperture: f64) -> Option<Vec2> {
+    let pieces: Vec<Segment> = curves.iter().flatten().map(fix_circle).collect();
+    // How far each piece within the aperture is, its number, and that of the first piece of the next
+    // curve: every pair of curves is looked at from the first of the two.
+    let mut order: Vec<(f64, usize, usize)> = Vec::new();
+    let mut next = 0;
+    for curve in curves {
+        let first = next;
+        next += curve.len();
+        order.extend((first..next).filter_map(|i| Some((pieces.get(i)?.closest(cursor).dist(cursor), i, next))));
+    }
+    order.retain(|(away, ..)| *away <= aperture + 1e-9);
+    order.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let boxes = SegmentBoxes::new(&pieces);
+    let mut best: Option<(f64, Vec2)> = None;
+    let mut pairs = 0;
+    for (away, i, next) in order {
+        let within = best.map_or(aperture, |(d, _)| d) + 1e-9;
+        if away > within || pairs > MAX_CROSSING_PAIRS {
+            break;
+        }
+        let Some(piece) = pieces.get(i) else { continue };
+        let area = SegmentBoxes::around(piece).common(&Bounds2::new(cursor, cursor).expand(within));
+        for (_, other) in boxes.meeting(area, next).take(MAX_CROSSING_PAIRS) {
+            pairs += 1;
+            for x in intersect_ext(piece, other, false) {
+                let d = x.dist(cursor);
+                if d <= aperture && best.is_none_or(|(b, _)| d < b) {
+                    best = Some((d, x));
+                }
+            }
+        }
+    }
+    best.map(|(_, x)| x)
 }
 
 /// Whether a primitive has a meaningful extension (a line, an arc, a circle, an xline or ray).
