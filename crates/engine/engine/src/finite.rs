@@ -16,28 +16,33 @@ use serde::ser;
 use crate::{EngineError, Session};
 
 impl Session {
-    /// After command `cmd` changed the drawing from `before` (the document `uid`, or the active
-    /// one): when an object it changed has NaN or infinite numbers, put the drawing and selection
-    /// back and return the error to report.
-    pub(crate) fn refuse_non_finite(&mut self, uid: Option<u64>, before: &Arc<Drawing>, selection: &[Handle], cmd: &str) -> crate::Result<()> {
-        let st = match uid {
-            Some(uid) => self.docs.iter_mut().find(|d| d.uid == uid),
-            None => self.state_mut().ok(),
-        };
-        let Some(st) = st.filter(|st| !Arc::ptr_eq(before, &st.doc)) else { return Ok(()) };
-        let Some(h) = first_non_finite(before, &st.doc) else { return Ok(()) };
+    /// After command `cmd` changed the drawing `uid` from `before`: when an object it changed has
+    /// NaN or infinite numbers, put the drawing and selection back and return the error to report.
+    pub(crate) fn refuse_non_finite(&mut self, uid: u64, before: &Arc<Drawing>, selection: &[Handle], cmd: &str) -> crate::Result<()> {
+        let Some(st) = self.docs.iter_mut().find(|d| d.uid == uid) else { return Ok(()) };
+        let Some(error) = non_finite_change(before, &st.doc, cmd) else { return Ok(()) };
         st.doc = before.clone();
         st.selection = selection.to_vec();
-        Err(EngineError::BadParams {
-            cmd: cmd.into(),
-            msg: format!("the result is too large: object {} would get infinite or undefined coordinates. Nothing was changed", h.hex()),
-        })
+        Err(error)
     }
+}
+
+/// Why command `cmd` is refused, when an object it changed since `before` has NaN or infinite
+/// numbers.
+pub(crate) fn non_finite_change(before: &Arc<Drawing>, after: &Arc<Drawing>, cmd: &str) -> Option<EngineError> {
+    if Arc::ptr_eq(before, after) {
+        return None;
+    }
+    let h = first_non_finite(before, after)?;
+    Some(EngineError::BadParams {
+        cmd: cmd.into(),
+        msg: format!("the result is too large: object {} would get infinite or undefined coordinates. Nothing was changed", h.hex()),
+    })
 }
 
 /// The first object changed between `before` and `after` that has a NaN or infinite number, or
 /// whose extents overflow.
-pub(crate) fn first_non_finite(before: &Drawing, after: &Drawing) -> Option<Handle> {
+fn first_non_finite(before: &Drawing, after: &Drawing) -> Option<Handle> {
     let layouts = after.layouts.iter().map(|l| (&l.entities, before.layout(&l.name).map(|b| &b.entities)));
     let blocks = after
         .blocks

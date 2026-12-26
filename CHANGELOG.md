@@ -32,6 +32,10 @@
   the last hundred steps and did nothing, and so was Redo after an agent had changed the drawing.
 - Comment threads stay when a change is refused and the drawing goes on from a new state. Until then
   Undo goes back only as far as it takes nobody else's edits with it.
+- What an agent or a colleague does while a command runs stays when the command is refused, for a
+  locked layer or coordinates too large, or fails: only its own edits go back. The whole drawing went
+  back to the start of the command. A command that drew nothing meanwhile leaves no Undo step, and the
+  Undo option inside Trim, Extend, Offset, Fillet and Chamfer keeps what others did.
 
 ## 0.2.2026122601
 

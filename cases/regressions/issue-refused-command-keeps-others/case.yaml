@@ -1,0 +1,26 @@
+format: 1
+id: regressions/issue-refused-command-keeps-others
+feature: cad.collab.drafts
+intent: >-
+  What an agent or a colleague does to the drawing while the person's interactive command runs
+  stays when that command is refused (a locked layer, coordinates too large) or ends with an
+  internal error: only the command's own edits go back, those before the others' and those after.
+  The person's history has no step for it, so Undo takes back the person's step before the
+  command. A command that draws nothing leaves no step either, what others change on a locked
+  layer refuses no command of the person's, and the Undo option inside TRIM, OFFSET, FILLET and
+  CHAMFER does not go back past what others did.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/others_beside_command.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: others_beside_command }
+  - cargo-test: { package: kition-cad-engine, filter: a_panic_takes_back_the_commands_own_edits_and_nothing_of_others }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

@@ -74,6 +74,8 @@ impl Interactive for Guarded {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::Running;
 
@@ -121,10 +123,7 @@ mod tests {
             _ => |_| Ok(Box::new(PanicM("input"))),
         };
         let machine = Guarded::create("panictest", factory, s)?;
-        let st = s.state()?;
-        let (before, selection_before, others) = (st.doc.clone(), st.selection.clone(), st.others);
-        let origin = s.origin();
-        s.running = Some(Running { id: "panictest".into(), machine, before, selection_before, origin, others });
+        s.running = Some(Running::new("panictest".into(), machine, s.state()?, s.origin()));
         s.feed(None)
     }
 
@@ -174,5 +173,41 @@ mod tests {
         assert!(matches!(s.input(Input::Point(Vec2::ZERO)), Err(EngineError::Internal(..))));
         assert!(s.running.is_none());
         assert_eq!(points(&s), 0);
+    }
+
+    /// What others drew while the command ran stays when it ends with an internal error: only its
+    /// own edits go back, those before the others' and those after, and it leaves no undo step.
+    #[test]
+    fn a_panic_takes_back_the_commands_own_edits_and_nothing_of_others() {
+        let circles = |s: &Session| s.doc().unwrap().model.iter().filter(|e| matches!(e.kind, EntityKind::Circle(_))).count();
+        for by_agent in [true, false] {
+            let mut s = Session::new();
+            s.execute("line.add", &json!({ "points": [[0, 0], [10, 0]] })).unwrap();
+            let mut colleague = Session::empty();
+            colleague.open_snapshot(&s.snapshot().unwrap()).unwrap();
+            start(&mut s, "input").unwrap();
+            assert_eq!(points(&s), 2, "the line, and the point of the command's first step");
+            let circle = json!({ "center": [20, 10], "radius": 3 });
+            if by_agent {
+                s.execute_as("circle.add", &circle, &crate::Origin::agent("test")).unwrap();
+            } else {
+                // The colleague has what the command drew so far: their change follows it.
+                s.preview_state().unwrap();
+                let since = colleague.version().unwrap();
+                colleague.import_changes(&s.export_changes(&since).unwrap()).unwrap();
+                let since = colleague.version().unwrap();
+                colleague.execute("circle.add", &circle).unwrap();
+                s.import_changes(&colleague.export_changes(&since).unwrap()).unwrap();
+            }
+            assert_eq!(points(&s), 3);
+            assert!(matches!(s.input(Input::Point(Vec2::ZERO)), Err(EngineError::Internal(..))));
+            assert!(s.running.is_none());
+            assert_eq!((points(&s), circles(&s)), (2, 1), "by an agent: {by_agent}: the line and the others' circle stay");
+            let held = kdm_model::read_document(s.kdm().unwrap().kdm_state()).unwrap().0;
+            assert_eq!(kdm_model::canonical(s.doc().unwrap()), kdm_model::canonical(&held), "by an agent: {by_agent}");
+            assert_eq!(s.undo_in(crate::UndoScope::Person).unwrap().as_deref(), Some("Line"), "by an agent: {by_agent}");
+            assert_eq!((points(&s), circles(&s)), (1, 1), "by an agent: {by_agent}: Undo takes the line and not the circle");
+            assert_eq!(s.kdm_resets(), 0, "by an agent: {by_agent}");
+        }
     }
 }

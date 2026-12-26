@@ -1955,7 +1955,7 @@ struct OffsetM {
     /// Multiple mode: each side point offsets the newest copy again, until Enter.
     multiple: bool,
     /// Undo: the drawing before each offset, with the object picked then.
-    undo: Vec<(std::sync::Arc<kition_cad_doc::Drawing>, Option<Handle>)>,
+    undo: Vec<(crate::Before, Option<Handle>)>,
 }
 
 impl OffsetM {
@@ -2075,16 +2075,14 @@ impl Interactive for OffsetM {
             }
             (_, Input::Keyword(k)) if k == "Undo" => {
                 match self.undo.pop() {
-                    Some((doc, picked)) => {
-                        // Settings changed meanwhile stay.
-                        let header = s.doc()?.header.clone();
-                        s.state_mut()?.doc = doc;
-                        s.doc_mut()?.header = header;
-                        self.picked = if self.multiple { picked } else { None };
-                        if self.picked.is_none() {
-                            self.multiple = false;
+                    Some((before, picked)) => {
+                        if s.back_to(before)? {
+                            self.picked = if self.multiple { picked } else { None };
+                            if self.picked.is_none() {
+                                self.multiple = false;
+                            }
+                            s.set_selection(self.picked.into_iter().collect());
                         }
-                        s.set_selection(self.picked.into_iter().collect());
                     }
                     None => s.echo("Nothing to undo."),
                 }
@@ -2133,7 +2131,7 @@ impl Interactive for OffsetM {
                     };
                     match offset_kind(&e.kind, dist, p) {
                         Some(k) => {
-                            let before = s.state()?.doc.clone();
+                            let before = s.before_step()?;
                             let (erase, current) = offset_options(s);
                             made = Some(add_offset(s, &e, k, current, erase)?);
                             self.undo.push((before, Some(h)));
@@ -2182,7 +2180,7 @@ struct FilletM {
     /// Multiple: keep asking for pairs until Enter.
     multiple: bool,
     /// Undo: the drawing before each fillet/chamfer made in this command.
-    undo: Vec<std::sync::Arc<kition_cad_doc::Drawing>>,
+    undo: Vec<crate::Before>,
 }
 
 impl FilletM {
@@ -2191,7 +2189,7 @@ impl FilletM {
     }
 
     /// One fillet/chamfer done: carry on in Multiple mode, else finish.
-    fn next(&mut self, s: &mut Session, before: std::sync::Arc<kition_cad_doc::Drawing>) -> Step {
+    fn next(&mut self, s: &mut Session, before: crate::Before) -> Step {
         self.undo.push(before);
         self.first = None;
         self.polyline = false;
@@ -2349,11 +2347,8 @@ impl Interactive for FilletM {
             }
             Input::Keyword(k) if k == "Undo" => {
                 match self.undo.pop() {
-                    Some(doc) => {
-                        // Settings changed meanwhile stay.
-                        let header = s.doc()?.header.clone();
-                        s.state_mut()?.doc = doc;
-                        s.doc_mut()?.header = header;
+                    Some(before) => {
+                        s.back_to(before)?;
                     }
                     None => s.echo("Nothing to undo."),
                 }
@@ -2369,7 +2364,7 @@ impl Interactive for FilletM {
                     return Ok(Step::Continue);
                 };
                 if self.polyline {
-                    let before = s.state()?.doc.clone();
+                    let before = s.before_step()?;
                     if self.chamfer {
                         let n = chamfer_polyline(s, h, chamfer_cut(s)?)?;
                         s.echo(format!("{n} lines were chamfered"));
@@ -2389,7 +2384,7 @@ impl Interactive for FilletM {
                     Some((h1, p1)) => {
                         let r = s.doc()?.header.f64("FILLETRAD", 0.0);
                         let cut = if self.chamfer { Some(chamfer_cut(s)?) } else { None };
-                        let before = s.state()?.doc.clone();
+                        let before = s.before_step()?;
                         let trim = trim_mode(s);
                         match fillet_corner(s, h1, p1, h, p, r, cut, trim) {
                             Ok(_) => Ok(self.next(s, before)),

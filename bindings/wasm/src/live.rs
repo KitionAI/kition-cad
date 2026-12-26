@@ -83,7 +83,9 @@ impl CadDocument {
         let mut preview = self.fork_for_premises()?;
         // Use the live view, including the uncommitted steps of a running command,
         // and the same handle seed. Only the speculative KDM state receives these writes.
-        preview.session.state_mut().map_err(engine_error)?.doc = self.session.state().map_err(engine_error)?.doc.clone();
+        let state = self.session.state().map_err(engine_error)?;
+        let shown = preview.session.state_mut().map_err(engine_error)?;
+        (shown.doc, shown.others) = (state.doc.clone(), state.others);
         preview.session.viewport_px = self.session.viewport_px;
         preview.session.cursor = self.session.cursor;
         preview.session.cursor_deferred = self.session.cursor_deferred;
@@ -106,6 +108,9 @@ impl CadDocument {
             let mut plan = self.plan_running.take().filter(|r| r.id == running.id).ok_or("drawing command preview lost its prompt")?;
             plan.before = running.before.clone();
             plan.selection_before.clone_from(&running.selection_before);
+            plan.others = running.others;
+            plan.since = running.since.clone();
+            plan.edited = running.edited;
             preview.session.running = Some(plan);
         }
         if let Some(saved) = agent["state"].as_str() {

@@ -129,7 +129,7 @@ pub struct DocState {
     /// steps a command pushed by it, since at the limit a push leaves the stack's length as it was.
     pub pushed: u64,
     /// How many times the drawing changed by another's hand than the running command's (only
-    /// grows): a collaborator's edit came in, or another origin's command ran.
+    /// grows): a collaborator's edit came in, or another command ran and changed it meanwhile.
     pub others: u64,
     /// What was wrong in the file and opening it repaired in [`DocState::doc`]: AUDIT and the check
     /// report it ([`DocState::file_issues`]) until a save writes the repair.
@@ -503,6 +503,28 @@ pub struct Running {
     pub origin: Origin,
     /// [`DocState::others`] when it started: `before` lacks what came in since.
     pub others: u64,
+    /// The drawing as others last left it while the command ran (`before` until they change it).
+    /// What the command changed is told from here, and a command that is refused goes back to
+    /// here, less its own edits before (`Session::take_back`).
+    pub since: Arc<Drawing>,
+    /// `since` has edits of the command's own.
+    pub edited: bool,
+}
+
+impl Running {
+    /// The command `id`, starting now on the drawing `st`.
+    pub(crate) fn new(id: String, machine: Box<dyn Interactive>, st: &DocState, origin: Origin) -> Self {
+        let (before, others) = (st.doc.clone(), st.others);
+        Running { id, machine, since: before.clone(), before, selection_before: st.selection.clone(), origin, others, edited: false }
+    }
+}
+
+/// The drawing before one step of a running command, for the command's own Undo option
+/// ([`Session::back_to`]).
+pub(crate) struct Before {
+    doc: Arc<Drawing>,
+    /// [`DocState::others`] then.
+    others: u64,
 }
 
 /// A pending window/crossing selection started by a click on empty space.
@@ -857,11 +879,14 @@ impl Session {
     ///
     /// Run by another origin (an agent's command) while an interactive command is running, the
     /// running command's edits so far are written first as its own origin's, and its undo step
-    /// keeps them (`Session::hold_running_edits`).
+    /// keeps them (`Session::hold_running_edits`). What this command changes stays when the
+    /// running one is refused ([`Running::since`]).
     pub fn execute(&mut self, id: &str, params: &Value) -> Result<Value> {
+        let beside = self.beside_running();
         let held = self.hold_running_edits();
         let result = self.top(|s| s.execute_inner(id, params));
         self.give_back_running_edits(held);
+        self.came_beside(beside);
         result
     }
 
@@ -903,13 +928,13 @@ impl Session {
             && result.is_ok()
             && let Some((doc, selection, uid)) = &before
         {
-            self.refuse_locked_changes(Some(*uid), doc, selection, spec.id)?;
+            self.refuse_locked_changes(*uid, doc, selection, spec.id)?;
         }
         if spec.undoable && result.is_ok() && before.as_ref().is_some_and(|(doc, _, _)| self.state().is_ok_and(|st| !Arc::ptr_eq(doc, &st.doc))) {
             self.doc_mut()?.ensure_record_ids();
         }
         let result = match (result, &before) {
-            (Ok(v), Some((doc, sel, uid))) if spec.undoable => self.refuse_non_finite(Some(*uid), doc, sel, spec.id).map(|()| v),
+            (Ok(v), Some((doc, sel, uid))) if spec.undoable => self.refuse_non_finite(*uid, doc, sel, spec.id).map(|()| v),
             (r, _) => r,
         };
         let scope = self.undo_scope();
@@ -958,12 +983,7 @@ impl Session {
         match spec.interactive {
             Some(factory) => {
                 let machine = guard::Guarded::create(spec.id, factory, self)?;
-                let st = self.state()?;
-                let before = st.doc.clone();
-                let selection_before = st.selection.clone();
-                let others = st.others;
-                let origin = self.origin();
-                self.running = Some(Running { id: spec.id.to_string(), machine, before, selection_before, origin, others });
+                self.running = Some(Running::new(spec.id.to_string(), machine, self.state()?, self.origin()));
                 self.pending_window = None;
                 // Some commands complete immediately (e.g. ERASE with a pickfirst selection).
                 self.feed(None)?;
@@ -1083,7 +1103,12 @@ impl Session {
             }
         };
         let step = step.and_then(|step| {
-            self.refuse_locked_changes(None, &run.before, &run.selection_before, &run.id)?;
+            self.refuse_running(&mut run, locks::locked_change)?;
+            // The end of the command looks at its result itself. Before that, no such number is to
+            // be written: the KDM state takes none.
+            if matches!(step, Step::Continue) && find_command(&run.id).is_some_and(|c| c.undoable) {
+                self.refuse_running(&mut run, finite::non_finite_change)?;
+            }
             Ok(step)
         });
         // Redraw what the command has added so far (LINE adds a segment per point), not only when it ends.
@@ -1098,19 +1123,18 @@ impl Session {
                 Ok(())
             }
             Ok(Step::Done) => {
-                self.finish(run, false);
+                self.finish(run);
                 Ok(())
             }
             Ok(Step::Cancel) => {
                 self.echo("*Cancel*");
-                self.finish(run, true);
+                self.finish(run);
                 Ok(())
             }
             Err(EngineError::Internal(id, m)) => {
-                // Restore and end the command.
-                if let Ok(st) = self.state_mut() {
-                    st.doc = run.before.clone();
-                }
+                // Take back what it did and end the command.
+                self.take_back(&mut run);
+                self.record_running(run);
                 self.echo(format!("Internal error in {id}: {m}"));
                 Err(EngineError::Internal(id, m))
             }
@@ -1124,41 +1148,68 @@ impl Session {
         }
     }
 
-    fn finish(&mut self, run: Running, cancelled: bool) {
-        if find_command(&run.id).is_some_and(|c| c.undoable)
-            && let Err(e) = self.refuse_non_finite(None, &run.before, &run.selection_before, &run.id)
+    /// The checks and passes at the end of a command, on what it changed itself, and its undo step.
+    fn finish(&mut self, mut run: Running) {
+        self.pending_window = None;
+        let spec = find_command(&run.id);
+        // A command outside undo that changed the drawing (UNDO, which swapped it for an earlier
+        // one) records no undo step, as in `execute`.
+        if spec.is_some_and(|c| !c.undoable) {
+            return;
+        }
+        if spec.is_some()
+            && let Err(e) = self.refuse_running(&mut run, finite::non_finite_change)
         {
             self.echo(e.to_string());
         }
-        // A command outside undo that changed the drawing (UNDO, which swapped it for an earlier
-        // one) records no undo step, as in `execute`.
-        if find_command(&run.id).is_some_and(|c| !c.undoable) && self.state().is_ok_and(|st| !Arc::ptr_eq(&run.before, &st.doc)) {
-            self.pending_window = None;
+        let before = if run.edited { run.before.clone() } else { run.since.clone() };
+        cmd::groups::after_command(self, Some(&before));
+        cmd::constraints::after_command(self, Some(&before), true);
+        assoc::after_command(self, Some(&before), None);
+        if let Err(e) = self.refuse_running(&mut run, locks::locked_change) {
+            self.echo(e.to_string());
+        }
+        self.record_running(run);
+    }
+
+    /// The undo step of a command that ended, when it changed the drawing: what others did
+    /// meanwhile makes none.
+    fn record_running(&mut self, run: Running) {
+        if !run.edited && self.state().is_ok_and(|st| Arc::ptr_eq(&run.since, &st.doc)) {
             return;
         }
-        self.pending_window = None;
-        let label = find_command(&run.id).map(|c| c.label).unwrap_or("Command");
-        let _ = cancelled;
-        cmd::groups::after_command(self, Some(&run.before));
-        cmd::constraints::after_command(self, Some(&run.before), true);
-        assoc::after_command(self, Some(&run.before), None);
-        if let Err(error) = self.refuse_locked_changes(None, &run.before, &run.selection_before, &run.id) {
-            self.echo(error.to_string());
-            return;
-        }
-        if self.state().is_ok_and(|st| !Arc::ptr_eq(&run.before, &st.doc))
-            && let Ok(d) = self.doc_mut()
-        {
+        if let Ok(d) = self.doc_mut() {
             d.ensure_record_ids();
         }
+        let label = find_command(&run.id).map(|c| c.label).unwrap_or("Command");
         let scope = self.undo_scope();
-        if let Ok(st) = self.state_mut()
-            && !Arc::ptr_eq(&run.before, &st.doc)
-        {
+        if let Ok(st) = self.state_mut() {
             let behind = st.others != run.others;
             st.push_undo(Snapshot { behind, ..Snapshot::new(label.to_string(), run.before, run.selection_before, 0, scope) });
             st.revision += 1;
         }
+    }
+
+    /// The drawing now, before a step of the running command.
+    pub(crate) fn before_step(&self) -> Result<Before> {
+        let st = self.state()?;
+        Ok(Before { doc: st.doc.clone(), others: st.others })
+    }
+
+    /// The Undo option of a running command: the drawing as it was `before` its last step, and
+    /// whether it is. When others changed it since, their work would go with the step, so nothing
+    /// changes and the command line says so.
+    pub(crate) fn back_to(&mut self, before: Before) -> Result<bool> {
+        let st = self.state_mut()?;
+        if st.others != before.others {
+            self.echo("Others changed the drawing since that step. End the command to undo it.");
+            return Ok(false);
+        }
+        // Settings changed meanwhile stay.
+        let header = st.doc.header.clone();
+        st.doc = before.doc;
+        self.doc_mut()?.header = header;
+        Ok(true)
     }
 
     /// Cancel the running command (Esc). With no command, clears the selection.

@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use kition_cad_doc::{Drawing, EntityKind, Handle};
+use kition_cad_doc::{EntityKind, Handle};
 use kition_cad_geom::{Bounds2, Line, Vec2, line_line};
 use serde_json::{Value, json};
 
@@ -242,7 +242,7 @@ pub(crate) struct TrimM {
     edges: Option<Vec<Handle>>,
     stage: Stage,
     /// The drawing before each trim, extend or erase, for Undo.
-    undo: Vec<Arc<Drawing>>,
+    undo: Vec<crate::Before>,
 }
 
 impl TrimM {
@@ -259,9 +259,9 @@ impl TrimM {
     }
     /// Run `f` as one undoable step of the command; a step that changed nothing records none.
     fn step(&mut self, s: &mut Session, f: impl FnOnce(&mut Self, &mut Session) -> Result<()>) -> Result<()> {
-        let before = s.state()?.doc.clone();
+        let before = s.before_step()?;
         let r = f(self, s);
-        if !Arc::ptr_eq(&before, &s.state()?.doc) {
+        if !Arc::ptr_eq(&before.doc, &s.state()?.doc) {
             self.undo.push(before);
         }
         r
@@ -506,11 +506,8 @@ impl Interactive for TrimM {
                             self.stage = Stage::Erase(Vec::new());
                         }
                         "Undo" => match self.undo.pop() {
-                            Some(doc) => {
-                                // Settings changed meanwhile stay.
-                                let header = s.doc()?.header.clone();
-                                s.state_mut()?.doc = doc;
-                                s.doc_mut()?.header = header;
+                            Some(before) => {
+                                s.back_to(before)?;
                             }
                             None => s.echo("Nothing to undo."),
                         },
