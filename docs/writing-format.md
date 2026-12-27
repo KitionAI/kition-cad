@@ -48,7 +48,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 ## Commands
 
-82 commands, by menu.
+84 commands, by menu.
 
 ### (no menu)
 
@@ -504,12 +504,10 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `anchor` object, required, Where the thread is: entities of one space (`ids`, pinned at their extents' upper-right corner, or at `point` from their lower-left corner), or a point of a space (`page` and `point`)
   - `body` string, required, The comment's text
   - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
-  - `name` string, The author's display name
 - `comment.reply` (writes): Adds a comment at the end of the thread `id` and answers its id, `{id: "comment:…"}`.
   - `body` string, required, The reply's text
   - `id` string, required, The thread's id, `thread:…` as comment.list gives it
   - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
-  - `name` string, The author's display name
 - `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`) and the people it mentions (none when `mentions` is left out); only its author changes it.
   - `body` string, required, The comment's new text
   - `id` string, required, The comment's id, `comment:…` as comment.list gives it
@@ -517,6 +515,11 @@ No schema states a default; the parameter descriptions name the defaults that ex
 - `comment.resolve` (writes): Marks the thread `id` resolved, or open again with `resolved: false`.
   - `id` string, required, The thread's id, `thread:…` as comment.list gives it
   - `resolved` boolean, false opens the thread again (true by default)
+- `comment.move` (writes): Anchors the thread `id` at another place. One who may only comment moves only a thread whose every comment is their own.
+  - `anchor` object, required, Where the thread is: entities of one space (`ids`, pinned at their extents' upper-right corner, or at `point` from their lower-left corner), or a point of a space (`page` and `point`)
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+- `comment.delete` (writes): Deletes the comment `id` (`comment:…`; deleting a thread's last comment deletes the thread) or the whole thread (`thread:…`). One who may edit the document deletes any; one who may only comment deletes their own comments, and a thread only when its every comment is their own.
+  - `id` string, required, A comment's id (`comment:…`), or a thread's (`thread:…`) to delete it whole
 - `object.set` (writes): Changes members of the entities `ids`, by the names object.query reads them; a member left out keeps its value. Look: layer, color, linetype, lineweight, ltscale, opacity, hidden. Geometry, where the kind has it: start, end (line); center, radius (circle, arc); startAngle, endAngle (arc, degrees); at, text, height, rotation, widthFactor (text, paragraph, attribute; at, rotation also a block reference or a point); width (paragraph wrap, polyline width); closed (polyline); pattern, patternScale, patternAngle (hatch); style (text: a `textStyle:` id; dimension: a `dimStyle:` id); textOverride (dimension, "" for measured); invisible (attribute: not drawn in references). A member the kind of an entity in `ids` does not have is refused, naming what that kind takes. Lengths are drawing units; angles are degrees, counter-clockwise from +x.
   - `at` object, the insertion point of a text, paragraph, attribute, block reference or point: {x, y} (z left out or 0)
   - `center` object, a circle's or arc's centre: {x, y} (z left out or 0)
