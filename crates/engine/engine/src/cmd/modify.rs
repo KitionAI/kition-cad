@@ -2642,16 +2642,71 @@ impl Interactive for BreakM {
     }
 }
 
+/// COPY's Array option: the number of items is asked, the selected objects among them, then where
+/// the second of so many goes, or with Fit the last.
+#[derive(Clone, Copy, PartialEq)]
+enum CopyArray {
+    Count,
+    Second(u32),
+    Last(u32),
+}
+
 /// MOVE and COPY: [`SelectThen`], plus the Displacement option at the base point prompt
-/// (the keyword, or Enter): the typed point is the displacement itself.
+/// (the keyword, or Enter): the typed point is the displacement itself. COPY goes on from its base
+/// point until it is ended, with an Array option and one that takes the last copies back.
 struct DisplaceM {
     inner: SelectThen,
     displacement: bool,
+    array: Option<CopyArray>,
+    /// COPY's Undo: the drawing before each point given.
+    made: Vec<crate::Before>,
 }
 
 impl DisplaceM {
     fn new(op: Op) -> Self {
-        DisplaceM { inner: SelectThen::new(op), displacement: false }
+        DisplaceM { inner: SelectThen::new(op), displacement: false, array: None, made: Vec::new() }
+    }
+
+    /// COPY's base point, once it asks where the copies go.
+    fn copies_from(&self) -> Option<Vec2> {
+        self.inner.pts.first().copied().filter(|_| self.inner.op == Op::Copy)
+    }
+
+    /// Copies at 1, 2 and so on to `last` times `by`: one step for Undo.
+    fn copy(&mut self, s: &mut Session, by: Vec2, last: u32) -> Result<()> {
+        let before = s.before_step()?;
+        for i in 1..=last {
+            transform_entities(s, &self.inner.objs, &Mat3::translate(by * f64::from(i)), true)?;
+        }
+        self.made.push(before);
+        self.array = None;
+        Ok(())
+    }
+
+    /// An answer to COPY's "Specify second point" and the prompts of its Array option.
+    fn copy_input(&mut self, s: &mut Session, base: Vec2, i: Input) -> Result<Step> {
+        match (self.array, i) {
+            (_, Input::Keyword(k)) if k == "Undo" => match self.made.pop() {
+                Some(before) => {
+                    s.back_to(before)?;
+                }
+                None => s.echo("Nothing to undo."),
+            },
+            (None, Input::Keyword(k)) if k == "Array" => self.array = Some(CopyArray::Count),
+            (None, Input::Point(p)) => self.copy(s, p - base, 1)?,
+            (None, other) => return self.inner.input(s, other),
+            (Some(CopyArray::Count), Input::Text(t)) => {
+                let n = t.trim().parse().ok().filter(|n| *n >= 2).ok_or_else(|| EngineError::Other("Requires an integer of 2 or more.".into()))?;
+                super::array::check_size(s, u64::from(n) - 1, self.inner.objs.len())?;
+                self.array = Some(CopyArray::Second(n));
+            }
+            (Some(CopyArray::Second(n)), Input::Keyword(k)) if k == "Fit" => self.array = Some(CopyArray::Last(n)),
+            (Some(CopyArray::Second(n)), Input::Point(p)) => self.copy(s, p - base, n - 1)?,
+            (Some(CopyArray::Last(n)), Input::Point(p)) => self.copy(s, (p - base) / f64::from(n - 1), n - 1)?,
+            (Some(_), Input::Enter) => self.array = None,
+            _ => {}
+        }
+        Ok(Step::Continue)
     }
     /// At "Specify base point": objects selected, no point yet.
     fn at_base(&self) -> bool {
@@ -2673,7 +2728,13 @@ impl Interactive for DisplaceM {
         if self.at_base() {
             return Prompt::new("Specify base point", Accept::POINT).kw(&["Displacement"]).default("Displacement");
         }
-        self.inner.prompt(s)
+        let base = self.copies_from();
+        match self.array {
+            None => self.inner.prompt(s),
+            Some(CopyArray::Count) => Prompt::new("Enter number of items to array", Accept::NUMBER),
+            Some(CopyArray::Second(_)) => Prompt::new("Specify second point", Accept::POINT).kw(&["Fit"]).base_opt(base),
+            Some(CopyArray::Last(_)) => Prompt::new("Specify second point", Accept::POINT).base_opt(base),
+        }
     }
     fn input(&mut self, s: &mut Session, i: Input) -> Result<Step> {
         if self.displacement {
@@ -2692,10 +2753,13 @@ impl Interactive for DisplaceM {
             self.displacement = true;
             return Ok(Step::Continue);
         }
+        if let Some(base) = self.copies_from() {
+            return self.copy_input(s, base, i);
+        }
         self.inner.input(s, i)
     }
     fn preview(&self, s: &Session, c: Vec2) -> Vec<EntityKind> {
-        if self.displacement {
+        if self.displacement || self.array == Some(CopyArray::Count) {
             return Vec::new();
         }
         self.inner.preview(s, c)

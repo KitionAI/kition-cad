@@ -1261,15 +1261,19 @@ impl Session {
             return Ok(false);
         }
         // Settings changed meanwhile stay, and so does the view: ZOOM and PAN inside a layout viewport
-        // change the drawing without a step of their own.
+        // change the drawing without a step of their own. What did not change is not written again: a
+        // command with none of its steps left has the drawing it started on, makes no step for Undo and
+        // leaves Redo its own.
         let st = self.state_mut()?;
-        let header = st.doc.header.clone();
-        let viewport = st.active_viewport();
+        let shown = |st: &DocState| st.active_viewport().map(|(h, vp)| (h, View { center: vp.view_center, height: vp.view_height }));
+        let (header, view) = (st.doc.header.clone(), shown(st));
         st.doc = before.doc;
-        if let Some((h, vp)) = viewport {
-            st.put_viewport_view(h, View { center: vp.view_center, height: vp.view_height });
+        if let Some((h, view)) = view.filter(|view| shown(st).as_ref() != Some(view)) {
+            st.put_viewport_view(h, view);
         }
-        self.doc_mut()?.header = header;
+        if st.doc.header != header {
+            Arc::make_mut(&mut st.doc).header = header;
+        }
         Ok(true)
     }
 

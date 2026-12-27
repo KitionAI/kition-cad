@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-copy-options
+feature: cad.modify.transform
+intent: >-
+  The Undo and Array options that COPY offers at the command line do what they say: Undo takes the
+  copies of the last point back, Array makes a row of so many items with the second or the last at
+  the point given. Before, both were offered and did nothing. A command whose own Undo took back all
+  of it is no step for Undo, and what could be redone before it still can.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/offset_move.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: offset_move, filter: copy_undo_and_array }
+  - cargo-test: { package: kition-cad-engine, test: offset_move, filter: a_command_with_all_its_steps_taken_back_leaves_undo_and_redo }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

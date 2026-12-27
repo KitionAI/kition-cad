@@ -97,3 +97,53 @@ fn copy_displacement() {
     assert!(s.running.is_none(), "{}", s.prompt_text());
     assert_eq!(lines(&s), vec![l((0.0, 0.0), (10.0, 0.0), "0"), l((0.0, 3.0), (10.0, 3.0), "0")]);
 }
+
+/// The options COPY offers after its base point: Undo takes the last copies back, one point at a
+/// time, and Array puts so many items at even steps, the second (or with Fit the last) at the point.
+#[test]
+fn copy_undo_and_array() {
+    let at = |ys: &[f64]| ys.iter().map(|y| l((0.0, *y), (10.0, *y), "0")).collect::<Vec<_>>();
+    let mut s = one_line();
+    s.script("COPY 5,0  0,0 0,3 0,6 U").unwrap();
+    assert_eq!(lines(&s), at(&[0.0, 3.0]), "{:?}", s.log);
+    s.script("0,9 U U U").unwrap();
+    assert_eq!(lines(&s), at(&[0.0]), "{:?}", s.log);
+    assert!(s.log.last().is_some_and(|l| l.contains("Nothing to undo.")), "{:?}", s.log);
+    // The number is asked again until it makes a row.
+    s.script("A 1 x 4 0,2").unwrap();
+    assert_eq!(lines(&s), at(&[0.0, 2.0, 4.0, 6.0]), "{:?}", s.log);
+    s.script("U A 4 F 0,9 0,20\n\n").unwrap();
+    assert_eq!(lines(&s), at(&[0.0, 3.0, 6.0, 9.0, 20.0]), "{:?}", s.log);
+    assert!(s.running.is_none(), "{}", s.prompt_text());
+    // The whole command is one step.
+    s.undo().unwrap();
+    assert_eq!(lines(&s), at(&[0.0]));
+    // Too many are refused before any is made.
+    s.script("COPY 5,0  0,0 A 4000000000").unwrap();
+    assert!(s.log.last().is_some_and(|l| l.contains("MAXARRAY")), "{:?}", s.log);
+    s.cancel();
+    assert_eq!(lines(&s), at(&[0.0]));
+}
+
+/// A COPY whose copies its own Undo took back did nothing: it is no step for Undo, and what was undone
+/// before it can still be redone. The same goes for any other command with an Undo of its own.
+#[test]
+fn a_command_with_all_its_steps_taken_back_leaves_undo_and_redo() {
+    let mut s = one_line();
+    s.script("LINE 0,50 10,50\n\n").unwrap();
+    s.undo().unwrap();
+    let steps = |s: &Session| (s.state().unwrap().undo.len(), s.state().unwrap().redo.len());
+    let (before, drawn) = (steps(&s), lines(&s));
+    assert_eq!((before.1, drawn.len()), (1, 1));
+    for command in ["COPY 5,0  0,0 0,3 0,6 U U\n\n", "COPY 5,0  0,0 A 4 0,2 U\n\n"] {
+        s.script(command).unwrap();
+        assert!(s.running.is_none(), "{command}: {}", s.prompt_text());
+        assert_eq!((steps(&s), lines(&s)), (before, drawn.clone()), "{command}");
+    }
+    s.redo().unwrap();
+    assert_eq!(lines(&s).len(), 2, "{:?}", s.log);
+    // With one copy left it is a step, and there is nothing left to redo.
+    s.undo().unwrap();
+    s.script("COPY 5,0  0,0 0,3 0,6 U\n\n").unwrap();
+    assert_eq!((steps(&s), lines(&s).len()), ((before.0 + 1, 0), 2));
+}

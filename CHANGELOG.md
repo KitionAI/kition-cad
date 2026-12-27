@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- COPY takes the Undo and Array options its prompt offers: Undo takes back the last copy, Array makes
+  evenly spaced copies. A command whose own Undo took back all of it leaves no empty undo step, and
+  Redo still works after it.
 - Undo in the middle of a command in a layout's viewport keeps the zoom made since the step it takes
   back.
 - A spline is cut to within a tolerance where it bends, not at even steps along it. A corner or a bump
