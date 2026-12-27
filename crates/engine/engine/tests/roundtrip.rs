@@ -820,7 +820,8 @@ fn draw_order_and_groups_survive_save_and_reopen() {
 
 #[test]
 fn layers_layer_tools_and_layer_states_survive_save_and_reopen() {
-    use kition_cad_doc::Handle;
+    use kition_cad_doc::color::Color;
+    use kition_cad_doc::{EntityKind, Handle};
     let layer_of = |s: &Session, id: &Value| {
         let h = id.as_str().and_then(Handle::parse_hex).unwrap_or_else(|| panic!("{id} is not an object id"));
         s.doc().unwrap().entity(h).unwrap_or_else(|| panic!("no object {id}")).common.layer.clone()
@@ -892,6 +893,9 @@ fn layers_layer_tools_and_layer_states_survive_save_and_reopen() {
     let on = |s: &Session| s.doc().unwrap().layers.iter().filter(|l| l.on).map(|l| l.name.clone()).collect::<Vec<_>>();
     assert_eq!(on(&s), ["Walls"]);
     assert_eq!(s.doc().unwrap().header.str("CLAYER", "0"), "Walls");
+    // A file saved while layers are off opens with them off.
+    survives_save_and_reopen(&mut s, "layer-isolated");
+    assert_eq!(on(&reopened(&mut s, "layer-isolated")), ["Walls"]);
     ok(&mut s, "layer.unisolate", json!({}));
     assert_eq!(on(&s).len(), s.doc().unwrap().layers.len());
     // The layer tools that act on the layer of a picked object, and on every layer.
@@ -915,6 +919,18 @@ fn layers_layer_tools_and_layer_states_survive_save_and_reopen() {
     ok(&mut s, "layerState.rename", json!({ "from": "Yellow walls", "to": "Walls in yellow" }));
     ok(&mut s, "layerState.save", json!({ "name": "Scratch" }));
     ok(&mut s, "layerState.delete", json!({ "name": "Scratch" }));
+    // Each state holds the layers as they were when it was saved.
+    let in_state = |s: &Session, state: &str, name: &str| {
+        let kept = s.doc().unwrap().layer_states.iter().find(|x| x.name == state).unwrap_or_else(|| panic!("no layer state {state}"));
+        let l = kept.layers.iter().find(|l| l.name == name).unwrap_or_else(|| panic!("no layer {name} in {state}"));
+        (l.color, l.frozen)
+    };
+    let hold_their_layers = |s: &Session| {
+        assert_eq!(in_state(s, "Furniture frozen", "Walls"), (Color::Index(1), false));
+        assert_eq!(in_state(s, "Walls in yellow", "Walls"), (Color::Index(2), false));
+        assert_eq!([in_state(s, "Furniture frozen", "Furniture").1, in_state(s, "Walls in yellow", "Furniture").1], [true, true]);
+    };
+    hold_their_layers(&s);
     let states = ok(&mut s, "layerState.list", json!({}));
     assert_eq!(states["states"], json!([{ "name": "Furniture frozen", "layers": 6 }, { "name": "Walls in yellow", "layers": 6 }]));
     // A new layout's viewport starts with Doors frozen (`newVpFreeze`); one more layer is frozen in it
@@ -924,6 +940,13 @@ fn layers_layer_tools_and_layer_states_survive_save_and_reopen() {
     let vp = ok(&mut s, "viewport.freezeLayer", json!({ "id": plan["viewport"], "freeze": ["Furniture"], "colors": { "Walls": {"index": 3} } }));
     assert_eq!(vp[0]["frozenLayers"], json!(["Doors", "Furniture"]));
     assert_eq!(vp[0]["layerColors"], json!([{ "layer": "Walls", "color": {"index": 3} }]));
+    match entity(&s, &plan["viewport"]) {
+        EntityKind::Viewport(v) => {
+            assert_eq!(v.frozen_layers, ["Doors", "Furniture"]);
+            assert_eq!(v.layer_colors, [("Walls".to_string(), Color::Index(3))]);
+        }
+        k => panic!("{k:?}"),
+    }
     // Lock and unlock; Doors stays locked.
     ok(&mut s, "layer.lock", json!({ "ids": [chair] }));
     assert_eq!(state(&s, "Furniture"), (true, true, true));
@@ -931,9 +954,14 @@ fn layers_layer_tools_and_layer_states_survive_save_and_reopen() {
     assert_eq!(state(&s, "Furniture"), (true, true, false));
     ok(&mut s, "layer.lock", json!({ "ids": [door] }));
     assert_eq!(state(&s, "Doors"), (true, false, true));
+    // Furniture is off and frozen in the file.
+    ok(&mut s, "layer.off", json!({ "ids": [chair] }));
+    assert_eq!(state(&s, "Furniture"), (false, true, false));
     let list = ok(&mut s, "layer.open", json!({}));
     survives_save_and_reopen(&mut s, "layer-manage");
     let mut again = reopened(&mut s, "layer-manage");
+    assert_eq!([state(&again, "Furniture"), state(&again, "Doors")], [(false, true, false), (true, false, true)]);
+    hold_their_layers(&again);
     assert_eq!(ok(&mut again, "layer.open", json!({})), list);
     assert_eq!(ok(&mut again, "layerState.list", json!({})), states);
 }
@@ -966,14 +994,20 @@ fn layouts_viewports_and_space_changes_survive_save_and_reopen() {
     // One viewport, zoomed by 2 and locked.
     let main = viewports(&ok(&mut s, "viewport.one", json!({ "layout": "Plan", "p1": [10, 10], "p2": [110, 80] })))[0].clone();
     assert_eq!(size(&s, &main), (60.0, 45.0, 100.0, 70.0));
-    let set = ok(&mut s, "viewport.set", json!({ "id": main, "viewHeight": 140, "center": [0, 0], "locked": true }));
-    assert!(set[0]["viewHeight"] == 140.0 && set[0]["viewCenter"] == json!([0.0, 0.0]) && set[0]["locked"] == true, "{set}");
+    let set = ok(&mut s, "viewport.set", json!({ "id": main, "viewHeight": 140, "center": [10, -6], "locked": true }));
+    assert!(set[0]["viewHeight"] == 140.0 && set[0]["viewCenter"] == json!([10.0, -6.0]) && set[0]["locked"] == true, "{set}");
+    // What the drawing holds, which the answer is not made from.
+    let view = |s: &Session, id: &Value| {
+        let v = viewport(s, id);
+        (v.view_center.x, v.view_center.y, v.view_height, v.locked)
+    };
+    assert_eq!(view(&s, &main), (10.0, -6.0, 140.0, true));
     // A circle in model space moves onto the sheet through that viewport, and a line drawn on the
     // sheet moves into model space through it.
     assert_eq!(ok(&mut s, "object.changeSpace", json!({ "ids": [disc], "to": "Plan", "viewport": main })), json!({ "moved": 1, "to": "Plan" }));
     assert_eq!(space_of(&s, &disc), Some(Space::Paper("Plan".into())));
     match entity(&s, &disc) {
-        EntityKind::Circle(c) => assert!(near(c.center.x, 70.0) && near(c.center.y, 50.0) && near(c.radius, 2.0), "{c:?}"),
+        EntityKind::Circle(c) => assert!(near(c.center.x, 65.0) && near(c.center.y, 53.0) && near(c.radius, 2.0), "{c:?}"),
         k => panic!("{k:?}"),
     }
     ok(&mut s, "layout.set", json!({ "name": "Plan" }));
@@ -983,7 +1017,7 @@ fn layouts_viewports_and_space_changes_survive_save_and_reopen() {
     ok(&mut s, "layout.set", json!({ "name": "Model" }));
     assert_eq!(space_of(&s, &note), Some(Space::Model));
     match entity(&s, &note) {
-        EntityKind::Line(l) => assert!(near(l.a.x, 20.0) && near(l.a.y, 30.0) && near(l.b.x, 40.0) && near(l.b.y, 30.0), "{l:?}"),
+        EntityKind::Line(l) => assert!(near(l.a.x, 30.0) && near(l.a.y, 24.0) && near(l.b.x, 50.0) && near(l.b.y, 24.0), "{l:?}"),
         k => panic!("{k:?}"),
     }
     // Two, three and four viewports in their arrangements, and a viewport scale.
@@ -1001,6 +1035,7 @@ fn layouts_viewports_and_space_changes_survive_save_and_reopen() {
     );
     let scaled = ok(&mut s, "viewport.set", json!({ "id": four[0], "scale": "1:2" }));
     assert_eq!(scaled[0]["viewHeight"], 60.0);
+    assert_eq!(viewport(&s, &four[0]).view_height, 60.0);
     let pair =
         viewports(&ok(&mut s, "viewport.add", json!({ "layout": "Sheet C", "p1": [0, 0], "p2": [80, 60], "count": 2, "arrangement": "vertical" })));
     assert_eq!([size(&s, &pair[0]), size(&s, &pair[1])], [(20.0, 30.0, 40.0, 60.0), (60.0, 30.0, 40.0, 60.0)]);
@@ -1106,7 +1141,7 @@ fn drawing_units_and_limits_survive_save_and_reopen() {
 
 #[test]
 fn geometric_and_dimensional_constraints_survive_save_and_reopen() {
-    use kition_cad_doc::EntityKind;
+    use kition_cad_doc::{ConstraintKind, DistAxis, EntityKind};
     type Segment = ((f64, f64), (f64, f64));
     let close = |a: f64, b: f64| (a - b).abs() < 1e-6;
     let ends = |s: &Session, id: &Value| -> Segment {
@@ -1216,8 +1251,7 @@ fn geometric_and_dimensional_constraints_survive_save_and_reopen() {
     let (u, v) = (dir(ends(&s, &arm)), dir(ends(&s, &brace)));
     let angle = (u.0 * v.0 + u.1 * v.1).clamp(-1.0, 1.0).acos().to_degrees();
     // The solver meets an angle to within its tolerance, a few millionths of a degree here.
-    let near_angle = |deg: f64| (angle - deg).abs() < 1e-4;
-    assert!(close(r["value"].as_f64().unwrap(), 30.0) && (near_angle(30.0) || near_angle(150.0)), "{r} {angle}");
+    assert!(close(r["value"].as_f64().unwrap(), 30.0) && (angle - 30.0).abs() < 1e-4, "{r} {angle}");
     ok(&mut s, "constraint.dimensionRadius", json!({ "id1": small, "value": 2.5 }));
     assert!(close(round(&s, &small).2, 2.5) && close(round(&s, &large).2, 2.5));
     ok(&mut s, "constraint.dimensionDiameter", json!({ "id1": ring, "name": "bore", "expr": "8" }));
@@ -1248,12 +1282,56 @@ fn geometric_and_dimensional_constraints_survive_save_and_reopen() {
     ok(&mut s, "constraint.fix", json!({ "id1": loose }));
     assert_eq!(ok(&mut s, "constraint.delete", json!({ "entityIds": [loose] }))["removed"], 1);
     assert!(s.doc().unwrap().constraints.iter().all(|c| c.refs.iter().all(|r| loose != r.handle.hex().as_str())));
-    // Constraint bars and dynamic dimensions, shown and hidden for all and for one object.
+    // Each constraint as the drawing holds it: its kind and its objects. The geometry alone does not
+    // tell them apart: a smooth join is solved as a tangent one.
+    let stored: Vec<(ConstraintKind, Vec<String>)> =
+        s.doc().unwrap().constraints.iter().map(|c| (c.kind, c.refs.iter().map(|r| r.handle.hex()).collect())).collect();
+    let made = |kind: ConstraintKind, on: &[&Value]| (kind, on.iter().map(|id| id.as_str().unwrap().to_string()).collect::<Vec<_>>());
+    use ConstraintKind as K;
+    let mut expected = vec![
+        made(K::Horizontal, &[&flat]),
+        made(K::Vertical, &[&post]),
+        made(K::Coincident, &[&first, &second]),
+        made(K::Perpendicular, &[&base, &leg]),
+        made(K::Parallel, &[&rail, &tilt]),
+        made(K::Collinear, &[&left, &right]),
+        made(K::Concentric, &[&ring, &bend]),
+        made(K::Tangent, &[&ground, &wheel]),
+        made(K::Smooth, &[&ramp, &hump]),
+        made(K::Equal, &[&small, &large]),
+        made(K::Fix, &[&axis]),
+        made(K::Symmetric, &[&west, &east, &axis]),
+        made(K::Parallel, &[&top, &slope]),
+    ];
+    expected.extend(std::iter::repeat_n(made(K::Horizontal, &[&shelf]), added as usize));
+    expected.extend([
+        made(K::Distance(DistAxis::Aligned), &[&flat]),
+        made(K::Distance(DistAxis::Horizontal), &[&rail]),
+        made(K::Distance(DistAxis::Vertical), &[&post]),
+        made(K::Angular, &[&arm, &brace]),
+        made(K::Radius, &[&small]),
+        made(K::Diameter, &[&ring]),
+        made(K::Distance(DistAxis::Horizontal), &[&left]),
+        made(K::Distance(DistAxis::Aligned), &[&slope]),
+    ]);
+    assert_eq!(stored, expected);
+    // Constraint bars and dynamic dimensions, shown and hidden for all and for one object. A file
+    // saved while every bar is hidden opens with them hidden.
+    let shown = |s: &Session| {
+        let set = &s.doc().unwrap().parametric.settings;
+        (set.bars_visible, set.dims_visible)
+    };
+    assert_eq!(shown(&s), (true, true));
     assert_eq!(ok(&mut s, "constraint.hideAllBars", json!({}))["visible"], false);
+    assert_eq!(shown(&s), (false, true));
+    survives_save_and_reopen(&mut s, "constraint-bars-hidden");
+    assert_eq!(shown(&reopened(&mut s, "constraint-bars-hidden")), (false, true));
     assert_eq!(ok(&mut s, "constraint.showAllBars", json!({}))["visible"], true);
     let bars = ok(&mut s, "constraint.bars", json!({ "mode": "hide", "ids": [flat] }));
     assert!(bars["visible"] == true && bars["exceptions"] == json!([flat]), "{bars}");
+    assert_eq!(ok(&mut s, "constraint.hideAllDynamicDimensions", json!({}))["visible"], false);
     assert_eq!(ok(&mut s, "constraint.showAllDynamicDimensions", json!({}))["visible"], true);
+    assert_eq!(shown(&s), (true, true));
     assert_eq!(ok(&mut s, "constraint.hideAllDynamicDimensions", json!({}))["visible"], false);
     let dims = ok(&mut s, "constraint.dynamicDimensions", json!({ "mode": "show", "ids": [post] }));
     assert!(dims["visible"] == false && dims["exceptions"] == json!([post]), "{dims}");
@@ -1275,6 +1353,7 @@ fn geometric_and_dimensional_constraints_survive_save_and_reopen() {
     assert_eq!(inspect["constraints"].as_array().map(Vec::len), Some(21 + added as usize));
     survives_save_and_reopen(&mut s, "constraints");
     let mut again = reopened(&mut s, "constraints");
+    assert_eq!(shown(&again), (true, false));
     assert_eq!(ok(&mut again, "constraint.inspect", json!({})), inspect);
     assert_eq!(ok(&mut again, "constraint.parameters", json!({})), parameters);
     assert_eq!(ok(&mut again, "constraint.settings", json!({})), settings);
