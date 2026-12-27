@@ -82,9 +82,9 @@ pub fn lend(files: Vec<(Vec<u8>, Vec<u32>)>) -> usize {
     came(book.lend(files))
 }
 
-/// The families the host can lend.
-pub fn set_lendable(families: Vec<(String, Option<String>)>) {
-    fonts().book().set_lendable(families.into_iter().map(|(name, local_name)| Family { name, local_name }).collect());
+/// The families the host can lend, each with the names it has in the languages of its font.
+pub fn set_lendable(families: Vec<(String, Vec<String>)>) {
+    fonts().book().set_lendable(families.into_iter().map(|(name, local_names)| Family { name, local_names }).collect());
     came(0);
 }
 

@@ -53,7 +53,7 @@ fn a_drawing_is_set_in_the_fonts_the_host_lends() {
     let kaiti = collection(&[TestFont::new("Test Hei"), TestFont::new("KaiTi").named(KAITI).chars("AB\u{6807}\u{9898}")]);
     let sans = TestFont::new("Test Sans").style("Bold", 700, false).chars("AB").build();
     let lend = || vec![FontFile { bytes: kaiti.clone(), indices: vec![1] }, FontFile { bytes: sans.clone(), indices: vec![] }];
-    CadDocument::set_font_families(&[FontFamilyEntry { font_family: "KaiTi".into(), local_name: Some(KAITI.into()) }]);
+    CadDocument::set_font_families(&[FontFamilyEntry { font_family: "KaiTi".into(), local_names: vec![KAITI.into()] }]);
     assert_eq!(CadDocument::add_fonts(lend()), 2);
     assert_eq!(CadDocument::add_fonts(lend()), 0, "lent again");
     for font in ["simkai.ttf", KAITI, "KAITI", r"C:\Windows\Fonts\SIMKAI.TTF", "Test Sans Bold"] {

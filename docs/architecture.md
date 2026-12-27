@@ -142,7 +142,9 @@ thread takes no lease, never the drawing's leases). A comment keeps the people i
 (`mentions`, KitCommon CM-C13). Who may change or delete a comment is KitCommon CM-C12's one rule,
 by the comment role the editor sets when the drawing opens (`setCommentRole`, kept by
 `CadDocument` since the drawing's KDM state is made lazily): its author changes its text, one who
-may edit deletes any comment, a commenter only their own. A `.kcad` keeps the threads (they are in
+may edit deletes any comment, a commenter only their own. An agent has all seven
+commands and the same rule, with the role of the person it works for (`kit.json` closes none of
+them to it). A `.kcad` keeps the threads (they are in
 its content; its comments part is a mirror); a DXF has none, and stays as it was: its comments part
 (`comments.json`) is their home (`kit.json` `collaboration.comments.home`), and the editor brings
 it into the drawing once it opened (`reconcileComments`; a drawing without a KDM state and a part

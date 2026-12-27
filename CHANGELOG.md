@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An agent moves a comment thread to another place and deletes a comment, by the same rules as the
+  person it works for: one who may only comment takes back their own comments alone.
+- A font of the computer is offered and found by each of its names, also the one in another language.
 - A drawing inserted too far out to be kept asks for the insertion point again, and an object that
   already uses one of its blocks or layers keeps them. A block reference scaled past what a number
   holds is refused.

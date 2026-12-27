@@ -37,7 +37,7 @@ pub(crate) fn add_fonts(files: Vec<FontFile>) -> usize {
 }
 
 pub(crate) fn set_font_families(families: &[FontFamilyEntry]) {
-    package::set_lendable(families.iter().map(|family| (family.font_family.clone(), family.local_name.clone())).collect());
+    package::set_lendable(families.iter().map(|family| (family.font_family.clone(), family.local_names.clone())).collect());
 }
 
 impl CadDocument {

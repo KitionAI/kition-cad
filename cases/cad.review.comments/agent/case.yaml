@@ -1,0 +1,21 @@
+format: 1
+id: cad.review.comments/agent
+feature: cad.review.comments
+intent: >-
+  An agent has the seven comment commands in the one form of every kit (KitCommon CM-C2a), in a .kcad and in
+  a .dxf: it names the place, an entity by its typed id, writes as itself and never as the person it acts for,
+  changes and takes back its own comments alone where the person may only comment, and is refused with the
+  drawing as it was. A thread whose entity is deleted stays, `orphaned`, with every reply. Saved and opened
+  again the threads are there.
+layer: gate
+dimension: ai
+source:
+  kind: synthetic
+  from: bindings/headless/tests/comments_ready.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: comments_ready }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"
