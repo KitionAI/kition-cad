@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-mtext-shown-text
+feature: cad.draw.text-labels
+intent: >-
+  A multiline text is changed, found, replaced, measured, checked and saved as what it shows. New text
+  for a paragraph with fonts or colours of its own keeps them on the part that stays, a replacement
+  leaves the formatting codes alone, an escaped backslash starts no line in the bounds, and a text
+  that shows `\~` is not empty. Before, Find searched the stored codes: it did not find
+  `C:\Parts`, and Replace could change the name of a font.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: edit.find, edit.replace, object.query with a window and the check on paragraphs that hold a path or formatting codes
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: agent_plain_text, filter: find_and_replace_work_on_what_a_text_shows }
+  - cargo-test: { package: kition-cad-engine, test: agent_plain_text, filter: a_window_finds_a_paragraph_whose_path_has_a_part_after_a_backslash }
+  - cargo-test: { package: kition-cad-engine, test: roundtrip, filter: an_agents_plain_text_survives_save_and_reopen }
+  - cargo-test: { package: kition-cad-fonts, filter: new_text_keeps_the_formatting_of_what_stays }
+  - cargo-test: { package: kition-cad-fonts, filter: a_replacement_writes_what_shows_and_keeps_the_formatting }
+  - cargo-test: { package: kition-cad-doc, filter: an_escaped_backslash_starts_no_line_in_an_mtexts_bounds }
+  - cargo-test: { package: kition-cad-kit, filter: a_text_that_shows_a_backslash_and_a_tilde_is_not_empty }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

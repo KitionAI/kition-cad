@@ -3,11 +3,9 @@ id: regressions/issue-mtext-plain-text
 feature: cad.draw.text-labels
 intent: >-
   The text an agent gives a paragraph, a leader, a multileader or a dimension is plain, and is read
-  back plain: a backslash or a brace is that character, stored escaped in the MTEXT, also after a
-  save. New text for a paragraph with formatting codes shows as it was given and keeps the codes of
-  the part that stays. Find, Replace, a window and the check for empty texts see what a text shows.
-  Before, `D:\Plans\Level {A}` was stored as it came and read as MTEXT codes: a new line, and letters
-  and braces gone.
+  back plain: a backslash or a brace is that character, stored escaped in the MTEXT, also where a
+  paragraph holds formatting codes. Before, `D:\Plans\Level {A}` was stored as it came and read as
+  MTEXT codes: a new line, and letters and braces gone.
 layer: gate
 dimension: function
 source:
@@ -17,12 +15,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-cad-engine, test: agent_plain_text }
-  - cargo-test: { package: kition-cad-engine, test: roundtrip, filter: an_agents_plain_text_survives_save_and_reopen }
-  - cargo-test: { package: kition-cad-fonts, filter: new_text_keeps_the_formatting_of_what_stays }
-  - cargo-test: { package: kition-cad-fonts, filter: a_replacement_writes_what_shows_and_keeps_the_formatting }
-  - cargo-test: { package: kition-cad-doc, filter: an_escaped_backslash_starts_no_line_in_an_mtexts_bounds }
   - cargo-test: { package: kition-cad-kit, filter: an_escaped_backslash_before_p_does_not_break_a_paragraphs_line }
-  - cargo-test: { package: kition-cad-kit, filter: a_text_that_shows_a_backslash_and_a_tilde_is_not_empty }
 expected:
   - actual: out:exit
     compare: exit
