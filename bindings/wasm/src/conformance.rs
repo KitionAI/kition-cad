@@ -167,6 +167,8 @@ fn fixture_file(code: &str) -> Vec<u8> {
 fn edit() -> Value {
     json!({ "steps": [
         { "command": "line.add", "params": { "start": { "x": 20, "y": 10 }, "end": { "x": 80, "y": 10 } } },
+    ], "other": [
+        { "command": "layer.set", "params": { "id": "layer:0", "color": { "index": 3 } } },
     ] })
 }
 

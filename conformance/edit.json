@@ -1,4 +1,15 @@
 {
+  "other": [
+    {
+      "command": "layer.set",
+      "params": {
+        "color": {
+          "index": 3
+        },
+        "id": "layer:0"
+      }
+    }
+  ],
   "steps": [
     {
       "command": "line.add",

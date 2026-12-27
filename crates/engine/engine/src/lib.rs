@@ -981,13 +981,15 @@ impl Session {
             (Ok(v), Some((doc, sel, uid))) if spec.undoable => self.refuse_non_finite(*uid, doc, sel, spec.id).map(|()| v),
             (r, _) => r,
         };
-        let scope = self.undo_scope();
+        let scope = UndoScope::of(self.origin().kind);
         if spec.undoable
             && let Some((doc, sel, uid)) = before
             && let Some(st) = self.docs.iter_mut().find(|d| d.uid == uid)
             && !Arc::ptr_eq(&doc, &st.doc)
         {
-            st.push_undo(Snapshot::new(spec.label.to_string(), doc, sel, 0, scope));
+            if let Some(scope) = scope {
+                st.push_undo(Snapshot::new(spec.label.to_string(), doc, sel, 0, scope));
+            }
             st.revision += 1;
         }
         result
@@ -1235,11 +1237,12 @@ impl Session {
         if let Ok(d) = self.doc_mut() {
             d.ensure_record_ids();
         }
-        let label = label_of(&run.id).to_string();
-        let scope = self.undo_scope();
         if let Ok(st) = self.state_mut() {
-            let behind = st.others != run.others;
-            st.push_undo(Snapshot { behind, dropped: run.lost, ..Snapshot::new(label, run.before, run.selection_before, 0, scope) });
+            if let Some(scope) = UndoScope::of(run.origin.kind) {
+                let label = label_of(&run.id).to_string();
+                let behind = st.others != run.others;
+                st.push_undo(Snapshot { behind, dropped: run.lost, ..Snapshot::new(label, run.before, run.selection_before, 0, scope) });
+            }
             st.revision += 1;
         }
     }

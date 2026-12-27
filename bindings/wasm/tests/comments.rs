@@ -300,14 +300,23 @@ fn a_comment_written_during_a_save_is_still_to_save() {
 /// one does not make it saved.
 #[test]
 fn an_undo_back_to_the_saved_drawing_leaves_a_received_comment_to_save() {
+    use kition_kit::kdm::live_port::LiveRequest;
+
     let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
     let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
     let mut peer = CadDocument::open_with_kdm_state("Plan.kcad", &[], &doc.snapshot().unwrap(), &[]).unwrap();
     doc.save(Some("Plan.kcad")).unwrap();
     doc.mark_saved();
+    // Both edit from the same saved version. Receive the comment while the local line is pending.
+    for member in [&mut doc, &mut peer] {
+        LiveRequest::Start(0).through(|key| member.import_changes(key), str::to_owned).unwrap();
+    }
     line(&mut doc, [0.0, 50.0], [100.0, 50.0]);
     run(&mut peer, "comment.add", json!({ "anchor": { "ids": [wall] }, "body": "From a colleague" }));
-    doc.import_changes(&peer.export_changes(&[]).unwrap()).unwrap();
+    let changes = LiveRequest::Export.through(|key| peer.export_changes(key), str::to_owned).unwrap();
+    LiveRequest::Receive(1, changes, None).through(|key| doc.import_changes(key), str::to_owned).unwrap();
+    assert_eq!(entities(&mut doc), 2);
+    assert_eq!(bodies(&mut doc), ["From a colleague"]);
     run(&mut doc, "edit.undo", json!({}));
     assert_eq!(entities(&mut doc), 1);
     assert_eq!(bodies(&mut doc), ["From a colleague"]);

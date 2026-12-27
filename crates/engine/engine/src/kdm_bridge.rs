@@ -63,11 +63,6 @@ fn no_kdm_state() -> EngineError {
     EngineError::Other("the drawing has no KDM state and none could be made".into())
 }
 
-/// Whose history the steps of `origin` are in (KitModel M12a).
-pub(crate) fn scope_of(origin: &Origin) -> UndoScope {
-    UndoScope::of(origin.kind).unwrap_or(UndoScope::Person)
-}
-
 /// The drawing a command runs in, before a call that may change it beside the command
 /// ([`Session::beside_running`]).
 pub(crate) struct Beside {
@@ -77,8 +72,7 @@ pub(crate) struct Beside {
     since: Arc<Drawing>,
     /// [`DocState::pushed`].
     pushed: u64,
-    /// The call is of the running command's own history: the same person's, or for a person's
-    /// command anyone else's who is no agent.
+    /// The call belongs to the running command's history.
     own: bool,
 }
 
@@ -183,7 +177,13 @@ impl DocState {
         if pushed.is_empty() && self.link.pending == 0 && Arc::ptr_eq(&self.link.synced, &self.doc) {
             return;
         }
-        if pushed.is_empty() {
+        if pushed.is_empty() && UndoScope::of(origin.kind).is_none() {
+            // Host edits have no undo scope. Keep them through both Undo and Redo, even
+            // when they arrive between two steps of an interactive command.
+            let after = self.doc.clone();
+            let _ = self.record_kdm(origin, &after);
+            self.others_came_in();
+        } else if pushed.is_empty() {
             if live {
                 if force {
                     let after = self.doc.clone();
@@ -663,8 +663,8 @@ impl Session {
     /// took them. Answers the drawing whose steps are held and where its history is, for
     /// [`Session::give_back_running_edits`].
     pub(crate) fn hold_running_edits(&mut self) -> Option<(u64, u64)> {
-        let scope = self.undo_scope();
-        let running = self.running.as_ref().filter(|run| scope_of(&run.origin) != scope)?.origin.clone();
+        let scope = UndoScope::of(self.origin().kind);
+        let running = self.running.as_ref().filter(|run| UndoScope::of(run.origin.kind) != scope)?.origin.clone();
         let st = self.state_mut().ok()?;
         st.sync_kdm(&running, true, true);
         let pending = std::mem::take(&mut st.link.pending);
@@ -691,7 +691,7 @@ impl Session {
     pub(crate) fn beside_running(&self) -> Option<Beside> {
         let run = self.running.as_ref()?;
         let st = self.state().ok()?;
-        let own = scope_of(&run.origin) == self.undo_scope();
+        let own = UndoScope::of(run.origin.kind) == UndoScope::of(self.origin().kind);
         Some(Beside { uid: st.uid, doc: st.doc.clone(), since: run.since.clone(), pushed: st.pushed, own })
     }
 
@@ -702,6 +702,7 @@ impl Session {
     pub(crate) fn part_running(&mut self, beside: Option<&Beside>) {
         let Some(beside) = beside.filter(|beside| beside.own) else { return };
         let Some(run) = self.running.as_mut().filter(|run| Arc::ptr_eq(&run.since, &beside.since)) else { return };
+        let Some(scope) = UndoScope::of(run.origin.kind) else { return };
         let Some(st) = self.docs.iter_mut().find(|d| d.uid == beside.uid && d.pushed != beside.pushed) else { return };
         if !run.edited && Arc::ptr_eq(&beside.since, &beside.doc) {
             return;
@@ -711,7 +712,7 @@ impl Session {
         let steps = std::mem::take(&mut st.link.pending);
         let (behind, dropped) = (st.others != run.others, st.link.resets != resets);
         let label = crate::label_of(&run.id).to_owned();
-        let part = crate::Snapshot::new(label, run.before.clone(), run.selection_before.clone(), steps, scope_of(&run.origin));
+        let part = crate::Snapshot::new(label, run.before.clone(), run.selection_before.clone(), steps, scope);
         st.insert_undo(beside.pushed, crate::Snapshot { behind, dropped, ..part });
         if dropped {
             // The KDM state refused and was left with both steps: the next one starts from the
@@ -780,8 +781,8 @@ impl Session {
         Err(EngineError::BadParams { cmd: run.id.clone(), msg: format!("{why}. {left}") })
     }
 
-    /// [`Session::execute`] as `origin` (a person, an agent): the KDM state records the edit as
-    /// theirs, and it undoes as this KDM state's own step.
+    /// [`Session::execute`] as `origin`. A person or agent gets their own undo step.
+    /// System and import edits stay in the drawing through Undo and Redo.
     pub fn execute_as(&mut self, id: &str, params: &serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {
         let previous = self.set_origin(Some(origin.clone()));
         let r = self.execute(id, params);

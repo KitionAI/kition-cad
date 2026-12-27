@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Undo and Redo keep changes the host makes during or after a command.
+- An agent can continue an edit when someone changes an unrelated object. If a text style
+  comes into use before the agent deletes it, the agent is asked to check again.
 - A `.kcad` that someone else saved while it is open brings the comments saved in it: a reply is there
   and is kept by the next save, and a comment on an object that file brings is on that object. Undoing
   a restored version whose comments differ leaves nothing to save. A comment written while the drawing

@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-host-edit-undo
+feature: cad.collab.drafts
+intent: >-
+  The person's Undo takes back an entire LINE and keeps the circles the host added during and
+  after the command. Redo restores the LINE even when the host adds another circle in between.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: kdm_bridge, filter: host_edits_stay_through_a_persons_undo_and_redo }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

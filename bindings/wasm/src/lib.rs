@@ -1364,15 +1364,36 @@ impl KitDocument for CadDocument {
 
     fn derived(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
         let d = self.session.doc().map_err(engine_error)?;
-        if !agent_face::agent_face() {
-            return place::derived(d, ids, names);
-        }
-        // Every answer typed, also when no ids are asked (every object: the server's cache of
-        // derived values is keyed by the ids change sets and premises name).
-        let plain: Vec<Value> = ids.iter().map(agent_face::untyped).collect();
-        let mut out = place::derived(d, &plain, names)?;
-        for item in &mut out {
-            agent_face::typed_id(d, &mut item.id);
+        let agent = agent_face::agent_face();
+        let mut out = if agent {
+            let plain: Vec<Value> = ids.iter().map(agent_face::untyped).collect();
+            let mut rows = place::derived(d, &plain, names)?;
+            for item in &mut rows {
+                agent_face::typed_id(d, &mut item.id);
+            }
+            rows
+        } else {
+            place::derived(d, ids, names)?
+        };
+        // Entities outside the drawing's native view retain their model ids. Their
+        // view-dependent facts are null, including after a raw batch edit.
+        if let Some(kdm) = self.session.kdm() {
+            let state = kdm.kdm_state();
+            let declared = &state.schema().type_def("Entity").map_err(engine_error)?.derived;
+            for object in state.objects_of_type("Entity") {
+                if kdm.model().ids().entities.local(&object).is_some() {
+                    continue;
+                }
+                let mut id = json!(state.tool_ids().show(&object));
+                if !agent {
+                    agent_face::untyped_id(&mut id);
+                }
+                if ids.is_empty() || ids.contains(&id) {
+                    let values =
+                        declared.keys().filter(|name| names.is_empty() || names.contains(name)).map(|name| (name.clone(), Value::Null)).collect();
+                    out.push(kition_kit::DerivedValues { id, values });
+                }
+            }
         }
         Ok(out)
     }

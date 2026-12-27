@@ -3,6 +3,19 @@
 use kition_cad_kit::CadDocument;
 use kition_kit::{KitDocument, session::model::Exchange};
 use serde_json::json;
+
+#[test]
+fn drawing_and_layout_answer_their_facts_once_per_id() {
+    let d = CadDocument::create("Plan.dxf", 420, 297).unwrap();
+    let names = ["dimSync", "memberOrder", "selection", "chspaceViewport"].map(str::to_owned);
+    let rows = d.derived(&[json!("drawing"), json!("layout:Layout1")], &names).unwrap();
+    assert_eq!(rows.len(), 2);
+    let drawing = rows.iter().find(|r| r.id == "drawing").unwrap();
+    assert_eq!(drawing.values["dimSync"]["DIMSCALE"], "real");
+    let layout = rows.iter().find(|r| r.id == "layout:Layout1").unwrap();
+    assert_eq!(json!(layout.values), json!({"memberOrder": [], "selection": [], "chspaceViewport": null}));
+}
+
 #[test]
 fn every_computed_guard_fact_has_a_model_declaration() {
     let mut d = CadDocument::create("Plan.dxf", 420, 297).unwrap();

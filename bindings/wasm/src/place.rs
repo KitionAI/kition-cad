@@ -2088,6 +2088,22 @@ pub fn derived(d: &Drawing, ids: &[Value], names: &[String]) -> Result<Vec<Deriv
             let environment = kition_cad_engine::cmd::constraints::premise(d, &handles);
             values.insert("constraintProviders".into(), environment.get("providers").cloned().unwrap_or(Value::Null));
         }
+        if wanted("dimSync") {
+            use kition_cad_doc::HVal;
+            // sync_dim_vars reads which variables are present and how each holds the style's value.
+            let mut kinds = serde_json::Map::new();
+            for (name, _) in kition_cad_doc::DIMVARS {
+                let kind = match d.my_dim_var(name) {
+                    Some(HVal::Int(_)) => "integer",
+                    Some(HVal::Real(_)) => "real",
+                    Some(HVal::Str(_)) => "string",
+                    Some(HVal::Point(_)) => "point",
+                    None => continue,
+                };
+                kinds.insert((*name).into(), json!(kind));
+            }
+            values.insert("dimSync".into(), Value::Object(kinds));
+        }
         if wanted("layoutCanDelete") {
             values.insert("layoutCanDelete".into(), json!(d.layouts.len() > 1));
         }
@@ -2230,7 +2246,7 @@ pub fn derived(d: &Drawing, ids: &[Value], names: &[String]) -> Result<Vec<Deriv
             }
         }
     }
-    if wanted("memberOrder") || wanted("insertAttributes") || wanted("blockCenter") {
+    if wanted("memberOrder") || wanted("insertAttributes") || wanted("blockCenter") || wanted("chspaceViewport") || wanted("selection") {
         for (ty, name, members) in d
             .blocks
             .values()
@@ -2253,29 +2269,17 @@ pub fn derived(d: &Drawing, ids: &[Value], names: &[String]) -> Result<Vec<Deriv
                 if ty == "Block" && wanted("blockCenter") {
                     values.insert("blockCenter".into(), block_center(d, name));
                 }
+                if ty == "Layout" && wanted("chspaceViewport") {
+                    let viewport =
+                        kition_cad_engine::cmd::chspace_context(d, &Space::Model, Some(name), None).ok().and_then(|(_, vp)| vp).map(|h| h.hex());
+                    values.insert("chspaceViewport".into(), json!(viewport));
+                }
+                if ty == "Layout" && wanted("selection") {
+                    values.insert("selection".into(), crate::query::selectable(d, members));
+                }
                 if !values.is_empty() {
                     out.push(DerivedValues { id: json!(id), values });
                 }
-            }
-        }
-    }
-    if wanted("chspaceViewport") {
-        for l in &d.layouts {
-            if let Some((id, _)) = named(d, "Layout", &l.name)
-                && (ids.is_empty() || ids.contains(&json!(id)))
-            {
-                let viewport =
-                    kition_cad_engine::cmd::chspace_context(d, &Space::Model, Some(&l.name), None).ok().and_then(|(_, vp)| vp).map(|h| h.hex());
-                out.push(DerivedValues { id: json!(id), values: serde_json::Map::from_iter([("chspaceViewport".into(), json!(viewport))]) });
-            }
-        }
-    }
-    if wanted("selection") {
-        for l in &d.layouts {
-            if let Some(id) = d.record_id("layout", &l.name, 0).map(|id| json!(format!("layout:{id}")))
-                && (ids.is_empty() || ids.contains(&id))
-            {
-                out.push(DerivedValues { id, values: serde_json::Map::from_iter([("selection".into(), crate::query::selectable(d, &l.entities))]) });
             }
         }
     }

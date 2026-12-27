@@ -899,6 +899,31 @@ fn counts(s: &Session) -> (usize, usize) {
     (lines, circles)
 }
 
+#[test]
+fn host_edits_stay_through_a_persons_undo_and_redo() {
+    let mut s = Session::new();
+    let host_circle = |s: &mut Session, x: i32| {
+        s.execute_as("circle.add", &json!({"center": [x, 60], "radius": 2}), &Origin::system("host")).unwrap();
+    };
+    s.cmdline("line").unwrap();
+    s.cmdline("30,30").unwrap();
+    s.cmdline("40,30").unwrap();
+    host_circle(&mut s, 10);
+    assert_holds(&s, "during LINE");
+    s.cmdline("50,40").unwrap();
+    s.cmdline("").unwrap();
+    host_circle(&mut s, 20);
+    assert_eq!(counts(&s), (2, 2));
+    assert!(s.undo().unwrap().is_some());
+    assert_eq!(counts(&s), (0, 2));
+    assert!(s.undo().unwrap().is_none());
+    assert_holds(&s, "after undo");
+    host_circle(&mut s, 30);
+    assert!(s.redo().unwrap().is_some());
+    assert_eq!(counts(&s), (2, 3));
+    assert_holds(&s, "after redo");
+}
+
 /// The person starts LINE and types `points` (the first one picked, maybe segments drawn), an
 /// agent's command draws a circle in the middle of it, then the person picks one more point and
 /// ends the LINE. Answers the session and the counts (lines, circles) before the LINE.
