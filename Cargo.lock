@@ -480,15 +480,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "form_urlencoded"
-version = "1.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
-dependencies = [
- "percent-encoding",
-]
-
-[[package]]
 name = "fraction"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -685,27 +676,6 @@ dependencies = [
  "zerofrom",
  "zerotrie",
  "zerovec",
-]
-
-[[package]]
-name = "idna"
-version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de"
-dependencies = [
- "idna_adapter",
- "smallvec",
- "utf8_iter",
-]
-
-[[package]]
-name = "idna_adapter"
-version = "1.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714"
-dependencies = [
- "icu_normalizer",
- "icu_properties",
 ]
 
 [[package]]
@@ -979,8 +949,9 @@ dependencies = [
 [[package]]
 name = "kition-container"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
+ "crc32fast",
  "serde",
  "serde_json",
  "thiserror",
@@ -989,11 +960,12 @@ dependencies = [
 
 [[package]]
 name = "kition-document-store"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "hex",
  "kition-kdm",
+ "kition-resources",
  "rustix",
  "serde",
  "serde_json",
@@ -1003,8 +975,8 @@ dependencies = [
 
 [[package]]
 name = "kition-env"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "base64",
  "hex",
@@ -1019,16 +991,16 @@ dependencies = [
 
 [[package]]
 name = "kition-fontbook"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "ttf-parser",
 ]
 
 [[package]]
 name = "kition-headless"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "kition-kit",
  "kition-kit-host",
@@ -1042,8 +1014,8 @@ dependencies = [
 
 [[package]]
 name = "kition-kdm"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "serde",
  "serde_json",
@@ -1054,8 +1026,8 @@ dependencies = [
 
 [[package]]
 name = "kition-kit"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "js-sys",
  "kition-kdm",
@@ -1069,8 +1041,8 @@ dependencies = [
 
 [[package]]
 name = "kition-kit-host"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "fontdb",
  "hex",
@@ -1081,6 +1053,7 @@ dependencies = [
  "seccompiler",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
  "tokio",
  "tracing",
@@ -1088,8 +1061,8 @@ dependencies = [
 
 [[package]]
 name = "kition-kit-process-protocol"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "kition-kdm",
  "serde",
@@ -1100,8 +1073,8 @@ dependencies = [
 
 [[package]]
 name = "kition-kit-server"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "kition-kdm",
  "kition-kit-process-protocol",
@@ -1114,8 +1087,8 @@ dependencies = [
 
 [[package]]
 name = "kition-kits"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "base64",
  "hex",
@@ -1136,13 +1109,12 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
- "url",
 ]
 
 [[package]]
 name = "kition-office-core"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "kition-kdm",
  "kurbo",
@@ -1153,8 +1125,8 @@ dependencies = [
 
 [[package]]
 name = "kition-package"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "kition-kdm",
  "serde_json",
@@ -1163,10 +1135,11 @@ dependencies = [
 
 [[package]]
 name = "kition-resources"
-version = "0.2.2026122601"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=b6981ae870786dd3dd09aa4994b91ae332477340#b6981ae870786dd3dd09aa4994b91ae332477340"
+version = "0.2.2026122615"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=5d3980fff1e238f7a2280719bd6092edadfb6d13#5d3980fff1e238f7a2280719bd6092edadfb6d13"
 dependencies = [
  "hex",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
@@ -2092,18 +2065,6 @@ name = "unicode-ident"
 version = "1.0.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954"
-
-[[package]]
-name = "url"
-version = "2.5.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
-dependencies = [
- "form_urlencoded",
- "idna",
- "percent-encoding",
- "serde",
-]
 
 [[package]]
 name = "utf16_iter"
