@@ -259,7 +259,7 @@ fn dxf_comment_places_survive_a_fresh_import_and_an_outside_edit() {
     let paper = run(&mut fresh, "comment.list", json!({ "space": "Sheet" }));
     assert_eq!(paper["threads"][0]["at"], json!([7.0, 8.0]));
     let shown = fresh.execute_as("comment.list", json!({ "space": "layout:Layout1" }), &Origin::agent("helper")).unwrap();
-    assert_eq!(shown["threads"][0]["anchor"], json!({ "page": "layout:Layout1", "point": { "x": 7.0, "y": 8.0 } }));
+    assert_eq!(shown["threads"][0]["anchor"], json!({ "page": "layout:Layout1", "point": { "x": 7, "y": 8 } }));
 }
 
 #[test]
