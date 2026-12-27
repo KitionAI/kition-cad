@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Comments stay on their objects and layouts when you reopen a DXF.
 - Undo and Redo keep changes the host makes during or after a command.
 - An agent can continue an edit when someone changes an unrelated object. If a text style
   comes into use before the agent deletes it, the agent is asked to check again.

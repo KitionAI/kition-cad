@@ -119,28 +119,32 @@ impl CadDocument {
         let agent_form = self.listed(command);
         if command == "comment.list" {
             let Some(kdm) = self.session.threads_kdm() else { return Ok(json!({ "threads": [] })) };
-            if !agent_form {
-                return kdm_model::comments::list(kdm.model(), kdm.kdm_state(), params);
-            }
             let mut params = params.clone();
-            if let Some(space) = params.get("space").filter(|v| !v.is_null()).cloned() {
+            if agent_form && let Some(space) = params.get("space").filter(|v| !v.is_null()).cloned() {
                 let d = self.session.doc().map_err(crate::engine_error)?;
                 let space = kition_cad_engine::agent::ids::parse_space(d, command, "space", &space).map_err(crate::engine_error)?;
                 params["space"] = json!(space_name(&space));
             }
             let mut listed = kdm_model::comments::list(kdm.model(), kdm.kdm_state(), &params)?;
-            self.agent_threads(&mut listed);
+            if agent_form || self.comments_beside_file() {
+                self.thread_places(&mut listed, agent_form);
+            }
             return Ok(listed);
         }
-        let converted;
-        let params = match params.get("anchor") {
-            Some(anchor) if agent_form => {
-                let mut p = params.clone();
-                p["anchor"] = self.agent_anchor(command, anchor)?;
-                converted = p;
-                &converted
+        let mut converted;
+        let params = if let Some(anchor) = params.get("anchor")
+            && (agent_form || (anchor.get("dxf").is_some() && self.comments_beside_file()))
+        {
+            converted = params.clone();
+            if agent_form {
+                converted["anchor"] = self.agent_anchor(command, anchor)?;
+            } else if let Some(fields) = converted["anchor"].as_object_mut() {
+                // An editor can pass a listed anchor back. A write checks its live object ids.
+                fields.remove("dxf");
             }
-            _ => params,
+            &converted
+        } else {
+            params
         };
         // An agent run by a host that names no origin of its own writes as `agent`; it never
         // writes as the page's person. An agent's own name (the host's label of its origin) is
@@ -251,13 +255,21 @@ impl CadDocument {
         Ok(Value::Object(out))
     }
 
-    /// `comment.list`'s threads as an agent reads them: the anchor's entities by their typed ids,
-    /// its space by its layout id, its point `{x, y}` as stored, the space it shows in by its layout
-    /// id and where it shows, `at`, as `{x, y}`.
-    fn agent_threads(&self, listed: &mut Value) {
+    fn comments_beside_file(&self) -> bool {
+        // A shared drawing may open with a name and a snapshot alone.
+        let name = self.session.state().ok().and_then(|state| state.path.as_deref());
+        !(self.kcad || self.native.is_some() || name.is_some_and(crate::native_name))
+    }
+
+    /// An agent reads tool ids. The editor keeps object ids and, for a DXF, the corresponding
+    /// tool ids in an optional anchor member that survives a save without the KDM state.
+    fn thread_places(&self, listed: &mut Value, agent: bool) {
         use kition_cad_engine::agent::ids::{self, Record};
         let (Ok(d), Some(kdm)) = (self.session.doc(), self.session.threads_kdm()) else { return };
         let model = kdm.model();
+        // Headless translates object ids in replies even for a user. The web host
+        // takes the editor's answer directly for the comments part.
+        let headless = crate::agent_face::agent_face();
         let layout_of_page = |page: &str| -> Option<String> {
             if page.eq_ignore_ascii_case(kdm_model::comments::MODEL) {
                 return Some(ids::MODEL.to_owned());
@@ -269,17 +281,34 @@ impl CadDocument {
         };
         for thread in listed["threads"].as_array_mut().into_iter().flatten() {
             if let Some(anchor) = thread.get_mut("anchor").and_then(Value::as_object_mut) {
+                let mut dxf = serde_json::Map::new();
+                let mut show = |item: &mut Value, live: Option<String>| {
+                    let Some(id) = item.as_str() else { return };
+                    if !agent && headless && live.is_some() {
+                        return;
+                    }
+                    let Some(tool) = live.or_else(|| kdm.missing_comment_tool_id(id).map(str::to_owned)) else { return };
+                    if agent || headless {
+                        *item = Value::String(tool);
+                    } else if id != kdm_model::comments::MODEL {
+                        dxf.insert(id.to_owned(), Value::String(tool));
+                    }
+                };
                 if let Some(list) = anchor.get_mut("ids").and_then(Value::as_array_mut) {
                     for item in list.iter_mut() {
                         let handle = item.as_str().and_then(|id| model.ids().entities.local(&kition_kit::kdm::ObjectId::from_string(id)));
-                        if let Some(h) = handle {
-                            *item = json!(ids::entity(h));
-                        }
+                        show(item, handle.map(ids::entity));
                     }
                 }
-                if let Some(page) = anchor.get("page").and_then(Value::as_str).and_then(layout_of_page) {
-                    anchor.insert("page".into(), json!(page));
+                if let Some(item) = anchor.get_mut("page") {
+                    show(item, item.as_str().and_then(layout_of_page));
                 }
+                if !dxf.is_empty() {
+                    anchor.insert("dxf".into(), Value::Object(dxf));
+                }
+            }
+            if !agent {
+                continue;
             }
             if let Some([x, y]) = thread.get("at").and_then(Value::as_array).and_then(|a| Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?])) {
                 thread["at"] = ids::point_json(kition_cad_geom::Vec2::new(x, y));

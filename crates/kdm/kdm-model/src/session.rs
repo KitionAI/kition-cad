@@ -9,7 +9,10 @@
 //! ([`write_changes`]), then adopts it as the view. A drawing has no blobs (raster images are
 //! referenced by path). Everything here is `Send`.
 
+use std::collections::HashMap;
+
 use kition_cad_doc::Drawing;
+use kition_kit::kdm::comments_part::{CommentsRole, KitionComments};
 use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, OriginKind, Tx, UndoOutcome, UndoScope, Version};
 use kition_kit::session::{Damage, KitModel, KitSession, MemoryBlobs};
 
@@ -25,6 +28,9 @@ pub struct CadSession {
     /// ([`CadSession::retain_steps`]): the KDM state keeps more.
     undo_steps: usize,
     redo_steps: usize,
+    /// DXF references from the part for anchors that have no live object to look up.
+    /// Used only to list the anchor again, never as evidence that its object exists.
+    missing_places: HashMap<String, String>,
 }
 
 impl std::fmt::Debug for CadSession {
@@ -59,7 +65,7 @@ impl CadSession {
         // `from_kdm_state` read the view back; put back the exact drawing and the ids
         // `write_document` minted for it.
         inner.model_mut().adopt(drawing.clone(), ids);
-        Ok(Self { inner, undo_steps: 0, redo_steps: 0 })
+        Ok(Self { inner, undo_steps: 0, redo_steps: 0, missing_places: HashMap::new() })
     }
 
     /// Opens a snapshot (or a full change export) of another KDM state as a new KDM state of a fresh
@@ -67,7 +73,7 @@ impl CadSession {
     /// ([`crate::CURRENT_VARS`]).
     pub fn open_snapshot(bytes: &[u8]) -> Result<Self> {
         let inner = KitSession::open_snapshot(bytes, Box::new(MemoryBlobs::default()), ActorId::random())?;
-        Ok(Self { inner, undo_steps: 0, redo_steps: 0 })
+        Ok(Self { inner, undo_steps: 0, redo_steps: 0, missing_places: HashMap::new() })
     }
 
     /// The view: the drawing as of the last record, undo, redo or import. Its next handle is this
@@ -169,8 +175,25 @@ impl CadSession {
     /// Brings the comment threads in line with the comments part the host stored
     /// ([`KitSession::reconcile_comments`]: the part wins for `home`, a DXF's; it only gives back
     /// user ids for `mirror`, a `.kcad`'s), as one `system` change that is no undo step.
-    pub fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Damage> {
-        self.inner.reconcile_comments(part)
+    pub fn reconcile_comments(&mut self, part: &KitionComments) -> Result<Damage> {
+        if part.role == CommentsRole::Mirror {
+            return self.inner.reconcile_comments(part);
+        }
+        // The SDK copies home anchors verbatim. Translate them before it compares the
+        // part with the state so a second open of the same drawing changes nothing.
+        let mut local = part.clone();
+        let mut missing = HashMap::new();
+        for thread in &mut local.threads {
+            crate::comments::local_anchor(self.model(), &mut thread.anchor, &mut missing);
+        }
+        let damage = self.inner.reconcile_comments(&local)?;
+        self.missing_places = missing;
+        Ok(damage)
+    }
+
+    /// What a missing object in a comment anchor was called in the DXF.
+    pub fn missing_comment_tool_id(&self, object: &str) -> Option<&str> {
+        self.missing_places.get(object).map(String::as_str)
     }
 
     /// Takes the comment threads of `earlier`, the KDM state this drawing left, each on what it

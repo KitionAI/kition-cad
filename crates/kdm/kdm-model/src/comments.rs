@@ -24,6 +24,8 @@
 //! never a step of anyone's undo history, so Undo takes back drawing changes only. A comment is
 //! written as its caller ([`Caller`]); only its author changes its text.
 
+use std::collections::HashMap;
+
 use kition_cad_doc::{Drawing, Entity, Handle, Space};
 use kition_kit::comments::Anchors;
 use kition_kit::kdm::comment::{self, AnchorPoint, CommentAnchor};
@@ -131,6 +133,53 @@ fn space_of(model: &CadModel, page: &str) -> Option<Space> {
         .find(|l| model.ids().layout(&l.name).is_some_and(|id| id.as_str() == page))
         .or_else(|| d.layouts.iter().find(|l| l.name.eq_ignore_ascii_case(page)))
         .map(|l| Space::Paper(l.name.clone()))
+}
+
+/// A host can return a layout's tool id. Its record id survives a rename and can itself
+/// contain a colon, as in `layout:dxf:1111`.
+fn stored_space(model: &CadModel, page: &str) -> Option<Space> {
+    let Some(key) = page.strip_prefix("layout:") else { return space_of(model, page) };
+    if key == MODEL {
+        return Some(Space::Model);
+    }
+    let d = &model.drawing;
+    d.layouts.iter().find(|l| d.record_id("layout", &l.name, 0).unwrap_or(&l.name) == key).map(|l| Space::Paper(l.name.clone()))
+}
+
+/// A DXF has handles and layout records. A fresh import gives both new object ids.
+/// Resolve each reference separately so a thread can still follow its first surviving
+/// entity. Never turn a missing entity into a point on its page.
+pub(crate) fn local_anchor(model: &CadModel, anchor: &mut Value, missing: &mut HashMap<String, String>) {
+    let Some(fields) = anchor.as_object_mut() else { return };
+    let dxf = fields.remove("dxf").unwrap_or_default();
+    let fallback = |id: &str| dxf.get(id)?.as_str().filter(|_| ObjectId::is_minted_form(id));
+    let page = fields.get("page").and_then(Value::as_str).map(str::to_owned);
+    let layout = page.as_deref().and_then(fallback).filter(|s| s.starts_with("layout:"));
+    let space = if let Some(ids) = fields.get_mut("ids").and_then(Value::as_array_mut).filter(|ids| !ids.is_empty()) {
+        let resolve = |text: &str| {
+            let (object, handle) = entity_of(model, text.strip_prefix("entity:").unwrap_or(text))?;
+            Some((object, model.drawing.space_of(handle)?))
+        };
+        let mut first = None;
+        for item in ids {
+            let Some(id) = item.as_str() else { continue };
+            let tool = fallback(id).filter(|s| s.starts_with("entity:"));
+            if let Some((object, space)) = resolve(id).or_else(|| tool.and_then(resolve)) {
+                first.get_or_insert(space);
+                *item = json!(object.as_str());
+            } else if let Some(tool) = tool {
+                missing.insert(id.to_owned(), tool.to_owned());
+            }
+        }
+        first
+    } else {
+        page.as_deref().into_iter().chain(layout).find_map(|id| stored_space(model, id))
+    };
+    if let Some(page) = space.and_then(|space| page_of(model, &space)) {
+        fields.insert("page".into(), Value::String(page));
+    } else if let (Some(page), Some(tool)) = (page, layout) {
+        missing.insert(page, tool.to_owned());
+    }
 }
 
 fn point(value: &Value) -> Result<AnchorPoint> {

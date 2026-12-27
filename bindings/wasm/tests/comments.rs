@@ -12,7 +12,10 @@ use kdm_model::CadSession;
 use kdm_model::file::{open_file, save_file};
 use kition_cad_kit::CadDocument;
 use kition_kit::KitDocument;
+use kition_kit::comments::CommentMembers;
 use kition_kit::kdm::Origin;
+use kition_kit::kdm::asset::sha256_hex;
+use kition_kit::kdm::comments_part::{CommentsRole, KitionComments};
 use serde_json::{Value, json};
 
 fn run(doc: &mut CadDocument, command: &str, params: Value) -> Value {
@@ -195,6 +198,113 @@ fn a_kcad_keeps_the_threads_a_dxf_has_none_and_peers_get_them() {
     let snapshot = doc.snapshot().unwrap();
     let mut peer = CadDocument::open_with_kdm_state("Plan.kcad", &[], &snapshot, &[]).unwrap();
     assert_eq!(threads(&mut peer).len(), 1);
+}
+
+const DXF: &[u8] = include_bytes!("../../../conformance/basic.dxf");
+
+fn home_part(listed: &Value) -> KitionComments {
+    KitionComments::from_list(CommentsRole::Home, &sha256_hex(DXF), listed).unwrap()
+}
+
+#[test]
+fn dxf_comment_places_survive_a_fresh_import_and_an_outside_edit() {
+    let mut doc = CadDocument::open("Plan.dxf", DXF).unwrap();
+    let edge = json!({ "ids": ["100"], "point": { "x": 2, "y": 3 }, "label": "Edge" });
+    run(&mut doc, "comment.add", json!({ "anchor": edge, "body": "Check the edge" }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": "Layout1", "point": { "x": 7, "y": 8 } }, "body": "Title" }));
+    assert_eq!(doc.save(Some("Plan.dxf")).unwrap(), DXF);
+    let editor = run(&mut doc, "comment.list", json!({}));
+    let agent = doc.execute_as("comment.list", json!({}), &Origin::agent("helper")).unwrap();
+    let part = home_part(&editor);
+    let snapshot = doc.snapshot().unwrap();
+    // An older editor stored the KDM object ids alone. They still name the same
+    // entities and layouts when the host also gives back the state.
+    let mut old = part.clone();
+    for thread in &mut old.threads {
+        thread.anchor.as_object_mut().unwrap().remove("dxf");
+    }
+    let mut restored = CadDocument::open_with_kdm_state("Plan.dxf", DXF, &snapshot, &[]).unwrap();
+    restored.reconcile_comments(&old).unwrap();
+    assert_eq!(run(&mut restored, "comment.list", json!({})), editor);
+    let mut without_state = CadDocument::open("Plan.dxf", DXF).unwrap();
+    without_state.reconcile_comments(&old).unwrap();
+    let unplaced = threads(&mut without_state);
+    assert_eq!(unplaced.len(), 2);
+    assert!(unplaced.iter().all(|thread| thread["orphaned"] == true));
+
+    // The file alone has fresh object ids. Either host's part must work with it.
+    for saved in [&part, &home_part(&agent)] {
+        let mut fresh = CadDocument::open("Plan.dxf", DXF).unwrap();
+        fresh.reconcile_comments(saved).unwrap();
+        assert_eq!(fresh.execute_as("comment.list", json!({}), &Origin::agent("helper")).unwrap(), agent);
+        let version = fresh.version().unwrap();
+        fresh.reconcile_comments(saved).unwrap();
+        assert_eq!(fresh.version().unwrap(), version);
+        assert!(!fresh.dirty());
+        assert!(!fresh.can_undo());
+    }
+
+    let mut other = CadDocument::open("Plan.dxf", DXF).unwrap();
+    run(&mut other, "object.move", json!({ "ids": ["100"], "from": [0, 0], "to": [10, 5] }));
+    run(&mut other, "layout.rename", json!({ "from": "Layout1", "to": "Sheet" }));
+    let changed = other.save(Some("Plan.dxf")).unwrap();
+    let mut fresh = CadDocument::open("Plan.dxf", &changed).unwrap();
+    fresh.reconcile_comments(&part).unwrap();
+    let model = run(&mut fresh, "comment.list", json!({ "space": "Model" }));
+    let wall = &model["threads"][0];
+    assert_eq!(wall["at"], json!([12.0, 8.0]));
+    assert_eq!(wall["anchor"]["page"], "model");
+    assert!(kition_kit::kdm::ObjectId::is_minted_form(wall["anchor"]["ids"][0].as_str().unwrap()));
+    run(&mut fresh, "comment.move", json!({ "id": wall["id"], "anchor": wall["anchor"] }));
+    let paper = run(&mut fresh, "comment.list", json!({ "space": "Sheet" }));
+    assert_eq!(paper["threads"][0]["at"], json!([7.0, 8.0]));
+    let shown = fresh.execute_as("comment.list", json!({ "space": "layout:Layout1" }), &Origin::agent("helper")).unwrap();
+    assert_eq!(shown["threads"][0]["anchor"], json!({ "page": "layout:Layout1", "point": { "x": 7.0, "y": 8.0 } }));
+}
+
+#[test]
+fn dxf_comment_places_keep_missing_entities_and_follow_the_first_survivor() {
+    let mut doc = CadDocument::open("Plan.dxf", DXF).unwrap();
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": ["100"] }, "body": "Check this" }));
+    let mut part = home_part(&run(&mut doc, "comment.list", json!({})));
+    let mut other = CadDocument::open("Plan.dxf", DXF).unwrap();
+    run(&mut other, "object.delete", json!({ "ids": ["100"] }));
+    let bytes = other.save(Some("Plan.dxf")).unwrap();
+    let mut changed = CadDocument::open("Plan.dxf", &bytes).unwrap();
+    changed.reconcile_comments(&part).unwrap();
+    let orphan = run(&mut changed, "comment.list", json!({}));
+    assert_eq!(orphan["threads"][0]["orphaned"], true);
+    assert_eq!(orphan["threads"][0]["anchor"], part.threads[0].anchor);
+    // Saving the orphan keeps the reference. The original drawing can place it again.
+    let mut fresh = CadDocument::open("Plan.dxf", DXF).unwrap();
+    let saved = KitionComments::from_list(CommentsRole::Home, &sha256_hex(&bytes), &orphan).unwrap();
+    fresh.reconcile_comments(&saved).unwrap();
+    assert_eq!(threads(&mut fresh)[0]["at"], json!([100.0, 0.0]));
+
+    for id in ["100", "entity:100"] {
+        let anchor = json!({ "ids": [id], "page": "layout:model", "point": { "x": 2, "y": 3 }, "quote": "Door", "label": "Edge" });
+        part.threads[0].anchor = anchor.clone();
+        fresh.reconcile_comments(&part).unwrap();
+        assert_eq!(threads(&mut fresh)[0]["at"], json!([2.0, 3.0]));
+
+        changed.reconcile_comments(&part).unwrap();
+        let gone = &threads(&mut changed)[0];
+        assert_eq!(gone["orphaned"], true);
+        assert_eq!(gone["anchor"], anchor);
+        assert!(gone.get("at").is_none() && gone.get("space").is_none());
+
+        part.threads[0].anchor["ids"] = json!([id, "entity:101"]);
+        changed.reconcile_comments(&part).unwrap();
+        let kept = &threads(&mut changed)[0];
+        assert_eq!(kept["at"], json!([102.0, 3.0]));
+        assert_eq!(kept["anchor"]["ids"][0], id);
+    }
+
+    part.threads[0].anchor = json!({ "page": "layout:model", "point": { "x": 2, "y": 3 } });
+    changed.reconcile_comments(&part).unwrap();
+    let point = &threads(&mut changed)[0];
+    assert_eq!(point["anchor"]["page"], "model");
+    assert_eq!(point["at"], json!([2.0, 3.0]));
 }
 
 #[test]
