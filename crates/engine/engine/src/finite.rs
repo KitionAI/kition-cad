@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use kition_cad_doc::{Drawing, Entity, EntityStore, Handle, entity_bounds};
+use kition_cad_doc::{Drawing, Entity, EntityStore, Handle, reachable_bounds};
 use serde::Serialize;
 use serde::ser;
 
@@ -54,10 +54,7 @@ fn changed_non_finite(d: &Drawing, before: Option<&EntityStore>, after: &EntityS
     }
     // Chunks shared with `before` hold only unchanged objects.
     let shared: HashSet<usize> = before.map(|b| b.chunk_slices().map(|(key, _)| key).collect()).unwrap_or_default();
-    let finite = |e: &Entity| {
-        let b = entity_bounds(d, e, 0);
-        is_finite(e) && (b.is_empty() || (b.min.is_finite() && b.max.is_finite()))
-    };
+    let finite = |e: &Entity| is_finite(e) && reachable_bounds(d, e).is_some();
     after
         .chunk_slices()
         .filter(|(key, _)| !shared.contains(key))

@@ -67,14 +67,31 @@ fn mtext_lines(contents: &str) -> (usize, usize) {
 }
 
 pub fn entity_bounds(d: &Drawing, e: &Entity, depth: usize) -> Bounds2 {
-    bounds_in(d, e, depth, &mut HashMap::new())
+    bounds_in(d, e, depth, &mut Walk::default())
 }
 
-/// [`entity_bounds`] with the bounds of block contents (in block coordinates) already computed,
-/// by block name: every further reference to a block reuses them instead of expanding the block
-/// again, so nested or self-referencing blocks cost one pass over each definition instead of one
-/// per reference (which grows exponentially with the nesting depth).
-fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String, Bounds2>) -> Bounds2 {
+/// [`entity_bounds`], or `None` when they or a part of what a block reference shows are where no
+/// number reaches: the bounds leave such a part out, so they do not tell.
+pub fn reachable_bounds(d: &Drawing, e: &Entity) -> Option<Bounds2> {
+    let mut walk = Walk::default();
+    let b = bounds_in(d, e, 0, &mut walk);
+    (!walk.out_of_reach && (b.is_empty() || b.min.is_finite() && b.max.is_finite())).then_some(b)
+}
+
+/// What [`bounds_in`] knows already.
+#[derive(Default)]
+struct Walk {
+    /// The bounds of block contents, in block coordinates, by block name.
+    blocks: HashMap<String, Bounds2>,
+    /// A corner of a block reference's contents is not at finite coordinates.
+    out_of_reach: bool,
+}
+
+/// [`entity_bounds`] with the bounds of block contents already computed: every further reference to a
+/// block reuses them instead of expanding the block again, so nested or self-referencing blocks cost
+/// one pass over each definition instead of one per reference (which grows exponentially with the
+/// nesting depth).
+fn bounds_in(d: &Drawing, e: &Entity, depth: usize, walk: &mut Walk) -> Bounds2 {
     match &e.kind {
         EntityKind::Text(t) if blank(&t.value) => Bounds2::EMPTY,
         EntityKind::MText(t) if blank(&t.contents) => Bounds2::EMPTY,
@@ -108,23 +125,28 @@ fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String,
             // insertion point. Attributes below still count.
             let Some(blk) = d.block(&ins.block) else { return Bounds2::EMPTY };
             let m = ins.transform(blk.base.xy());
-            let inner = match blocks.get(&blk.name) {
+            let inner = match walk.blocks.get(&blk.name) {
                 Some(b) => *b,
                 None => {
                     let mut inner = Bounds2::EMPTY;
                     for be in blk.entities.iter().filter(|be| in_block_visible(d, be)) {
-                        inner = inner.union(&bounds_in(d, be, depth + 1, blocks));
+                        inner = inner.union(&bounds_in(d, be, depth + 1, walk));
                     }
-                    blocks.insert(blk.name.clone(), inner);
+                    walk.blocks.insert(blk.name.clone(), inner);
                     inner
                 }
             };
-            let mut b = if inner.is_empty() { Bounds2::EMPTY } else { Bounds2::from_points(inner.corners().map(|c| m.apply(c))) };
+            let mut place = |b: Bounds2, to: &dyn Fn(Vec2) -> Vec2| {
+                let corners = if b.is_empty() { Vec::new() } else { b.corners().map(to).to_vec() };
+                walk.out_of_reach |= corners.iter().any(|c| !c.is_finite());
+                Bounds2::from_points(corners)
+            };
+            let mut b = place(inner, &|c| m.apply(c));
             if ins.columns > 1 || ins.rows > 1 {
                 let off =
                     Vec2::new(ins.column_spacing * f64::from(ins.columns.saturating_sub(1)), ins.row_spacing * f64::from(ins.rows.saturating_sub(1)))
                         .rotate(ins.rotation);
-                b = b.union(&Bounds2::from_points(b.corners().map(|c| c + off)));
+                b = b.union(&place(b, &|c| c + off));
             }
             for a in &ins.attribs {
                 if !a.hidden {
@@ -159,7 +181,7 @@ fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String,
                 && depth < MAX_BLOCK_DEPTH
             {
                 for be in blk.entities.iter().filter(|be| in_block_visible(d, be)) {
-                    b = b.union(&bounds_in(d, be, depth + 1, blocks));
+                    b = b.union(&bounds_in(d, be, depth + 1, walk));
                 }
             }
             b
@@ -171,7 +193,7 @@ fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String,
             }
             if let Some(ins) = &m.block {
                 let be = Entity { handle: e.handle, common: e.common.clone(), kind: EntityKind::Insert(ins.clone()) };
-                b = b.union(&bounds_in(d, &be, depth, blocks));
+                b = b.union(&bounds_in(d, &be, depth, walk));
             }
             b
         }

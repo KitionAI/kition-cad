@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A drawing inserted too far out to be kept asks for the insertion point again, and an object that
+  already uses one of its blocks or layers keeps them. A block reference scaled past what a number
+  holds is refused.
 - A picture above the drawing's folder (`../assets/logo.png`) keeps its path in a `.kcad`. A path that
   leaves the workspace reads as a file that is not there, as before. A relative path a DXF or DWG
   writes with backslashes is read with slashes, and is the same file before a save and after it.

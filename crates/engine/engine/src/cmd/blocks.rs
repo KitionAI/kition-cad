@@ -480,9 +480,18 @@ impl InsertM {
             && self.values.len() >= self.attdefs.len()
             && let (Some(n), Some(a), Some(sc), Some(r)) = (self.name.clone(), self.at, self.scale, self.rotation)
         {
+            let before = s.before_step()?;
             let h = insert_with(s, &n, a, sc, r, self.base, &self.values)?;
             if self.explode {
                 insert_file::explode_insert(s, h)?;
+            }
+            // Refused as a whole, the command would take back the blocks and layers a file brought in,
+            // and what others drew with them since would lose its block or layer. It asks again.
+            if let Some(why) = crate::finite::non_finite_change(&before.doc, &s.state()?.doc) {
+                s.back_to(before)?;
+                (self.at, self.base, self.x_scale, self.scale, self.rotation) = (None, None, None, None, None);
+                self.stage = InsStage::Point;
+                return Err(EngineError::Other(format!("{why}. Specify the insertion point again.")));
             }
             return Ok(Step::Done);
         }

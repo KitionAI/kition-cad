@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-insert-file-too-far
+feature: cad.block.manage
+intent: >-
+  INSERT of a drawing file asks for the insertion point again when the place or the scale is too
+  large, and the blocks and layers the file brought in stay. Before, the command was refused with
+  them, and what an agent had drawn with them meanwhile became an empty reference and a line on
+  layer 0. A reference whose contents are all past what a number holds is refused like one that is
+  partly there.
+layer: gate
+dimension: collab
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/insert_file.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: insert_file, filter: a_place_too_far_out_keeps_the_file_others_use_already }
+  - cargo-test: { package: kition-cad-engine, test: non_finite_edits, filter: a_block_reference_out_of_reach_is_refused }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

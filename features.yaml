@@ -350,7 +350,7 @@ features:
     paths: [crates/engine/engine/src/cmd/blocks.rs, crates/engine/engine/src/cmd/layer.rs, crates/engine/engine/src/cmd/blocks/attedit.rs, crates/engine/engine/src/cmd/blocks/attribs.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [cad.block.manage/dxf-save-reopen]
+    cases: [cad.block.manage/dxf-save-reopen, regressions/issue-insert-file-too-far]
     since: "2026-11-17"
   - id: cad.modify.transform
     title: "Move, copy, rotate, scale, mirror, stretch and align"

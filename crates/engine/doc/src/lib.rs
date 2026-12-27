@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 
 pub use constraint::*;
 pub use entity::*;
-pub use extents::{MAX_BLOCK_DEPTH, entity_bounds};
+pub use extents::{MAX_BLOCK_DEPTH, entity_bounds, reachable_bounds};
 pub use header::{HVal, Header};
 pub use kition_cad_color as color;
 pub use kition_cad_geom as geom;

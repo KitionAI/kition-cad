@@ -54,3 +54,25 @@ fn typed_move_that_overflows_is_refused() {
     assert!(s.log.iter().any(|l| l.contains("too large")), "{:?}", s.log);
     assert!(s.running.is_none());
 }
+
+/// A block reference with all it shows past what a number holds has no extents that could tell: it is
+/// refused like one that is partly there.
+#[test]
+fn a_block_reference_out_of_reach_is_refused() {
+    let mut s = Session::new();
+    let line = s.execute("line.add", &json!({"points": [[2, 0], [3, 0]]})).unwrap()["ids"][0].clone();
+    s.execute("block.addDialog", &json!({"name": "Bar", "base": [0, 0], "ids": [line], "keep": "delete"})).unwrap();
+    let near = s.execute("block.insert", &json!({"name": "Bar", "at": [0, 0]})).unwrap()["id"].clone();
+    let before = snapshot(&mut s);
+    let err = s.execute("block.insert", &json!({"name": "Bar", "at": [0, 0], "scale": 1e308})).unwrap_err().to_string();
+    assert!(err.contains("too large"), "{err}");
+    let err = s.execute("object.scale", &json!({"ids": [near], "base": [0, 0], "factor": 1e308})).unwrap_err().to_string();
+    assert!(err.contains("too large"), "{err}");
+    assert_eq!(snapshot(&mut s), before);
+    s.script("-INSERT Bar 0,0 1e308 1e308 0\n").unwrap();
+    assert!(s.log.iter().any(|l| l.contains("too large")), "{:?}", s.log);
+    s.cancel();
+    assert_eq!(snapshot(&mut s).0, before.0);
+    // One as far out as a number goes is kept.
+    s.execute("block.insert", &json!({"name": "Bar", "at": [0, 0], "scale": 1e307})).unwrap();
+}

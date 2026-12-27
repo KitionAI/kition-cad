@@ -150,3 +150,39 @@ fn a_drawing_file_becomes_a_block_with_its_insbase_and_tables() {
     assert!(s.prompt_text().contains("block name"), "{}", s.prompt_text());
     assert_eq!(inserts(&s).len(), n);
 }
+
+/// The blocks and layers of a file are in the drawing once INSERT asks where it goes, and an agent may
+/// use them. A place or scale too large is asked again: it was refused with the whole command, whose
+/// blocks and layers went with it, and the agent's reference was empty and its line on layer 0.
+#[test]
+fn a_place_too_far_out_keeps_the_file_others_use_already() {
+    hooks();
+    let agent = kition_cad_engine::Origin::agent("test");
+    for star in ["", "*"] {
+        let huge = file("huge.dxf", "0,0");
+        let mut s = Session::new();
+        s.cmdline(&format!("-INSERT {star}{huge}")).unwrap();
+        assert!(s.prompt_text().contains("insertion point"), "{}", s.prompt_text());
+        s.execute_as("block.insert", &json!({ "name": "huge", "at": [200, 0] }), &agent).unwrap();
+        let line = s.execute_as("line.add", &json!({ "points": [[0, 5], [1, 5]] }), &agent).unwrap()["ids"][0].clone();
+        s.execute_as("object.setProperties", &json!({ "ids": [line], "layer": "PARTS" }), &agent).unwrap();
+        // The reference from a base point so far out that the scale takes it past every number.
+        s.script(if star.is_empty() { "B 1e308,0 0,0 10 10 0" } else { "0,0 1e308 0" }).unwrap();
+        assert!(s.log.iter().any(|m| m.contains("too large")), "{:?}", s.log);
+        assert!(s.prompt_text().contains("insertion point"), "asked again: {}", s.prompt_text());
+        let theirs = |s: &Session| {
+            let d = s.doc().unwrap();
+            assert_eq!(d.block("huge").map(|b| b.entities.len()), Some(2), "the block they use has its objects");
+            assert_eq!(inserts(s).first(), Some(&("huge".to_owned(), 200.0, 0.0)));
+            let line = d.model.iter().find(|e| matches!(&e.kind, EntityKind::Line(l) if l.a.y == 5.0)).unwrap();
+            assert_eq!((line.common.layer.as_str(), d.layer("PARTS").is_some()), ("PARTS", true));
+        };
+        theirs(&s);
+        s.script(if star.is_empty() { "50,50 1 1 0\n" } else { "50,50 1 0\n" }).unwrap();
+        assert!(s.running.is_none(), "INSERT finished: {}", s.prompt_text());
+        theirs(&s);
+        // The new reference, or with the star the file's own reference to NUT, from 10,10 in the file.
+        let ours = if star.is_empty() { ("huge".to_owned(), 50.0, 50.0) } else { ("NUT".to_owned(), 60.0, 60.0) };
+        assert_eq!(inserts(&s), vec![("huge".to_owned(), 200.0, 0.0), ours]);
+    }
+}
