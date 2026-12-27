@@ -147,3 +147,17 @@ fn a_command_with_all_its_steps_taken_back_leaves_undo_and_redo() {
     s.script("COPY 5,0  0,0 0,3 0,6 U\n\n").unwrap();
     assert_eq!((steps(&s), lines(&s).len()), ((before.0 + 1, 0), 2));
 }
+
+/// What shows is drawn again when the last copy is taken back, though the drawing is then the very
+/// one the command began on (`copy_undo_and_array` checks the drawing itself).
+#[test]
+fn copy_undo_and_array_are_drawn_when_nothing_is_left() {
+    let mut s = one_line();
+    s.script("COPY 5,0  0,0 0,3\n").unwrap();
+    assert!(s.running.is_some(), "{}", s.prompt_text());
+    let (shown, copied) = (s.state().unwrap().revision, lines(&s).len());
+    assert_eq!(copied, 2);
+    s.cmdline("U").unwrap();
+    assert_eq!(lines(&s).len(), 1);
+    assert_ne!(s.state().unwrap().revision, shown, "the copy still shows");
+}

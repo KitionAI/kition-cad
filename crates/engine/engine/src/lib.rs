@@ -1128,6 +1128,8 @@ impl Session {
 
     fn feed(&mut self, input: Option<Input>) -> Result<()> {
         let Some(mut run) = self.running.take() else { return Ok(()) };
+        // The drawing this input finds, which is what shows now.
+        let shown = self.state().ok().map(|st| st.doc.clone());
         let step = match input {
             Some(Input::Cancel) => Ok(Step::Cancel),
             Some(i) => {
@@ -1153,9 +1155,10 @@ impl Session {
             let locked = self.refuse_running(&mut run, locks::locked_change);
             locked.and_then(|()| if goes_on { self.refuse_running(&mut run, finite::non_finite_change) } else { Ok(()) }).err()
         });
-        // Redraw what the command has added so far (LINE adds a segment per point), not only when it ends.
+        // Redraw what the command has added so far (LINE adds a segment per point), not only when it
+        // ends, and what its own Undo took back, the drawing it began on included.
         if let Ok(st) = self.state_mut()
-            && !Arc::ptr_eq(&run.before, &st.doc)
+            && !(Arc::ptr_eq(&run.before, &st.doc) && shown.is_some_and(|shown| Arc::ptr_eq(&shown, &st.doc)))
         {
             st.revision += 1;
         }
