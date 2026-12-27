@@ -170,11 +170,11 @@ impl CadDocument {
 
     /// What a comment command holds for an agent's write with `basis`, by the typed ids the
     /// comment commands take (`thread:…`, `comment:…`, the schema's tool ids): the anchor's
-    /// entities are there; a reply the thread being there, a resolve its `resolved`, a move its
-    /// `anchor`, an edit the thread's list and the comment's author and text, a delete of one
-    /// comment the list and the comment whole, a delete of the thread the thread whole. No
-    /// position is read. Kition adds its own premise of a shared comment write
-    /// (`kition_kit::comments::premise`) only where the kit states none on the same object.
+    /// entities are there; an edit the thread's list and the comment's author and text, a delete of
+    /// one comment the list and the comment whole, a delete of the thread the thread whole. No
+    /// position is read. A reply, a resolve and a move hold what they hold in every kit, the
+    /// thread's `resolved` and `anchor`: Kition adds its own premise of a shared comment write
+    /// (`kition_kit::comments::premise`) where the kit states none on the same object.
     pub(crate) fn comment_under(&self, command: &str, params: &Value) -> Option<Under> {
         use kition_kit::comments::{COMMENT, THREAD};
         if command == "comment.list" || !is_comment(command) {
@@ -199,9 +199,6 @@ impl CadDocument {
             (None, None)
         };
         match (command, thread, comment) {
-            ("comment.reply", Some(thread), _) => premises.push(on(&thread).fields(none())),
-            ("comment.resolve", Some(thread), _) => premises.push(on(&thread).fields(["resolved"])),
-            ("comment.move", Some(thread), _) => premises.push(on(&thread).fields(["anchor"])),
             ("comment.edit", Some(thread), Some(comment)) => {
                 premises.push(on(&thread).fields(["comments"]));
                 premises.push(on(comment).fields(["author", "body"]));
@@ -244,7 +241,7 @@ impl CadDocument {
                     json!(handles)
                 }
                 "page" => json!(space_name(&ids::parse_space(d, command, "anchor.page", value).map_err(|e| refuse(e.to_string()))?)),
-                "point" => ids::p2(ids::point2(command, "anchor.point", value).map_err(|e| refuse(e.to_string()))?),
+                "point" => ids::point_json(ids::point2(command, "anchor.point", value).map_err(|e| refuse(e.to_string()))?),
                 "quote" | "label" => value.clone(),
                 other => return Err(refuse(format!("`anchor.{other}` is no part of a drawing's anchor"))),
             };

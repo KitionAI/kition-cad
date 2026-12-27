@@ -1201,8 +1201,11 @@ impl KitDocument for CadDocument {
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
         let bytes = self.as_opened().map_or_else(|| self.bytes_as("drawing.dxf"), |bytes| Ok(bytes.to_vec()))?;
         let baseline = kdm_model::decode("drawing.dxf", &bytes).map_err(engine_error)?;
-        self.session.reconcile_reread(&baseline, fresh.session.doc().map_err(engine_error)?).map_err(engine_error)?;
+        // A `.kcad` holds its comments; a DXF's are in the comments part, which the host reads.
+        let threads = fresh.native.as_ref().and(fresh.session.kdm());
+        self.session.reconcile_reread(&baseline, fresh.session.doc().map_err(engine_error)?, threads).map_err(engine_error)?;
         self.unproven_record_ids = fresh.unproven_record_ids.clone();
+        self.native.clone_from(&fresh.native);
         let file = fresh.session.state().map_err(engine_error)?;
         let state = self.session.state_mut().map_err(engine_error)?;
         (state.repaired, state.repairs_accepted) = (file.repaired.clone(), false);

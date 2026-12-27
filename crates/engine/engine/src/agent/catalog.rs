@@ -25,6 +25,8 @@ pub const PASSTHROUGH: &[&str] = &[
     "comment.reply",
     "comment.edit",
     "comment.resolve",
+    "comment.move",
+    "comment.delete",
     "comment.list",
     "file.render",
     "file.export",

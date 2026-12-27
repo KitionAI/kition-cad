@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { KitRpcError } from '@kition/sdk/protocol'
 import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type Strings } from '@kition/sdk/editor'
 import { describe, gripping } from './cad'
+import { threadScope } from './engine'
 import { children, confirmHeld, conflicts, object, page, parseScope, planScopes, refusal, sceneOf, subjectScopes, type Diff, type Scene, type Scope } from './leaseRules'
 
 export { parseScope, sceneOf, type Extents, type Scene, type Subject } from './leaseRules'
@@ -55,11 +56,39 @@ class Grants {
 /** A step whose leases cannot be planned (its trial run failed) is not run: told, never written unleased (L4). */
 class Unplanned extends Error {}
 
+/**
+ * Runs a comment command under its thread's lease (`threadScope`), taken with the comment
+ * permission, which a person who may only comment has; a new thread and the list take none.
+ * Comments never take the drawing's leases. An agent's step already has it: the session takes what
+ * `agentLeaseScope` names. Refused, it fails: the words were not written, so nothing counts them
+ * or tells the people they mention (`withObjectLease` has said who holds the thread).
+ */
+async function underThread<T>(host: HostConnection, execute: KitEngine['execute'], command: string, params: Record<string, unknown>, edit: () => Promise<T>): Promise<T> {
+  const scope = await threadScope(command, params, async () => JSON.parse(await execute('comment.list', {})))
+  if (!scope) return edit()
+  let result: T | undefined
+  const outcome = await withObjectLease(host, scope, async () => { result = await edit() }, { permission: 'comment' })
+  if (!outcome.granted) {
+    const message = outcome.reason === 'unavailable' ? 'The other editors cannot be reached: this comment thread cannot be changed until the connection is back' : 'Someone else is changing this comment thread'
+    throw new KitRpcError(-32000, message, { reason: outcome.reason === 'read-only' ? 'read-only' : 'cancelled' })
+  }
+  return result as T
+}
+
 export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Strings) {
   const holdDialog = useRef<((handles: string[], open: () => void) => Promise<void>) | null>(null)
   const closeDialog = useRef<(() => void) | null>(null)
   useLayoutEffect(() => {
-    if (!doc || host.readOnly || !kitLeases(host).available) return
+    if (!doc || !kitLeases(host).available) return
+    if (host.readOnly) {
+      // A page that may only comment: comment commands alone write, each under its thread's lease.
+      const execute = doc.execute.bind(doc)
+      doc.execute = (command, params = {}, origin, agent) => {
+        const edit = () => execute(command, params, origin, agent)
+        return command.startsWith('comment.') && origin?.kind !== 'agent' ? underThread(host, execute, command, params, edit) : edit()
+      }
+      return () => { doc.execute = execute }
+    }
     const execute = doc.execute.bind(doc), tool = doc.tool.bind(doc), live = doc.liveUpdate.bind(doc)
     // An agent can write through commands such as object.set that the editor does not list.
     const commands = Promise.all([doc.commands(), doc.agentCommands()]).then(lists =>
@@ -109,9 +138,12 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Str
     doc.liveUpdate = request => ordered(() => live(request))
     doc.execute = (command, params = {}, origin, agent) => ordered(async () => {
       const edit = () => execute(command,params,origin,agent)
-      // Comments are beside the drawing: a thread's commands hold the thread (App.tsx), never the drawing's leases.
+      // Comments are beside the drawing: a thread's commands hold the thread, never the drawing's leases.
+      if (command.startsWith('comment.')) {
+        try { return origin?.kind === 'agent' ? await edit() : await underThread(host, execute, command, params, edit) } finally { await finish() }
+      }
       const writes = command === 'file.properties' ? params.set !== undefined : command === 'grip.edit' || (await commands).has(command)
-      if (!writes || ['edit.undo','edit.redo','file.export'].includes(command) || command.startsWith('comment.')) {
+      if (!writes || ['edit.undo','edit.redo','file.export'].includes(command)) {
         try { return await edit() } finally { await finish() }
       }
       const scene = await sceneOf(doc)

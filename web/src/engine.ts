@@ -4,16 +4,24 @@ import kit from '../../kit.json'
 /** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
 export const COMMENT_COMMANDS = ['comment.add', 'comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'] as const
 
-/** Comment commands that may name a thread: they hold it, `thread:<id>` (taken with the `comment` permission); a new thread takes none. */
+/** Comment commands on a thread or a comment of one: they hold the thread, `thread:<id>` (taken with the `comment` permission); a new thread takes none. */
 const THREAD_COMMANDS = new Set<string>(['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'])
 
+type ListedThreads = { threads?: { id: string; comments?: { id: string }[] }[] }
+
 /**
- * The lease a comment command takes, or null (a new thread, a command that is no comment's, or one
- * comment named by its `comment:…` id, which its author alone changes). The shared comment
- * commands name a thread by its `thread:…` id, which is the lease's scope.
+ * The lease a comment command takes, its thread's id (`thread:…`, as `comment.list` gives it): the
+ * thread it names, or the one that holds the comment it names (`comment:…`), looked up in `list`.
+ * Null for a new thread and a command that is no comment's; a comment no thread holds is refused,
+ * for nothing of it can be held.
  */
-export function threadScope(command: string, params: Record<string, unknown> | undefined): string | null {
-  return THREAD_COMMANDS.has(command) && typeof params?.id === 'string' && params.id.startsWith('thread:') ? params.id : null
+export async function threadScope(command: string, params: Record<string, unknown> | undefined, list: () => Promise<ListedThreads | null>): Promise<string | null> {
+  const id = params?.id
+  if (!THREAD_COMMANDS.has(command) || typeof id !== 'string') return null
+  if (id.startsWith('thread:')) return id
+  const thread = (await list())?.threads?.find((thread) => thread.comments?.some((comment) => comment.id === id))
+  if (!thread) throw new Error(`not-found: there is no comment ${id}`)
+  return thread.id
 }
 
 /** The engine, from this package's own folder. */

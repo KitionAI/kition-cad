@@ -59,9 +59,9 @@ fn threads_on_entities_and_points_are_written_listed_and_followed() {
     assert_eq!(threads(&mut doc)[0]["at"], json!([110.0, 5.0]));
 
     // A point in a space, a move there, resolving, and the entity's deletion orphaning a thread.
-    let at_point = run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": [50, 50] }, "body": "A door here" }));
+    let at_point = run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": { "x": 50, "y": 50 } }, "body": "A door here" }));
     let point_thread = at_point["id"].as_str().unwrap().to_owned();
-    run(&mut doc, "comment.move", json!({ "id": point_thread, "anchor": { "page": "model", "point": [60, 40] } }));
+    run(&mut doc, "comment.move", json!({ "id": point_thread, "anchor": { "page": "model", "point": { "x": 60, "y": 40 } } }));
     run(&mut doc, "comment.resolve", json!({ "id": point_thread }));
     let listed = threads(&mut doc);
     let point = listed.iter().find(|t| t["id"] == point_thread).unwrap();
@@ -116,7 +116,7 @@ fn a_thread_on_words_of_a_text_carries_them_as_its_quote() {
     for (anchor, says) in [
         // At a point the kit refuses it: since kition-sdk 0.2.11 an anchor that names its place by a
         // member of its own (a page's point) beside a `quote` is the kit's own, and its check reads it.
-        (json!({ "page": "Model", "point": [0, 0], "quote": "room" }), "it needs `anchor.ids`"),
+        (json!({ "page": "Model", "point": { "x": 0, "y": 0 }, "quote": "room" }), "it needs `anchor.ids`"),
         (json!({ "ids": [text], "quote": 7 }), "must be a string"),
         (json!({ "ids": [text], "quote": "x".repeat(2001) }), "longer than"),
     ] {
@@ -159,7 +159,7 @@ fn undo_takes_back_the_drawing_change_never_the_comment() {
 
     // On a drawing with only a comment, Undo has nothing to take back.
     let mut fresh = CadDocument::create("Fresh.kcad", 420, 297).unwrap();
-    run(&mut fresh, "comment.add", json!({ "anchor": { "page": "Model", "point": [0, 0] }, "body": "Start here" }));
+    run(&mut fresh, "comment.add", json!({ "anchor": { "page": "Model", "point": { "x": 0, "y": 0 } }, "body": "Start here" }));
     assert!(!fresh.can_undo());
 }
 
@@ -199,7 +199,7 @@ fn a_kcad_keeps_the_threads_a_dxf_has_none_and_peers_get_them() {
 fn comment_navigation_uses_the_listed_anchors_without_writing() -> Result<(), String> {
     let mut doc = CadDocument::create("Plan.kcad", 420, 297)?;
     for x in [1, 2] {
-        doc.execute("comment.add", json!({"body":format!("Review {x}"), "anchor":{"page":"Model","point":[x,24]}}))?;
+        doc.execute("comment.add", json!({"body":format!("Review {x}"), "anchor":{"page":"Model","point":{"x":x,"y":24}}}))?;
     }
     let commands = doc.commands();
     for id in ["comment.goto", "comment.next", "comment.previous"] {
@@ -238,7 +238,7 @@ fn a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_sta
     let saved = doc.save(Some("Plan.kcad")).unwrap();
     doc.mark_saved();
     // A commenter's thread: written to the KDM state the host stores, never to the file.
-    run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": [50, 50] }, "body": "From the commenter" }));
+    run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": { "x": 50, "y": 50 } }, "body": "From the commenter" }));
     let stored = doc.snapshot().unwrap();
 
     // The file is the one the KDM state was stored with: the commenter's thread stays.
@@ -249,7 +249,7 @@ fn a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_sta
     let mut other = CadDocument::open("Plan.kcad", &saved).unwrap();
     let first = threads(&mut other)[0]["id"].as_str().unwrap().to_owned();
     run(&mut other, "comment.delete", json!({ "id": first }));
-    run(&mut other, "comment.add", json!({ "anchor": { "page": "Model", "point": [10, 10] }, "body": "Saved elsewhere" }));
+    run(&mut other, "comment.add", json!({ "anchor": { "page": "Model", "point": { "x": 10, "y": 10 } }, "body": "Saved elsewhere" }));
     let changed = other.save(Some("Plan.kcad")).unwrap();
     for mut reopened in [
         CadDocument::open_with_kdm_state_keeping("Plan.kcad", &changed, &stored, &[], false).unwrap(),
@@ -263,4 +263,85 @@ fn a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_sta
     let dxf = doc.save(Some("Plan.dxf")).unwrap();
     let mut from_dxf = CadDocument::open_with_kdm_state_keeping("Plan.dxf", &dxf, &stored, &[], false).unwrap();
     assert_eq!(bodies(&mut from_dxf), ["From the commenter", "In the file"]);
+}
+
+/// A comment written while the host saves is not in the bytes it took: the revision goes on with it,
+/// so the acknowledgement of that save does not say the comment is saved.
+#[test]
+fn a_comment_written_during_a_save_is_still_to_save() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
+    let bytes = doc.save(Some("Plan.kcad")).unwrap();
+    let taken = doc.revision();
+    let added = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [wall] }, "body": "While it is saved" }));
+    assert_ne!(doc.revision(), taken, "the bytes are not all of the drawing any more");
+    assert!(!String::from_utf8_lossy(&bytes).contains("While it is saved"));
+    let taken = doc.revision();
+    run(&mut doc, "comment.reply", json!({ "id": added["id"], "body": "And this" }));
+    assert_ne!(doc.revision(), taken);
+    let taken = doc.revision();
+    run(&mut doc, "comment.list", json!({}));
+    assert_eq!(doc.revision(), taken, "a list writes nothing");
+}
+
+/// Another person's comment is to save on its own: an undo that brings the drawing back to the saved
+/// one does not make it saved.
+#[test]
+fn an_undo_back_to_the_saved_drawing_leaves_a_received_comment_to_save() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
+    let mut peer = CadDocument::open_with_kdm_state("Plan.kcad", &[], &doc.snapshot().unwrap(), &[]).unwrap();
+    doc.save(Some("Plan.kcad")).unwrap();
+    doc.mark_saved();
+    line(&mut doc, [0.0, 50.0], [100.0, 50.0]);
+    run(&mut peer, "comment.add", json!({ "anchor": { "ids": [wall] }, "body": "From a colleague" }));
+    doc.import_changes(&peer.export_changes(&[]).unwrap()).unwrap();
+    run(&mut doc, "edit.undo", json!({}));
+    assert_eq!(entities(&mut doc), 1);
+    assert_eq!(bodies(&mut doc), ["From a colleague"]);
+    assert!(doc.dirty(), "the file does not hold the colleague's comment");
+    doc.mark_saved();
+    assert!(!doc.dirty());
+}
+
+/// A `.kcad` saved by someone else is read again with its comments: their reply is here and in the
+/// next save, on the same entity, and a thread they deleted is gone.
+#[test]
+fn a_file_read_again_brings_the_comments_saved_in_it() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
+    let kept = run(&mut doc, "comment.add", json!({ "anchor": { "ids": [wall] }, "body": "Too thin?" }))["id"].clone();
+    let gone = run(&mut doc, "comment.add", json!({ "anchor": { "page": "Model", "point": { "x": 5, "y": 5 } }, "body": "Old" }))["id"].clone();
+    let saved = doc.save(Some("Plan.kcad")).unwrap();
+    doc.mark_saved();
+
+    let mut other = CadDocument::open("Plan.kcad", &saved).unwrap();
+    let door = line(&mut other, [0.0, 50.0], [10.0, 50.0]);
+    run(&mut other, "comment.reply", json!({ "id": kept, "body": "No, 100 is right" }));
+    run(&mut other, "comment.delete", json!({ "id": gone }));
+    run(&mut other, "comment.add", json!({ "anchor": { "ids": [door] }, "body": "A door" }));
+    let file = other.save(Some("Plan.kcad")).unwrap();
+
+    let fresh = CadDocument::open("Plan.kcad", &file).unwrap();
+    assert!(doc.reconcile_reread(&fresh).unwrap());
+    doc.mark_saved();
+    assert!(!doc.dirty());
+    let again = doc.save(Some("Plan.kcad")).unwrap();
+    for held in [&mut doc, &mut CadDocument::open("Plan.kcad", &again).unwrap()] {
+        assert_eq!(bodies(held), ["A door", "Too thin?"]);
+        let listed = threads(held);
+        let thread = listed.iter().find(|thread| thread["id"] == kept).unwrap();
+        assert_eq!(thread["comments"][1]["body"], "No, 100 is right");
+        let on_door = listed.iter().find(|thread| thread["comments"][0]["body"] == "A door").unwrap();
+        assert_eq!(on_door["orphaned"], Value::Null, "the comment is on the door of this drawing: {on_door}");
+        assert_eq!(on_door["at"], json!([10.0, 50.0]));
+    }
+}
+
+/// `anchor.point` has the one form of every kit's anchor.
+#[test]
+fn a_point_is_an_object() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let error = doc.execute("comment.add", json!({ "anchor": { "page": "Model", "point": [1, 1] }, "body": "Here" })).unwrap_err();
+    assert!(error.contains("`anchor.point` must be { x, y }"), "{error}");
 }

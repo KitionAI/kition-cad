@@ -42,6 +42,7 @@
 use std::sync::Arc;
 
 use kdm_model::CadSession;
+use kdm_model::kition_kit::kdm::comment::{self, CommentThread};
 use kdm_model::kition_kit::kdm::{Origin, UndoScope, Version};
 use kdm_model::kition_kit::session::Damage;
 use kition_cad_doc::{Drawing, Space};
@@ -600,10 +601,16 @@ impl Session {
     }
 
     /// Reconcile an outside save onto a clean drawing while keeping both scoped histories.
-    pub fn reconcile_reread(&mut self, baseline: &Drawing, fresh: &Drawing) -> Result<()> {
+    /// `threads` is the KDM state of a file that holds its comments (a `.kcad`): its threads are the
+    /// file's as its drawing is, so they replace this drawing's, each on the entity or layout it is on.
+    pub fn reconcile_reread(&mut self, baseline: &Drawing, fresh: &Drawing, threads: Option<&CadSession>) -> Result<()> {
         self.active_kdm(false)?;
         let beside = self.beside_running();
-        self.active_kdm(false)?.reread(baseline, fresh).map_err(kdm_error)?;
+        let kdm = self.active_kdm(false)?;
+        kdm.reread(baseline, fresh).map_err(kdm_error)?;
+        if let Some(theirs) = threads {
+            kdm.take_threads(theirs).map_err(kdm_error)?;
+        }
         let state = self.state_mut()?;
         state.follow_kdm();
         state.others_came_in();
@@ -828,7 +835,19 @@ impl Session {
         f: impl FnOnce(&kdm_model::CadModel, &mut kdm_model::kition_kit::kdm::Tx<'_>) -> std::result::Result<R, String>,
     ) -> std::result::Result<R, String> {
         let kdm = self.active_kdm(false).map_err(|error| error.to_string())?;
-        kdm.write_comments(principal, f)
+        let written = kdm.write_comments(principal, f)?;
+        // A host that took the bytes of the drawing before this write sees that they are not all of
+        // it any more (`mark_saved` counts for the revision it saved).
+        if let Ok(st) = self.state_mut() {
+            st.revision += 1;
+        }
+        Ok(written)
+    }
+
+    /// The active drawing's comment threads as they are now, to tell whether another's changes
+    /// touched them: comments are beside the drawing, so [`DocState::is_dirty`] says nothing of them.
+    pub fn threads(&self) -> Vec<CommentThread> {
+        self.threads_kdm().and_then(|kdm| comment::threads(kdm.kdm_state()).ok()).unwrap_or_default()
     }
 
     /// Brings the active drawing's comment threads in line with the comments part the host stored

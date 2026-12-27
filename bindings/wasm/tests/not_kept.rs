@@ -195,7 +195,7 @@ fn a_comment_leaves_the_file_as_it_came() {
         let snapshot = CadDocument::open("Site.dxf", file).unwrap().snapshot().unwrap();
         let stored = CadDocument::open_with_kdm_state("Site.dxf", file, &snapshot, &[]).unwrap();
         for (how, mut doc) in [("opened", CadDocument::open("Site.dxf", file).unwrap()), ("opened with its state", stored)] {
-            doc.execute("comment.add", json!({ "anchor": { "page": "Model", "point": [1, 1] }, "body": "Here" })).unwrap();
+            doc.execute("comment.add", json!({ "anchor": { "page": "Model", "point": { "x": 1, "y": 1 } }, "body": "Here" })).unwrap();
             assert!(doc.dirty());
             assert_eq!((kinds(&doc, "notKept"), save_refused(&doc)), (vec![], false), "{how}: the editor saves it by itself");
             assert_eq!(doc.save(None).unwrap(), file, "{how}");

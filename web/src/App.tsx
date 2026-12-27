@@ -14,7 +14,6 @@ import {
   useKitEditorState,
   useKitSession,
   useKitEditor,
-  withObjectLease,
   type CommentAnchor,
   type CommentsOptions,
   type ExportOptions,
@@ -85,7 +84,9 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   // The person's view (space and camera), kept by the host and written after each save too.
   const viewNow = useRef<() => KitViewState | undefined>(() => undefined)
   const session = useKitSession(host, engine, describe, {
-    agentLeaseScope: (command, params) => constraintLeaseScope(command, params),
+    // Its comment command holds the thread it names, as a person's does (liveLeases.ts).
+    agentLeaseScope: async (command, params, engine) =>
+      constraintLeaseScope(command, params) ?? (await threadScope(command, params, async () => JSON.parse(await engine.execute('comment.list', {})))),
     viewState: () => viewNow.current(),
   })
   const drawingLeases = useCadLeases(session.doc, host, t)
@@ -99,18 +100,8 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
   )
   useEffect(() => () => constraintLease.release(), [constraintLease])
   useEffect(() => constraintLease.follow(), [constraintLease, session.state?.running])
-  // A comment command on a thread holds `thread:<id>` with the comment permission, which a person
-  // who may only comment has; a new thread takes no lease. Comments never take the drawing's leases.
-  const leasedRun = useMemo(() => {
-    const drawing = withConstraintLease(session.run, constraintLease)
-    return async (command: string, params?: Record<string, unknown>, ...rest: unknown[]) => {
-      const scope = threadScope(command, params)
-      if (!scope || !host.init.capabilities.includes('lease')) return (drawing as (c: string, p?: Record<string, unknown>, ...r: unknown[]) => Promise<string | null>)(command, params, ...rest)
-      let result: string | null = null
-      await withObjectLease(host, scope, async () => { result = await (session.run as (c: string, p?: Record<string, unknown>, ...r: unknown[]) => Promise<string | null>)(command, params, ...rest) }, { permission: 'comment' })
-      return result
-    }
-  }, [session.run, constraintLease, host]) as typeof session.run
+  // A comment command takes its thread's lease, never the drawing's (liveLeases.ts).
+  const leasedRun = useMemo(() => withConstraintLease(session.run, constraintLease), [session.run, constraintLease])
   const editor = useKitEditorState({ ...session, run: leasedRun }, host, t, 'cad', phrase)
   const catalog = useCatalogLoader(editor)
   // A read-only drawing (a viewer's, UI-K7) is inspected and navigated: its ribbon, palette and

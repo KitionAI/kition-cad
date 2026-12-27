@@ -102,7 +102,17 @@ impl CadDocument {
 
     /// Imports a peer's (or stored) changes. Answers what went stale on screen.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
-        self.session.import_changes(bytes).map_err(engine_error)
+        self.taking_threads(|doc| doc.session.import_changes(bytes).map_err(engine_error))
+    }
+
+    /// Runs `change`, which brings in what others (or a draft, or an earlier version) hold, and
+    /// remembers that the comment threads are to save when they are others after it: comments are
+    /// beside the drawing, so an undo back to the saved drawing does not make them saved.
+    fn taking_threads<R>(&mut self, change: impl FnOnce(&mut Self) -> R) -> R {
+        let before = self.session.threads();
+        let answer = change(self);
+        self.comments_unsaved |= self.session.threads() != before;
+        answer
     }
 
     /// The drawing's KDM state as a snapshot, for a peer to open as a new KDM state of the same
@@ -192,7 +202,7 @@ impl CadDocument {
     /// merge changes nothing and fails with the KDM's message.
     pub fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<Value, String> {
         let before = self.replicated_state()?;
-        let (scope, damage) = self.session.merge_changes(bytes, origin).map_err(engine_error)?;
+        let (scope, damage) = self.taking_threads(|doc| doc.session.merge_changes(bytes, origin).map_err(engine_error))?;
         let after = self.replicated_state()?;
         Ok(json!({
             "damage": damage,
@@ -215,7 +225,7 @@ impl CadDocument {
     /// engine's drawing follows. Nothing changes when the states are equal; another document's
     /// snapshot is refused.
     pub fn restore_state(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Damage, String> {
-        self.session.restore_state(snapshot, origin).map_err(engine_error)
+        self.taking_threads(|doc| doc.session.restore_state(snapshot, origin).map_err(engine_error))
     }
 
     /// An agent's reply (JSON text) with every object id it holds as a value or a key named as

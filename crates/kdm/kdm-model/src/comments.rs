@@ -55,7 +55,7 @@ fn not_found(message: impl std::fmt::Display) -> String {
 }
 
 /// The anchor as the drawing's editor writes it, which [`anchor`] reads.
-pub const NOTATION: &str = "{ ids?: string[], page?: string, point?: [x, y], quote?: string, label?: string }";
+pub const NOTATION: &str = "{ ids?: string[], page?: string, point?: { x, y }, quote?: string, label?: string }";
 
 /// Where a thread may sit on a drawing (see the module): what the comment commands take as their
 /// `anchor`. `model` is the drawing the anchor is checked against; the catalogue's has none.
@@ -74,7 +74,12 @@ impl Anchors for DrawingAnchors<'_> {
             "properties": {
                 "ids": { "type": "array", "items": { "type": "string" }, "description": "the entities it is about, all in one space" },
                 "page": { "type": "string", "description": "its space: `model` or a layout" },
-                "point": { "type": "array", "items": { "type": "number" }, "description": "[x, y] in drawing units: in the space, or from the entities' lower-left corner" },
+                "point": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": { "x": { "type": "number", "required": true }, "y": { "type": "number", "required": true } },
+                    "description": "{ x, y } in drawing units: in the space, or from the entities' lower-left corner"
+                },
                 "quote": { "type": "string", "description": "the words of the first entity's text the thread is about, as they were when it was made (with `ids` only)" },
                 "label": { "type": "string", "description": "a short name of the place" }
             }
@@ -129,14 +134,10 @@ fn space_of(model: &CadModel, page: &str) -> Option<Space> {
 }
 
 fn point(value: &Value) -> Result<AnchorPoint> {
-    let (x, y) = match value {
-        Value::Array(items) if items.len() == 2 => (items[0].as_f64(), items[1].as_f64()),
-        Value::Object(fields) => (fields.get("x").and_then(Value::as_f64), fields.get("y").and_then(Value::as_f64)),
-        _ => (None, None),
-    };
-    match (x, y) {
+    let member = |name: &str| value.get(name).and_then(Value::as_f64);
+    match (member("x"), member("y")) {
         (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Ok(AnchorPoint { x, y }),
-        _ => Err(invalid("`anchor.point` must be [x, y] or {x, y} in drawing units")),
+        _ => Err(invalid("`anchor.point` must be { x, y } in drawing units")),
     }
 }
 

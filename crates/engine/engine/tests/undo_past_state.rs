@@ -239,7 +239,7 @@ fn a_kdm_state_that_is_left_hands_over_its_comment_threads() {
         .collect();
     s.execute("layout.add", &json!({ "name": "Sheet" })).unwrap();
     comment(&mut s, json!({ "ids": [ids[0]] }), "Too thin?");
-    comment(&mut s, json!({ "page": "Sheet", "point": [5, 5] }), "A title here");
+    comment(&mut s, json!({ "page": "Sheet", "point": { "x": 5, "y": 5 } }), "A title here");
     let (before, document) = (threads(&s), s.doc_id());
     assert!(before.iter().all(|(_, place, orphaned)| place[0].is_string() && !orphaned), "{before:?}");
 
