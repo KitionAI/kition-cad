@@ -328,7 +328,7 @@ fn object_rows(d: &Drawing, e: &Entity, rows: &mut Rows<'_>, vertex: usize) {
             rows.point("Geometry", "position", ["Position X", "Position Y"], t.justify_point(), Some("position"));
         }
         EntityKind::MText(t) => {
-            rows.text("Text", "text", "Contents", &t.contents.replace("\\P", "\n"), Some("text"));
+            rows.text("Text", "text", "Contents", &kition_cad_fonts::mtext_lines(&t.contents), Some("text"));
             rows.text("Text", "style", "Style", &t.style, None);
             rows.number("Text", "height", "Height", Unit::Length, t.height, Some("height"));
             rows.number("Text", "rotation", "Rotation", Unit::Angle, t.rotation.to_degrees(), Some("rotation"));

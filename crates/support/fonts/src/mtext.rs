@@ -77,6 +77,37 @@ pub fn plain_mtext(s: &str) -> String {
     out
 }
 
+/// Plain text as MTEXT contents: a backslash and a brace are escaped, so that neither is read as
+/// a formatting code, and a new line is `\P`.
+pub fn mtext_from_plain(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('{', "\\{").replace('}', "\\}").replace('\n', "\\P")
+}
+
+/// The plain text of MTEXT contents that hold no formatting code, only text, `\P` and the escapes
+/// `\\`, `\{` and `\}`; `None` for formatted contents.
+pub fn mtext_as_plain(contents: &str) -> Option<String> {
+    let mut out = String::with_capacity(contents.len());
+    let mut chars = contents.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next()? {
+                'P' => out.push('\n'),
+                escaped @ ('\\' | '{' | '}') => out.push(escaped),
+                _ => return None,
+            },
+            '{' | '}' => return None,
+            _ => out.push(c),
+        }
+    }
+    Some(out)
+}
+
+/// MTEXT contents with each paragraph break `\P` as a new line, the other codes and escapes as
+/// they are: in `\\P` the backslash is escaped and `P` is a letter.
+pub fn mtext_lines(contents: &str) -> String {
+    contents.split("\\\\").map(|part| part.replace("\\P", "\n")).collect::<Vec<_>>().join("\\\\")
+}
+
 /// A colour set inline with `\C` (ACI) or `\c` (24-bit RGB as 0xRRGGBB).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MTextColor {

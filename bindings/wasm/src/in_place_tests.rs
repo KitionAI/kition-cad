@@ -159,3 +159,12 @@ fn hatch_previews_the_area_under_the_cursor() {
     assert!(!session.preview(Vec2::new(5.0, 5.0)).is_empty(), "inside the rectangle");
     assert!(session.preview(Vec2::new(50.0, 50.0)).is_empty(), "outside any boundary");
 }
+
+#[test]
+fn an_escaped_backslash_before_p_does_not_break_a_paragraphs_line() {
+    let mut doc = blank();
+    // MTEXT writes a path's backslash as two: `\\P` here is a backslash and a P, not a new line.
+    doc.execute("multilineText.add", json!({ "at": [0, 100], "text": "C:\\\\Parts", "height": 5 })).unwrap();
+    double_click(&mut doc, Vec2::new(5.0, 97.0));
+    assert_eq!(edit(&doc)["text"], "C:\\\\Parts");
+}

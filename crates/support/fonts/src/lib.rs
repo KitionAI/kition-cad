@@ -17,7 +17,10 @@ pub mod ttf;
 
 use kition_cad_geom::{Bounds2, Vec2};
 
-pub use mtext::{MTextColor, MTextLayout, MTextParams, MTextPiece, layout_mtext, layout_mtext_with, mtext_fonts, plain_mtext};
+pub use mtext::{
+    MTextColor, MTextLayout, MTextParams, MTextPiece, layout_mtext, layout_mtext_with, mtext_as_plain, mtext_fonts, mtext_from_plain, mtext_lines,
+    plain_mtext,
+};
 
 /// Name of the built-in font.
 pub const BUILTIN_FONT: &str = "Kition CAD Stroke";

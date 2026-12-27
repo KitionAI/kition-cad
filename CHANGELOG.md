@@ -46,6 +46,11 @@
 - A command that is refused ends, and says when something it drew stays. A change made from a panel
   in the middle of a command is an Undo step of its own, and so is what the command drew before it:
   one Undo took back both.
+- The text an agent gives `multilineText.add`, `leader.add`, `multileader.add` or a paragraph's
+  `object.set` is stored as plain text. A backslash or a brace was read as an MTEXT formatting code,
+  so `D:\Plans\Level {A}` lost letters and braces and broke into two lines. A paragraph that holds
+  formatting codes is still read and written with them. An escaped backslash before a `P` no longer
+  breaks the line in the editor's text box and Properties panel.
 
 ## 0.2.2026122601
 

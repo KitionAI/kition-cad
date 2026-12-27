@@ -538,7 +538,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `start` object, a line's start: {x, y} (z left out or 0)
   - `startAngle` number, an arc's start, degrees
   - `style` string, a text's `textStyle:` id or a dimension's `dimStyle:` id
-  - `text` string, a text's, paragraph's or attribute's text
+  - `text` string, a text's, paragraph's or attribute's text, plain; a paragraph that holds MTEXT formatting codes is read and written with them
   - `textOverride` string, a dimension's text ("" for the measurement)
   - `width` number, a paragraph's wrap width or a polyline's constant width
   - `widthFactor` number, a text's width factor
