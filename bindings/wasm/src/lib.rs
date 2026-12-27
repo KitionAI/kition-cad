@@ -261,6 +261,8 @@ pub struct CadDocument {
     /// itself is as it was. A `.kcad` keeps the comment in the file; a DXF's goes into the comments
     /// part beside it, which a host keeps when it saves the drawing.
     comments_unsaved: bool,
+    /// The comment threads as they are saved, once some changed or were saved here.
+    saved_threads: Option<Vec<kition_kit::kdm::comment::CommentThread>>,
     /// What the person the editor serves may do with comments (`setCommentRole`, KitCommon
     /// CM-C12): every comment command runs with it.
     comment_role: kition_kit::comments::Role,
@@ -606,6 +608,7 @@ impl CadDocument {
             native: None,
             kcad: false,
             comments_unsaved: false,
+            saved_threads: None,
             comment_role: kition_kit::comments::Role::Edit,
             comment_name: None,
             dynamic_entry: dynamic_input::DynamicEntry::default(),
@@ -1206,6 +1209,10 @@ impl KitDocument for CadDocument {
         self.session.reconcile_reread(&baseline, fresh.session.doc().map_err(engine_error)?, threads).map_err(engine_error)?;
         self.unproven_record_ids = fresh.unproven_record_ids.clone();
         self.native.clone_from(&fresh.native);
+        // Another drawing in the file's place: this one goes on under its own id, with what that file holds besides.
+        if let (Some(native), Some(id)) = (&mut self.native, self.session.doc_id()) {
+            native.doc_id = id;
+        }
         let file = fresh.session.state().map_err(engine_error)?;
         let state = self.session.state_mut().map_err(engine_error)?;
         (state.repaired, state.repairs_accepted) = (file.repaired.clone(), false);
@@ -1497,6 +1504,7 @@ impl KitDocument for CadDocument {
             state.not_kept.clear();
         }
         self.comments_unsaved = false;
+        self.saved_threads = Some(self.session.threads());
         if self.dirty() {
             // The host just persisted our complete identity metadata. A clean reread
             // is marked saved too, but cannot vouch for an unproven outside rewrite.
@@ -1919,6 +1927,9 @@ impl CadDocument {
         // save, inspect or restore editor state after this terminal result.
         if result.is_ok() && document_uid.is_some_and(|uid| !self.session.docs.iter().any(|state| state.uid == uid)) {
             return Ok(json!({"closed":true}));
+        }
+        if matches!(command, "edit.undo" | "edit.redo" | "command.runLine") {
+            self.threads_stepped();
         }
         if command != "command.runLine" && result.is_ok() {
             self.record_view(before);

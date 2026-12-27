@@ -83,8 +83,8 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Str
     if (host.readOnly) {
       // A page that may only comment: comment commands alone write, each under its thread's lease.
       const execute = doc.execute.bind(doc)
-      doc.execute = (command, params = {}, origin, agent) => {
-        const edit = () => execute(command, params, origin, agent)
+      doc.execute = (command, params = {}, origin, ...rest) => {
+        const edit = () => execute(command, params, origin, ...rest)
         return command.startsWith('comment.') && origin?.kind !== 'agent' ? underThread(host, execute, command, params, edit) : edit()
       }
       return () => { doc.execute = execute }
@@ -136,8 +136,10 @@ export function useCadLeases(doc: KitEngine | null, host: HostConnection, t: Str
       if (state.running || gripping(state)) await tool('toolKey',['Escape','{}',1],true)
     }
     doc.liveUpdate = request => ordered(() => live(request))
-    doc.execute = (command, params = {}, origin, agent) => ordered(async () => {
-      const edit = () => execute(command,params,origin,agent)
+    // What a caller states beyond the agent's place (the revision its answer rests on, …) reaches the engine as it came.
+    doc.execute = (command, params = {}, origin, ...rest) => ordered(async () => {
+      const [agent] = rest
+      const edit = () => execute(command, params, origin, ...rest)
       // Comments are beside the drawing: a thread's commands hold the thread, never the drawing's leases.
       if (command.startsWith('comment.')) {
         try { return origin?.kind === 'agent' ? await edit() : await underThread(host, execute, command, params, edit) } finally { await finish() }

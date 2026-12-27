@@ -1026,12 +1026,6 @@ impl Session {
         let index = self.open_snapshot(snapshot)?;
         let st = self.state_mut()?;
         (st.unread, st.not_kept) = (unread, not_kept);
-        if let Some(theirs) = native.as_ref().filter(|_| !file_unchanged) {
-            let kdm = st.link.kdm.as_mut().ok_or_else(no_kdm_state)?;
-            if kdm.doc_id() == theirs.doc_id() {
-                kdm.take_comments(theirs.kdm_state()).map_err(kdm_error)?;
-            }
-        }
         if let Some(mut drawing) = loaded {
             let kdm = st.link.kdm.as_mut().ok_or_else(no_kdm_state)?;
             if kdm.holds_file(&drawing).map_err(kdm_error)? {
@@ -1052,6 +1046,13 @@ impl Session {
                 if !ext.is_empty() {
                     st.set_view_quiet(View { center: ext.center(), height: (ext.height().max(ext.width()) * 1.1).max(1e-6) });
                 }
+            }
+        }
+        // After the drawing: a thread is on an entity the file brings.
+        if let Some(theirs) = native.as_ref().filter(|_| !file_unchanged) {
+            let kdm = st.link.kdm.as_mut().ok_or_else(no_kdm_state)?;
+            if kdm.doc_id() == theirs.doc_id() {
+                kdm.take_threads(theirs).map_err(kdm_error)?;
             }
         }
         Ok(index)

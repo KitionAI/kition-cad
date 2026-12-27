@@ -3,9 +3,10 @@
 ## Unreleased
 
 - A `.kcad` that someone else saved while it is open brings the comments saved in it: a reply is there
-  and is kept by the next save. A comment written while the drawing is being saved, and one that came
-  from someone else, are saved by the next save. Editing one comment of a thread waits for whoever is
-  changing that thread, also for a person who may only comment.
+  and is kept by the next save, and a comment on an object that file brings is on that object. Undoing
+  a restored version whose comments differ leaves nothing to save. A comment written while the drawing
+  is being saved, and one that came from someone else, are saved by the next save. Editing one comment
+  of a thread waits for whoever is changing that thread, also for a person who may only comment.
 - The last copy taken back with COPY's Undo is gone from the screen at once.
 - An agent moves a comment thread to another place and deletes a comment, by the same rules as the
   person it works for: one who may only comment takes back their own comments alone.

@@ -15,6 +15,7 @@
 
 use kition_cad_engine::{Damage, Origin, Session, Version};
 use kition_kit::KitDocument;
+use kition_kit::kdm::comment::CommentThread;
 use serde_json::{Value, json};
 
 use crate::{CadDocument, engine_error};
@@ -111,8 +112,25 @@ impl CadDocument {
     fn taking_threads<R>(&mut self, change: impl FnOnce(&mut Self) -> R) -> R {
         let before = self.session.threads();
         let answer = change(self);
-        self.comments_unsaved |= self.session.threads() != before;
+        let changed = self.session.threads() != before;
+        self.threads_were_saved(before);
+        self.comments_unsaved |= changed;
         answer
+    }
+
+    /// Before a change of the comment threads: `before` is what is saved of them, unless some already are to save.
+    pub(crate) fn threads_were_saved(&mut self, before: Vec<CommentThread>) {
+        if !self.comments_unsaved {
+            self.saved_threads = Some(before);
+        }
+    }
+
+    /// After an undo or a redo, which takes back a draft's or an earlier version's threads too: whether the
+    /// threads are those saved.
+    pub(crate) fn threads_stepped(&mut self) {
+        if let Some(saved) = &self.saved_threads {
+            self.comments_unsaved = self.session.threads() != *saved;
+        }
     }
 
     /// The drawing's KDM state as a snapshot, for a peer to open as a new KDM state of the same
@@ -366,7 +384,9 @@ impl kition_kit::comments::CommentMembers for CadDocument {
     /// Brings the comment threads in line with the comments part `part` the host stored (Kit UI
     /// protocol UI-R8): a DXF's part is their home, a `.kcad`'s only gives back user ids.
     fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Value, String> {
-        self.session.reconcile_comments(part).map(|damage| serde_json::to_value(damage).unwrap_or(Value::Null))
+        let damage = self.session.reconcile_comments(part)?;
+        self.threads_were_saved(self.session.threads());
+        Ok(serde_json::to_value(damage).unwrap_or(Value::Null))
     }
 
     /// What the person the editor serves may do with comments (KitCommon CM-C12).

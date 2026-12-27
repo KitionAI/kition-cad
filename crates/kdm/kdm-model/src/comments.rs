@@ -134,6 +134,9 @@ fn space_of(model: &CadModel, page: &str) -> Option<Space> {
 }
 
 fn point(value: &Value) -> Result<AnchorPoint> {
+    if let Some(key) = value.as_object().and_then(|members| members.keys().find(|key| !matches!(key.as_str(), "x" | "y"))) {
+        return Err(invalid(format!("`anchor.point.{key}` is not part of a point (x, y)")));
+    }
     let member = |name: &str| value.get(name).and_then(Value::as_f64);
     match (member("x"), member("y")) {
         (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Ok(AnchorPoint { x, y }),

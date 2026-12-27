@@ -197,16 +197,6 @@ impl CadSession {
         self.put_comments(threads)
     }
 
-    /// Makes this KDM state's comment threads and comments those of `file` (a `.kcad` file's
-    /// content, opened as a KDM state of the same document): the threads `file` lacks are deleted,
-    /// its own are written, as one `system` transaction labelled `import` that is no undo step.
-    /// The drawing is untouched. What a host's reopen does when the file changed since the KDM state
-    /// was stored: a `.kcad` file holds its comments, and the file wins (data model 7.3). Answers
-    /// whether anything changed.
-    pub fn take_comments(&mut self, file: &KdmState) -> Result<bool> {
-        self.put_comments(kition_kit::session::state(file)?)
-    }
-
     /// Makes the comment threads and comments of `theirs`, the objects of a state of this document,
     /// this KDM state's.
     fn put_comments(&mut self, theirs: kition_kit::session::State) -> Result<bool> {

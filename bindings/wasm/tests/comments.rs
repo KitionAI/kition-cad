@@ -8,6 +8,8 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
+use kdm_model::CadSession;
+use kdm_model::file::{open_file, save_file};
 use kition_cad_kit::CadDocument;
 use kition_kit::KitDocument;
 use kition_kit::kdm::Origin;
@@ -259,6 +261,16 @@ fn a_changed_kcad_brings_its_own_comments_and_an_unchanged_one_keeps_the_kdm_sta
         assert_eq!(entities(&mut reopened), 1);
     }
 
+    // One that also brings an entity: its thread is on that entity here.
+    let door = line(&mut other, [0.0, 50.0], [10.0, 50.0]);
+    run(&mut other, "comment.add", json!({ "anchor": { "ids": [door] }, "body": "A door" }));
+    let changed = other.save(Some("Plan.kcad")).unwrap();
+    let mut reopened = CadDocument::open_with_kdm_state("Plan.kcad", &changed, &stored, &[]).unwrap();
+    assert_eq!(bodies(&mut reopened), ["A door", "Saved elsewhere"]);
+    let on_door = threads(&mut reopened).into_iter().find(|thread| thread["comments"][0]["body"] == "A door").unwrap();
+    assert_eq!(on_door["orphaned"], Value::Null, "{on_door}");
+    assert_eq!(on_door["at"], json!([10.0, 50.0]));
+
     // A DXF has no place for comments: the KDM state's stay, changed file or not.
     let dxf = doc.save(Some("Plan.dxf")).unwrap();
     let mut from_dxf = CadDocument::open_with_kdm_state_keeping("Plan.dxf", &dxf, &stored, &[], false).unwrap();
@@ -304,6 +316,55 @@ fn an_undo_back_to_the_saved_drawing_leaves_a_received_comment_to_save() {
     assert!(!doc.dirty());
 }
 
+/// A version whose only difference is a comment is restored and undone: the threads are those saved. Undone
+/// after a save of what it brought, they are not.
+#[test]
+fn comments_brought_in_and_undone_are_saved_as_before() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    let wall = line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
+    run(&mut doc, "comment.add", json!({ "anchor": { "ids": [wall] }, "body": "Earlier" }));
+    let earlier = doc.snapshot().unwrap();
+    let id = threads(&mut doc)[0]["id"].clone();
+    run(&mut doc, "comment.delete", json!({ "id": id }));
+    doc.save(Some("Plan.kcad")).unwrap();
+    doc.mark_saved();
+    doc.restore_state(&earlier, &Origin::person("person:local")).unwrap();
+    assert_eq!(bodies(&mut doc), ["Earlier"]);
+    assert!(doc.dirty());
+    run(&mut doc, "edit.undo", json!({}));
+    assert!(bodies(&mut doc).is_empty());
+    assert!(!doc.dirty(), "the threads are those of the file");
+    run(&mut doc, "edit.redo", json!({}));
+    assert!(doc.dirty());
+    doc.save(Some("Plan.kcad")).unwrap();
+    doc.mark_saved();
+    run(&mut doc, "edit.undo", json!({}));
+    assert!(doc.dirty(), "the file holds the comment");
+}
+
+/// Another drawing saved over the file: the one open goes on with what that file holds, what it does not know in
+/// it included.
+#[test]
+fn a_file_replaced_by_another_drawing_keeps_what_this_build_does_not_know() {
+    let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    line(&mut doc, [0.0, 0.0], [100.0, 0.0]);
+    doc.save(Some("Plan.kcad")).unwrap();
+    doc.mark_saved();
+    let mut other = CadDocument::create("Plan.kcad", 420, 297).unwrap();
+    line(&mut other, [0.0, 10.0], [50.0, 10.0]);
+    line(&mut other, [0.0, 20.0], [50.0, 20.0]);
+    let mut parts = open_file(&other.save(Some("Plan.kcad")).unwrap()).unwrap();
+    parts.base.extra.push(("later/thing.json".into(), b"{}".to_vec()));
+    let file = save_file(CadSession::open_snapshot(&parts.content).unwrap().kdm_state(), Some(&parts.base)).unwrap();
+    let fresh = CadDocument::open("Plan.kcad", &file).unwrap();
+    assert!(doc.reconcile_reread(&fresh).unwrap());
+    doc.mark_saved();
+    line(&mut doc, [0.0, 30.0], [50.0, 30.0]);
+    let saved = open_file(&doc.save(Some("Plan.kcad")).unwrap()).unwrap();
+    assert_eq!(saved.base.extra, parts.base.extra);
+    assert_eq!(entities(&mut doc), 3);
+}
+
 /// A `.kcad` saved by someone else is read again with its comments: their reply is here and in the
 /// next save, on the same entity, and a thread they deleted is gone.
 #[test]
@@ -344,4 +405,7 @@ fn a_point_is_an_object() {
     let mut doc = CadDocument::create("Plan.kcad", 420, 297).unwrap();
     let error = doc.execute("comment.add", json!({ "anchor": { "page": "Model", "point": [1, 1] }, "body": "Here" })).unwrap_err();
     assert!(error.contains("`anchor.point` must be { x, y }"), "{error}");
+    let error =
+        doc.execute("comment.add", json!({ "anchor": { "page": "Model", "point": { "x": 1, "y": 1, "z": 7 } }, "body": "Here" })).unwrap_err();
+    assert!(error.contains("`anchor.point.z`"), "{error}");
 }

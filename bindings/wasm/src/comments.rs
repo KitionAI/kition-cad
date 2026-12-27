@@ -161,6 +161,7 @@ impl CadDocument {
             caller.with_person_name(self.comment_name.as_deref())
         };
         let principal = caller.principal.clone();
+        self.threads_were_saved(self.session.threads());
         let written = self.session.write_comments(&principal, |model, tx| kdm_model::comments::write(model, tx, command, params, &caller))?;
         // Something to save now, in every format: a `.kcad` keeps the threads in the file, and a
         // DXF's go into the comments part beside it, which a host writes with the save.
