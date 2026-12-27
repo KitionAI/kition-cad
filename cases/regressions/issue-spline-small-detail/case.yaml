@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-spline-small-detail
+feature: cad.draw.curves
+intent: >-
+  A spline with a corner or a bump in a millionth of its parameter range is drawn with it, its extents
+  hold it, Trim finds where a line crosses it, the Midpoint snap counts its length, and a hatch
+  boundary read from a DXF keeps it, however near its knots are to each other. Trim takes nothing
+  but the part picked, and refuses where the numbers do not tell its ends apart. A curve is cut to
+  within a tolerance where it bends, and a file cannot make it cost more than so many chords, a
+  degree of 10 and the crossings next to the pick.
+layer: gate
+dimension: fidelity
+source:
+  kind: synthetic
+  from: crates/support/geom/tests/spline_detail.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-geom, test: spline_detail }
+  - cargo-test: { package: kition-cad-engine, filter: trim_finds_what_a_spline_has_between_two_near_knots }
+  - cargo-test: { package: kition-cad-engine, filter: trim_keeps_a_bump_at_the_end_of_a_spline }
+  - cargo-test: { package: kition-cad-engine, filter: a_trim_looks_for_the_crossings_next_to_the_pick_alone }
+  - cargo-test: { package: kition-cad-engine, test: snap_curves, filter: a_splines_midpoint_counts_what_is_between_two_near_knots }
+  - cargo-test: { package: kition-cad-io, test: hatch_spline_edge, filter: a_spline_edge_keeps_what_it_has_between_two_near_knots }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

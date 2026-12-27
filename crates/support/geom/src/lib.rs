@@ -14,6 +14,7 @@ mod mat;
 mod near;
 pub mod region;
 mod spline;
+mod spline_chords;
 mod spline_fit;
 mod vec;
 

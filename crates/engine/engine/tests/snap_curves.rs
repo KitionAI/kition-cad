@@ -119,3 +119,22 @@ fn spline_midpoint_perpendicular_and_tangent() {
     let d = (sp.eval(i + 1e-6) - sp.eval(i - 1e-6)).normalized();
     assert!(d.cross((q - base).normalized()).abs() < 1e-3, "the line from the base runs along the curve at {q:?}");
 }
+
+/// Half the length of this curve is on each side of the top of its bump, which takes a millionth of
+/// the parameter: steps along the parameter alone find the middle on the straight way.
+#[test]
+fn a_splines_midpoint_counts_what_is_between_two_near_knots() {
+    let (a, b) = (0.3, 0.3 + 1e-6);
+    let control = [(0, 0), (7, 0), (14, 0), (20, 0), (20, 60), (30, 60), (30, 0), (36, 0), (43, 0), (50, 0)];
+    let bump = kition_cad_geom::Spline {
+        degree: 3,
+        knots: vec![0.0, 0.0, 0.0, 0.0, a, a, a, b, b, b, 1.0, 1.0, 1.0, 1.0],
+        control: control.map(|(x, y)| Vec2::new(f64::from(x), f64::from(y))).to_vec(),
+        ..Default::default()
+    };
+    let mut s = Session::new();
+    s.doc_mut().unwrap().add(&Space::Model, Default::default(), EntityKind::Spline(bump)).unwrap();
+    let (middle, k) = snap_at(&s, Vec2::new(25.0, 45.0), mode::MID, None).expect("a midpoint at the top of the bump");
+    assert_eq!(k, mode::MID);
+    assert!(middle.near(Vec2::new(25.0, 45.0), 0.05), "{middle:?}");
+}

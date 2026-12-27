@@ -584,23 +584,31 @@ fn insert_knot(sp: &Spline, t: f64) -> Option<Spline> {
     })
 }
 
+/// Whether two parameters are one place of a spline. That they are near each other does not say so
+/// alone: two near knots may have a corner or a bump between them.
+fn one_place(sp: &Spline) -> impl Fn(f64, f64) -> bool + '_ {
+    let (at, tol) = (sp.curve(), 1e-9 * sp.polygon_len().max(1.0));
+    move |a, b| a == b || (a - b).abs() < 1e-12 && at(a).near(at(b), tol)
+}
+
 /// Split a spline at parameter `t` into (left, right). `None` at the ends.
 pub fn split_spline(sp: &Spline, t: f64) -> Option<(Spline, Spline)> {
     let (lo, hi) = sp.domain();
-    if !(t > lo + 1e-12 && t < hi - 1e-12) {
+    let one_place = one_place(sp);
+    if !(t > lo && t < hi) || one_place(lo, t) || one_place(hi, t) {
         return None;
     }
     let mut s = sp.clone();
     s.fit.clear();
-    let mult = |s: &Spline| s.knots.iter().filter(|k| (**k - t).abs() < 1e-12).count();
-    let mut guard = 0;
-    while mult(&s) < s.degree && guard < 64 {
+    // A knot in the same place is where it is split.
+    let away = |k: &&f64| (**k - t).abs();
+    let t = s.knots.iter().filter(|k| one_place(**k, t)).min_by(|a, b| away(a).total_cmp(&away(b))).copied().unwrap_or(t);
+    while s.knots.iter().filter(|k| **k == t).count() < s.degree {
         s = insert_knot(&s, t)?;
-        guard += 1;
     }
     let p = s.degree;
     // Knots equal to t now have multiplicity p; first index of t:
-    let first = s.knots.iter().position(|k| (*k - t).abs() < 1e-12)?;
+    let first = s.knots.iter().position(|k| *k == t)?;
     // Left: control points 0..first (count = first), knots 0..first+p ... + t
     let left_n = first;
     let mut lk: Vec<f64> = s.knots.get(..first)?.to_vec();
@@ -623,31 +631,32 @@ pub fn sub_spline(sp: &Spline, a: f64, b: f64) -> Option<Spline> {
     let mut s = sp.clone();
     s.fit.clear();
     s.closed = false;
-    if b < hi - 1e-12 {
+    let one_place = one_place(sp);
+    if b < hi && !one_place(b, hi) {
         s = split_spline(&s, b)?.0;
     }
-    if a > lo + 1e-12 {
+    if a > lo && !one_place(a, lo) {
         s = split_spline(&s, a)?.1;
     }
     Some(s)
 }
 
+/// The parameters that show a spline to a hundred thousandth of its length, and to 1e-4 at least, as
+/// the edges of a trim are: what crosses it or is near it is looked for between them.
+pub(crate) fn close_params(sp: &Spline) -> Vec<f64> {
+    sp.params((sp.polygon_len() * 1e-5).min(1e-4))
+}
+
 /// Parameter of the point on the spline nearest `p`.
 pub fn spline_param_of(sp: &Spline, p: Vec2) -> f64 {
-    let (lo, hi) = sp.domain();
     let at = sp.curve();
-    let n = 400;
-    let mut best = (f64::INFINITY, lo);
-    for i in 0..=n {
-        let t = lo + (hi - lo) * i as f64 / n as f64;
-        let d = at(t).dist(p);
-        if d < best.0 {
-            best = (d, t);
-        }
-    }
-    let step = (hi - lo) / n as f64;
-    let (mut a, mut b) = ((best.1 - step).max(lo), (best.1 + step).min(hi));
-    for _ in 0..60 {
+    let params = close_params(sp);
+    let points: Vec<Vec2> = params.iter().map(|t| at(*t)).collect();
+    let away = points.iter().zip(points.iter().skip(1)).map(|(a, b)| Line::new(*a, *b).dist(p));
+    let nearest = away.enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |(i, _)| i);
+    let param = |i: usize| params.get(i).or(params.last()).copied().unwrap_or_default();
+    let (mut a, mut b) = (param(nearest.saturating_sub(1)), param(nearest + 2));
+    for _ in 0..100 {
         let m1 = a + (b - a) / 3.0;
         let m2 = b - (b - a) / 3.0;
         if at(m1).dist(p) < at(m2).dist(p) {

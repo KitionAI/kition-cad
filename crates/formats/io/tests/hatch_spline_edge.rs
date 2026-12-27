@@ -80,6 +80,26 @@ fn a_loop_of_one_closed_spline_keeps_the_curve() {
     assert!(has(&boundary, 0.0, 10.0) && has(&boundary, -10.0, 0.0) && has(&boundary, 0.0, -10.0), "all the way round: {boundary:?}");
 }
 
+/// An edge along y = 0 with a bump 45 high from x = 20 to x = 30, in a millionth of the range of its
+/// knots: the bump is in the boundary, with no more vertices than an edge may have.
+#[test]
+fn a_spline_edge_keeps_what_it_has_between_two_near_knots() {
+    let (a, b) = (0.3, 0.3 + 1e-6);
+    let control = [(0.0, 0.0), (7.0, 0.0), (14.0, 0.0), (20.0, 0.0), (20.0, 60.0), (30.0, 60.0), (30.0, 0.0), (36.0, 0.0), (43.0, 0.0), (50.0, 0.0)];
+    let edges = format!(
+        "72\n4\n94\n3\n73\n0\n74\n0\n95\n14\n96\n10\n{}{}{}{}",
+        knots(&[0.0, 0.0, 0.0, 0.0, a, a, a, b, b, b, 1.0, 1.0, 1.0, 1.0]),
+        points(10, &control),
+        line((50.0, 0.0), (50.0, -10.0)),
+        line((50.0, -10.0), (0.0, 0.0)),
+    );
+    let boundary = boundary(&hatch(3, &edges));
+    let top = boundary.iter().map(|p| p.y).fold(0.0, f64::max);
+    assert!((top - 45.0).abs() < 0.01, "the bump is {top} high");
+    assert!(has(&boundary, 20.0, 0.0) && has(&boundary, 30.0, 0.0), "the corners at its feet: {boundary:?}");
+    assert!(boundary.len() <= 32 * control.len() + 2, "{} vertices", boundary.len());
+}
+
 /// Every curved edge was sampled by itself, with up to 4000 points: the save wrote more vertices than
 /// the reader takes in one boundary, and the last edges were gone when the file was opened again.
 #[test]

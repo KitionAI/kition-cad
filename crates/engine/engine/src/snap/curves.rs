@@ -1,21 +1,23 @@
 //! Snap points on ellipses, elliptical arcs and splines: the midpoint by length, and the
 //! perpendicular feet and tangent points from a base point. Splines (and perpendiculars on
-//! ellipses) are solved numerically: the parameter range is sampled, each sign change of the
+//! ellipses) are solved numerically: the parameter range is cut into steps, each sign change of the
 //! condition is narrowed by bisection, and every loop has a fixed bound.
 
 use kition_cad_geom::{Circle, Ellipse, Spline, Vec2, angle_in_sweep};
 
-/// Parameter samples along a curve (sign changes and length).
-const SAMPLES: usize = 512;
+/// Steps along an ellipse (sign changes and length).
+const STEPS: usize = 512;
+/// How near the steps along a spline keep to it, as a part of its length: about as many as an ellipse
+/// has, and more where it bends more.
+const NEAR: f64 = 1e-4;
 /// Bisection steps per root (the bracket shrinks to 2⁻⁶⁰ of a sample step).
 const BISECT: usize = 60;
 /// The most solutions one curve offers.
 const MAX_ROOTS: usize = 16;
 
-/// A curve given by a parameter range, its points and its derivative.
+/// A curve given by the steps along its parameter, its points and its derivative.
 struct Param<'a> {
-    lo: f64,
-    hi: f64,
+    steps: Vec<f64>,
     at: &'a dyn Fn(f64) -> Vec2,
     d: &'a dyn Fn(f64) -> Vec2,
 }
@@ -25,7 +27,8 @@ impl Param<'_> {
         let (u, v) = (e.major, e.minor());
         let lo = e.start;
         let hi = e.start + e.sweep();
-        f(&Param { lo, hi, at: &|t| e.at_param(t), d: &|t| v * t.cos() - u * t.sin() })
+        let steps = (0..=STEPS).map(|i| lo + (hi - lo) * i as f64 / STEPS as f64).collect();
+        f(&Param { steps, at: &|t| e.at_param(t), d: &|t| v * t.cos() - u * t.sin() })
     }
 
     fn spline(s: &Spline, f: impl FnOnce(&Param) -> Vec<Vec2>) -> Vec<Vec2> {
@@ -39,26 +42,27 @@ impl Param<'_> {
             let (a, b) = ((t - h).max(lo), (t + h).min(hi));
             if b > a { (at(b) - at(a)) / (b - a) } else { Vec2::ZERO }
         };
-        f(&Param { lo, hi, at: &at, d: &d })
+        f(&Param { steps: s.params(s.polygon_len() * NEAR), at: &at, d: &d })
     }
 
-    fn param(&self, i: usize) -> f64 {
-        self.lo + (self.hi - self.lo) * i as f64 / SAMPLES as f64
+    /// Each step: where it begins and where it ends.
+    fn steps(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
+        self.steps.iter().copied().zip(self.steps.iter().copied().skip(1))
     }
 
     /// The point halfway along the curve's length.
     fn mid(&self) -> Option<Vec2> {
-        let pts: Vec<Vec2> = (0..=SAMPLES).map(|i| (self.at)(self.param(i))).collect();
+        let pts: Vec<Vec2> = self.steps.iter().map(|t| (self.at)(*t)).collect();
         let lens: Vec<f64> = pts.windows(2).map(|w| if let [a, b] = w { a.dist(*b) } else { 0.0 }).collect();
         let total: f64 = lens.iter().sum();
         if !(total.is_finite() && total > 0.0) {
             return None;
         }
         let mut run = 0.0;
-        for (i, l) in lens.iter().enumerate() {
+        for ((from, to), l) in self.steps().zip(&lens) {
             if run + l >= total / 2.0 && *l > 0.0 {
                 let k = (total / 2.0 - run) / l;
-                let t = self.param(i) + (self.param(i + 1) - self.param(i)) * k;
+                let t = from + (to - from) * k;
                 return Some((self.at)(t)).filter(|p| p.is_finite());
             }
             run += l;
@@ -71,7 +75,7 @@ impl Param<'_> {
     /// sign flip at a kink or a pole is not taken for a solution.
     fn solve(&self, base: Vec2, cond: fn(Vec2, Vec2) -> f64) -> Vec<Vec2> {
         let g = |t: f64| cond((self.at)(t) - base, (self.d)(t));
-        let samples: Vec<(Vec2, Vec2)> = (0..=SAMPLES).map(|i| ((self.at)(self.param(i)) - base, (self.d)(self.param(i)))).collect();
+        let samples: Vec<(Vec2, Vec2)> = self.steps.iter().map(|t| ((self.at)(*t) - base, (self.d)(*t))).collect();
         let vals: Vec<f64> = samples.iter().map(|(r, d)| cond(*r, *d)).collect();
         // A curve on which every point qualifies (a circle seen from its centre) has no
         // particular solution.
@@ -80,12 +84,11 @@ impl Param<'_> {
             return Vec::new();
         }
         let mut out: Vec<Vec2> = Vec::new();
-        for i in 0..SAMPLES {
-            let (Some(&ga), Some(&gb)) = (vals.get(i), vals.get(i + 1)) else { break };
+        for ((from, to), (&ga, &gb)) in self.steps().zip(vals.iter().zip(vals.iter().skip(1))) {
             if !(ga.is_finite() && gb.is_finite()) || (ga > 0.0) == (gb > 0.0) && ga != 0.0 {
                 continue;
             }
-            let (mut a, mut b, mut fa) = (self.param(i), self.param(i + 1), ga);
+            let (mut a, mut b, mut fa) = (from, to, ga);
             for _ in 0..BISECT {
                 let m = 0.5 * (a + b);
                 let fm = g(m);

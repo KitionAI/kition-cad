@@ -2006,20 +2006,74 @@ fn ellipse_kind(e: &Ellipse) -> EntityKind {
 /// Intersections of a sampled curve `eval(t)` (parameters `ts`) with the cutting segments,
 /// as curve parameters refined by bisection on the exact curve.
 fn hits_on(eval: &dyn Fn(f64) -> Vec2, ts: &[f64], cut: &[Segment]) -> Vec<f64> {
-    let mut out = Vec::new();
     let near = SegmentBoxes::new(cut);
-    for w in ts.windows(2) {
-        let (Some(t0), Some(t1)) = (w.first().copied(), w.get(1).copied()) else { continue };
-        let (a, b) = (eval(t0), eval(t1));
-        let sg = Segment::Line(Line::new(a, b));
-        for c in near.crossing(&sg) {
-            for x in intersect_ext(&sg, c, false) {
-                let f = Line::new(a, b).param_of(x).clamp(0.0, 1.0);
-                out.push(refine_hit(eval, c, t0, t1, t0 + (t1 - t0) * f));
-            }
+    let mut room = usize::MAX;
+    (1..ts.len()).filter_map(|i| hits_between(eval, ts.get(i - 1..=i)?, &near, &mut room)).flatten().collect()
+}
+
+/// [`hits_on`] for one chord of the curve, the one between the two parameters `ts`. Every cutting
+/// segment looked at takes from `room`, and one that crosses as much as looking for the place costs:
+/// `None` when it is used up.
+fn hits_between(eval: &dyn Fn(f64) -> Vec2, ts: &[f64], near: &SegmentBoxes, room: &mut usize) -> Option<Vec<f64>> {
+    let [t0, t1] = *ts else { return Some(Vec::new()) };
+    let (a, b) = (eval(t0), eval(t1));
+    let sg = Segment::Line(Line::new(a, b));
+    let mut out = Vec::new();
+    for c in near.crossing(&sg) {
+        *room = room.checked_sub(1)?;
+        for x in intersect_ext(&sg, c, false) {
+            *room = room.checked_sub(REFINE)?;
+            let f = Line::new(a, b).param_of(x).clamp(0.0, 1.0);
+            out.push(refine_hit(eval, c, t0, t1, t0 + (t1 - t0) * f));
         }
     }
-    out
+    Some(out)
+}
+
+/// The steps that find where a chord's crossing is on the curve.
+const REFINE: usize = 60;
+
+/// How much a trim of a spline looks at before it is refused, in cutting segments next to a chord.
+const TRIM_ROOM: usize = 20_000_000;
+
+/// The crossings of a curve with the cutting segments on both sides of its parameter `tp`, the nearest
+/// one each way, but for those that are `at_end`. The chords between `ts` are gone through from there
+/// outward up to the first that has one: what a file makes cross beyond is not collected.
+fn hits_beside(
+    eval: &dyn Fn(f64) -> Vec2,
+    ts: &[f64],
+    cut: &[Segment],
+    tp: f64,
+    at_end: &dyn Fn(f64) -> bool,
+    mut room: usize,
+) -> Result<(Option<f64>, Option<f64>)> {
+    let near = SegmentBoxes::new(cut);
+    // On which side of the pick a crossing is cannot be told where rounding decides it.
+    let doubt = 4.0 * f64::EPSILON * ts.first().zip(ts.last()).map_or(0.0, |(a, b)| a.abs().max(b.abs()));
+    let mut hits = |chord: usize| -> Result<Vec<f64>> {
+        let ts = ts.get(chord..chord + 2).unwrap_or_default();
+        let hits = hits_between(eval, ts, &near, &mut room).ok_or_else(|| other("The cutting edges are too many to trim that object by."))?;
+        if hits.iter().any(|t| (t - tp).abs() <= doubt && !at_end(*t)) {
+            return Err(other("The cutting edge is too near to tell which side of it to trim."));
+        }
+        Ok(hits)
+    };
+    let chords = ts.len().saturating_sub(1);
+    let here = ts.partition_point(|t| *t <= tp).saturating_sub(1).min(chords.saturating_sub(1));
+    let (mut before, mut after) = (None, None);
+    for chord in (0..=here).rev() {
+        before = hits(chord)?.into_iter().filter(|t| *t < tp && !at_end(*t)).reduce(f64::max);
+        if before.is_some() {
+            break;
+        }
+    }
+    for chord in here..chords {
+        after = hits(chord)?.into_iter().filter(|t| *t > tp && !at_end(*t)).reduce(f64::min);
+        if after.is_some() {
+            break;
+        }
+    }
+    Ok((before, after))
 }
 
 /// Signed side of `p` relative to a cutting segment (line side, or inside/outside an arc's circle).
@@ -2036,7 +2090,7 @@ fn refine_hit(eval: &dyn Fn(f64) -> Vec2, c: &Segment, t0: f64, t1: f64, guess: 
     if !(fa.is_finite() && fb.is_finite()) || fa * fb > 0.0 {
         return guess;
     }
-    for _ in 0..60 {
+    for _ in 0..REFINE {
         let m = (a + b) / 2.0;
         let fm = side_of(c, eval(m));
         if fa * fm <= 0.0 {
@@ -2105,31 +2159,26 @@ pub(crate) fn trim_other(k: &EntityKind, cut: &[Segment], pick: Vec2) -> Result<
                 return Err(other("Invalid spline."));
             }
             let (lo_d, hi_d) = sp.domain();
-            let n = 512;
-            let params: Vec<f64> = (0..=n).map(|i| lo_d + (hi_d - lo_d) * i as f64 / n as f64).collect();
+            let params = curves::close_params(sp);
             let eval = sp.curve();
-            let mut ts: Vec<f64> =
-                hits_on(&eval, &params, cut).into_iter().filter(|t| *t > lo_d + 1e-9 * (hi_d - lo_d) && *t < hi_d - 1e-9 * (hi_d - lo_d)).collect();
-            ts.sort_by(f64::total_cmp);
-            ts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
-            let tp = curves::spline_param_of(sp, pick);
-            let lo = ts.iter().copied().filter(|t| *t < tp).fold(lo_d, f64::max);
-            let hi = ts.iter().copied().filter(|t| *t > tp).fold(hi_d, f64::min);
-            if lo == lo_d && hi == hi_d {
+            // A cutting edge through an end of the curve cuts nothing off: all from there to the end is in
+            // one place. Near the end by its parameter alone, a crossing may have a bump before it.
+            let (near, tol) = (1e-9 * (hi_d - lo_d), 1e-8 * sp.polygon_len().max(1.0));
+            let at = &eval;
+            let at_end = |t: f64| {
+                let (start, end) = (at(lo_d), at(hi_d));
+                let in_place = |of: Vec2| move |t: &f64| at(*t).near(of, tol);
+                t - lo_d <= near && params.iter().take_while(|p| **p < t).chain([&t]).all(in_place(start))
+                    || hi_d - t <= near && params.iter().rev().take_while(|p| **p > t).chain([&t]).all(in_place(end))
+            };
+            let (before, after) = hits_beside(&eval, &params, cut, curves::spline_param_of(sp, pick), &at_end, TRIM_ROOM)?;
+            if before.is_none() && after.is_none() {
                 return Err(none());
             }
-            let mut v = Vec::new();
-            if lo > lo_d
-                && let Some(a) = curves::sub_spline(sp, lo_d, lo)
-            {
-                v.push(EntityKind::Spline(a));
-            }
-            if hi < hi_d
-                && let Some(b) = curves::sub_spline(sp, hi, hi_d)
-            {
-                v.push(EntityKind::Spline(b));
-            }
-            Ok(v)
+            // A part that cannot be had as a curve of its own would go with the trimmed one.
+            let part = |a: f64, b: f64| curves::sub_spline(sp, a, b).map(EntityKind::Spline).ok_or_else(|| other("The spline cannot be cut there."));
+            let parts = [before.map(|t| part(lo_d, t)), after.map(|t| part(t, hi_d))];
+            parts.into_iter().flatten().collect()
         }
         _ => Err(other("Cannot trim that object.")),
     }

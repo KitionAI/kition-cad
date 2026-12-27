@@ -830,10 +830,9 @@ fn spline_edge(tags: &[Tag], at: &mut usize, from: Option<Vec2>, room: usize) ->
     if !sp.is_valid() {
         sp = if sp.control.len() >= 2 { Spline::from_control(sp.control, degree) } else { Spline::fit_with(&sp.fit, closed, sp.fit_opts) };
     }
-    // The same number in every span of the knots: where two of them meet is a vertex.
-    let spans = sp.spans();
-    let n = sp.segments(1e-3).max(4 * spans).min(room);
-    let mut points = if sp.is_valid() { sp.sampled(if n < spans { n } else { n - n % spans }) } else { sp.control };
+    // As many as show it and there is room for, more of them where it bends more. A knot is a vertex.
+    let n = sp.segments(1e-3).max(4 * sp.spans()).min(room);
+    let mut points = if sp.is_valid() { sp.shared_out(n) } else { sp.control };
     if points.first().zip(from).is_some_and(|(first, from)| first.near(from, 1e-9)) {
         points.remove(0);
     }

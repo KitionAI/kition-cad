@@ -24,10 +24,15 @@ pub struct Spline {
 }
 
 impl Spline {
+    /// The highest degree a curve has, as the commands and the exchange files give it. A point costs the
+    /// square of the degree, so a file that says more says how long looking at it takes: it is no valid
+    /// spline, and shows as the lines between its control points.
+    pub const MAX_DEGREE: usize = 10;
+
     /// A clamped uniform spline over control points.
     pub fn from_control(control: Vec<Vec2>, degree: usize) -> Spline {
         let n = control.len();
-        let degree = degree.clamp(1, n.saturating_sub(1).max(1));
+        let degree = degree.clamp(1, n.saturating_sub(1).clamp(1, Self::MAX_DEGREE));
         let knots = clamped_uniform_knots(n, degree);
         Spline { degree, knots, control, weights: Vec::new(), fit: Vec::new(), closed: false, fit_opts: FitOptions::default() }
     }
@@ -58,7 +63,10 @@ impl Spline {
 
     pub fn is_valid(&self) -> bool {
         let n = self.control.len();
-        n > self.degree && self.degree >= 1 && self.knots.len() == n + self.degree + 1 && self.knots.windows(2).all(|w| w.first() <= w.get(1))
+        n > self.degree
+            && (1..=Self::MAX_DEGREE).contains(&self.degree)
+            && self.knots.len() == n + self.degree + 1
+            && self.knots.windows(2).all(|w| w.first() <= w.get(1))
     }
 
     pub fn domain(&self) -> (f64, f64) {
@@ -100,19 +108,13 @@ impl Spline {
         if wsum.abs() > 1e-300 { p / wsum } else { p }
     }
 
-    pub fn tessellate(&self, tol: f64) -> Vec<Vec2> {
-        if !self.is_valid() {
-            return self.control.clone();
-        }
-        self.sampled(self.segments(tol))
-    }
-
-    /// How many segments show the curve to about `tol`: by the length of its control polygon, at
-    /// most 4000, and for a curve that turns more often than that shows, four in every span of its
-    /// knots, as far as each is longer than a few `tol` (a shorter one shows nothing more).
+    /// How many even steps show the curve to about `tol` where its knots are even too: by the length
+    /// of its control polygon, at most 4000, and for a curve that turns more often than that shows,
+    /// four in every span of its knots, as far as each is longer than a few `tol` (a shorter one shows
+    /// nothing more). [`Spline::params`] cuts them further where they do not do.
     pub fn segments(&self, tol: f64) -> usize {
         let tol = tol.max(1e-9);
-        let poly: f64 = self.control.windows(2).map(|w| w.first().zip(w.get(1)).map(|(a, b)| a.dist(*b)).unwrap_or(0.0)).sum();
+        let poly = self.polygon_len();
         let n = ((poly / tol).sqrt() * 2.0).clamp(8.0, 2000.0) as usize * self.degree.max(1);
         n.min(4000).max((4 * self.spans()).min((poly / (4.0 * tol)) as usize))
     }
@@ -120,14 +122,6 @@ impl Spline {
     /// How many polynomial pieces the curve is of: the spans of its knots that are not empty.
     pub fn spans(&self) -> usize {
         self.knots.windows(2).filter(|pair| pair.first() < pair.get(1)).count().max(1)
-    }
-
-    /// The curve as `n` segments of the same length in its parameter, from its start to its end.
-    pub fn sampled(&self, n: usize) -> Vec<Vec2> {
-        let (lo, hi) = self.domain();
-        let n = n.max(1);
-        let at = self.curve();
-        (0..=n).map(|i| at(lo + (hi - lo) * i as f64 / n as f64)).collect()
     }
 
     pub fn bounds(&self) -> Bounds2 {

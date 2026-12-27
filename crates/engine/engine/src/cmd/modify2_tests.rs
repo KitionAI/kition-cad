@@ -1,7 +1,8 @@
 use kition_cad_doc::{EntityKind, Handle, Space};
-use kition_cad_geom::{Arc, Polyline, Vec2};
+use kition_cad_geom::{Arc, Line, Polyline, Segment, Vec2};
 use serde_json::{Value, json};
 
+use super::{TRIM_ROOM, curves, hits_beside, trim_other};
 use crate::Session;
 
 fn last(s: &Session) -> EntityKind {
@@ -545,6 +546,124 @@ fn trim_and_extend_ellipse_and_spline() {
         k => panic!("{k:?}"),
     }
     assert!(s.execute("object.extend", &json!({"id": nh, "pick": [4.5, 0]})).is_err());
+}
+
+/// A straight way from (0, 0) to (50, 0) with a bump 45 high from x = 20 to x = 30, in the `width` from
+/// `from` of a parameter range of 1.
+fn bump(from: f64, width: f64) -> kition_cad_geom::Spline {
+    let (a, b) = (from, from + width);
+    let control = [(0, 0), (7, 0), (14, 0), (20, 0), (20, 60), (30, 60), (30, 0), (36, 0), (43, 0), (50, 0)];
+    kition_cad_geom::Spline {
+        degree: 3,
+        knots: vec![0.0, 0.0, 0.0, 0.0, a, a, a, b, b, b, 1.0, 1.0, 1.0, 1.0],
+        control: control.map(|(x, y)| Vec2::new(f64::from(x), f64::from(y))).to_vec(),
+        ..Default::default()
+    }
+}
+
+/// What is left of `spline` after a trim at `pick` with the line y = 20 as the cutting edge.
+fn trimmed_at_20(spline: &kition_cad_geom::Spline, pick: [f64; 2]) -> std::result::Result<Vec<kition_cad_geom::Spline>, String> {
+    let mut s = Session::new();
+    let id = s.doc_mut().unwrap().add(&Space::Model, kition_cad_doc::Common::default(), EntityKind::Spline(spline.clone())).unwrap().hex();
+    s.execute("line.add", &json!({"points": [[-10, 20], [60, 20]]})).unwrap();
+    let answer = s.execute("object.trim", &json!({"id": id, "pick": pick}));
+    let ids: Vec<String> = match &answer {
+        Ok(answer) => answer["ids"].as_array().unwrap().iter().map(|id| id.as_str().unwrap().to_owned()).collect(),
+        Err(_) => vec![id],
+    };
+    let left = ids.iter().map(|id| match kind(&s, id) {
+        EntityKind::Spline(x) => x,
+        k => panic!("{k:?}"),
+    });
+    let left: Vec<_> = left.collect();
+    answer.map(|_| left.clone()).map_err(|why| {
+        assert_eq!(left, std::slice::from_ref(spline), "a refused trim changes nothing");
+        why.to_string()
+    })
+}
+
+/// No even steps along the curve meet the bump, and its two crossings with the line are nearer in the
+/// curve's parameter than any two that count as one elsewhere: they stay two, and nothing but the part
+/// picked goes.
+#[test]
+fn trim_finds_what_a_spline_has_between_two_near_knots() {
+    let ends = |x: &kition_cad_geom::Spline| (x.eval(x.domain().0), x.eval(x.domain().1));
+    for width in [1e-6, 1e-9, 1e-12, 1e-13] {
+        let bump = bump(0.3, width);
+        // As near as the numbers of the parameter there are to each other.
+        let tol = 1e-6 + 2e-14 / width;
+        // The top of the bump goes, and both ways up to the line stay.
+        let left = trimmed_at_20(&bump, [25.0, 45.0]).unwrap();
+        let [before, after] = left.as_slice() else { panic!("{width}: {left:?}") };
+        assert!(near(ends(before).0, 0.0, 0.0) && (ends(before).1.y - 20.0).abs() < tol, "{width}: {:?}", ends(before));
+        assert!(near(ends(after).1, 50.0, 0.0) && (ends(after).0.y - 20.0).abs() < tol, "{width}: {:?}", ends(after));
+        assert!(ends(before).1.x < 25.0 && ends(after).0.x > 25.0);
+        assert!([before, after].iter().all(|x| x.bounds().max.y < 20.001 + tol), "{width}");
+        // The way up to it goes, and the rest stays with the top.
+        let left = trimmed_at_20(&bump, [5.0, 0.0]).unwrap();
+        let [rest] = left.as_slice() else { panic!("{width}: {left:?}") };
+        assert!((ends(rest).0.y - 20.0).abs() < tol && ends(rest).0.x < 25.0 && near(ends(rest).1, 50.0, 0.0), "{width}: {:?}", ends(rest));
+        assert!((rest.bounds().max.y - 45.0).abs() < 1e-3);
+    }
+    // Narrower than the numbers can tell its sides apart, nothing is trimmed.
+    let refused = trimmed_at_20(&bump(0.3, 3e-16), [25.0, 45.0]).unwrap_err();
+    assert!(refused.contains("too near"), "{refused}");
+}
+
+/// A bump at the very start of the curve is not taken for the end of it.
+#[test]
+fn trim_keeps_a_bump_at_the_end_of_a_spline() {
+    let control = [(0, 0), (5, 45), (10, 0), (50, 0), (50, 40)];
+    let spike = kition_cad_geom::Spline {
+        degree: 1,
+        knots: vec![0.0, 0.0, 1e-10, 2e-10, 0.6, 1.0, 1.0],
+        control: control.map(|(x, y)| Vec2::new(f64::from(x), f64::from(y))).to_vec(),
+        ..Default::default()
+    };
+    let left = trimmed_at_20(&spike, [30.0, 0.0]).unwrap();
+    let [first, last] = left.as_slice() else { panic!("{left:?}") };
+    assert!(near(first.eval(first.domain().0), 0.0, 0.0) && (first.bounds().max.y - 45.0).abs() < 1e-3, "{first:?}");
+    assert!((first.eval(first.domain().1).y - 20.0).abs() < 1e-3 && near(last.eval(last.domain().1), 50.0, 40.0), "{left:?}");
+    // An edge through the end itself cuts nothing off there.
+    let mut from_20 = spike;
+    from_20.control[0].y = 20.0;
+    from_20.knots = vec![0.0, 0.0, 0.2, 0.4, 0.6, 1.0, 1.0];
+    for pick in [[2.5, 32.5], [0.0, 20.0]] {
+        let left = trimmed_at_20(&from_20, pick).unwrap();
+        let [rest] = left.as_slice() else { panic!("{left:?}") };
+        assert!((rest.eval(rest.domain().0).y - 20.0).abs() < 1e-6 && near(rest.eval(rest.domain().1), 50.0, 40.0), "{rest:?}");
+    }
+}
+
+/// A curve that goes to and fro across many cutting edges crosses them in more places than there is
+/// memory for. Those next to the pick are what a trim needs, and no others are looked for.
+#[test]
+fn a_trim_looks_for_the_crossings_next_to_the_pick_alone() {
+    const MANY: i32 = 3000;
+    let control = (0..=MANY).map(|i| Vec2::new(f64::from(i % 2) * 2.0 - 1.0, f64::from(i))).collect();
+    let zigzag = kition_cad_geom::Spline::from_control(control, 1);
+    let lines: Vec<Segment> = (0..MANY)
+        .map(|i| f64::from(i) / f64::from(MANY) * 1.8 - 0.9)
+        .map(|x| Segment::Line(Line::new(Vec2::new(x, -1.0), Vec2::new(x, f64::from(MANY) + 1.0))))
+        .collect();
+    let pick = Vec2::new(1.0, 1501.0);
+    let looked = std::cell::Cell::new(0_usize);
+    let curve = zigzag.curve();
+    let eval = |t: f64| {
+        looked.set(looked.get() + 1);
+        curve(t)
+    };
+    let params = curves::close_params(&zigzag);
+    let tp = curves::spline_param_of(&zigzag, pick);
+    let (before, after) = hits_beside(&eval, &params, &lines, tp, &|_| false, TRIM_ROOM).unwrap();
+    let (before, after) = (before.unwrap(), after.unwrap());
+    assert!((curve(before).x - 0.8994).abs() < 1e-6 && (curve(after).x - 0.8994).abs() < 1e-6, "{:?} {:?}", curve(before), curve(after));
+    assert!(before < tp && tp < after && looked.get() < 500 * MANY as usize, "{} points looked at", looked.get());
+    // More than it may look at is refused, not begun.
+    let why = hits_beside(&eval, &params, &lines, tp, &|_| false, 1000).unwrap_err().to_string();
+    assert!(why.contains("too many"), "{why}");
+    let left = trim_other(&EntityKind::Spline(zigzag.clone()), &lines, pick).unwrap();
+    assert_eq!(left.len(), 2);
 }
 
 #[test]

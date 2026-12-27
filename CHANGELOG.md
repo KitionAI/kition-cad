@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A spline is cut to within a tolerance where it bends, not at even steps along it. A corner or a bump
+  between two near knots was missing from the drawing, the exports, the extents, the Midpoint snap, a
+  trim and the hatch it bounds. Trim takes nothing but the part picked, also where two crossings are
+  nearly in one place. A spline of a degree above 10, which only a damaged `.kcad` has, shows as the
+  lines between its control points instead of taking minutes.
 - Text in a DXF older than R2007 is read in the code page the file names, so Chinese, Japanese,
   Korean, Cyrillic, Greek and other text is right, and stays right when the drawing is saved. It was
   read as Latin text, and the first save wrote that. A character written as `\M+nXXXX` is read too,
