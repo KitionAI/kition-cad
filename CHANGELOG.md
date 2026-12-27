@@ -51,6 +51,8 @@
   so `D:\Plans\Level {A}` lost letters and braces and broke into two lines. A paragraph that holds
   formatting codes is still read and written with them. An escaped backslash before a `P` no longer
   breaks the line in the editor's text box and Properties panel.
+- `¹`, `²`, `³`, `×` and `µ` are characters of the drafting font. The editor, which has no installed
+  fonts, drew each as a box, such as the room areas (`23.3 m²`) of the apartment plan.
 
 ## 0.2.2026122601
 
