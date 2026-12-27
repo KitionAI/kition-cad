@@ -1,6 +1,9 @@
 //! Utilities: CAL (expression calculator), FIND and REPLACE (text in the current space), MASSPROP,
 //! MEASUREGEOM.
 
+use std::borrow::Cow;
+use std::ops::Range;
+
 use kition_cad_doc::{EntityKind, Handle, entity_bounds};
 use kition_cad_geom::{Bounds2, Polyline, Vec2};
 use serde_json::{Value, json};
@@ -218,40 +221,54 @@ fn run_cal(_s: &mut Session, p: &Value) -> Result<Value> {
 
 // ---------------- FIND ----------------
 
-fn replace_in(text: &str, find: &str, rep: &str, case: bool, whole: bool) -> (String, usize) {
+/// Where `text` holds `find`, as byte ranges in order.
+fn found_in(text: &str, find: &str, case: bool, whole: bool) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
     if find.is_empty() {
-        return (text.to_string(), 0);
+        return found;
     }
     let hay = if case { text.to_string() } else { text.to_lowercase() };
     let needle = if case { find.to_string() } else { find.to_lowercase() };
-    let mut out = String::new();
-    let mut n = 0;
-    let mut last = 0;
     let mut start = 0;
     while let Some(pos) = hay.get(start..).and_then(|h| h.find(&needle)).map(|p| p + start) {
         let end = pos + needle.len();
         let boundary = |i: usize| hay.get(..i).and_then(|s| s.chars().last()).is_none_or(|c| !c.is_alphanumeric());
         let after = hay.get(end..).and_then(|s| s.chars().next()).is_none_or(|c| !c.is_alphanumeric());
         if !whole || (boundary(pos) && after) {
-            out.push_str(text.get(last..pos).unwrap_or(""));
-            out.push_str(rep);
-            last = end;
-            n += 1;
+            found.push(pos..end);
         }
         start = end.max(pos + 1);
         if start >= hay.len() {
             break;
         }
     }
+    found
+}
+
+fn replace_in(text: &str, find: &str, rep: &str, case: bool, whole: bool) -> (String, usize) {
+    let found = found_in(text, find, case, whole);
+    let mut out = String::new();
+    let mut last = 0;
+    for at in &found {
+        out.push_str(text.get(last..at.start).unwrap_or(""));
+        out.push_str(rep);
+        last = at.end;
+    }
     out.push_str(text.get(last..).unwrap_or(""));
-    (out, n)
+    (out, found.len())
 }
 
 /// Whether `text` holds the search of `edit.find` or `edit.replace`'s parameters (`text`,
-/// `matchCase`, `wholeWord`).
-pub fn find_matches(text: &str, p: &Value) -> bool {
+/// `matchCase`, `wholeWord`). `mtext` contents are searched as they show, without their codes.
+pub fn find_matches(text: &str, mtext: bool, p: &Value) -> bool {
     let Some(find) = str_param(p, "text") else { return false };
-    replace_in(text, find, find, bool_or(p, "matchCase", false), bool_or(p, "wholeWord", false)).1 > 0
+    let plain = if mtext { Cow::Owned(kition_cad_fonts::plain_mtext(text)) } else { Cow::Borrowed(text) };
+    !found_in(&plain, find, bool_or(p, "matchCase", false), bool_or(p, "wholeWord", false)).is_empty()
+}
+
+/// Whether the text of `kind` is MTEXT contents, with formatting codes, and not plain.
+pub fn holds_mtext(kind: &EntityKind) -> bool {
+    matches!(kind, EntityKind::MText(_) | EntityKind::MLeader(_) | EntityKind::Dimension(_))
 }
 
 /// A search of FIND and REPLACE: the text and how it matches.
@@ -272,12 +289,18 @@ impl Search {
         format!("{space:?}|{}|{}|{}", self.case, self.whole, self.text)
     }
 
-    /// The matches in `kind`'s text with `with` written in their place (`with` the text itself
-    /// leaves `kind` as it is), and how many there were.
+    /// The matches in `kind`'s text with `with` written in their place, and how many there were.
+    /// MTEXT contents are searched as they show, and `with` is plain text in them.
     fn apply(&self, kind: &mut EntityKind, with: &str) -> usize {
         let mut hits = 0;
+        let mtext = holds_mtext(kind);
         let mut apply = |t: &mut String| {
-            let (nt, n) = replace_in(t, &self.text, with, self.case, self.whole);
+            let (nt, n) = if mtext {
+                let found = found_in(&kition_cad_fonts::plain_mtext(t), &self.text, self.case, self.whole);
+                (kition_cad_fonts::replace_mtext(t, &found, with), found.len())
+            } else {
+                replace_in(t, &self.text, with, self.case, self.whole)
+            };
             if n > 0 {
                 hits += n;
                 *t = nt;

@@ -8,7 +8,7 @@
 //! one, the stored form untouched.
 
 use kition_cad_doc::{Drawing, Entity, EntityKind};
-use kition_cad_fonts::{mtext_as_plain, mtext_lines};
+use kition_cad_fonts::plain_mtext;
 use serde_json::{Map, Value, json};
 
 use super::ids::{self, Record};
@@ -38,12 +38,6 @@ fn text_members(d: &Drawing, o: &mut Map<String, Value>, t: &kition_cad_doc::Tex
         o.insert("verticalAlign".into(), json!("middle"));
     }
     record_ref(d, o, "style", Record::TextStyle);
-}
-
-/// MTEXT contents as an agent reads and writes them: plain text, or, where they hold formatting
-/// codes, with the codes.
-fn mtext_text(contents: &str) -> Value {
-    json!(mtext_as_plain(contents).unwrap_or_else(|| mtext_lines(contents)))
 }
 
 /// The entity `e` of drawing `d` in the agent's form.
@@ -77,7 +71,7 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
         EntityKind::MText(t) => {
             rename(&mut o, "insert", "at");
             o.remove("contents");
-            o.insert("text".into(), mtext_text(&t.contents));
+            o.insert("text".into(), json!(plain_mtext(&t.contents)));
             record_ref(d, &mut o, "style", Record::TextStyle);
         }
         EntityKind::Insert(_) => {
@@ -90,7 +84,8 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
                 }
             }
         }
-        EntityKind::Dimension(_) => {
+        EntityKind::Dimension(dm) => {
+            o.insert("text".into(), json!(plain_mtext(&dm.text)));
             const POINTS: [(&str, &str); 6] =
                 [("defpt", "definitionPoint"), ("p13", "p1"), ("p14", "p2"), ("p15", "p3"), ("p16", "arcPoint"), ("textMid", "textAt")];
             for (from, to) in POINTS.iter().chain(&[("text", "textOverride")]) {
@@ -125,7 +120,7 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
         EntityKind::Leader(_) => rename(&mut o, "vertices", "points"),
         EntityKind::MLeader(m) => {
             if let (Some(t), Some(text)) = (&m.text, o.get_mut("text")) {
-                text["contents"] = mtext_text(&t.contents);
+                text["contents"] = json!(plain_mtext(&t.contents));
             }
         }
         EntityKind::Table(t) => {

@@ -41,7 +41,7 @@ mod spline_opts;
 mod table;
 mod trimextend;
 mod utility;
-pub use utility::{eval as calculate, find_matches};
+pub use utility::{eval as calculate, find_matches, holds_mtext};
 mod view;
 
 pub mod curves;

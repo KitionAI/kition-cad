@@ -1359,6 +1359,31 @@ fn geometric_and_dimensional_constraints_survive_save_and_reopen() {
     assert_eq!(ok(&mut again, "constraint.settings", json!({})), settings);
 }
 
+/// The plain text an agent gives comes back as it was given, not only as MTEXT contents that are
+/// equal: its backslashes, braces and line ends are in the file as MTEXT writes them.
+#[test]
+fn an_agents_plain_text_survives_save_and_reopen() {
+    use kition_cad_engine::agent;
+    let call = |s: &mut Session, command: &str, params: Value| s.execute(agent::CALL, &agent::wrap(command, params)).unwrap();
+    let text = "D:\\Plans\\Level {A}\r\n\\~ \\U+2205 \\S1/2;";
+    let mut s = Session::new();
+    let at = |x: i32, y: i32| json!({ "x": x, "y": y });
+    call(&mut s, "multilineText.add", json!({ "at": at(0, 0), "text": text }));
+    call(&mut s, "leader.add", json!({ "points": [at(0, -20), at(10, -10)], "text": text }));
+    call(&mut s, "dimension.add", json!({ "type": "aligned", "p1": at(0, 0), "p2": at(10, 0), "at": at(0, 5), "text": text }));
+    let read = |s: &mut Session| {
+        let texts =
+            |answer: Value, member: &str| -> Vec<Value> { answer["entities"].as_array().unwrap().iter().map(|e| e[member].clone()).collect() };
+        let mut found = texts(call(s, "object.query", json!({ "kind": "mText" })), "text");
+        found.extend(texts(call(s, "object.query", json!({ "kind": "dimension" })), "textOverride"));
+        found
+    };
+    let given = json!(text.replace("\r\n", "\n"));
+    assert_eq!(read(&mut s), [given.clone(), given.clone(), given.clone()]);
+    survives_save_and_reopen(&mut s, "agent-text");
+    assert_eq!(read(&mut reopened(&mut s, "agent-text")), [given.clone(), given.clone(), given]);
+}
+
 /// `$EXTMIN`/`$EXTMAX` of a saved DXF: (x, y) pairs after the variable's name.
 fn saved_extents(path: &str) -> [(f64, f64); 2] {
     let text = std::fs::read_to_string(path).unwrap();

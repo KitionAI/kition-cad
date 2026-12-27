@@ -1,5 +1,5 @@
-//! The text an agent gives a paragraph or a leader is plain: its backslashes and braces are
-//! characters, not MTEXT formatting codes.
+//! The text an agent gives a paragraph, a leader or a dimension is plain: its backslashes and
+//! braces are characters, not MTEXT formatting codes, and it is read, found and selected as it shows.
 
 use kition_cad_doc::EntityKind;
 use kition_cad_engine::{Session, agent};
@@ -72,15 +72,88 @@ fn a_changed_paragraph_keeps_backslashes_and_braces() {
 }
 
 #[test]
-fn a_formatted_paragraph_is_read_and_written_with_its_codes() {
+fn a_formatted_paragraph_is_read_and_written_as_plain_text() {
     let mut s = Session::new();
     let formatted = "{\\fArial|b1;Title}\\PC:\\\\Parts";
     // As a file or the person's editor writes it.
     s.execute("multilineText.add", &json!({ "at": [0, 0], "text": formatted })).unwrap();
     let (id, text) = paragraphs(&mut s).remove(0);
-    assert_eq!(text, "{\\fArial|b1;Title}\nC:\\\\Parts");
+    assert_eq!(text, "Title\nC:\\Parts");
+    // What was read, written back, leaves it as it was; other text keeps the formatting of the rest.
     call(&mut s, "object.set", json!({ "ids": [id], "text": text }));
     assert_eq!(contents(&s), [formatted]);
     call(&mut s, "object.set", json!({ "ids": [id], "text": text.replace("Title", "Heading") }));
     assert_eq!(contents(&s), [formatted.replace("Title", "Heading")]);
+    assert_eq!(paragraphs(&mut s)[0].1, "Heading\nC:\\Parts");
+}
+
+#[test]
+fn one_text_reads_the_same_in_every_paragraph_it_is_set_on() {
+    let mut s = Session::new();
+    for stored in ["Plain", "{\\C1;Title}", "6\\S1/2;\"", "\\~"] {
+        s.execute("multilineText.add", &json!({ "at": [0, 0], "text": stored })).unwrap();
+    }
+    let ids: Vec<_> = paragraphs(&mut s).into_iter().map(|(id, _)| id).collect();
+    for text in ["C:\\Parts", TEXT, "{\\C1;Title}", "\\~", ""] {
+        call(&mut s, "object.set", json!({ "ids": ids, "text": text }));
+        assert_eq!(paragraphs(&mut s).into_iter().map(|(_, text)| text).collect::<Vec<_>>(), [text; 4]);
+    }
+}
+
+#[test]
+fn a_dimensions_text_is_plain_too() {
+    let mut s = Session::new();
+    let (p1, p2, at) = (json!({ "x": 0, "y": 0 }), json!({ "x": 10, "y": 0 }), json!({ "x": 0, "y": 5 }));
+    let id = call(&mut s, "dimension.add", json!({ "type": "aligned", "p1": p1, "p2": p2, "at": at, "text": "C:\\Parts {A} <>" }))["id"].clone();
+    let read = |s: &mut Session| call(s, "object.query", json!({ "kind": "dimension" }))["entities"][0]["textOverride"].clone();
+    let stored = |s: &Session| match &s.doc().unwrap().model.iter().next().unwrap().kind {
+        EntityKind::Dimension(d) => d.text.clone(),
+        k => panic!("{k:?}"),
+    };
+    assert_eq!(read(&mut s), "C:\\Parts {A} <>");
+    assert_eq!(stored(&s), "C:\\\\Parts \\{A\\} <>");
+    call(&mut s, "object.set", json!({ "ids": [id], "textOverride": "<>\nD:\\Parts" }));
+    assert_eq!((read(&mut s), stored(&s)), (json!("<>\nD:\\Parts"), "<>\\PD:\\\\Parts".to_string()));
+    call(&mut s, "object.set", json!({ "ids": [id], "textOverride": "" }));
+    assert_eq!(stored(&s), "");
+}
+
+#[test]
+fn a_line_end_is_a_new_line_however_it_is_written() {
+    let mut s = Session::new();
+    call(&mut s, "multilineText.add", json!({ "at": { "x": 0, "y": 0 }, "text": "A\r\nB\rC\nD" }));
+    assert_eq!(contents(&s), ["A\\PB\\PC\\PD"]);
+    let (id, text) = paragraphs(&mut s).remove(0);
+    assert_eq!(text, "A\nB\nC\nD");
+    call(&mut s, "object.set", json!({ "ids": [id], "text": "A\r\nE" }));
+    assert_eq!(contents(&s), ["A\\PE"]);
+}
+
+#[test]
+fn a_window_finds_a_paragraph_whose_path_has_a_part_after_a_backslash() {
+    let mut s = Session::new();
+    call(&mut s, "multilineText.add", json!({ "at": { "x": 0, "y": 0 }, "text": "C:\\Parts", "height": 10 }));
+    // One line, 16.6 high: two lines would reach out of the window.
+    let window = json!([{ "x": -1, "y": -20 }, { "x": 100, "y": 1 }]);
+    assert_eq!(call(&mut s, "object.query", json!({ "window": window }))["count"], 1);
+}
+
+#[test]
+fn find_and_replace_work_on_what_a_text_shows() {
+    let mut s = Session::new();
+    call(&mut s, "multilineText.add", json!({ "at": { "x": 0, "y": 0 }, "text": "C:\\Parts" }));
+    s.execute("multilineText.add", &json!({ "at": [0, -20], "text": "{\\fArial|b1;Pa}rts\\PArial" })).unwrap();
+    let find = |s: &mut Session, text: &str| s.execute("edit.find", &json!({ "text": text, "matchCase": true })).unwrap()["count"].clone();
+    let replace = |s: &mut Session, text: &str, with: &str| {
+        s.execute("edit.replace", &json!({ "text": text, "replacement": with, "matchCase": true, "all": true })).unwrap()["replaced"].clone()
+    };
+    assert_eq!(find(&mut s, "C:\\Parts"), 1);
+    assert_eq!(find(&mut s, "Parts"), 2);
+    // A font's name in a code is no text; the word on the second line is.
+    assert_eq!(replace(&mut s, "Arial", "Text"), 1);
+    assert_eq!(replace(&mut s, "\\", "/"), 1);
+    assert_eq!(contents(&s), ["C:/Parts", "{\\fArial|b1;Pa}rts\\PText"]);
+    assert_eq!(replace(&mut s, "Parts", "{\\Plan}"), 2);
+    assert_eq!(contents(&s), ["C:/\\{\\\\Plan\\}", "{\\fArial|b1;\\{\\\\Plan\\}}\\PText"]);
+    assert_eq!(paragraphs(&mut s).into_iter().map(|(_, text)| text).collect::<Vec<_>>(), ["C:/{\\Plan}", "{\\Plan}\nText"]);
 }

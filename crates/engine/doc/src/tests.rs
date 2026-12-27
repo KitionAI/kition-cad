@@ -416,6 +416,20 @@ fn non_blank_text_and_mtext_have_bounds() {
 }
 
 #[test]
+fn an_escaped_backslash_starts_no_line_in_an_mtexts_bounds() {
+    let d = Drawing::new_imperial();
+    let size = |contents: &str| {
+        let b = entity_bounds(&d, &Entity::new(Handle(1), mtext_kind(contents)), 0);
+        (b.width(), b.height())
+    };
+    // `C:\Parts`, as MTEXT writes it: the P is a letter, and nine bytes show eight characters.
+    assert_eq!(size("C:\\\\Parts"), size("C:/Parts"));
+    assert_eq!(size("\\{a\\}"), size("(a)"));
+    assert_eq!(size("C:\\\\\\Parts"), size("C:/\\Parts"));
+    assert!((size("a\\Pb").1 - 2.0 * size("a").1).abs() < 1e-9);
+}
+
+#[test]
 fn invisible_dimblock_entity_is_ignored_in_dimension_extents() {
     // Dynamic blocks keep dimensional constraints on layer *ADSK_CONSTRAINTS (group 60 = 1).
     let dim = |d: &mut Drawing, far: Entity| {

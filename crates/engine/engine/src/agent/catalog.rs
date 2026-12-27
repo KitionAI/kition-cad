@@ -321,7 +321,7 @@ pub fn kept() -> Vec<Kept> {
                 ("feature", point("ordinate: the point measured")),
                 ("leader", point("ordinate: where the leader ends")),
                 ("axis", words("ordinate: the coordinate measured", &["x", "y"])),
-                ("text", text("the text shown instead of the measurement (left out: measured)")),
+                ("text", text("the text shown instead of the measurement, plain, with <> where the measurement goes (left out: measured)")),
                 ("style", record_id("its dimension style (left out: \"dimStyle:Standard\")", "dimStyle:")),
             ],
         ),
@@ -422,7 +422,7 @@ pub fn kept() -> Vec<Kept> {
                     ("startAngle", number("an arc's start, degrees")),
                     ("endAngle", number("an arc's end, degrees")),
                     ("at", point("the insertion point of a text, paragraph, attribute, block reference or point")),
-                    ("text", text("a text's, paragraph's or attribute's text, plain; a paragraph that holds MTEXT formatting codes is read and written with them")),
+                    ("text", text("a text's, paragraph's or attribute's text, plain; the part of a paragraph that stays keeps its formatting")),
                     ("height", number("text height")),
                     ("rotation", number("degrees")),
                     ("widthFactor", number("a text's width factor")),
@@ -433,7 +433,7 @@ pub fn kept() -> Vec<Kept> {
                     ("patternAngle", number("a hatch's pattern angle, degrees")),
                     ("invisible", boolean("an attribute definition not drawn in its block's references")),
                     ("style", text("a text's `textStyle:` id or a dimension's `dimStyle:` id")),
-                    ("textOverride", text("a dimension's text (\"\" for the measurement)")),
+                    ("textOverride", text("a dimension's text, plain, with <> where the measurement goes (\"\" for the measurement alone)")),
                 ]);
                 v
             },

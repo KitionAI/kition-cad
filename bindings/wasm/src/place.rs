@@ -779,8 +779,7 @@ fn under_native(s: &Session, command: &str, p: &Value, commands: &[KitCommand]) 
     }
     let Some(c) = commands.iter().find(|c| c.id == command) else { return Ok(None) };
     if matches!(command, "edit.find" | "edit.replace") {
-        let matching = matching_texts(&drawing_texts(d), &s.space(), p);
-        let ids: Vec<_> = matching.as_array().into_iter().flatten().filter_map(|e| e.get(0).cloned()).collect();
+        let ids = matching_texts(d, &s.space(), p);
         // A following consumer is checked on the SDK's isolated prefix state.
         // Search itself consumes membership, not matching word values or geometry. REPLACE writes
         // the words of every match (all of them, or the one FIND showed: each may be it).
@@ -2380,19 +2379,22 @@ fn drawing_texts(d: &Drawing) -> Value {
     json!({"model":texts(&d.model),"layouts":d.layouts.iter().map(|l|(&l.name,texts(&l.entities))).collect::<BTreeMap<_,_>>()})
 }
 
-fn matching_texts(texts: &Value, space: &Space, p: &Value) -> Value {
-    fn matches(v: &Value, p: &Value) -> bool {
+/// The ids of the objects of `space` whose words edit.find or edit.replace (`p`) finds, as the
+/// command itself searches them, in drawing order.
+fn matching_texts(d: &Drawing, space: &Space, p: &Value) -> Vec<Value> {
+    fn matches(v: &Value, mtext: bool, p: &Value) -> bool {
         match v {
-            Value::String(t) => kition_cad_engine::cmd::find_matches(t, p),
-            Value::Array(a) => a.iter().any(|v| matches(v, p)),
+            Value::String(t) => kition_cad_engine::cmd::find_matches(t, mtext, p),
+            Value::Array(a) => a.iter().any(|v| matches(v, mtext, p)),
             _ => false,
         }
     }
-    let entries = match space {
-        Space::Model => texts.get("model"),
-        Space::Paper(n) => texts.get("layouts").and_then(|l| l.get(n)),
-    };
-    json!(entries.and_then(Value::as_array).into_iter().flatten().filter(|e| e.get(2).is_some_and(|v| matches(v, p))).collect::<Vec<_>>())
+    d.space(space)
+        .into_iter()
+        .flat_map(|store| store.iter())
+        .filter(|e| matches(&words(e), kition_cad_engine::cmd::holds_mtext(&e.kind), p))
+        .map(|e| json!(e.handle.hex()))
+        .collect()
 }
 
 fn name_history(d: &Drawing, ty: &str, name: &str, asked: &[CoveredAsk], aggregate: bool) -> Result<CoveredAt, String> {
@@ -2573,8 +2575,7 @@ fn covered_native(s: &Session, command: &str, p: &Value, asked: &[CoveredAsk]) -
                 store.push(Entity { handle: h, kind, common: Common::default() });
             }
         }
-        let matching = matching_texts(&drawing_texts(&old), &s.space(), p);
-        let under: Vec<_> = matching.as_array().into_iter().flatten().filter_map(|e| e.get(0).cloned()).collect();
+        let under = matching_texts(&old, &s.space(), p);
         return Ok(Some(CoveredAt {
             covered: asked
                 .iter()

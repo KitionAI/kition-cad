@@ -48,6 +48,24 @@ fn blank(s: &str) -> bool {
     s.replace("\\~", " ").chars().all(char::is_whitespace)
 }
 
+/// How many lines MTEXT contents have, and the characters of the longest one. An escaped backslash,
+/// brace or blank is one character and starts no code: `C:\\Parts` is one line.
+fn mtext_lines(contents: &str) -> (usize, usize) {
+    let (mut lines, mut longest, mut line) = (1, 0, 0);
+    let mut chars = contents.chars();
+    while let Some(c) = chars.next() {
+        let code = if c == '\\' { chars.next() } else { None };
+        if code == Some('P') {
+            lines += 1;
+            line = 0;
+            continue;
+        }
+        line += if matches!(code, None | Some('\\' | '{' | '}' | '~')) { 1 } else { 2 };
+        longest = longest.max(line);
+    }
+    (lines, longest)
+}
+
 pub fn entity_bounds(d: &Drawing, e: &Entity, depth: usize) -> Bounds2 {
     bounds_in(d, e, depth, &mut HashMap::new())
 }
@@ -63,8 +81,7 @@ fn bounds_in(d: &Drawing, e: &Entity, depth: usize, blocks: &mut HashMap<String,
         EntityKind::Text(t) => text_box(t, t.value.chars().count()),
         EntityKind::AttDef(a) => text_box(&a.text, a.tag.chars().count()),
         EntityKind::MText(t) => {
-            let lines = t.contents.split("\\P").count().max(1);
-            let longest = t.contents.split("\\P").map(|l| l.chars().count()).max().unwrap_or(1);
+            let (lines, longest) = mtext_lines(&t.contents);
             let w = if t.width > 0.0 { t.width } else { t.height * 0.8 * longest as f64 };
             let h = t.height * 1.66 * lines as f64;
             let (dx, dy) = match t.attach {

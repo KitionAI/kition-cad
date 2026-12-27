@@ -1,10 +1,10 @@
 //! Runs an offered command: reads its parameters in their one form, runs the engine's own command
 //! for it (the "main step", which the premise guard also reads), and answers in typed ids.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kition_cad_doc::{Drawing, EntityKind, Handle, Space};
-use kition_cad_fonts::{mtext_as_plain, mtext_from_plain};
+use kition_cad_fonts::{mtext_from_plain, set_mtext};
 use kition_cad_geom::Vec2;
 use serde_json::{Map, Value, json};
 
@@ -1196,21 +1196,38 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
             r?;
         }
         "object.set" => {
-            // A paragraph that holds formatting codes is read with them (object.query) and takes
-            // them back; any other takes its text as plain.
-            let formatted: Vec<Handle> = entities(s.doc()?, cmd, &p, "ids")?
-                .into_iter()
-                .filter(|h| matches!(s.doc().ok().and_then(|d| d.entity(*h)).map(|e| &e.kind), Some(EntityKind::MText(t)) if mtext_as_plain(&t.contents).is_none()))
-                .collect();
+            let value = opt_str(cmd, &p, "text")?.map(str::to_owned);
+            let text_override = opt_str(cmd, &p, "textOverride")?.map(str::to_owned);
+            // A paragraph's or a dimension's new text is plain, while the engine's property command
+            // takes MTEXT codes: what they hold now, to write it into.
+            let mut contents: BTreeMap<Handle, String> = BTreeMap::new();
+            if value.is_some() || text_override.is_some() {
+                let d = s.doc()?;
+                for h in entities(d, cmd, &p, "ids")? {
+                    let new = match (d.entity(h).map(|e| &e.kind), &value, &text_override) {
+                        (Some(EntityKind::MText(t)), Some(v), _) => set_mtext(&t.contents, v),
+                        (Some(EntityKind::Dimension(dm)), _, Some(v)) => set_mtext(&dm.text, v),
+                        _ => continue,
+                    };
+                    contents.insert(h, new);
+                }
+            }
             let fields = params.as_object().map_or(0, |o| o.len());
             if fields > 1 {
                 engine(s, step.command, &params)?;
             }
+            for (h, new) in contents {
+                s.doc_mut()?
+                    .modify_entity(h, |e| match &mut e.kind {
+                        EntityKind::MText(t) => t.contents = new,
+                        EntityKind::Dimension(dm) => dm.text = new,
+                        _ => {}
+                    })
+                    .map_err(|e| EngineError::Other(e.to_string()))?;
+            }
             // An attribute definition's text members, which the engine's property command leaves
-            // to the definition dialog, and a plain paragraph's text, which it takes as MTEXT
-            // codes: written here, by the names object.query reads.
+            // to the definition dialog: written here, by the names object.query reads.
             let at = opt_pt(cmd, &p, "at")?;
-            let value = opt_str(cmd, &p, "text")?.map(str::to_owned);
             let (height, rotation, width_factor) = (opt_num(cmd, &p, "height")?, opt_num(cmd, &p, "rotation")?, opt_num(cmd, &p, "widthFactor")?);
             let invisible = opt_bool(cmd, &p, "invisible")?;
             if at.is_some() || value.is_some() || height.is_some() || rotation.is_some() || width_factor.is_some() || invisible.is_some() {
@@ -1242,11 +1259,6 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
                                     q.y += delta.y;
                                 }
                             }
-                        }
-                        if let (EntityKind::MText(t), Some(v)) = (&mut e.kind, &value)
-                            && !formatted.contains(&h)
-                        {
-                            t.contents = mtext_from_plain(v);
                         }
                     })
                     .map_err(|e| EngineError::Other(e.to_string()))?;
@@ -1455,7 +1467,7 @@ fn create(s: &mut Session, cmd: &str, p: &Value, step: Step) -> Result<Value> {
     if cmd == "dimension.add"
         && let Some(t) = opt_str(cmd, p, "text")?
     {
-        engine(s, "object.setProperties", &json!({ "ids": [first.hex()], "textOverride": t }))?;
+        engine(s, "object.setProperties", &json!({ "ids": [first.hex()], "textOverride": mtext_from_plain(t) }))?;
     }
     Ok(json!({ "id": ids::entity(first) }))
 }

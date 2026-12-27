@@ -1,105 +1,185 @@
 //! MTEXT: inline-format parsing, word wrap and attachment.
 
+use std::ops::Range;
+
 use kition_cad_geom::{Bounds2, Vec2};
 
 use crate::{Shaped, TextFont, shape_line, text_advance, text_width};
 
-/// Strip MTEXT formatting codes to plain text with `\n` paragraph breaks.
-/// Stacked fractions `\S1/2;` become `1/2`; `\~` is a space; braces are dropped.
+/// Strip MTEXT formatting codes to plain text with `\n` paragraph breaks (`\P`, `\N`, and the `\X`
+/// that breaks a dimension's text at its line). Stacked fractions `\S1/2;` become `1/2`; `\~` is a
+/// space; braces are dropped.
 pub fn plain_mtext(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
-    let chars: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    while let Some(&c) = chars.get(i) {
-        match c {
-            '\\' => {
-                let code = chars.get(i + 1).copied().unwrap_or(' ');
-                match code {
-                    'P' => {
-                        out.push('\n');
-                        i += 2;
-                    }
-                    'N' => {
-                        out.push('\n');
-                        i += 2;
-                    }
-                    '~' => {
-                        out.push(' ');
-                        i += 2;
-                    }
-                    '\\' | '{' | '}' => {
-                        out.push(code);
-                        i += 2;
-                    }
-                    'S' => {
-                        // \Snum^den; \Snum/den; \Snum#den;
-                        let mut j = i + 2;
-                        let mut stack = String::new();
-                        while let Some(&ch) = chars.get(j) {
-                            if ch == ';' {
-                                break;
-                            }
-                            stack.push(match ch {
-                                '^' | '#' => '/',
-                                c => c,
-                            });
-                            j += 1;
-                        }
-                        // "6\S1/2;" reads as "6 1/2".
-                        if out.chars().last().is_some_and(|c| c.is_ascii_digit()) && stack.starts_with(|c: char| c.is_ascii_digit()) {
-                            out.push(' ');
-                        }
-                        out.push_str(stack.trim_end_matches('/'));
-                        i = j + 1;
-                    }
-                    'L' | 'l' | 'O' | 'o' | 'K' | 'k' => i += 2,
-                    // Codes with an argument terminated by ';' (\f, \F, \H, \W, \Q, \T, \A, \C, \c, \p).
-                    _ => {
-                        let mut j = i + 2;
-                        while let Some(&ch) = chars.get(j) {
-                            if ch == ';' {
-                                break;
-                            }
-                            j += 1;
-                        }
-                        i = j + 1;
-                    }
-                }
-            }
-            '{' | '}' => i += 1,
-            '\r' => i += 1,
-            _ => {
-                out.push(c);
-                i += 1;
-            }
-        }
-    }
+    each_shown(s, |c, _, _| out.push(c));
     out
 }
 
-/// Plain text as MTEXT contents: a backslash and a brace are escaped, so that neither is read as
-/// a formatting code, and a new line is `\P`.
-pub fn mtext_from_plain(text: &str) -> String {
-    text.replace('\\', "\\\\").replace('{', "\\{").replace('}', "\\}").replace('\n', "\\P")
-}
-
-/// The plain text of MTEXT contents that hold no formatting code, only text, `\P` and the escapes
-/// `\\`, `\{` and `\}`; `None` for formatted contents.
-pub fn mtext_as_plain(contents: &str) -> Option<String> {
-    let mut out = String::with_capacity(contents.len());
-    let mut chars = contents.chars();
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => match chars.next()? {
-                'P' => out.push('\n'),
-                escaped @ ('\\' | '{' | '}') => out.push(escaped),
-                _ => return None,
-            },
-            '{' | '}' => return None,
-            _ => out.push(c),
+/// Calls `f` for every character MTEXT `contents` show: the character, the bytes of `contents` that
+/// write it, and the bytes of the stack (`\S…;`) it is in. Formatting codes, their arguments and
+/// braces show nothing.
+fn each_shown(contents: &str, mut f: impl FnMut(char, Range<usize>, Option<&Range<usize>>)) {
+    let chars: Vec<(usize, char)> = contents.char_indices().collect();
+    let char_at = |i: usize| chars.get(i).map(|c| c.1);
+    let byte = |i: usize| chars.get(i).map_or(contents.len(), |c| c.0);
+    let mut after_digit = false;
+    let mut i = 0;
+    while let Some(c) = char_at(i) {
+        let start = i;
+        let shown = match (c, char_at(i + 1).unwrap_or(' ')) {
+            ('\\', code) => {
+                i += 2;
+                match code {
+                    'P' | 'N' | 'X' => Some('\n'),
+                    '~' => Some(' '),
+                    '\\' | '{' | '}' => Some(code),
+                    'S' => {
+                        // \Snum^den; \Snum/den; \Snum#den; a backslash makes the next character part of the text.
+                        let mut stack: Vec<(char, Range<usize>)> = Vec::new();
+                        while let Some(ch) = char_at(i).filter(|ch| *ch != ';') {
+                            let from = i;
+                            i += 1;
+                            let read = match ch {
+                                '\\' => {
+                                    i += 1;
+                                    char_at(from + 1)
+                                }
+                                '^' | '#' => Some('/'),
+                                ch => Some(ch),
+                            };
+                            stack.extend(read.map(|ch| (ch, byte(from)..byte(i))));
+                        }
+                        i += 1;
+                        // "6\S1/2;" reads as "6 1/2".
+                        if after_digit && stack.first().is_some_and(|(ch, _)| ch.is_ascii_digit()) {
+                            f(' ', byte(start)..byte(start), None);
+                        }
+                        while stack.last().is_some_and(|(ch, _)| *ch == '/') {
+                            stack.pop();
+                        }
+                        let whole = byte(start)..byte(i);
+                        for (ch, at) in stack {
+                            after_digit = ch.is_ascii_digit();
+                            f(ch, at, Some(&whole));
+                        }
+                        None
+                    }
+                    'L' | 'l' | 'O' | 'o' | 'K' | 'k' => None,
+                    // Codes with an argument terminated by ';' (\f, \F, \H, \W, \Q, \T, \A, \C, \c, \p).
+                    _ => {
+                        while char_at(i).is_some_and(|ch| ch != ';') {
+                            i += 1;
+                        }
+                        i += 1;
+                        None
+                    }
+                }
+            }
+            ('{' | '}' | '\r', _) => {
+                i += 1;
+                None
+            }
+            (c, _) => {
+                i += 1;
+                Some(c)
+            }
+        };
+        if let Some(c) = shown {
+            after_digit = c.is_ascii_digit();
+            f(c, byte(start)..byte(i), None);
         }
     }
-    Some(out)
+}
+
+/// Plain text as MTEXT contents: a backslash and a brace are escaped, so that neither is read as
+/// a formatting code, and a line end (`\n`, `\r\n` or `\r`) is `\P`.
+pub fn mtext_from_plain(text: &str) -> String {
+    line_ends(text).replace('\\', "\\\\").replace('{', "\\{").replace('}', "\\}").replace('\n', "\\P")
+}
+
+/// `text` with every line end (`\r\n` or `\r`) as `\n`.
+fn line_ends(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+/// MTEXT `contents` with plain text `with` in place of each of `found`, byte ranges of their
+/// [`plain_mtext`] in order. The formatting codes stay, also those inside a range; a stack all of
+/// which is replaced stays one only for a text with a `/`.
+pub fn replace_mtext(contents: &str, found: &[Range<usize>], with: &str) -> String {
+    let mut shown: Vec<(usize, Range<usize>, Option<Range<usize>>)> = Vec::new();
+    let mut at = 0;
+    each_shown(contents, |c, source, stack| {
+        shown.push((at, source, stack.cloned()));
+        at += c.len_utf8();
+    });
+    let mut out = String::with_capacity(contents.len());
+    let mut kept = 0;
+    for range in found {
+        let first = shown.partition_point(|(at, ..)| *at < range.start);
+        let end = shown.partition_point(|(at, ..)| *at < range.end);
+        let stack_at = |i: Option<usize>| i.and_then(|i| shown.get(i)).and_then(|(_, _, stack)| stack.as_ref());
+        let (before, after) = (stack_at(first.checked_sub(1)), stack_at(Some(end)));
+        let parted = |stack: &Range<usize>| Some(stack) == before || Some(stack) == after;
+        // The stack the text is written into.
+        let mut into = None;
+        let mut written = false;
+        for (_, source, stack) in shown.get(first..end).unwrap_or_default() {
+            let stack = stack.as_ref();
+            if !written {
+                into = stack.filter(|stack| parted(stack) || with.contains('/'));
+            }
+            // Any other stack that is replaced whole goes with its code.
+            let cut = stack.filter(|stack| !parted(stack) && Some(*stack) != into).unwrap_or(source);
+            if cut.start < kept {
+                continue;
+            }
+            out.push_str(contents.get(kept..cut.start).unwrap_or_default());
+            if !written {
+                out.push_str(&if into.is_some() { in_stack(with) } else { mtext_from_plain(with) });
+                written = true;
+            }
+            kept = cut.end;
+        }
+    }
+    out.push_str(contents.get(kept..).unwrap_or_default());
+    out
+}
+
+/// MTEXT `contents` that show the plain `text`: the part that differs from what they show is
+/// replaced ([`replace_mtext`]), so the text that stays keeps its formatting codes.
+pub fn set_mtext(contents: &str, text: &str) -> String {
+    let text = line_ends(text);
+    let old = plain_mtext(contents);
+    if old == text {
+        return contents.to_string();
+    }
+    let same = |a: (char, char)| a.0 == a.1;
+    let start: usize = old.chars().zip(text.chars()).take_while(|c| same(*c)).map(|(c, _)| c.len_utf8()).sum();
+    let (old_rest, new_rest) = (old.get(start..).unwrap_or_default(), text.get(start..).unwrap_or_default());
+    let tail: usize = old_rest.chars().rev().zip(new_rest.chars().rev()).take_while(|c| same(*c)).map(|(c, _)| c.len_utf8()).sum();
+    let mut range = start..old.len() - tail;
+    if range.is_empty() {
+        // Text put in goes with the character before it, else with the one after it.
+        match old.get(..start).unwrap_or_default().chars().next_back() {
+            Some(c) => range.start -= c.len_utf8(),
+            None => range.end += old.chars().next().map_or(0, char::len_utf8),
+        }
+    }
+    let with = text.get(range.start..text.len() - (old.len() - range.end)).unwrap_or_default();
+    let new = replace_mtext(contents, &[range], with);
+    if plain_mtext(&new) == text { new } else { mtext_from_plain(&text) }
+}
+
+/// Plain text inside a stack, where `/` parts top and bottom and `;` ends it.
+fn in_stack(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars().filter(|c| *c != '\r') {
+        if matches!(c, '\\' | ';' | '^' | '#') {
+            out.push('\\');
+        }
+        out.push(if c == '\n' { ' ' } else { c });
+    }
+    out
 }
 
 /// MTEXT contents with each paragraph break `\P` as a new line, the other codes and escapes as
@@ -325,7 +405,8 @@ fn parse(contents: &str, base: Fmt) -> (Vec<Atom>, Vec<Fmt>) {
                 let code = chars.get(i + 1).copied().unwrap_or(' ');
                 i += 2;
                 match code {
-                    'P' | 'N' => {
+                    // `\X` breaks a dimension's text at its line.
+                    'P' | 'N' | 'X' => {
                         end_word(&mut atoms, &mut word);
                         atoms.push(Atom::Para(cur));
                     }
@@ -669,6 +750,70 @@ mod tests {
         assert_eq!(plain_mtext("a\\~b\\\\c"), "a b\\c");
         assert_eq!(plain_mtext("\\H2.5x;Big"), "Big");
         assert_eq!(plain_mtext("unterminated \\H2"), "unterminated ");
+    }
+
+    #[test]
+    fn a_dimensions_line_break_is_a_new_line() {
+        assert_eq!(plain_mtext("10\\X[0.39]"), "10\n[0.39]");
+        assert_eq!(lay("10\\X[0.39]", 0.0).lines, ["10", "[0.39]"]);
+    }
+
+    #[test]
+    fn plain_text_comes_back_from_its_contents() {
+        for text in ["C:\\Parts {A}", "\\~", "\\P", "\\\\P\\", "{}", "6\\S1/2;", "a\n\nb", ""] {
+            assert_eq!(plain_mtext(&mtext_from_plain(text)), text);
+        }
+        assert_eq!(mtext_from_plain("A\r\nB\rC\nD"), "A\\PB\\PC\\PD");
+    }
+
+    /// Replaces every `find` in what `contents` show.
+    fn replaced(contents: &str, find: &str, with: &str) -> String {
+        let found: Vec<_> = plain_mtext(contents).match_indices(find).map(|(at, t)| at..at + t.len()).collect();
+        replace_mtext(contents, &found, with)
+    }
+
+    #[test]
+    fn a_replacement_writes_what_shows_and_keeps_the_formatting() {
+        assert_eq!(replaced("C:\\\\Parts\\\\A", "\\", "/"), "C:/Parts/A");
+        assert_eq!(replaced("a/b", "/", "\\{x}\n"), "a\\\\\\{x\\}\\Pb");
+        assert_eq!(replaced("one\\Ptwo", "one\ntwo", "both"), "both");
+        // The codes of a run stay, in and around the text replaced, and nothing in them is text.
+        assert_eq!(replaced("{\\C1;Ti}tle of \\fTitle|b1;Title", "Title", "Name"), "{\\C1;Name} of \\fTitle|b1;Name");
+        assert_eq!(replaced("\\C1;1", "1", "2"), "\\C1;2");
+        assert_eq!(replaced("äöü\\~ß", "ü ß", "é"), "äöé");
+        assert_eq!(replaced("abc", "x", "y"), "abc");
+    }
+
+    #[test]
+    fn new_text_keeps_the_formatting_of_what_stays() {
+        let formatted = "{\\fArial|b1;Title}\\PC:\\\\Parts";
+        assert_eq!(set_mtext(formatted, "Title\nC:\\Parts"), formatted);
+        assert_eq!(set_mtext(formatted, "Heading\nC:\\Parts"), "{\\fArial|b1;Heading}\\PC:\\\\Parts");
+        assert_eq!(set_mtext(formatted, "Title\r\nC:\\Old\\Parts"), "{\\fArial|b1;Title}\\PC:\\\\Old\\\\Parts");
+        assert_eq!(set_mtext("{\\C1;Title}", "C:\\Parts"), "{\\C1;C:\\\\Parts}");
+        // Text put in at the start, in the middle and at the end, and all of it taken out.
+        assert_eq!(set_mtext("{\\C1;bd}", "abd"), "{\\C1;abd}");
+        assert_eq!(set_mtext("{\\C1;bd}", "bcd"), "{\\C1;bcd}");
+        assert_eq!(set_mtext("{\\C1;bd}", "bd{e}"), "{\\C1;bd\\{e\\}}");
+        assert_eq!(set_mtext("{\\C1;bd}", ""), "{\\C1;}");
+        assert_eq!(set_mtext("", "a\\b"), "a\\\\b");
+        // Whatever the contents, they show the text given.
+        for contents in [formatted, "6\\S1/2;\"", "\\S1/2;\\S3/4;", "\\~", "{\\C1;}", "\\H2", "\\", "é\\~é"] {
+            for text in ["", "6", "6 3/4\"", "x\ny", "\\P{}", "1/2 3/4", " ", "é é", "a#b^c;"] {
+                assert_eq!(plain_mtext(&set_mtext(contents, text)), text, "{contents:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_stack_is_replaced_in_part_or_whole() {
+        assert_eq!(replaced("6\\S1/2;\"", "1/2", "3/4"), "6\\S3/4;\"");
+        assert_eq!(replaced("6\\S1/2;\"", "2", "16"), "6\\S1/16;\"");
+        assert_eq!(replaced("\\S1/1;", "1", "a;b"), "\\Sa\\;b/a\\;b;");
+        assert_eq!(plain_mtext("\\Sa\\;b/a\\;b;"), "a;b/a;b");
+        assert_eq!(replaced("6\\S1/2;\"", "6 1/2", "7"), "7\"");
+        assert_eq!(replaced("\\S1/2; in", "1/2", "half"), "half in");
+        assert_eq!(replaced("\\S1/2;\\S3/4;", "2 3", "x"), "\\S1/x;\\S/4;");
     }
 
     #[test]

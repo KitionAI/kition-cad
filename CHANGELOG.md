@@ -46,11 +46,16 @@
 - A command that is refused ends, and says when something it drew stays. A change made from a panel
   in the middle of a command is an Undo step of its own, and so is what the command drew before it:
   one Undo took back both.
-- The text an agent gives `multilineText.add`, `leader.add`, `multileader.add` or a paragraph's
-  `object.set` is stored as plain text. A backslash or a brace was read as an MTEXT formatting code,
-  so `D:\Plans\Level {A}` lost letters and braces and broke into two lines. A paragraph that holds
-  formatting codes is still read and written with them. An escaped backslash before a `P` no longer
-  breaks the line in the editor's text box and Properties panel.
+- The text an agent gives a paragraph, a leader, a multileader or a dimension is plain text, and so is
+  what it reads. A backslash or a brace was read as an MTEXT formatting code, so `D:\Plans\Level {A}`
+  lost letters and braces and broke into two lines. New text for a paragraph with fonts, colours or
+  heights of its own keeps them on the part that stays. An escaped backslash before a `P` no longer
+  breaks the line in the editor's text box and Properties panel, nor in the size a selection window
+  and the drawing's extents go by.
+- Find and Replace search multiline text, leaders and dimension texts as they show, and leave their
+  formatting as it is. They searched the stored codes: a path was not found, and the name of a font
+  could be replaced. A `\X` in a dimension's text starts a new line; the text after it was lost.
+- The check no longer calls a text that shows `\~` empty and offers to delete it.
 - `¹`, `²`, `³`, `×` and `µ` are characters of the drafting font. The editor, which has no installed
   fonts, drew each as a box, such as the room areas (`23.3 m²`) of the apartment plan.
 

@@ -364,7 +364,11 @@ fn entity(e: &Entity, found: &mut Found) {
             Diagnostic::new(
                 "cad.dimension-text-overridden",
                 Severity::Info,
-                format!("Dimension {} shows \"{}\" instead of its measurement, so it won't follow edits to the geometry.", h.hex(), dim.text),
+                format!(
+                    "Dimension {} shows \"{}\" instead of its measurement, so it won't follow edits to the geometry.",
+                    h.hex(),
+                    kition_cad_fonts::plain_mtext(&dim.text)
+                ),
             )
             .on(of_entity(h))
             .fix("object.setProperties", Some(json!({ "ids": [h.hex()], "textOverride": "" }))),
@@ -373,9 +377,9 @@ fn entity(e: &Entity, found: &mut Found) {
     }
 }
 
-/// A text that draws no glyph.
-fn blank(s: &str) -> bool {
-    s.replace("\\~", " ").chars().all(char::is_whitespace)
+/// Whether what a text shows, its formatting codes read, is no glyph.
+fn blank(shown: &str) -> bool {
+    shown.chars().all(char::is_whitespace)
 }
 
 /// A dimension text that replaces the measured value: not empty, not suppressed, and without the
@@ -589,6 +593,23 @@ mod tests {
         assert_eq!(overridden.len(), 1);
         assert_eq!(overridden[0].severity, Severity::Info);
         assert_eq!(overridden[0].fix.as_ref().unwrap().params, Some(json!({ "ids": [fixed.hex()], "textOverride": "" })));
+    }
+
+    #[test]
+    fn a_text_that_shows_a_backslash_and_a_tilde_is_not_empty() {
+        let mut d = Drawing::new_metric();
+        let mut mtext = |contents: &str| {
+            let mtext: MText = serde_json::from_value(json!({ "insert": [0.0, 0.0, 0.0], "height": 2.5, "contents": contents })).unwrap();
+            d.add(&Space::Model, Common::default(), EntityKind::MText(mtext)).unwrap()
+        };
+        // What `\~` is written as: an escaped backslash, and a tilde. The code itself is a blank.
+        mtext(&kition_cad_fonts::mtext_from_plain("\\~"));
+        let code = mtext("\\~");
+        let formatted = mtext("{\\fArial|b1; }");
+        d.add(&Space::Model, Common::default(), EntityKind::Text(text("\\~"))).unwrap();
+        let mut empty: Vec<_> = check(&d).into_iter().filter(|x| x.code == "cad.empty-text").map(|x| x.fix.unwrap().params.unwrap()).collect();
+        empty.sort_by_key(|params| params.to_string());
+        assert_eq!(empty, [erase(code), erase(formatted)]);
     }
 
     #[test]
