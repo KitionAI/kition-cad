@@ -217,7 +217,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `p2` object, linear, aligned, angular: the second point: {x, y} (z left out or 0)
   - `rotation` number, linear: the direction measured, degrees (left out: 0)
   - `style` string, its dimension style (left out: "dimStyle:Standard"): a `dimStyle:…` id, as cad_inspect reads it
-  - `text` string, the text shown instead of the measurement (left out: measured)
+  - `text` string, the text shown instead of the measurement, plain, with <> where the measurement goes (left out: measured)
   - `type` string, required, one of `linear` | `aligned` | `angular` | `radius` | `diameter` | `arcLength` | `ordinate`, the kind: linear|aligned|angular|radius|diameter|arcLength|ordinate
   - `vertex` object, angular: the angle's vertex: {x, y} (z left out or 0)
 - `multileader.add` (writes): Draws a multileader through `points`, its arrow at the first and its text at the last. The layout, layer and look are given in the call (left out: model space, layer 0, by layer); the person's current layer, colour and styles play no part. Answers {id}.
@@ -359,7 +359,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `rows` integer, rectangular: rows
 - `object.changeSpace` (writes): Moves the entities to another space, keeping their coordinates.
   - `ids` string[], required, the entities: `entity:…` ids, as object.query reads them
-  - `layout` string, required, the space it goes in: "layout:model" (model space) or a layout's `layout:…` id (left out: model space)
+  - `layout` string, required, the space they go to: "layout:model" (model space) or a layout's `layout:…` id
 - `arrange.group` (writes): Groups the entities; answers the group's {id} (`group:…`).
   - `ids` string[], required, the entities: `entity:…` ids, as object.query reads them
   - `name` string, its name (left out: an unnamed group)
@@ -439,12 +439,12 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `id` string, required, the style: a `dimStyle:…` id, as cad_inspect reads it
 - `file.properties` (reads, writes with `set`): Reads the drawing's facts and settings; `set` changes settings: {linetypeScale (the drawing's linetype scale), dimensionScale (the overall scale of dimensions), pointMode (how point objects are drawn: 0 a dot, 3 a cross, …), pointSize}. Answers {facts, settings, units, limits}: `settings` as `set` takes them, `units` as file.setUnits and `limits` as file.setLimits take them.
   - `set` object, {linetypeScale?, dimensionScale?, pointMode?, pointSize?}
-- `object.query` (reads): Lists entities with their members as object.set takes them, filtered by `layout` (left out: model space), `kind`, `layer` and `window` (two corners [{x, y}, {x, y}], those inside); `limit`/`offset` page them (left out: 200 from 0).
+- `object.query` (reads): Lists entities with their members as object.set takes them, filtered by `layout` (left out: model space), `kind`, `layer` and `window` (two corners [{x, y}, {x, y}], those inside). Answers {count, returned, offset, entities, nextOffset?}: `count` entities match, `returned` of them are in this answer (at most `limit`, and as many as fit in one answer), and while more match `nextOffset` is the `offset` of the next page.
   - `kind` string, a stored kind: line, circle, arc, ellipse, lwPolyline, polyline3d, spline, point, ray, xLine, text, mText, attDef, insert, dimension, leader, mLeader, hatch, solid, viewport, wipeout, table, …
   - `layer` string, only on this layer: a `layer:…` id, as cad_inspect reads it
   - `layout` string, the space it goes in: "layout:model" (model space) or a layout's `layout:…` id (left out: model space)
-  - `limit` integer, at most this many (left out: 200)
-  - `offset` integer, skip this many (left out: 0)
+  - `limit` integer, at most this many (left out: 200); fewer when they do not fit in one answer
+  - `offset` integer, skip this many, `nextOffset` of the page before (left out: 0)
   - `window` object[], two corners [{x, y}, {x, y}]: only entities inside
 - `object.measure` (reads): Computes, without changing anything, one of: extents {extents: [ids]} → {extents: [{id, x, y, width, height}]}; distance {distance: [a, b]} (each an `entity:…` id or a point {x, y}) → {distance, from, to} (points {x, y}); intersections {intersections: [id, id]} → {points}.
   - `distance` array, [a, b]: each an `entity:…` id or a point {x, y}
@@ -496,21 +496,24 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `col` integer, required, its column, from 0
   - `id` string, required, the table: an `entity:…` id, as object.query reads it
   - `row` integer, required, its row, from 0
-- `comment.list` (reads): Lists the comment threads with their anchors, resolved state and comments, oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing. Each thread says the space it shows in (`space`) and where (`at`); a thread whose entities or space are gone is `orphaned`. `space` lists only the threads shown there.
+- `comment.list` (reads): Lists the comment threads with their anchors, resolved state and comments (with the people each mentions), oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing. Each thread says the space it shows in (`space`) and where (`at`); a thread whose entities or space are gone is `orphaned`. `space` lists only the threads shown there.
   - `author` string, Only threads with a comment by this principal
   - `resolved` boolean, Only resolved threads (true) or only open ones (false)
   - `space` string, only the threads shown in this space: `Model` or a layout's name
 - `comment.add` (writes): Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: "thread:…"}`.
   - `anchor` object, required, Where the thread is: entities of one space (`ids`, pinned at their extents' upper-right corner, or at `point` from their lower-left corner), or a point of a space (`page` and `point`)
   - `body` string, required, The comment's text
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The author's display name
 - `comment.reply` (writes): Adds a comment at the end of the thread `id` and answers its id, `{id: "comment:…"}`.
   - `body` string, required, The reply's text
   - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
   - `name` string, The author's display name
-- `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`); only its author changes it.
+- `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`) and the people it mentions (none when `mentions` is left out); only its author changes it.
   - `body` string, required, The comment's new text
   - `id` string, required, The comment's id, `comment:…` as comment.list gives it
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
 - `comment.resolve` (writes): Marks the thread `id` resolved, or open again with `resolved: false`.
   - `id` string, required, The thread's id, `thread:…` as comment.list gives it
   - `resolved` boolean, false opens the thread again (true by default)
@@ -538,8 +541,8 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `start` object, a line's start: {x, y} (z left out or 0)
   - `startAngle` number, an arc's start, degrees
   - `style` string, a text's `textStyle:` id or a dimension's `dimStyle:` id
-  - `text` string, a text's, paragraph's or attribute's text, plain; a paragraph that holds MTEXT formatting codes is read and written with them
-  - `textOverride` string, a dimension's text ("" for the measurement)
+  - `text` string, a text's, paragraph's or attribute's text, plain; the part of a paragraph that stays keeps its formatting
+  - `textOverride` string, a dimension's text, plain, with <> where the measurement goes ("" for the measurement alone)
   - `width` number, a paragraph's wrap width or a polyline's constant width
   - `widthFactor` number, a text's width factor
 - `edit.duplicate` (writes): Copies the entities, moved by `delta` (left out: no displacement); answers the copies' {ids} in the order given.
