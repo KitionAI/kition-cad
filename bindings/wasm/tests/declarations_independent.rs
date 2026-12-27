@@ -261,7 +261,8 @@ fn held(
             holds.insert(value.to_owned(), (None, !command.position_independent));
         }
     }
-    if let Some(under) = doc.under(&command.id, params)? {
+    // With the premise Kition states of a shared comment write in every kit, as every host asks it.
+    if let Some(under) = kition_kit::comments::with_premise(&command.id, params, doc.under(&command.id, params)?) {
         for premise in &under.premises {
             let id = premise.id.as_str().map_or_else(|| premise.id.to_string(), str::to_owned);
             let fields = premise.fields.as_ref().map(|f| f.iter().cloned().collect::<BTreeSet<_>>());
@@ -3767,15 +3768,15 @@ const ROWS: &[Row] = &[
     // threads. comment.add: the anchor's entities are there; nothing of them is read beyond that,
     // and the new thread is new. A point in a space names no object.
     r("comment.add", r##"{"anchor":{"ids":["$Rect"]},"body":"And this?"}"##, "", &[("$Rect", "-", "-")]),
-    r("comment.add", r##"{"anchor":{"page":"Model","point":[10,10]},"body":"Here"}"##, "", &[]),
-    // comment.reply: the thread is there (a reply goes at the end of its list, whatever it holds).
-    r("comment.reply", r##"{"id":"$TH","body":"Because."}"##, "", &[("$TH", "-", "-")]),
+    r("comment.add", r##"{"anchor":{"page":"Model","point":{"x":10,"y":10}},"body":"Here"}"##, "", &[]),
+    // comment.reply: the thread is open and where it was (a reply goes at the end of its list, whatever it holds).
+    r("comment.reply", r##"{"id":"$TH","body":"Because."}"##, "", &[("$TH", "resolved,anchor", "-")]),
     // comment.edit: the comment is the thread's (its list) and the caller's (its author); its text replaced.
     r("comment.edit", r##"{"id":"$TC","body":"Why so?"}"##, "", &[("$TH", "comments", "-"), ("$TC", "author,body", "-")]),
-    // comment.resolve: the thread's `resolved` written.
-    r("comment.resolve", r##"{"id":"$TH"}"##, "", &[("$TH", "resolved", "-")]),
-    // comment.move: the thread's `anchor` written; the new anchor's entity is there.
-    r("comment.move", r##"{"id":"$TH","anchor":{"ids":["$Circ"]}}"##, "", &[("$TH", "anchor", "-"), ("$Circ", "-", "-")]),
+    // comment.resolve: the thread's `resolved` written, of the thread where it was.
+    r("comment.resolve", r##"{"id":"$TH"}"##, "", &[("$TH", "resolved,anchor", "-")]),
+    // comment.move: the thread's `anchor` written, of a thread still open; the new anchor's entity is there.
+    r("comment.move", r##"{"id":"$TH","anchor":{"ids":["$Circ"]}}"##, "", &[("$TH", "resolved,anchor", "-"), ("$Circ", "-", "-")]),
     // comment.delete: one comment goes from the list (the last one takes the thread with it); or the whole thread.
     r("comment.delete", r##"{"id":"$TC"}"##, "", &[("$TH", "comments", "-"), ("$TC", "*", "-")]),
     r("comment.delete", r##"{"id":"$TH"}"##, "", &[("$TH", "*", "-")]),
