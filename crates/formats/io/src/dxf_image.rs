@@ -11,6 +11,8 @@ use kition_cad_doc::{Drawing, EntityKind, EntityStore, Handle, Image};
 use kition_cad_dxf::{Section, Tag};
 use kition_cad_geom::{Vec2, Vec3};
 
+use crate::link_path::read_link_path;
+
 /// Most clip boundary vertices kept per image (hostile files).
 const MAX_CLIP: usize = 100_000;
 
@@ -114,7 +116,7 @@ pub(crate) fn resolve(secs: &[Section], d: &mut Drawing) {
                 // A unit code the format does not define reads as none.
                 let units =
                     kition_cad_doc::known_code(kition_cad_doc::RESOLUTION_UNIT_WORDS, body.iter().find(|t| t.code == 281).map_or(0, |t| t.i64()));
-                let path = body.iter().find(|t| t.code == 1).map(Tag::str).unwrap_or_default();
+                let path = read_link_path(body.iter().find(|t| t.code == 1).map(Tag::str).unwrap_or_default());
                 defs.insert(h, Def { path, pixel_size: pixel, units, ..Def::default() });
             }
             "DICTIONARY" => {

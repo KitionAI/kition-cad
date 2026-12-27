@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-links-above-the-document
+feature: cad.file.drawings
+intent: >-
+  A picture above the drawing's own folder keeps its path in a .kcad, as `../` steps counted from
+  that folder, which the host follows as far as the workspace. Before, a path with `..` was left out,
+  and the picture lost its file. A link that leaves the workspace, by its steps or a symbolic link, a
+  hidden file, an absolute path, a URL, a drive, a backslash and a step up in the middle are reported
+  as links whose file is not there. A relative path that a DXF or DWG writes with backslashes is read
+  with slashes, so the drawing asks for the same file before a save and after it.
+layer: gate
+dimension: security
+tags: [headless, security]
+source: { kind: synthetic, from: bindings/headless/tests/links_above_the_folder.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad, test: links_above_the_folder }
+  - cargo-test: { package: kition-cad-io, test: link_paths }
+  - cargo-test: { package: kdm-model, filter: a_path_above_the_drawing_is_kept }
+  - cargo-test: { package: kition-cad-kit, filter: a_path_steps_up_at_its_start_only }
+expected: [{ actual: out:cargo-test, compare: exit, value: 0 }]
+timeout_s: 60
+since: "2026-12-26"

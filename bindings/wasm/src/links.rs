@@ -5,9 +5,10 @@
 //! Links are data. The kit reads no linked file: an external reference draws nothing (the check
 //! reports `cad.unresolved-xref`) and an image draws its frame. Whether a linked file is there is
 //! asked of the host, and only for a path it may lend ([`lent_path`]): relative to the drawing,
-//! inside the workspace. Anything else (an absolute, drive or UNC path, a `file:` or remote URL, a
-//! backslash, a hidden part) is reported as not there without asking anyone, so resolving a link
-//! reads nothing outside the workspace and opens no connection (KHP A29, A37).
+//! which the host follows as far as the workspace. Anything else (an absolute, drive or UNC path, a
+//! `file:` or remote URL, a backslash, a hidden part, a `..` but at the start) is reported as not
+//! there without asking anyone, so resolving a link reads nothing outside the workspace and opens no
+//! connection (KHP A29, A37). One the host refuses reads as one whose file is not there.
 
 use kition_cad_doc::{Drawing, EntityKind};
 use serde_json::{Value, json};
@@ -16,13 +17,19 @@ use serde_json::{Value, json};
 const MAX_LINKS: usize = 1000;
 
 /// `path` as the host may lend it: relative to the drawing, with no scheme, drive, root, `~`,
-/// backslash or hidden part (`.name`). `None` for anything else. The host resolves `..` and
-/// refuses whatever leaves the workspace.
+/// backslash, control character or hidden part (`.name`), and `..` only as the `../` it may begin
+/// with. `None` for anything else. Where the steps up at the start lead is the host's to say: it
+/// knows the drawing's folder, and refuses whatever leaves the workspace.
 pub fn lent_path(path: &str) -> Option<&str> {
-    let plain = !path.is_empty()
-        && !path.starts_with(['/', '~'])
-        && !path.contains(['\\', ':', '\0'])
-        && path.split('/').all(|part| part == "." || part == ".." || !part.starts_with('.'));
+    let mut below = path;
+    while let Some(rest) = below.strip_prefix("../") {
+        below = rest;
+    }
+    let plain = !below.trim().is_empty()
+        && !below.starts_with(['/', '~'])
+        && !path.contains(['\\', ':'])
+        && !path.chars().any(char::is_control)
+        && below.split('/').all(|part| part == "." || !part.starts_with('.'));
     plain.then_some(path)
 }
 
@@ -89,6 +96,34 @@ mod tests {
             "refs/.site.dxf",
         ] {
             assert_eq!(lent_path(refused), None, "{refused}");
+        }
+    }
+
+    /// Below the steps up at its start, a path is held to the rule of every other.
+    #[test]
+    fn a_path_steps_up_at_its_start_only() {
+        for lent in ["../../site.dxf", "../refs/./site.dxf", "../site..2.dxf"] {
+            assert_eq!(lent_path(lent), Some(lent), "{lent}");
+        }
+        for refused in [
+            "refs/../site.dxf",
+            "refs/../../site.dxf",
+            "../refs/../site.dxf",
+            "./../site.dxf",
+            "..",
+            "../",
+            "../..",
+            "..//etc/passwd",
+            "..\\site.dxf",
+            "../refs\\site.dxf",
+            "../C:/site.dxf",
+            "../file:///site.dxf",
+            "../~/site.dxf",
+            "../.hidden/site.dxf",
+            "../refs/.site.dxf",
+            "../a\nb.dxf",
+        ] {
+            assert_eq!(lent_path(refused), None, "{refused:?}");
         }
     }
 }

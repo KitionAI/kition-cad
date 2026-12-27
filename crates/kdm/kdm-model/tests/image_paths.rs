@@ -1,5 +1,5 @@
 //! A raster image's file in the KDM state (and so in a `.kcad`): only a path relative to the
-//! workspace. An absolute path, often another computer's, stays only in the exchange file it was
+//! drawing. An absolute path, often another computer's, stays only in the exchange file it was
 //! read from: the engine's drawing keeps it, so saving that DXF writes it back, while the KDM state
 //! and every peer and `.kcad` get none (owner, 2026-12-03, kit-data/cad.md K5).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -58,4 +58,47 @@ fn the_kdm_state_keeps_workspace_paths_and_drops_absolute_ones() {
     // The exchange file written from the engine's drawing keeps the absolute paths as read.
     let dxf = kition_cad_io::read(&kition_cad_io::write(&d, "plan.dxf").unwrap(), "plan.dxf").unwrap();
     assert_eq!(paths(&dxf), paths(&d));
+}
+
+/// A picture above the drawing's folder keeps its path: whether the steps up stay in the workspace
+/// is the host's to say. A step up anywhere but at the start, and what names a place on a computer
+/// after them, is dropped, as without them.
+#[test]
+fn a_path_above_the_drawing_is_kept() {
+    for (path, kept) in [
+        ("../images/logo.png", "../images/logo.png"),
+        ("../../logo.png", "../../logo.png"),
+        ("../images/./logo..2.png", "../images/logo..2.png"),
+        ("../images/logo 2 .png ", "../images/logo 2 .png "),
+    ] {
+        assert_eq!(workspace_path(path).as_deref(), Some(kept), "{path:?}");
+    }
+    for refused in [
+        "images/../logo.png",
+        "images/../../logo.png",
+        "../images/../logo.png",
+        "./../logo.png",
+        "..",
+        "../",
+        "../..",
+        "..//home/someone/logo.png",
+        "../C:/logo.png",
+        "../https://example.com/x.png",
+        "../file:///x.png",
+        "~/logo.png",
+        "../~/logo.png",
+        "../a\nb.png",
+        "../a.png\n",
+        "\t../a.png",
+        "..\\images\\logo.png",
+        "../images\\logo.png",
+        " C:/logo.png",
+    ] {
+        assert_eq!(workspace_path(refused), None, "{refused:?}");
+    }
+
+    let d = with_images(&["../images/logo.png", "../../logo.png", "images/../logo.png"]);
+    let session = CadSession::create(&d).unwrap();
+    let peer = CadSession::open_snapshot(&session.snapshot().unwrap()).unwrap();
+    assert_eq!(paths(peer.drawing()), ["../images/logo.png", "../../logo.png", ""]);
 }

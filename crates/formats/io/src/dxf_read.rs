@@ -7,6 +7,7 @@ use kition_cad_doc::*;
 use kition_cad_dxf::{Tag, records, sections};
 use kition_cad_geom::{PolyVertex, Spline, Vec2, Vec3};
 
+use crate::link_path::read_link_path;
 use crate::{FileRead, IoError, Result};
 
 /// Value lookup helpers over an entity's tags.
@@ -1599,7 +1600,7 @@ pub fn read(bytes: &[u8]) -> Result<FileRead> {
                 for (k, tg) in &recs {
                     let t = T(tg);
                     if k == "BLOCK" && t.i(70).unwrap_or(0) & 4 != 0 {
-                        rx.xref_paths.insert(t.s(2).unwrap_or_default().to_ascii_uppercase(), t.s(1).unwrap_or_default());
+                        rx.xref_paths.insert(t.s(2).unwrap_or_default().to_ascii_uppercase(), read_link_path(t.s(1).unwrap_or_default()));
                     }
                 }
                 let mut i = 0;

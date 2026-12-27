@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A picture above the drawing's folder (`../assets/logo.png`) keeps its path in a `.kcad`. A path that
+  leaves the workspace reads as a file that is not there, as before. A relative path a DXF or DWG
+  writes with backslashes is read with slashes, and is the same file before a save and after it.
 - COPY takes the Undo and Array options its prompt offers: Undo takes back the last copy, Array makes
   evenly spaced copies. A command whose own Undo took back all of it leaves no empty undo step, and
   Redo still works after it.

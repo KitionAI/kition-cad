@@ -214,8 +214,10 @@ and asks the host to open that in the tab; the editor never asks to convert a DX
 read through the same path; saving DWG writes our DXF and converts it back. DWG is the native
 build's only: Kition does not open it (`kit.json` `formats` has `.kcad` and `.dxf`, and the WebAssembly
 engine has no DWG). A raster image (IMAGE) keeps its file's path, never its bytes: the KDM state and a
-`.kcad` keep only a path relative to the workspace (`kdm_model::workspace_path`); an absolute path,
-often another computer's, stays only in the DXF it was read from, which a save writes back. Kition CAD-only data
+`.kcad` keep only a path relative to the drawing (`kdm_model::workspace_path`), which may begin with
+`../`; an absolute path, often another computer's, stays only in the DXF it was read from, which a
+save writes back. Whether the file is there is asked of the host, which counts from the drawing's
+folder and refuses what leaves the workspace: that reads as a file that is not there. Kition CAD-only data
 (constraints, associativity details, table flags) travels in xdata under our own application
 name. Detail and gaps: [file-format-parity.md](parity/file-format-parity.md).
 
@@ -275,7 +277,7 @@ parameter.
 Links. An image's file is its `file`, a `media` link, and an external reference's drawing a
 block's `xref`, an `embed` link, both in KitLinks' stored form:
 `{"kind":"media","target":{"path":"images/site.png"}}`, the path relative to the drawing as the
-DXF names it (an image keeps only a path inside the workspace, above); a whole file is linked, so
+DXF names it (an image keeps only a relative path, above); a whole file is linked, so
 there is no `view`. As a link target, a drawing understands no `view` members yet (LR-S2). The
 kit reports these links in `inspect` (`links`, KHP A42: `block:<id>` and entity handles, kinds
 `embed` and `media`); it does not yet list `links` in `kit.json` nor answer `linksOf()` or

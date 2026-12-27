@@ -6,6 +6,7 @@ mod dxf_ext;
 mod dxf_image;
 mod dxf_read;
 mod dxf_write;
+mod link_path;
 mod loss;
 pub mod pdf;
 pub mod svg;

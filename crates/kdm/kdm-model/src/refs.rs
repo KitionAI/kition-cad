@@ -179,21 +179,30 @@ pub(crate) fn kind_out(kind: &EntityKind, ids: &Ids) -> KdmResult<Value> {
     Ok(v)
 }
 
-/// A raster image's file as the KDM state keeps it: a path relative to the workspace (`/`
-/// separators, no `.` or `..` segment), or nothing. An absolute path (`/…`, `C:\…`, `\\server\…`,
-/// a URL), often another computer's, stays only in the exchange file it was read from (the DXF's
-/// IMAGEDEF): it is not written to the KDM state or a `.kcad`.
+/// A raster image's file as the KDM state keeps it: a path relative to the drawing (`/`
+/// separators, no `.` segment, and `..` only as the `../` it may begin with), or nothing. An
+/// absolute path (`/…`, `~`, `C:\…`, `\\server\…`, a URL), often another computer's, stays only in
+/// the exchange file it was read from (the DXF's IMAGEDEF): it is not written to the KDM state or a
+/// `.kcad`. Nor is one with a backslash: a relative path has none any more once its exchange file is
+/// read (`kition_cad_io`). Nothing else of a path is changed, so that the file asked for is the same
+/// before a save and after it. Whether the steps up at the start stay in the workspace is the host's to
+/// say when it is asked for the file: only it knows the drawing's folder.
 pub fn workspace_path(path: &str) -> Option<String> {
-    let path = path.trim().replace('\\', "/");
-    let drive = path.as_bytes().get(1) == Some(&b':') && path.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
-    if path.is_empty() || path.starts_with('/') || drive || path.contains("://") || path.starts_with("file:") {
+    let mut below = path;
+    while let Some(rest) = below.strip_prefix("../") {
+        below = rest;
+    }
+    let up = &path[..path.len() - below.len()];
+    let name = below.trim_start();
+    let drive = name.as_bytes().get(1) == Some(&b':') && name.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
+    if name.is_empty() || name.starts_with(['/', '~']) || drive || name.contains("://") || name.starts_with("file:") || path.contains('\\') {
         return None;
     }
-    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
-    if parts.is_empty() || parts.contains(&"..") {
+    let parts: Vec<&str> = below.split('/').filter(|part| !part.is_empty() && *part != ".").collect();
+    if parts.is_empty() || parts.contains(&"..") || path.chars().any(char::is_control) {
         return None;
     }
-    Some(parts.join("/"))
+    Some(format!("{up}{}", parts.join("/")))
 }
 
 /// An image `kind` (JSON) with its file's link (`file`, `{"kind":"media","target":{"path":…}}`)
