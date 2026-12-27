@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Undo in the middle of a command in a layout's viewport keeps the zoom made since the step it takes
+  back.
 - A spline is cut to within a tolerance where it bends, not at even steps along it. A corner or a bump
   between two near knots was missing from the drawing, the exports, the extents, the Midpoint snap, a
   trim and the hatch it bounds. Trim takes nothing but the part picked, also where two crossings are

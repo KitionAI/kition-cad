@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-zoom-mid-command-undo
+feature: cad.view.navigation
+intent: >-
+  ZOOM or the mouse wheel inside a layout viewport, in the middle of TRIM, OFFSET or FILLET, stays
+  when the command's Undo option takes its last step back: the step goes, and the viewport goes on
+  showing what the person zoomed in on. Before, the option put back the whole drawing with the
+  viewport as it was then.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/zoom_viewport.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: zoom_viewport, filter: a_zoom_in_the_middle_of_a_command_stays_when_its_step_is_undone }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

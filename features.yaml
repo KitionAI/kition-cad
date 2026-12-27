@@ -218,6 +218,7 @@ features:
     paths: [crates/engine/engine/src/cmd/view.rs, bindings/wasm/src/interaction.rs, crates/engine/engine/src/cmd/machines.rs, web/src/ribbon/HomeTab.tsx]
     target: "AutoCAD"
     gap: "In the editor (the cases of cad.editor.drafting-input and cad.editor.cursor): wheel zoom about the cursor, middle-drag pan, a double middle click to the extents, trackpad pan and pinch zoom, Zoom Extents on the ribbon and the status bar, transparent zoom and pan inside a command. Not yet: realtime zoom by dragging, ZOOMFACTOR, a Named Views dialog (view.set and view.get are commands only)."
+    cases: [regressions/issue-zoom-mid-command-undo]
     since: "2026-11-17"
   - id: cad.draw.lines
     title: "Lines, polylines, construction lines, rays, multilines and 3D polylines"

@@ -89,3 +89,43 @@ fn zoom_in_a_locked_viewport_or_on_the_model_tab_is_unchanged() {
     s.cmdline("zoom 2xp").unwrap();
     assert!((s.state().unwrap().view().height - v.height / 2.0).abs() < 1e-9);
 }
+
+/// ZOOM and the mouse wheel change the viewport, which is an object of the drawing, also in the
+/// middle of a command. The command's Undo option takes back what the command did and not the view:
+/// the person looks at the place they zoomed in on.
+#[test]
+fn a_zoom_in_the_middle_of_a_command_stays_when_its_step_is_undone() {
+    let command: fn(&mut Session) = |s| {
+        s.execute("view.zoomIn", &json!({})).unwrap();
+    };
+    let wheel: fn(&mut Session) = |s| {
+        let state = s.state_mut().unwrap();
+        let view = state.view();
+        state.set_view_quiet(kition_cad_engine::View { height: view.height / 2.0, ..view });
+        s.sync_kdm();
+    };
+    for (how, zoom) in [("a command", command), ("the wheel", wheel)] {
+        for typed in ["trim 700,0", "offset 20 700,0 700,50", "fillet R 10 M 700,0 0,300"] {
+            let what = format!("{typed}, zoomed by {how}");
+            let (mut s, h) = session();
+            s.execute("line.add", &json!({ "points": [[500, -100], [500, 100]] })).unwrap();
+            s.cmdline("zoom e").unwrap();
+            let drawn = kdm_model::canonical(s.doc().unwrap());
+            let objects = |s: &Session| s.doc().unwrap().model.iter().map(|e| (**e).clone()).collect::<Vec<_>>();
+            let (model, was) = (objects(&s), viewport(&s, &h));
+            s.cmdline(typed).unwrap();
+            assert_ne!(objects(&s), model, "{what}: {:?}", s.log);
+            zoom(&mut s);
+            let zoomed = viewport(&s, &h);
+            assert!((zoomed.view_height - was.view_height / 2.0).abs() < 1e-9, "{what}: {zoomed:?}");
+            s.cmdline("u").unwrap();
+            assert_eq!(objects(&s), model, "{what}: the step is taken back, {:?}", s.log);
+            assert_eq!(viewport(&s, &h), zoomed, "{what}: and the view stays");
+            s.cancel();
+            assert!(s.running.is_none(), "{what}: {}", s.prompt_text());
+            let held = kdm_model::read_document(s.kdm().unwrap().kdm_state()).unwrap().0;
+            assert_eq!(kdm_model::canonical(s.doc().unwrap()), kdm_model::canonical(&held), "{what}");
+            assert_ne!(kdm_model::canonical(&held), drawn, "{what}: the view is in the drawing");
+        }
+    }
+}

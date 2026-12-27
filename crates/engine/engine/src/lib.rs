@@ -341,21 +341,23 @@ impl DocState {
                 let pc = vp.center.xy() + (v.center - vp.view_center) / k0;
                 self.put_paper_view(View { center: pc, height: v.height / k0 });
             } else {
-                let center = v.center - (pv.center - vp.center.xy()) * k;
-                let height = vp.height * k;
-                let doc = Arc::make_mut(&mut self.doc);
-                if let Some(store) = doc.space_mut(&self.space.clone()) {
-                    store.modify(h, |e| {
-                        if let kition_cad_doc::EntityKind::Viewport(x) = &mut e.kind {
-                            x.view_center = center;
-                            x.view_height = height;
-                        }
-                    });
-                }
+                self.put_viewport_view(h, View { center: v.center - (pv.center - vp.center.xy()) * k, height: vp.height * k });
             }
             return;
         }
         self.put_paper_view(v);
+    }
+    /// What the layout viewport `h` shows of the model.
+    fn put_viewport_view(&mut self, h: Handle, v: View) {
+        let doc = Arc::make_mut(&mut self.doc);
+        if let Some(store) = doc.space_mut(&self.space) {
+            store.modify(h, |e| {
+                if let kition_cad_doc::EntityKind::Viewport(x) = &mut e.kind {
+                    x.view_center = v.center;
+                    x.view_height = v.height;
+                }
+            });
+        }
     }
     fn put_paper_view(&mut self, v: View) {
         match self.views.iter_mut().find(|(s, _)| *s == self.space) {
@@ -1258,10 +1260,15 @@ impl Session {
             self.echo("Something else changed the drawing since that step. End the command to undo it.");
             return Ok(false);
         }
-        // Settings changed meanwhile stay.
+        // Settings changed meanwhile stay, and so does the view: ZOOM and PAN inside a layout viewport
+        // change the drawing without a step of their own.
         let st = self.state_mut()?;
         let header = st.doc.header.clone();
+        let viewport = st.active_viewport();
         st.doc = before.doc;
+        if let Some((h, vp)) = viewport {
+            st.put_viewport_view(h, View { center: vp.view_center, height: vp.view_height });
+        }
         self.doc_mut()?.header = header;
         Ok(true)
     }
