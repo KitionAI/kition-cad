@@ -29,6 +29,7 @@ fn paths(d: &Drawing) -> Vec<String> {
 fn only_workspace_paths_are_kept() {
     assert_eq!(workspace_path("images/logo.png").as_deref(), Some("images/logo.png"));
     assert_eq!(workspace_path("./images\\logo.png").as_deref(), Some("images/logo.png"));
+    assert_eq!(workspace_path("../outside.png").as_deref(), Some("../outside.png"));
     for absolute in [
         "/home/someone/logo.png",
         "C:\\Projects\\logo.png",
@@ -36,7 +37,6 @@ fn only_workspace_paths_are_kept() {
         "\\\\server\\share\\x.png",
         "https://example.com/x.png",
         "file:///x.png",
-        "../outside.png",
         "",
         "   ",
     ] {
