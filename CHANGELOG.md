@@ -56,8 +56,8 @@
   formatting as it is. They searched the stored codes: a path was not found, and the name of a font
   could be replaced. A `\X` in a dimension's text starts a new line; the text after it was lost.
 - The check no longer calls a text that shows `\~` empty and offers to delete it.
-- `¹`, `²`, `³`, `×` and `µ` are characters of the drafting font. The editor, which has no installed
-  fonts, drew each as a box, such as the room areas (`23.3 m²`) of the apartment plan.
+- `¹`, `²`, `³`, `×` and `µ` are characters of the drafting font, so a room area (`23.3 m²`) is in one
+  font. They came from another font, or were boxes where none was at hand.
 
 ## 0.2.2026122601
 

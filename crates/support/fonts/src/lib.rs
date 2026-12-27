@@ -473,17 +473,26 @@ mod tests {
 
     #[test]
     fn areas_volumes_and_sizes_are_drawn_in_the_stroke_font() {
-        // Floor plans write "23.3 m²" and "2×4": a build without installed fonts (the editor's)
-        // drew a box for each of these signs.
+        // Floor plans write "23.3 m²" and "2×4". The font has strokes of its own for each sign, no two
+        // the same.
+        let mut specs = std::collections::BTreeSet::new();
         for c in ['¹', '²', '³', '×', 'µ', 'μ'] {
             let (w, spec) = stroke::glyph(c).unwrap_or_else(|| panic!("missing glyph {c:?}"));
-            for (x, y) in stroke::strokes(spec).into_iter().flatten() {
+            let drawn = stroke::strokes(spec);
+            assert!(!drawn.is_empty() && drawn.iter().all(|stroke| stroke.len() > 1), "{c:?} draws nothing");
+            for (x, y) in drawn.into_iter().flatten() {
                 assert!(x >= 0.0 && x <= w && (-2.0..=6.0).contains(&y), "{c:?} ({x}, {y}) is off the grid");
             }
+            specs.insert(spec);
         }
+        assert_eq!(specs.len(), 5, "the micro sign and the Greek letter are one shape");
         let sh = shape_stroke("23.3 m²", 1.0, 1.0, 0.0);
         assert!(sh.glyphs.is_empty(), "no other font is needed");
         assert!((line_width("23.3 m²", 1.0, 1.0) - sh.width).abs() < 1e-9);
+        // The digit is drawn after the m and raised: the box of a missing character starts on the baseline.
+        let bare = shape_stroke("23.3 m", 1.0, 1.0, 0.0);
+        let digit: Vec<Vec2> = sh.strokes.iter().skip(bare.strokes.len()).flatten().copied().collect();
+        assert!(!digit.is_empty() && digit.iter().all(|p| p.x >= bare.width && p.y > 0.4), "{digit:?}");
     }
 
     #[test]
