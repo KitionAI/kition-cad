@@ -1,0 +1,17 @@
+format: 1
+id: cad.drawing.settings/dxf-save-reopen
+feature: cad.drawing.settings
+intent: >-
+  The drawing units (linear and angular format and precision, insertion units) and the drawing limits, set with commands, come back unchanged (id-blind canonical drawing) after SAVEAS and OPEN of a DXF file through the real reader and writer, and saving the reopened drawing again reproduces them exactly. The units answer the same after the reopen.
+layer: gate
+source:
+  kind: synthetic
+  from: "crates/engine/engine/tests/roundtrip.rs"
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: "kition-cad-engine", filter: "drawing_units_and_limits_survive_save_and_reopen", test: "roundtrip" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
