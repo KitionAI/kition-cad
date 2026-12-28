@@ -143,7 +143,7 @@ Members the kit keeps for the DXF and writes back unchanged:
 | --- | --- |
 | `Entity.kind` of kind `unknown` | an entity the kit does not model: its DXF type (`dxfType`) and its groups (`tags`) as read |
 | a dimension's `block` | the anonymous block holding the dimension as the file drew it; regenerated, and the member dropped, when the dimension changes |
-| `Drawing.header` | header variables the kit does not use, as the file gave them |
+| `Drawing.header` | the drawing properties, as the file gave them: `TITLE`, `SUBJECT`, `AUTHOR`, `KEYWORDS`, `COMMENTS` and the custom ones by their number (`CUSTOMPROPERTYTAG1` a name, `CUSTOMPROPERTY1` its value) |
 | a linetype element's `shape` and its `style` | a shape from a shape file, by number, which the kit does not draw |
 
 Every other member is read: a hatch's `patternLines`, the pattern a file defined for itself, draw
@@ -171,15 +171,16 @@ ellipse, polylines, spline, ray, construction line, text, paragraph text, attrib
 block references with their attributes, dimensions, leaders, multileaders, hatches, solids, traces,
 3D faces, viewports, raster images, wipeouts, tables), the symbol tables, blocks, layouts with their
 page setups, groups, named views, coordinate systems, layer states and header variables. Kept and
-written back: entities of other types (`unknown`), header variables the kit does not use, a
-dimension's drawn block until the dimension changes, and an image's absolute path, which stays
-only in the DXF (the KDM state keeps a path inside the workspace or none). Kit data that DXF has no
-place for travels in the kit's own xdata (dimension associations, table flags) and in XRECORDs of
-the named object dictionary (the record ids, constraints and parameters, layer states, plot style
-tables, the exact color new objects take, of which `$CECOLOR` has the nearest number). What a DXF
-holds that the kit does not read is listed in
-[file-format-parity.md](parity/file-format-parity.md). Comments are not written to a DXF: they live
-in the KDM state, so in a `.kcad`.
+written back: entities of other types (`unknown`), the drawing properties (title, subject, author,
+keywords, comments and the custom ones, in their order), a dimension's drawn block until the
+dimension changes, and an image's absolute path, which stays only in the DXF (the KDM state keeps a
+path inside the workspace or none). Other header variables the kit does not use are read, and are
+not in the DXF it writes. Kit data that DXF has no place for travels in the kit's own xdata
+(dimension associations, table flags) and in XRECORDs of the named object dictionary (the record
+ids, constraints and parameters, layer states, plot style tables, the exact color new objects take,
+of which `$CECOLOR` has the nearest number). What a DXF holds that the kit does not read is listed
+in [file-format-parity.md](parity/file-format-parity.md). Comments are not written to a DXF: they
+live in the KDM state, so in a `.kcad`.
 
 **`.kcad`.** The KDM state's content, kept whole: a `.kcad` opened and saved unchanged gives the
 same bytes.
@@ -198,7 +199,7 @@ Generated from the kit's `model/schema.json` (`kit.cad`, schema version 1). The 
 | `constraints` | list | `Constraint` |  |
 | `dimStyles` | map | entries `*`; entries name `DimStyle` objects | owns, Each dimension style, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it). |
 | `groups` | map | entries `*`; entries name `Group` objects | owns, Each group, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it); an unnamed group (`*A1`) by `*` and its object id. |
-| `header` | map | entries `*` | The header variables, keyed by name without the `$` (`LTSCALE`, `INSUNITS`), each with its kind. The current properties each person keeps for themselves (`CLAYER`, `CECOLOR`, ...) are not here. |
+| `header` | map | entries `*` | The header variables, keyed by name without the `$` (`LTSCALE`, `INSUNITS`), each with its kind. A DXF's custom drawing properties are keyed by their number: `CUSTOMPROPERTYTAG1` is the name of the first and `CUSTOMPROPERTY1` its value. The current properties each person keeps for themselves (`CLAYER`, `CECOLOR`, ...) are not here. |
 | `layerStates` | map | entries `*`; entries name `LayerState` objects | owns, Each layer state, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it). |
 | `layers` | map | entries `*`; entries name `Layer` objects | owns, Each layer, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it). |
 | `layouts` | map | entries `*`; entries name `Layout` objects | owns, Each layout, keyed by its name in lower case (`walls`, then `walls#2` for a second name that folds to it). |

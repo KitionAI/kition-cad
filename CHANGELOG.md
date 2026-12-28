@@ -4,6 +4,8 @@
 
 - The exact color set for new objects is there again when a DXF is opened again. The file had the
   nearest color number alone, and new lines were drawn in that.
+- The title, subject, author, keywords, comments and custom properties of a DXF are in the DXF saved
+  from it. They were left out, and nothing said so.
 
 ## 0.2.2026122801
 

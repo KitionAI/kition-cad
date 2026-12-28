@@ -44,7 +44,7 @@
       "fields": {
         "header": {
           "kind": "map",
-          "description": "The header variables, keyed by name without the `$` (`LTSCALE`, `INSUNITS`), each with its kind. The current properties each person keeps for themselves (`CLAYER`, `CECOLOR`, ...) are not here.",
+          "description": "The header variables, keyed by name without the `$` (`LTSCALE`, `INSUNITS`), each with its kind. A DXF's custom drawing properties are keyed by their number: `CUSTOMPROPERTYTAG1` is the name of the first and `CUSTOMPROPERTY1` its value. The current properties each person keeps for themselves (`CLAYER`, `CECOLOR`, ...) are not here.",
           "entries": { "*": { "type": "HeaderValue" } }
         },
         "recordIdsUsed": {

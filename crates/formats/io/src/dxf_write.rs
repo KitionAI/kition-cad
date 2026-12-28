@@ -261,6 +261,26 @@ const HEADER_VARS: &[(&str, i32)] = &[
     ("PUCSYDIR", -3),
 ];
 
+/// The drawing properties a file has a variable each for, all text (R2004 variables; older readers
+/// skip them).
+const SUMMARY_VARS: &[&str] = &["TITLE", "SUBJECT", "AUTHOR", "KEYWORDS", "COMMENTS"];
+
+/// The drawing properties: those with a variable of their own, then the custom ones.
+fn drawing_properties(w: &mut W, d: &Drawing) {
+    for name in SUMMARY_VARS {
+        if let Some(text) = d.header.get(name).and_then(HVal::as_str) {
+            w.s(9, format!("${name}"));
+            w.s(1, text);
+        }
+    }
+    for (name, value) in dxf_ext::custom_properties(&d.header) {
+        w.s(9, format!("${}", dxf_ext::CUSTOM_PROPERTY_TAG));
+        w.s(1, name);
+        w.s(9, format!("${}", dxf_ext::CUSTOM_PROPERTY));
+        w.s(1, value);
+    }
+}
+
 /// The header variables that name a UCS record: one naming no record (a colleague deleted it) is
 /// left out, so the file never points at a UCS it lacks; empty is the world UCS.
 const UCS_NAME_VARS: &[&str] = &["UCSBASE", "UCSNAME", "UCSORTHOREF", "PUCSBASE", "PUCSNAME", "PUCSORTHOREF"];
@@ -1578,6 +1598,7 @@ fn write_with(d: &Drawing, for_dwg: bool) -> String {
     w.s(1, RELEASE);
     w.s(9, "$DWGCODEPAGE");
     w.s(3, "ANSI_1252");
+    drawing_properties(&mut w, d);
     let ext = d.extents(&Space::Model).union(&drawn_dims);
     if !ext.is_empty() {
         w.s(9, "$EXTMIN");

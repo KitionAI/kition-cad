@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-dxf-custom-properties
+feature: cad.file.drawings
+intent: >-
+  The drawing properties of a DXF (title, subject, author, keywords, comments and the custom ones)
+  are in the DXF saved from it, the custom ones as the name and value pairs they were, in their order,
+  also through a Kition Drawing. A header has the same two variables again for each custom property:
+  the drawing held the last pair alone, the save wrote none, and nothing said so.
+layer: gate
+dimension: data-safety
+source: { kind: issue, from: bindings/wasm/tests/custom_properties.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-kit, test: custom_properties }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-27"

@@ -73,7 +73,7 @@ throughput is the open problem. **DWG ≈ 30% read, ≈ 15% write.**
 | IMAGE | partial (no IMAGEDEF, so the file path is empty) | **dropped** | |
 | WIPEOUT | yes | yes | |
 | MLINE, REGION, 3DSOLID, BODY, SURFACE, MESH, TOLERANCE, SHAPE, HELIX, UNDERLAY, OLE2FRAME, LIGHT, CAMERA, SECTION, POINTCLOUD, proxy entities | kept as Unknown (raw tags) | DXF: written back with their tags (handle kept, owner the current space, reactors and extension dictionaries left out); DWG: **dropped**, and the save lists them | the objects they point to (styles, ACIS data of R2007+ files) are not written |
-| Header variables | all read | 36 written | |
+| Header variables | all read | those the kit uses and the drawing properties (title, subject, author, keywords, comments, custom) | |
 | Tables: LAYER (+ transparency, description), LTYPE, STYLE, DIMSTYLE, BLOCK_RECORD | yes | yes | |
 | Tables: VPORT, VIEW, UCS, APPID | **not read** | VPORT one record; VIEW and UCS empty; APPID yes | named views and UCSs lost |
 | Objects: LAYOUT, DICTIONARY, XRECORD, TABLESTYLE, DIMASSOC | yes | yes | |

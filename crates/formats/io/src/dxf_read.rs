@@ -1266,10 +1266,20 @@ fn mesh_faces(verts: &[Vec3], t: &T, flags: i64) -> Vec<Face3d> {
 }
 
 fn header(tags: &[Tag], d: &mut Drawing) {
+    // The custom drawing properties: how many there are, and whether the last has its name alone.
+    let (mut customs, mut named) = (0_u32, false);
     let mut i = 0;
     while let Some(t) = tags.get(i) {
         if t.code == 9 {
-            let name = t.str().trim_start_matches('$').to_ascii_uppercase();
+            let mut name = t.str().trim_start_matches('$').to_ascii_uppercase();
+            // Each is a pair of the same two variables, its name and then its value. The drawing has
+            // one value for a variable, so it has them by their number (`CUSTOMPROPERTYTAG1`).
+            let tag = name == crate::dxf_ext::CUSTOM_PROPERTY_TAG;
+            if tag || name == crate::dxf_ext::CUSTOM_PROPERTY {
+                customs = customs.saturating_add(u32::from(tag || !named));
+                named = tag;
+                name = format!("{name}{customs}");
+            }
             i += 1;
             let mut vals: Vec<&Tag> = Vec::new();
             while let Some(v) = tags.get(i) {

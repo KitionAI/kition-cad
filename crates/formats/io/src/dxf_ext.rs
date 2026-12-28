@@ -9,10 +9,10 @@
 //! `KITION_CAD_PLOTSTYLES`, `KITION_CAD_CURRENTCOLOR` and, in the DXF written for a DWG,
 //! `KITION_CAD_STYLEFONTS` (XRECORDs). Other readers keep or ignore them.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use kition_cad_color::{Color, Rgb, nearest_aci};
-use kition_cad_doc::{AssocSnap, Constraint, DimAssoc, DimStyle, Handle, Header, LayerState, Parametric, PlotStyleTable};
+use kition_cad_doc::{AssocSnap, Constraint, DimAssoc, DimStyle, HVal, Handle, Header, LayerState, Parametric, PlotStyleTable};
 use kition_cad_dxf::Tag;
 use kition_cad_render::Arrowhead;
 use serde::{Deserialize, Serialize};
@@ -67,6 +67,36 @@ pub(crate) fn named_record(kind: &str, tags: &[Tag], names: &std::collections::H
     };
     (!name.is_empty()).then_some((ty, name))
 }
+
+/// The two header variables of a custom drawing property, its name and its value. A header has the
+/// pair again for each property, and the drawing has each by its number: `CUSTOMPROPERTYTAG1` and
+/// `CUSTOMPROPERTY1`.
+pub(crate) const CUSTOM_PROPERTY_TAG: &str = "CUSTOMPROPERTYTAG";
+pub(crate) const CUSTOM_PROPERTY: &str = "CUSTOMPROPERTY";
+
+/// The custom drawing properties of a header in their order, each a name and a value.
+pub(crate) fn custom_properties(header: &Header) -> Vec<(String, String)> {
+    let mut found: BTreeMap<u32, (String, String)> = BTreeMap::new();
+    for (key, value) in &header.vars {
+        let Some(rest) = key.strip_prefix(CUSTOM_PROPERTY) else { continue };
+        let tag = key.strip_prefix(CUSTOM_PROPERTY_TAG);
+        let Ok(number) = tag.unwrap_or(rest).parse::<u32>() else { continue };
+        let text = match value {
+            HVal::Str(text) => text.clone(),
+            HVal::Int(n) => n.to_string(),
+            HVal::Real(n) => n.to_string(),
+            HVal::Point(_) => continue,
+        };
+        let property = found.entry(number).or_default();
+        if tag.is_some() {
+            property.0 = text;
+        } else {
+            property.1 = text;
+        }
+    }
+    found.into_values().collect()
+}
+
 /// Named-object-dictionary key of the constraint XRECORD.
 pub(crate) const CONSTRAINTS_KEY: &str = "KITION_CAD_CONSTRAINTS";
 pub(crate) const RECORD_IDS_KEY: &str = "KITION_CAD_RECORD_IDS";
