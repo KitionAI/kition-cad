@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122821
+
 - The text an agent gives a table's title, header and cells stays as written. Backslashes and braces in
   it were read as formatting codes. Cells are read as they show.
 - The exact color set for new objects is there again when a DXF is opened again. The file had the
