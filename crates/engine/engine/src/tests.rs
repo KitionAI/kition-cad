@@ -445,6 +445,58 @@ fn properties_set_opacity() {
 }
 
 #[test]
+fn transparent_zoom_resumes_the_line_and_its_undo_step() {
+    let mut s = Session::new();
+    s.cmdline("line 0,0 10,0").unwrap();
+    let prompt = s.prompt_text();
+    s.cmdline("'zoom").unwrap();
+    assert!(s.prompt_text().starts_with("ZOOM "));
+    s.cmdline("w 20,20 40,40").unwrap();
+    assert_eq!(s.state().unwrap().view().center, Vec2::new(30.0, 30.0));
+    assert_eq!(s.prompt_text(), prompt);
+    assert_eq!(s.last_point, Vec2::new(10.0, 0.0));
+    s.cmdline("@0,5").unwrap();
+    s.cmdline("").unwrap();
+    assert_eq!(s.last_point, Vec2::new(10.0, 5.0));
+    assert_eq!(kinds(&s), ["Line", "Line"]);
+    s.undo().unwrap();
+    assert!(kinds(&s).is_empty());
+    s.redo().unwrap();
+    assert_eq!(kinds(&s), ["Line", "Line"]);
+}
+
+#[test]
+fn undo_ends_a_transparent_zoom_and_its_line() {
+    let mut s = Session::new();
+    s.cmdline("line 0,0 10,0 'zoom w 1,1").unwrap();
+    s.execute("edit.undoMany", &json!({})).unwrap();
+    assert!(s.running.is_none());
+    assert!(kinds(&s).is_empty());
+    s.redo().unwrap();
+    assert_eq!(kinds(&s), ["Line"]);
+}
+
+#[test]
+fn transparent_zoom_cancel_keeps_the_point_prompt() {
+    let mut s = Session::new();
+    s.cmdline("line 0,0 10,0").unwrap();
+    s.cmdline("from").unwrap();
+    let prompt = s.prompt_text();
+    s.cmdline("'z 20,20").unwrap();
+    s.cancel();
+    assert_eq!(s.prompt_text(), prompt);
+    assert_eq!(s.last_point, Vec2::new(10.0, 0.0));
+    s.cmdline("2,3 @1,2").unwrap();
+    assert_eq!(s.last_point, Vec2::new(3.0, 5.0));
+    s.cmdline("'zoom").unwrap();
+    s.start("circle").unwrap();
+    s.cancel();
+    assert!(s.running.is_none());
+    s.undo().unwrap();
+    assert!(kinds(&s).is_empty());
+}
+
+#[test]
 fn zoom_extents_fits_drawing() {
     let mut s = Session::new();
     s.viewport_px = (1000.0, 500.0);

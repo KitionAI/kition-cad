@@ -508,6 +508,8 @@ impl Default for Settings {
 pub struct Running {
     pub id: String,
     pub machine: Box<dyn Interactive>,
+    // A view or inquiry can borrow the prompt without taking over the command's history.
+    transparent: Vec<Transparent>,
     pub before: Arc<Drawing>,
     pub selection_before: Vec<Handle>,
     /// Who started it (the session's origin then): its edits are theirs, also when another
@@ -529,13 +531,31 @@ pub struct Running {
     pub lost: bool,
 }
 
+struct Transparent {
+    machine: Box<dyn Interactive>,
+    last_point: Vec2,
+    point_mods: Vec<pointmod::Frame>,
+    window: Option<PendingWindow>,
+    selection: Vec<Handle>,
+}
+
 impl Running {
+    fn prompt_machine(&self) -> &dyn Interactive {
+        self.transparent.last().map_or(self.machine.as_ref(), |t| t.machine.as_ref())
+    }
+
+    /// The name shown beside the prompt, including a transparent command's own name.
+    pub fn prompt_name(&self) -> String {
+        self.transparent.last().map_or_else(|| cmd::typed_name(&self.id).to_ascii_uppercase(), |t| t.machine.name().to_string())
+    }
+
     /// The command `id`, starting now on the drawing `st`.
     pub(crate) fn new(id: String, machine: Box<dyn Interactive>, st: &DocState, origin: Origin) -> Self {
         let (before, others) = (st.doc.clone(), st.others);
         Running {
             id,
             machine,
+            transparent: Vec::new(),
             since: before.clone(),
             before,
             selection_before: st.selection.clone(),
@@ -1015,14 +1035,27 @@ impl Session {
         let spec = cmd::resolve_typed(name).ok_or_else(|| EngineError::UnknownCommand(name.strip_prefix('\'').unwrap_or(name).to_string()))?;
         if transparent && spec.transparent && self.running.is_some() {
             // Transparent commands (zoom, pan…) run without cancelling the active one.
-            if spec.interactive.is_none() {
+            if let Some(factory) = spec.interactive.filter(|_| !spec.undoable) {
+                (spec.enabled)(self).map_err(|m| EngineError::Disabled(spec.id.into(), m))?;
+                let machine = guard::Guarded::create(spec.id, factory, self)?;
+                let prompt = Transparent {
+                    machine,
+                    last_point: self.last_point,
+                    point_mods: std::mem::take(&mut self.point_mods),
+                    window: self.pending_window.take(),
+                    selection: self.selection(),
+                };
+                self.echo(format!(">>{}", spec.label));
+                if let Some(run) = &mut self.running {
+                    run.transparent.push(prompt);
+                }
+                return self.feed(None);
+            } else if spec.interactive.is_none() {
                 self.echo(format!(">>{}", spec.label));
                 return self.execute_beside(spec.id, &Value::Null).map(|_| ());
             }
         }
-        if self.running.is_some() {
-            self.cancel();
-        }
+        self.end_command();
         (spec.enabled)(self).map_err(|m| EngineError::Disabled(spec.id.into(), m))?;
         self.last_command = Some(spec.id.to_string());
         self.echo(format!("Command: {}", spec.typed.to_ascii_uppercase()));
@@ -1132,13 +1165,14 @@ impl Session {
         let Some(mut run) = self.running.take() else { return Ok(()) };
         // The drawing this input finds, which is what shows now.
         let shown = self.state().ok().map(|st| st.doc.clone());
+        let machine = run.transparent.last_mut().map_or(&mut run.machine, |t| &mut t.machine);
         let step = match input {
             Some(Input::Cancel) => Ok(Step::Cancel),
             Some(i) => {
                 if let Input::Point(p) = &i {
                     self.last_point = *p;
                 }
-                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run.machine.input(self, i)));
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| machine.input(self, i)));
                 match r {
                     Ok(r) => r,
                     Err(_) => Err(EngineError::Internal(run.id.clone(), "panic".into())),
@@ -1147,10 +1181,30 @@ impl Session {
             // A command starts with no modifiers pending.
             None => {
                 self.point_mods.clear();
-                run.machine.begin(self)
+                machine.begin(self)
             }
         };
-        let refused = step.as_ref().ok().and_then(|step| {
+        if matches!(step, Ok(Step::Done | Step::Cancel) | Err(EngineError::Internal(..)))
+            && let Some(prompt) = run.transparent.pop()
+        {
+            self.last_point = prompt.last_point;
+            self.point_mods = prompt.point_mods;
+            self.pending_window = prompt.window;
+            self.running = Some(run);
+            let st = self.state_mut()?;
+            st.selection = prompt.selection.into_iter().filter(|h| st.doc.entity(*h).is_some()).collect();
+            // In a layout, zoom can write the viewport. Check just that edit, keeping
+            // the drawing as the suspended command left it if the zoom is refused.
+            if let Some(before) = shown.filter(|before| !Arc::ptr_eq(before, &st.doc)) {
+                if let Some(why) = locks::locked_change(&before, &st.doc).or_else(|| finite::non_finite_change(&before, &st.doc)) {
+                    st.doc = before;
+                    return Err(EngineError::BadParams { cmd: prompt.machine.name().into(), msg: why });
+                }
+                st.revision += 1;
+            }
+            return step.map(|_| ());
+        }
+        let refused = step.as_ref().ok().filter(|_| run.transparent.is_empty()).and_then(|step| {
             // The end of the command looks at its result itself. Before that, no such number is to
             // be written: the KDM state takes none.
             let goes_on = matches!(step, Step::Continue) && find_command(&run.id).is_some_and(|c| c.undoable);
@@ -1283,7 +1337,14 @@ impl Session {
         Ok(true)
     }
 
-    /// Cancel the running command (Esc). With no command, clears the selection.
+    /// End the command and any transparent prompts before switching tools or changing history.
+    pub fn end_command(&mut self) {
+        while self.running.is_some() {
+            self.cancel();
+        }
+    }
+
+    /// Cancel the current prompt (Esc). With no command, clears the selection.
     pub fn cancel(&mut self) {
         self.top(Session::cancel_inner);
     }
@@ -1299,7 +1360,7 @@ impl Session {
     }
 
     pub fn current_prompt(&self) -> Option<Prompt> {
-        self.running.as_ref().map(|r| r.machine.prompt(self))
+        self.running.as_ref().map(|r| r.prompt_machine().prompt(self))
     }
 
     /// Whether the cursor picks objects right now, so the UI shows the pick box (PICKBOX) at the
@@ -1354,7 +1415,7 @@ impl Session {
     /// The text shown on the command line: the active prompt, or "Command:".
     pub fn prompt_text(&self) -> String {
         match &self.running {
-            Some(r) => format!("{} {}", cmd::typed_name(&r.id).to_ascii_uppercase(), r.machine.prompt(self).display()),
+            Some(r) => format!("{} {}", r.prompt_name(), r.prompt_machine().prompt(self).display()),
             None => "Command:".into(),
         }
     }
@@ -1363,7 +1424,7 @@ impl Session {
     pub fn preview(&self, cursor: Vec2) -> Vec<Entity> {
         let Some(r) = &self.running else { return Vec::new() };
         let common = self.current_common();
-        r.machine.preview(self, cursor).into_iter().map(|k| Entity { handle: Handle(0), common: common.clone(), kind: k }).collect()
+        r.prompt_machine().preview(self, cursor).into_iter().map(|k| Entity { handle: Handle(0), common: common.clone(), kind: k }).collect()
     }
 
     /// Process one line typed at the command line (Enter pressed).

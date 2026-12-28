@@ -67,6 +67,27 @@ fn zoom_inside_a_viewport_acts_on_the_viewport() {
 }
 
 #[test]
+fn a_typed_zoom_during_trim() {
+    let (mut s, h) = session();
+    s.execute("line.add", &json!({"points":[[500,-100],[500,100]]})).unwrap();
+    s.cmdline("zoom e").unwrap();
+    let before = viewport(&s, &h);
+    let model = s.doc().unwrap().model.iter().cloned().collect::<Vec<_>>();
+    s.cmdline("trim 700,0").unwrap();
+    assert_ne!(s.doc().unwrap().model.iter().cloned().collect::<Vec<_>>(), model);
+    let prompt = s.prompt_text();
+    s.cmdline("'zoom 2x").unwrap();
+    let zoomed = viewport(&s, &h);
+    assert!((zoomed.view_height - before.view_height / 2.0).abs() < 1e-9);
+    assert_eq!(s.prompt_text(), prompt);
+    s.cmdline("u").unwrap();
+    assert_eq!(s.doc().unwrap().model.iter().cloned().collect::<Vec<_>>(), model);
+    assert_eq!(viewport(&s, &h), zoomed);
+    s.cancel();
+    assert!(s.kdm().unwrap().holds(s.doc().unwrap()).unwrap());
+}
+
+#[test]
 fn zoom_in_a_locked_viewport_or_on_the_model_tab_is_unchanged() {
     // A locked viewport keeps its view: ZOOM moves the sheet instead.
     let (mut s, h) = session();

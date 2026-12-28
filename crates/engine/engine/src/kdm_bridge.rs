@@ -945,9 +945,7 @@ impl Session {
         label: &str,
         write: impl FnOnce(&mut CadSession) -> (u32, kdm_model::kition_kit::session::Result<(Option<UndoScope>, Damage)>),
     ) -> Result<(Option<UndoScope>, Damage)> {
-        if self.running.is_some() {
-            self.cancel();
-        }
+        self.end_command();
         let kdm = self.active_kdm(true)?;
         let before_version = kdm.version();
         let (steps, result) = write(kdm);

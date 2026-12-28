@@ -757,9 +757,7 @@ impl CadDocument {
             return Err("The object is on a locked layer.".into());
         }
         let point = entity.kind.grips().get(index).copied().ok_or("no such grip")?;
-        if self.session.running.is_some() {
-            self.session.cancel();
-        }
+        self.session.end_command();
         self.forget_dynamic_entry();
         self.marked.clear();
         self.start_grip_edit(vec![HotGrip { handle, index, point }]);

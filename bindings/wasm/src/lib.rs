@@ -1916,16 +1916,12 @@ impl CadDocument {
         let result = match command {
             // The history as the engine keeps it; a running command ends first, as UNDO ends it.
             "edit.undo" => {
-                if self.session.running.is_some() {
-                    self.session.cancel();
-                }
+                self.session.end_command();
                 let scope = kition_kit::session::history_scope(&params, &self.session.origin()).map_err(|e| e.to_string())?;
                 self.session.undo_in(scope).map(|label| json!({ "undone": label })).map_err(engine_error)
             }
             "edit.redo" => {
-                if self.session.running.is_some() {
-                    self.session.cancel();
-                }
+                self.session.end_command();
                 let scope = kition_kit::session::history_scope(&params, &self.session.origin()).map_err(|e| e.to_string())?;
                 self.session.redo_in(scope).map(|label| json!({ "redone": label })).map_err(engine_error)
             }

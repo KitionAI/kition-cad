@@ -6,6 +6,12 @@
   nearest color number alone, and new lines were drawn in that.
 - The title, subject, author, keywords, comments and custom properties of a DXF are in the DXF saved
   from it. They were left out, and nothing said so.
+- Percent signs in plain text written by an agent stay as typed through a DXF save.
+- Find and Replace use the words shown in table cells and keep their formatting.
+- Typing `'zoom` or `'pan` during a command returns to the same prompt and point.
+- A polyline made from a spline follows tight bends. Trim stops at the crossings beside the pick.
+- A .kcad file keeps only relative paths for external references.
+- Replace keeps the letters around a match when changing case changes the length of a word.
 
 ## 0.2.2026122801
 

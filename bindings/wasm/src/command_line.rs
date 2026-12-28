@@ -92,7 +92,7 @@ impl CadDocument {
         match (&self.session.running, self.session.current_prompt()) {
             (Some(running), Some(prompt)) => {
                 let mut parts = json!({
-                    "command": kition_cad_engine::cmd::typed_name(&running.id).to_ascii_uppercase(),
+                    "command": running.prompt_name(),
                     "message": prompt.message,
                     "keywords": prompt.keywords,
                     "default": prompt.default,

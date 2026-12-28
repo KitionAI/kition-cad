@@ -117,7 +117,7 @@ features:
     status: has
     commands: [file.save]
     paths: [crates/formats/kcad/**, crates/kdm/kdm-model/src/file.rs, crates/kdm/kdm-model/src/refs.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/collab.rs, bindings/headless/src/main.rs, web/src/saveAs.ts, web/src/App.tsx, kit.json]
-    cases: [cad.file.native/round-trip, cad.file.native/save-as-drawing, cad.file.native/image-paths, cad.file.native/described-values, regressions/issue-kcad-host-snapshot]
+    cases: [cad.file.native/round-trip, cad.file.native/save-as-drawing, cad.file.native/image-paths, cad.file.native/described-values, regressions/issue-kcad-host-snapshot, regressions/issue-xref-path]
     since: "2026-12-03"
   - id: cad.review.comments
     title: "Comment threads on entities or at a point of a space (comment.list, add, reply, edit, resolve, move, delete): the frame's comments panel and pins on the canvas that show their thread beside them; by hand, a thread on the selected entities (quoting the words selected in a text typed in place) or at a point clicked, from the panel, Mod+Alt+M, View › Comments, the drawing menu and the text's comment button; comments are not part of undo; a .kcad keeps them, a DXF's are kept in the comments part beside it"
@@ -218,7 +218,7 @@ features:
     paths: [crates/engine/engine/src/cmd/view.rs, bindings/wasm/src/interaction.rs, crates/engine/engine/src/cmd/machines.rs, web/src/ribbon/HomeTab.tsx]
     target: "AutoCAD"
     gap: "In the editor (the cases of cad.editor.drafting-input and cad.editor.cursor): wheel zoom about the cursor, middle-drag pan, a double middle click to the extents, trackpad pan and pinch zoom, Zoom Extents on the ribbon and the status bar, transparent zoom and pan inside a command. Not yet: realtime zoom by dragging, ZOOMFACTOR, a Named Views dialog (view.set and view.get are commands only)."
-    cases: [regressions/issue-zoom-mid-command-undo]
+    cases: [regressions/issue-zoom-mid-command-undo, regressions/issue-transparent-zoom]
     since: "2026-11-17"
   - id: cad.draw.lines
     title: "Lines, polylines, construction lines, rays, multilines and 3D polylines"
@@ -372,7 +372,7 @@ features:
     paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/machines.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [cad.modify.shape/dxf-save-reopen]
+    cases: [cad.modify.shape/dxf-save-reopen, regressions/issue-spline-and-polyline-trim]
     since: "2026-11-17"
   - id: cad.modify.array
     title: "Rectangular, polar and path arrays"
@@ -507,7 +507,7 @@ features:
     status: has
     commands: [file.print, file.properties, edit.find, edit.replace, view.zoom, view.zoomToActual]
     paths: [web/src/App.tsx, web/src/main.tsx, web/src/CadCanvas.tsx, web/src/cad.ts, web/src/strings.ts, web/src/commandIcons.ts, bindings/wasm/src/lib.rs, bindings/wasm/src/interaction.rs, bindings/wasm/agent-commands.json, bindings/wasm/tests/export.rs, crates/engine/engine/src/cmd/utility.rs, crates/engine/engine/src/cmd/inquiry.rs, crates/engine/engine/src/cmd/layout.rs, crates/formats/io/src/pdf.rs, web/tests/common.mjs, web/tests/grips.mjs]
-    cases: [cad.editor.common/common-smoke]
+    cases: [cad.editor.common/common-smoke, regressions/issue-find-letter-length, regressions/issue-find-table-words]
     since: "2026-12-01"
   - id: cad.editor.drafting-input
     title: "Drafting by hand in the editor: the cursor pipeline in commands (object snap, grid snap, polar and object snap tracking with their guides, Ortho; a corner opposite another, such as RECTANG's, by object snap and grid snap alone), direct distance toward the cursor, Space and a quick right-click as Enter, the command and object snap menus, double middle click to the extents, trackpad pan"
@@ -650,7 +650,7 @@ features:
     commands: [text.add, multilineText.add, file.saveAs, file.open]
     paths: [crates/engine/engine/src/cmd/draw.rs, crates/engine/engine/src/cmd/props.rs, crates/formats/io/src/dxf_write.rs, crates/formats/io/src/dxf_read.rs]
     target: "AutoCAD"
-    cases: [cad.draw.text-labels/dxf-save-reopen, regressions/issue-dwg-style-font, regressions/issue-mtext-plain-text, regressions/issue-mtext-shown-text, regressions/issue-stroke-font-signs]
+    cases: [cad.draw.text-labels/dxf-save-reopen, regressions/issue-dwg-style-font, regressions/issue-mtext-plain-text, regressions/issue-mtext-shown-text, regressions/issue-stroke-font-signs, regressions/issue-plain-percent-codes]
     since: "2026-11-17"
   - id: cad.layer.basics
     title: "New layers with a colour, the current layer and frozen layers"

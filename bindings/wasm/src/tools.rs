@@ -74,9 +74,7 @@ impl CadDocument {
         if self.tool() == id {
             return Ok(self.respond());
         }
-        if self.session.running.is_some() {
-            self.session.cancel();
-        }
+        self.session.end_command();
         if id != "select" {
             kition_cad_engine::cmd::find_command(id).filter(|spec| spec.interactive.is_some()).ok_or_else(|| format!("no tool {id}"))?;
             self.session.start(id).map_err(engine_error)?;

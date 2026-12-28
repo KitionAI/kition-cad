@@ -121,6 +121,7 @@ fn run_close(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("file.close", "no such drawing"));
     }
     s.cancel();
+    s.end_command();
     s.docs.remove(i);
     if i < s.active {
         // An earlier drawing went away: the active one shifted down by one.
@@ -134,6 +135,7 @@ fn run_close(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn run_closeall(s: &mut Session, _p: &Value) -> Result<Value> {
     s.cancel();
+    s.end_command();
     s.docs.clear();
     s.active = 0;
     ok()
@@ -216,6 +218,7 @@ fn run_switch(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("file.switch", "no such drawing"));
     }
     s.cancel();
+    s.end_command();
     s.active = i;
     ok()
 }
