@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Dialog, Select, useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { Button, Dialog, Select, useEngineQuery, useKitEditor } from '@kition/base/editor'
 import { DialogNumber, plainNumber, useBadEntries } from './PropertiesPanel'
 import { DESCRIBE, type Described } from './properties'
 

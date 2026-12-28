@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { IconButton, useKitEditor, useKitTools, type KitCanvasHandle } from '@kition/sdk/editor'
+import { IconButton, useKitEditor, useKitTools, type KitCanvasHandle } from '@kition/base/editor'
 import { MessageSquarePlusIcon } from '@kition/tessera/icons/react'
 import type { FieldSelection } from './Collaboration'
 import type { CadInfo, EditRequest, TextBox } from './cad'

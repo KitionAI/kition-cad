@@ -24,7 +24,7 @@ import {
   type KitCanvasHandle,
   type Phrases,
   type RasterView,
-} from '@kition/sdk/editor'
+} from '@kition/base/editor'
 import { engineManifest, threadScope } from './engine'
 import manifest from '../../kit.json'
 import { CATALOGS } from './strings'

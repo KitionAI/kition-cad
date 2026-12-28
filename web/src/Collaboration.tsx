@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react'
-import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitCanvasHandle, type KitEngine, type KitPresence, type RasterView } from '@kition/sdk/editor'
+import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitCanvasHandle, type KitEngine, type KitPresence, type RasterView } from '@kition/base/editor'
 import { parseScope, sceneOf, type Extents, type Scene, type Subject } from './liveLeases'
 
 export function useScene(doc: KitEngine | null, tick: unknown, enabled: boolean) {

@@ -6,7 +6,7 @@
  * built from engine commands draw them, and Home's tool buttons too (`CAD_ICONS`).
  */
 import { createElement } from 'react'
-import { registerCommandIcons, type IconComponent } from '@kition/sdk/editor'
+import { registerCommandIcons, type IconComponent } from '@kition/base/editor'
 import * as T from '@kition/tessera/icons/react'
 
 /** A vertical linear dimension: Tessera's linear dimension turned a quarter. */

@@ -3,8 +3,8 @@
  * runs them): the scopes a step's trial run names, when two scopes conflict, and what a refusal
  * says. Imports the SDK's protocol only, so Node runs it (tests/lease-plans.mjs).
  */
-import { KitRpcError, colourOf } from '@kition/sdk/protocol'
-import type { HostConnection, KitEngine, KitLeases, LeaseOutcome, Strings } from '@kition/sdk/editor'
+import { KitRpcError, colourOf } from '@kition/base/protocol'
+import type { HostConnection, KitEngine, KitLeases, LeaseOutcome, Strings } from '@kition/base/editor'
 import type { TextBox } from './cad'
 
 export type Extents = { x: number; y: number; width: number; height: number }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { ChevronDownIcon as ChevronDown, ChevronUpIcon as ChevronUp, TerminalIcon as Terminal } from '@kition/tessera/icons/react'
 import { createPortal } from 'react-dom'
-import { ContextMenu, IconButton, MenuItem, TextInput, useKitEditor, useKitTools } from '@kition/sdk/editor'
+import { ContextMenu, IconButton, MenuItem, TextInput, useKitEditor, useKitTools } from '@kition/base/editor'
 import { SuggestionList } from '@kition/tessera/ui'
 import type { CommandLineState, PromptKind } from './cad'
 import { namesExactly, suggest, useCatalog, type Suggestion } from './commands'

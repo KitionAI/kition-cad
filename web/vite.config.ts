@@ -10,10 +10,10 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   optimizeDeps: {
-    exclude: ['@kition/sdk'],
+    exclude: ['@kition/base'],
     // The published kit editor reaches a CommonJS shim (through its UI library); excluded above, it
     // is not scanned, so the shim is named here to be converted for the browser.
-    include: ['@kition/sdk > use-sync-external-store/shim'],
+    include: ['@kition/base > use-sync-external-store/shim'],
   },
   worker: { format: 'es' },
   server: {

@@ -1,4 +1,4 @@
-import type { KitEngineInfo } from '@kition/sdk/editor'
+import type { KitEngineInfo } from '@kition/base/editor'
 import type { Loss } from './lossNotice'
 
 export type Layer = { name: string; on: boolean; frozen: boolean; locked: boolean }

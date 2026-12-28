@@ -1,6 +1,6 @@
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDownIcon as ChevronDown, LockIcon as Lock } from '@kition/tessera/icons/react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 import type { DynamicInput } from './dynamicInput'
 
 /** One value box: what is typed (full colour), or the cursor's live value (dimmed). */

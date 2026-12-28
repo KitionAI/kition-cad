@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CopyIcon as Copy, PencilIcon as Pencil, PlusIcon as Plus, SettingsIcon as Settings, TrashIcon as Trash } from '@kition/tessera/icons/react'
-import { Button, ContextMenu, IconButton, MenuButton, MenuItem, MenuSeparator, useKitEditor } from '@kition/sdk/editor'
+import { Button, ContextMenu, IconButton, MenuButton, MenuItem, MenuSeparator, useKitEditor } from '@kition/base/editor'
 import { RibbonSplitArrow, Tabs } from '@kition/tessera/ui'
 import { DRAFTING, type CadInfo, type DraftingMode } from './cad'
 import { focusDrawing } from './keyboardHome'

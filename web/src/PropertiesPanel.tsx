@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@kition/tessera/icons/react'
-import { Button, ColorPicker, Dialog, IconButton, Select, TextInput, Textarea, parseHex, rgbToHex, useKitEditor, useReadOnly, type RGB } from '@kition/sdk/editor'
+import { Button, ColorPicker, Dialog, IconButton, Select, TextInput, Textarea, parseHex, rgbToHex, useKitEditor, useReadOnly, type RGB } from '@kition/base/editor'
 import { NumberField } from '@kition/tessera/ui'
 import { kindLabel, type CadInfo } from './cad'
 import { optionKey, useDescribed, useRowWriter, type Described, type PropertyRow, type RowOption } from './properties'

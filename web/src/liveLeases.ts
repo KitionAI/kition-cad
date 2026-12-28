@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import { KitRpcError } from '@kition/sdk/protocol'
-import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type Strings } from '@kition/sdk/editor'
+import { KitRpcError } from '@kition/base/protocol'
+import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type Strings } from '@kition/base/editor'
 import { describe, gripping } from './cad'
 import { threadScope } from './engine'
 import { children, confirmHeld, conflicts, object, page, parseScope, planScopes, refusal, sceneOf, subjectScopes, type Diff, type Scene, type Scope } from './leaseRules'

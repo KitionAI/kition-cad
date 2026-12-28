@@ -164,7 +164,7 @@ Tests: `web/tests/dynamic-input.mjs`.
 | Workspaces | Drafting & Annotation, 3D Modeling | no |
 | Options / Preferences dialog | many tabs | **no** |
 | Customisation (CUI, aliases editor, tool palettes) | yes | no |
-| Themes | Dark, Light | the host's theme (`@kition/sdk/editor` theme tokens); model space is drawn on the host's canvas colour with colour 7 black or white to match |
+| Themes | Dark, Light | the host's theme (`@kition/base/editor` theme tokens); model space is drawn on the host's canvas colour with colour 7 black or white to match |
 | Accessibility | VoiceOver basics | ARIA labels on the editor's controls; screen-reader coverage untested |
 
 ## Navigation (≈ 65%)

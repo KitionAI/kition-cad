@@ -1,5 +1,5 @@
 import { LayersIcon as Layers3, MaximizeIcon as Maximize, MoveIcon as Move, PencilIcon as Pencil, RulerIcon as Ruler, WrenchIcon as Wrench, ScanSearchIcon as ScanSearch } from '@kition/tessera/icons/react'
-import { CommandButton, RibbonButton, RibbonItem, RibbonRow, RibbonStack, Select, ToolButton, toolIcon, useKitEditor, useKitTools, type IconComponent } from '@kition/sdk/editor'
+import { CommandButton, RibbonButton, RibbonItem, RibbonRow, RibbonStack, Select, ToolButton, toolIcon, useKitEditor, useKitTools, type IconComponent } from '@kition/base/editor'
 import type { CadInfo } from '../cad'
 import { startsPrompt, useCatalog } from '../commands'
 import { PromptButton } from './CommandTab'

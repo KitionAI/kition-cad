@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon as Check, EyeIcon as Eye, EyeOffIcon as EyeOff, LockIcon as Lock, LockOpenIcon as LockOpen, PlusIcon as Plus, SnowflakeIcon as Snowflake, SunIcon as Sun, TrashIcon as Trash, XIcon as Close } from '@kition/tessera/icons/react'
-import { IconButton, Select, useKitEditor, useReadOnly } from '@kition/sdk/editor'
+import { IconButton, Select, useKitEditor, useReadOnly } from '@kition/base/editor'
 import { ListBox, Panel, PanelSection, type ListRow } from '@kition/tessera/ui'
 import type { CadInfo } from './cad'
 import { focusDrawing } from './keyboardHome'

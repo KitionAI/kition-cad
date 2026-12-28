@@ -56,7 +56,7 @@ invocation starts the interactive prompt sequence.
 
 ## Editor
 
-The kit draws its own editor: `web/` is a React app on `@kition/sdk/editor` (kition-sdk's shared
+The kit draws its own editor: `web/` is a React app on `@kition/base/editor` (kition-sdk's shared
 kit UI library) with the Home ribbon, the drawing canvas with the engine's tools, the layers
 palette, the command line and the drafting modes. A host (Kition, or `web/dev.html` for
 development) shows it in an iframe and talks to it over the Kit UI protocol (`kition-kit-ui/1`,

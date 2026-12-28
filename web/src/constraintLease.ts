@@ -1,4 +1,4 @@
-import type { KitLeases } from '@kition/sdk/editor'
+import type { KitLeases } from '@kition/base/editor'
 
 /**
  * Solving a drawing's constraints while someone else solves them does not merge into anything

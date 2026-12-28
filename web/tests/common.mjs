@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { checkCommonEditor } from '@kition/sdk/dev-host/common-smoke'
+import { checkCommonEditor } from '@kition/base/dev-host/common-smoke'
 
 const which = process.argv[2] ?? 'chromium'
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))

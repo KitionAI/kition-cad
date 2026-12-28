@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, Dialog, Select, useKitEditor, useKitTools } from '@kition/sdk/editor'
+import { Button, Checkbox, Dialog, Select, useKitEditor, useKitTools } from '@kition/base/editor'
 import { describe, gripping } from './cad'
 import { DialogNumber, plainNumber, useBadEntries } from './PropertiesPanel'
 

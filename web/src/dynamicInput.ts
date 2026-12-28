@@ -1,4 +1,4 @@
-import type { EngineOverlay } from '@kition/sdk/editor'
+import type { EngineOverlay } from '@kition/base/editor'
 import type { PromptParts } from './cad'
 
 /**

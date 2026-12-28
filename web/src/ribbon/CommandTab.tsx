@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { COMMAND_FALLBACK_ICON, CommandButton, RibbonButton, commandGroups, commandIcon, useFrameComments, useFrameMode, useKitEditor, useReadOnly, useUi, type IconComponent, type KitCommand } from '@kition/sdk/editor'
+import { COMMAND_FALLBACK_ICON, CommandButton, RibbonButton, commandGroups, commandIcon, useFrameComments, useFrameMode, useKitEditor, useReadOnly, useUi, type IconComponent, type KitCommand } from '@kition/base/editor'
 import { MessageSquarePlusIcon } from '@kition/tessera/icons/react'
 import { startsPrompt, useCatalog, useStartCommand } from '../commands'
 import { FitGroup } from './FitGroup'

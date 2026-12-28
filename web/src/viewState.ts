@@ -9,7 +9,7 @@
  * A read-only person's view is kept too; a write the host refuses changes nothing else.
  */
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
-import { readViewState, writeViewState, type HostConnection, type KitCanvasHandle, type KitViewState } from '@kition/sdk/editor'
+import { readViewState, writeViewState, type HostConnection, type KitCanvasHandle, type KitViewState } from '@kition/base/editor'
 
 export type Camera = { x: number; y: number; zoom: number }
 export type CadViewState = { v: 1; page?: string; camera?: Camera }

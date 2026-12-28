@@ -1,5 +1,5 @@
 import { Children, useContext, useRef, useState, type ReactNode } from 'react'
-import { RibbonButton, RibbonGroup, RibbonStack, useKitEditor, type IconComponent } from '@kition/sdk/editor'
+import { RibbonButton, RibbonGroup, RibbonStack, useKitEditor, type IconComponent } from '@kition/base/editor'
 import { DropPanel, RibbonFitContext, RibbonGroupPanel, RibbonPresentationContext, ribbonGroupKey, type RibbonFit } from '@kition/tessera/ui'
 import { EllipsisIcon } from '@kition/tessera/icons/react'
 

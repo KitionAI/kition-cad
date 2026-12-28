@@ -1,4 +1,4 @@
-import { canvasColor, type OverlayDrawer, type RasterDecoration } from '@kition/sdk/editor'
+import { canvasColor, type OverlayDrawer, type RasterDecoration } from '@kition/base/editor'
 import type { CadInfo } from './cad'
 import { DynamicInput } from './dynamicInput'
 

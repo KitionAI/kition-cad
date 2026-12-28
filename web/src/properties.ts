@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useEngineQuery, useKitEditor } from '@kition/sdk/editor'
+import { useEngineQuery, useKitEditor } from '@kition/base/editor'
 import type { CadInfo, EditRequest } from './cad'
 
 /** The engine's read command the Properties panel and the layer list are drawn from (`properties.rs`). */

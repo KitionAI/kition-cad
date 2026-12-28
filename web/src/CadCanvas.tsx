@@ -1,7 +1,7 @@
 import { CadCollaboration, useScene, type FieldSelection } from './Collaboration'
 import { CommentPins, type CommentDraft } from './CommentPins'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { COMMAND_FALLBACK_ICON, ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, commandIcon, useFrameComments, useKitEditor, useKitTools, useReadOnly, type IconComponent, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/sdk/editor'
+import { COMMAND_FALLBACK_ICON, ContextMenu, KitDocumentCanvas, MenuItem, MenuSeparator, clipboardItems, commandIcon, useFrameComments, useKitEditor, useKitTools, useReadOnly, type IconComponent, type KitCanvasHandle, type KitCanvasView, type RasterView } from '@kition/base/editor'
 import * as T from '@kition/tessera/icons/react'
 import { describe, gripping as isGripping, type CadInfo } from './cad'
 import { cursorState, gridDecoration, ucsDecoration, type CadCursor, type GripUnder } from './cursor'

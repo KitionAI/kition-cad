@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, Dialog, Segmented, Select, useKitEditor } from '@kition/sdk/editor'
+import { Button, Checkbox, Dialog, Segmented, Select, useKitEditor } from '@kition/base/editor'
 import type { CadInfo } from './cad'
 import { DialogNumber, plainNumber, useBadEntries } from './PropertiesPanel'
 import { OBJECT_SNAPS, POLAR_ANGLES } from './StatusBar'

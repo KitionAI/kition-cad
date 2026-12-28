@@ -31,7 +31,7 @@ that was not there before.
 |---|---|
 | `crates/` | The engine (Rust), in groups: `support/` (`geom`, `color`, `fonts`), `engine/` (`doc`, the drawing model; `constraints`; `engine`, the commands), `formats/` (`kcad`, Kition CAD's own `.kcad` file; `dxf`, `dwg`, `io`), `render/` (`render`) and `kdm/` (`kdm-model`). Layers are in [architecture.md](architecture.md) |
 | `bindings/` | `wasm`: `kition-cad-kit`, the engine behind Kition's `KitDocument` contract, compiled to WebAssembly for the editor; `headless`: `kition-cad`, the headless kit executable for Kition's agent |
-| `web/` | The kit's editor (React, on kition-sdk's `@kition/sdk/editor`); `web/dev.html` is a host for development |
+| `web/` | The kit's editor (React, on kition-sdk's `@kition/base/editor`); `web/dev.html` is a host for development |
 | `kit.json` | The kit manifest (KHP) |
 | `agent/` | The agent guide (`guide.md`) and checks |
 | `conformance/` | The agent conformance fixtures (`.dxf` drawings) that cases and tests refer to |
@@ -63,14 +63,14 @@ round trips (`crates/engine/engine/tests/roundtrip.rs`); `features.yaml` and its
 [writing-format.md](writing-format.md) lists every command.
 
 By default the editor's dependencies come from npm: `pnpm install` in `web/` installs the published
-`@kition/sdk` (the editor, `@kition/sdk/editor`, and the development host, `@kition/sdk/dev-host`)
+`@kition/base` (the editor, `@kition/base/editor`, and the development host, `@kition/base/dev-host`)
 and `@kition/tessera` (its icons, `@kition/tessera/icons`) at the versions the committed
 `web/pnpm-lock.yaml` pins, so no other checkout is needed. To develop against local checkouts
-instead, run `KITION_LINK=1 pnpm install` in `web/`: `web/.pnpmfile.cjs` then links `@kition/sdk`
-from a kition-sdk checkout's `packages/sdk` and `@kition/tessera` from a kition-tessera checkout's
+instead, run `KITION_LINK=1 pnpm install` in `web/`: `web/.pnpmfile.cjs` then links `@kition/base`
+from a kition-sdk checkout's `packages/base` and `@kition/tessera` from a kition-tessera checkout's
 `packages` (by default `../kition-sdk` and `../kition-tessera` beside this repository;
-`KITION_SDK` and `KITION_TESSERA` name others). `@kition/sdk`'s `exports` point at its built
-`dist/`, so build it in the checkout first (`pnpm build` in `packages/sdk`); `@kition/tessera` is its
+`KITION_SDK` and `KITION_TESSERA` name others). `@kition/base`'s `exports` point at its built
+`dist/`, so build it in the checkout first (`pnpm build` in `packages/base`); `@kition/tessera` is its
 TypeScript source. A package whose folder is not there stays on npm.
 The linked install rewrites `web/pnpm-lock.yaml`; a lockfile changed that way must not be
 committed.

@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { editsDocument, useKitEditor, useKitTools, type KitCommand, type KitEditor } from '@kition/sdk/editor'
+import { editsDocument, useKitEditor, useKitTools, type KitCommand, type KitEditor } from '@kition/base/editor'
 import { describe, gripping } from './cad'
 
 /**

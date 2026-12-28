@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import { CommentMarker, useFrameComments, useKitEditor, type CommentAnchor, type KitCanvasView } from '@kition/sdk/editor'
+import { CommentMarker, useFrameComments, useKitEditor, type CommentAnchor, type KitCanvasView } from '@kition/base/editor'
 import type { CadInfo } from './cad'
 import { sceneOf, type Extents } from './liveLeases'
 
