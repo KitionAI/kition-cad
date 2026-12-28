@@ -687,8 +687,8 @@ fn spline_open(sp: &Spline) -> Spline {
 
 pub(crate) fn spline_to_poly(sp: &Spline, precision: usize) -> LwPolyline {
     let n = (precision.clamp(1, 99) * sp.control.len().max(2)).min(MAX_GEN);
-    let mut vs: Vec<PolyVertex> = sp.sampled(n).into_iter().map(PolyVertex::new).collect();
-    if sp.closed && vs.len() > 2 {
+    let mut vs: Vec<PolyVertex> = sp.shared_out(n).into_iter().map(PolyVertex::new).collect();
+    if sp.closed && vs.len() > 2 && vs.first().zip(vs.last()).is_some_and(|(a, b)| a.p.near(b.p, 1e-9)) {
         vs.pop();
     }
     LwPolyline { vertices: vs, closed: sp.closed, const_width: 0.0, elevation: 0.0, plinegen: false }
@@ -2033,8 +2033,8 @@ fn hits_between(eval: &dyn Fn(f64) -> Vec2, ts: &[f64], near: &SegmentBoxes, roo
 /// The steps that find where a chord's crossing is on the curve.
 const REFINE: usize = 60;
 
-/// How much a trim of a spline looks at before it is refused, in cutting segments next to a chord.
-const TRIM_ROOM: usize = 20_000_000;
+/// How many nearby cutting segments a spline or polyline trim may check.
+pub(super) const TRIM_ROOM: usize = 20_000_000;
 
 /// The crossings of a curve with the cutting segments on both sides of its parameter `tp`, the nearest
 /// one each way, but for those that are `at_end`. The chords between `ts` are gone through from there

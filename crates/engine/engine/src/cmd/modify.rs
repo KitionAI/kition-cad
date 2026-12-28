@@ -847,7 +847,7 @@ pub(crate) fn trim(s: &mut Session, h: Handle, pick: Vec2, edges: Edges) -> Resu
             }
             keep.into_iter().collect()
         }
-        EntityKind::LwPolyline(p) => trim_polyline(p, &cut, pick)?,
+        EntityKind::LwPolyline(p) => trim_polyline(p, &cut, pick, super::modify2::TRIM_ROOM)?,
         k => super::modify2::trim_other(k, &cut, pick)?,
     };
     let common = e.common.clone();
@@ -897,54 +897,103 @@ fn sub_polyline(segs: &[Segment], a: f64, b: f64) -> Vec<PolyVertex> {
     out
 }
 
-fn trim_polyline(p: &kition_cad_doc::LwPolyline, cut: &[Segment], pick: Vec2) -> Result<Vec<EntityKind>> {
-    let pl = Polyline { vertices: p.vertices.clone(), closed: p.closed };
-    let segs = pl.segments();
-    let total: f64 = segs.iter().map(Segment::len).sum();
-    let mut ts: Vec<f64> = Vec::new();
-    let mut acc = 0.0;
-    let mut tp = 0.0;
-    let mut best = f64::INFINITY;
-    let near = SegmentBoxes::new(cut);
-    for s in &segs {
-        let len = s.len();
-        for x in near.crossing(s).flat_map(|c| intersect_ext(s, c, false)) {
-            ts.push(acc + param_on(s, x) * len);
-        }
+pub(super) fn trim_polyline(p: &kition_cad_doc::LwPolyline, cut: &[Segment], pick: Vec2, mut room: usize) -> Result<Vec<EntityKind>> {
+    let segs = Polyline { vertices: p.vertices.clone(), closed: p.closed }.segments();
+    if segs.is_empty() {
+        return Err(EngineError::Other("The polyline has no segments.".into()));
+    }
+    let mut starts = Vec::with_capacity(segs.len());
+    let (mut total, mut best) = (0.0, f64::INFINITY);
+    let (mut here, mut tp) = (0, 0.0);
+    for (i, s) in segs.iter().enumerate() {
+        starts.push(total);
         let c = s.closest(pick);
         if c.dist(pick) < best {
             best = c.dist(pick);
-            tp = acc + param_on(s, c) * len;
+            here = i;
+            tp = total + param_on(s, c) * s.len();
         }
-        acc += len;
+        total += s.len();
     }
-    ts.retain(|t| *t > 1e-9 && *t < total - 1e-9);
-    ts.sort_by(f64::total_cmp);
-    if ts.is_empty() {
+
+    // Walk out from the pick. On a closed path the other part of the picked segment
+    // comes last. Keep just the nearest crossing on the first segment with one.
+    let near = SegmentBoxes::new(cut);
+    let doubt = 4.0 * f64::EPSILON * total;
+    let mut next = |forward: bool| -> Result<Option<f64>> {
+        let n = segs.len();
+        let steps = if p.closed {
+            n + 1
+        } else if forward {
+            n - here
+        } else {
+            here + 1
+        };
+        for step in 0..steps {
+            let index = if forward { here + step } else { here + n - step };
+            let wrapped = if forward { index >= n } else { index < n };
+            let i = index % n;
+            let Some((s, &start)) = segs.get(i).zip(starts.get(i)) else { break };
+            let mut closest: Option<f64> = None;
+            for edge in near.crossing(s) {
+                room = room.checked_sub(1).ok_or_else(|| EngineError::Other("The cutting edges are too many to trim that object by.".into()))?;
+                for x in intersect_ext(s, edge, false) {
+                    let t = start + param_on(s, x) * s.len();
+                    if !p.closed && (t <= 1e-9 || t >= total - 1e-9) {
+                        continue;
+                    }
+                    let distance = (t - tp).abs();
+                    if distance <= doubt || p.closed && total - distance <= doubt {
+                        return Err(EngineError::Other("The cutting edge is too near to tell which side of it to trim.".into()));
+                    }
+                    if !wrapped && (t > tp) != forward {
+                        continue;
+                    }
+                    if closest.is_none_or(|old| if forward { t < old } else { t > old }) {
+                        closest = Some(t);
+                    }
+                }
+            }
+            if closest.is_some() {
+                return Ok(closest);
+            }
+        }
+        Ok(None)
+    };
+    let (lo, hi) = (next(false)?, next(true)?);
+    let mut out = Vec::new();
+    let mut keep = |path: &[Segment], a, b| -> Result<()> {
+        let vertices = sub_polyline(path, a, b);
+        if vertices.len() < 2 {
+            return Err(EngineError::Other("The part to keep is too short to trim.".into()));
+        }
+        out.push(lwpoly(vertices, false));
+        Ok(())
+    };
+    if p.closed {
+        let two = || EngineError::Other("A closed polyline needs two crossings to trim.".into());
+        let (Some(lo), Some(hi)) = (lo, hi) else { return Err(two()) };
+        if (lo - hi).abs() <= doubt || total - (lo - hi).abs() <= doubt {
+            return Err(two());
+        }
+        if lo > hi {
+            keep(&segs, hi, lo)?;
+        } else {
+            let doubled: Vec<Segment> = segs.iter().chain(segs.iter()).copied().collect();
+            keep(&doubled, hi, lo + total)?;
+        }
+    } else {
+        if let Some(lo) = lo {
+            keep(&segs, 0.0, lo)?;
+        }
+        if let Some(hi) = hi {
+            keep(&segs, hi, total)?;
+        }
+    }
+    if out.is_empty() {
         return Err(EngineError::Other("Object does not intersect a cutting edge.".into()));
     }
-    let lo = ts.iter().copied().filter(|t| *t < tp).fold(f64::NEG_INFINITY, f64::max);
-    let hi = ts.iter().copied().filter(|t| *t > tp).fold(f64::INFINITY, f64::min);
-    let mk = |vs: Vec<PolyVertex>| lwpoly(vs, false);
-    let mut out = Vec::new();
-    if p.closed {
-        // Keep the complementary run from hi around to lo.
-        let (lo, hi) = (
-            if lo.is_finite() { lo } else { ts.last().copied().unwrap_or(0.0) - total },
-            if hi.is_finite() { hi } else { ts.first().copied().unwrap_or(total) + total },
-        );
-        let doubled: Vec<Segment> = segs.iter().chain(segs.iter()).copied().collect();
-        let (a, b) = if hi > total { (hi - total, lo + total) } else { (hi, lo + total) };
-        out.push(mk(sub_polyline(&doubled, a, b)));
-    } else {
-        if lo.is_finite() {
-            out.push(mk(sub_polyline(&segs, 0.0, lo)));
-        }
-        if hi.is_finite() {
-            out.push(mk(sub_polyline(&segs, hi, total)));
-        }
-    }
-    Ok(out.into_iter().filter(|k| matches!(k, EntityKind::LwPolyline(l) if l.vertices.len() >= 2)).collect())
+    Ok(out)
 }
 
 fn param_on(s: &Segment, p: Vec2) -> f64 {
@@ -1208,7 +1257,7 @@ pub(crate) fn explode_kind(d: &kition_cad_doc::Drawing, e: &Entity) -> Option<Ve
                             insert: v3(at),
                             align_pt: None,
                             height: m.height,
-                            value: l.into(),
+                            value: kition_cad_fonts::text_from_plain(l),
                             rotation: m.rotation,
                             width_factor: 1.0,
                             oblique: 0.0,

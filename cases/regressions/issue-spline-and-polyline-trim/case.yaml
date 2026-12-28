@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-spline-and-polyline-trim
+feature: cad.modify.shape
+intent: >-
+  Converting a spline to a polyline keeps a bend between close knots.
+  Trim looks for the nearest crossing each way from the pick, including around a closed polyline.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/cmd/modify2_tests.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, filter: a_polyline_keeps_a_splines_bump }
+  - cargo-test: { package: kition-cad-engine, filter: polyline_trim_stops_at_nearby_crossings }
+  - cargo-test: { package: kition-cad-engine, filter: polyline_trim_across_the_start }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

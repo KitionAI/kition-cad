@@ -561,6 +561,53 @@ fn bump(from: f64, width: f64) -> kition_cad_geom::Spline {
     }
 }
 
+#[test]
+fn a_polyline_keeps_a_splines_bump() {
+    let mut s = Session::new();
+    let curve = bump(0.301, 1e-9);
+    let id = s.doc_mut().unwrap().add(&Space::Model, Default::default(), EntityKind::Spline(curve)).unwrap().hex();
+    s.execute("spline.edit", &json!({"id": id, "option": "polyline", "precision": 4})).unwrap();
+    let p = poly(&kind(&s, &id));
+    assert!(p.vertices.len() <= 41);
+    assert!(p.vertices.iter().any(|v| v.p.y > 44.0));
+}
+
+#[test]
+fn polyline_trim_stops_at_nearby_crossings() {
+    let mut s = Session::new();
+    let points: Vec<_> = (0..=100).map(|i| [i % 2 * 2, i]).collect();
+    let id = pline(&mut s, json!(points), false);
+    let p = poly(&kind(&s, &id));
+    let cuts: Vec<_> = (1..20)
+        .map(|i| {
+            let x = f64::from(i) / 10.0;
+            Segment::Line(Line::new(Vec2::new(x, -1.0), Vec2::new(x, 101.0)))
+        })
+        .collect();
+    let pick = Vec2::new(2.0, 51.0);
+    // Enough to check three segments. Every segment crosses every edge.
+    let pieces = super::super::modify::trim_polyline(&p, &cuts, pick, 3 * cuts.len()).unwrap();
+    assert_eq!(pieces.len(), 2);
+    assert!(near(poly(&pieces[0]).vertices.last().unwrap().p, 1.9, 50.95));
+    assert!(near(poly(&pieces[1]).vertices[0].p, 1.9, 51.05));
+    assert!(super::super::modify::trim_polyline(&p, &cuts, pick, 1).is_err());
+}
+
+#[test]
+fn polyline_trim_across_the_start() {
+    let mut s = Session::new();
+    let id = pline(&mut s, json!([[0, 0], [10, 0], [10, 10], [0, 10]]), true);
+    let p = poly(&kind(&s, &id));
+    let cuts = [Segment::Line(Line::new(Vec2::new(4.0, -1.0), Vec2::new(4.0, 11.0)))];
+    let pieces = super::super::modify::trim_polyline(&p, &cuts, Vec2::new(1.0, 0.0), TRIM_ROOM).unwrap();
+    assert_eq!(pieces.len(), 1);
+    let kept = poly(&pieces[0]);
+    assert!(!kept.closed);
+    assert!(near(kept.vertices[0].p, 4.0, 0.0));
+    assert!(near(kept.vertices.last().unwrap().p, 4.0, 10.0));
+    assert!(super::super::modify::trim_polyline(&p, &cuts, Vec2::new(4.0, 0.0), TRIM_ROOM).is_err());
+}
+
 /// What is left of `spline` after a trim at `pick` with the line y = 20 as the cutting edge.
 fn trimmed_at_20(spline: &kition_cad_geom::Spline, pick: [f64; 2]) -> std::result::Result<Vec<kition_cad_geom::Spline>, String> {
     let mut s = Session::new();
