@@ -1,4 +1,4 @@
-// KitCommon 1.0 in the editor, on the sample drawing: kition-sdk's shared editor test (the export
+// KitCommon 1.0 in the editor, on the sample drawing: kition-base's shared editor test (the export
 // button, Mod+Shift+E and the export dialog, the File menu's order, the palette, Mod+F and the find
 // bar, the status bar's zoom control), then what the shared parts do with this kit's commands:
 // the find bar finds the drawing's text, File ▸ Properties… shows its facts, and Export writes a

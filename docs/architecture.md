@@ -22,12 +22,12 @@ executable `kition-cad` and `xtask` are exempt. The engine must keep building fo
 | L2 | `render` | Display lists (polylines, triangles, points tagged with entity handles): linetypes, hatches, gradients, text, block expansion, dimension geometry, paper-space clipping; CPU rasteriser (`tiny-skia`) for PNG, plot preview and tests |
 | L2 | `constraints` | Own parametric solver: damped Gauss–Newton / Levenberg–Marquardt (`lm.rs`), 12 geometric and the dimensional constraints, expressions and parameters, AutoConstrain inference |
 | L3 | `io` | DXF ⇄ document mapping (`dxf_read.rs`, `dxf_write.rs`, Kition CAD xdata in `dxf_ext.rs`), PDF plotting, SVG and PNG export |
-| L0 (standalone) | `kcad` | The `.kcad` file's format (media type, format name, error codes `not-a-drawing` and `newer-version`) for kition-sdk's `kition-container`, which reads and writes the entries as bytes (what `content.json` holds is `kdm-model`'s) |
+| L0 (standalone) | `kcad` | The `.kcad` file's format (media type, format name, error codes `not-a-drawing` and `newer-version`) for kition-base's `kition-container`, which reads and writes the entries as bytes (what `content.json` holds is `kdm-model`'s) |
 | L0 (standalone) | `dwg` | DWG through a DXF bridge: the `acadrust` crate (MPL-2.0, unmodified) converts DWG ⇄ DXF bytes; nothing else sees its types. Native only |
 | L4 | `kdm-model` | Kition's KDM bridge (Apache-2.0): the drawing as a `kit.cad` KDM state (entities as objects with minted ids, draw order per store, named tables in maps keyed by name, table cell texts as `TableCell` objects, issued record identities as a growing map; what each person draws with stays out of it: the current layer and styles, the dimension settings but `DIMSCALE`, the command defaults, drawing aids, LAYERP and LAYUNISO snapshots and the current UCS), the diff writer, the reader, the repair after a merge, an undo or a redo, `CadSession`; below `engine`, which writes every command through it |
 | L4 | `engine` | `Session`, the command registry (`cmd/*`), command-line parser and prompt machines, object snaps and polar/ortho (`snap.rs`), selection (`select.rs`), grips (`grips.rs`), associativity (`assoc.rs`), system variables, units, undo, R-tree spatial index (`spatial.rs`), the command bridge to the drawing's KDM state (`kdm_bridge.rs`) |
 | L5 | `kition-cad-kit` | Kition's in-page editor engine (Apache-2.0): the drawing as a `KitDocument`, the command prompts as `KitTools` |
-| app | `kition-cad` | The headless kit executable for Kition's agent, on kition-sdk's `kition-headless` |
+| app | `kition-cad` | The headless kit executable for Kition's agent, on kition-base's `kition-headless` |
 | tool | `xtask` | `ci`, `layers`, `assets`, `wasm`, `version`, `stats`, `eval` |
 
 ## Data model
@@ -56,11 +56,11 @@ invocation starts the interactive prompt sequence.
 
 ## Editor
 
-The kit draws its own editor: `web/` is a React app on `@kition/base/editor` (kition-sdk's shared
+The kit draws its own editor: `web/` is a React app on `@kition/base/editor` (kition-base's shared
 kit UI library) with the Home ribbon, the drawing canvas with the engine's tools, the layers
 palette, the command line and the drafting modes. A host (Kition, or `web/dev.html` for
 development) shows it in an iframe and talks to it over the Kit UI protocol (`kition-kit-ui/1`,
-kition-sdk's `docs/platform/reference/ui-protocol.md`). It is styled only with the host's theme
+kition-base's `docs/platform/reference/ui-protocol.md`). It is styled only with the host's theme
 tokens and the kit editor's components; ribbon labels and command titles are English, translated
 by `PHRASES` in `web/src/strings.ts` (`en-US` and `zh-CN`). Files go only through the host.
 
@@ -69,15 +69,15 @@ run in the engine (`KitTools`): pointer, key and text events in; requests, overl
 out. A drawing tool is the command of the same name, and clicks answer its prompts. Editor chrome
 is never drawn into the rendered pixels.
 
-The contract and the Kition platform rules are kition-sdk's (`docs/platform/kits/engine.md`,
+The contract and the Kition platform rules are kition-base's (`docs/platform/kits/engine.md`,
 `docs/platform/reference/ui-protocol.md`), and the agent protocol is KHP's
 ([kitharness](https://github.com/kitharness/kitharness)); they change there, not here.
 `kition-cad-kit` keeps passing `kition_kit::testing::check_contract`, and `kit.json` passes
-kition-sdk's `tools/check-manifest.mjs`.
+kition-base's `tools/check-manifest.mjs`.
 
 ## Co-editing
 
-When the host offers live editing (kition-sdk `docs/platform/data-model.md`, live mode), the
+When the host offers live editing (kition-base `docs/platform/data-model.md`, live mode), the
 engine takes the SDK's ordered port (`kdm_state/liveStart`, `liveExport`, `liveReceive`,
 `liveAccept`, `touchedObjects`) through `CadSession::import_changes`, and the drawing model
 repairs and reads the merged KDM state as for any import. Undo takes back only the person's own
@@ -225,7 +225,7 @@ name. Detail and gaps: [file-format-parity.md](parity/file-format-parity.md).
 
 ## Stored values
 
-The JSON values of a drawing's KDM state and of a `.kcad`'s `content.json` follow kition-sdk's
+The JSON values of a drawing's KDM state and of a `.kcad`'s `content.json` follow kition-base's
 `KitModel` M28 to M30 and KitLinks LR-S1; `inspect`, the drawing premises and the commands that
 answer model values (`entity.list`'s `geometry`, `plot.styleManager`, `constraint.settings`) give
 the same JSON. `crates/kdm/kdm-model/tests/stored_values.rs` scans a drawing holding every entity
@@ -288,7 +288,7 @@ kit reports these links in `inspect` (`links`, KHP A42: `block:<id>` and entity 
 ## Agent control
 
 Kition's agent drives the engine through `bindings/headless`, a headless executable built on
-kition-sdk's `kition-headless`, over the same `KitTools` contract as the in-page editor
+kition-base's `kition-headless`, over the same `KitTools` contract as the in-page editor
 (`bindings/wasm`). There is no separate control channel, MCP server or CLI in this
 repository.
 

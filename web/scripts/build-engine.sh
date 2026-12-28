@@ -15,4 +15,4 @@ rm -f "$web/public/engine/.gitignore" "$web/public/engine/package.json"
 # page reads them that no host keeps them for: the fonts for the characters a text's own font lacks,
 # Inter, Droid Sans Fallback for Chinese and Japanese, Nanum Gothic for Korean, each once a drawing's
 # text needs it.
-node "${KITION_SDK_DIR:-$repo/../kition-sdk}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"
+node "${KITION_BASE_DIR:-$repo/../kition-base}/tools/resources.mjs" folder --kit "$repo" --out "$web/public"
