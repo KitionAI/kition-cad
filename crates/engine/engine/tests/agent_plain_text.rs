@@ -176,3 +176,31 @@ fn find_and_replace_work_on_what_a_text_shows() {
     assert_eq!(contents(&s), ["C:/\\{\\\\Plan\\}", "{\\fArial|b1;\\{\\\\Plan\\}}\\PText"]);
     assert_eq!(paragraphs(&mut s).into_iter().map(|(_, text)| text).collect::<Vec<_>>(), ["C:/{\\Plan}", "{\\Plan}\nText"]);
 }
+
+#[test]
+fn a_table_cells_text_is_plain_too() {
+    let mut s = Session::new();
+    let at = json!({ "x": 0, "y": 0 });
+    let id = call(
+        &mut s,
+        "table.add",
+        json!({ "at": at, "rows": 2, "cols": 2, "title": "{Parts}", "header": ["C:\\Parts", "50%"], "cells": [["\\Lx", 7], ["{\\C1;Red}"]] }),
+    )["id"]
+        .clone();
+    let read = |s: &mut Session| -> Vec<Vec<String>> {
+        let answer = call(s, "object.query", json!({ "kind": "table" }));
+        let row = |row: &Value| row.as_array().unwrap().iter().map(|cell| cell["text"].as_str().unwrap().to_owned()).collect();
+        answer["entities"][0]["cells"].as_array().unwrap().iter().map(row).collect()
+    };
+    assert_eq!(read(&mut s), [["{Parts}", ""], ["C:\\Parts", "50%"], ["\\Lx", "7"], ["{\\C1;Red}", ""]]);
+    call(&mut s, "table.set", json!({ "id": id, "row": 3, "col": 1, "text": TEXT }));
+    assert_eq!(read(&mut s)[3][1], TEXT);
+    let stored = |s: &Session| match &s.doc().unwrap().model.iter().next().unwrap().kind {
+        EntityKind::Table(t) => t.cells[3][1].text.clone(),
+        k => panic!("{k:?}"),
+    };
+    // What is drawn and saved is a cell's contents, whose own codes read as they show.
+    assert_eq!(plain_mtext(&stored(&s)), TEXT);
+    s.execute("table.set", &json!({ "id": id.as_str().unwrap().trim_start_matches("entity:"), "row": 3, "col": 1, "text": "{\\C1;Red}" })).unwrap();
+    assert_eq!((stored(&s).as_str(), read(&mut s)[3][1].as_str()), ("{\\C1;Red}", "Red"));
+}

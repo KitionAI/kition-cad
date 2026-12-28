@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-table-plain-text
+feature: cad.draw.text-labels
+intent: >-
+  The text an agent gives a table's title, header and cells is plain: backslashes, braces and
+  percent signs are characters, and the cells are read as they show.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/agent_plain_text.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: agent_plain_text, filter: a_table_cells_text_is_plain_too }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

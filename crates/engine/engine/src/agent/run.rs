@@ -37,6 +37,15 @@ fn get<'a>(p: &'a Value, key: &str) -> Option<&'a Value> {
     p.get(key).filter(|v| !v.is_null())
 }
 
+/// The plain texts of table cells, a list or a list of rows, as the MTEXT contents a cell holds.
+fn cell_texts(v: &Value) -> Value {
+    match v {
+        Value::Array(list) => list.iter().map(cell_texts).collect(),
+        Value::String(text) => json!(mtext_from_plain(text)),
+        other => other.clone(),
+    }
+}
+
 fn need<'a>(cmd: &str, p: &'a Value, key: &str, form: &str) -> Result<&'a Value> {
     get(p, key).ok_or_else(|| bad(cmd, format!("`{key}` is required: {form}")))
 }
@@ -418,9 +427,10 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
                     e[key] = json!(v);
                 }
             }
+            // A cell holds MTEXT contents, as a paragraph does.
             for key in ["cells", "title", "header"] {
                 if let Some(v) = get(p, key) {
-                    e[key] = v.clone();
+                    e[key] = cell_texts(v);
                 }
             }
             place(d, cmd, p, Step::of("table.add", e))
@@ -437,6 +447,11 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
             }
             let mut e = p.clone();
             e["id"] = json!(h.hex());
+            if cmd == "table.set"
+                && let Some(text) = get(p, "text")
+            {
+                e["text"] = cell_texts(text);
+            }
             let id: &'static str = super::catalog::kept().into_iter().find(|k| k.id == cmd).map_or("table.set", |k| k.id);
             s(id, e)
         }

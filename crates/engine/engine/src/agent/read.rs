@@ -126,6 +126,11 @@ pub fn entity(d: &Drawing, e: &Entity) -> Value {
         }
         EntityKind::Table(t) => {
             rename(&mut o, "insert", "at");
+            for cell in o.get_mut("cells").and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_array_mut).flatten() {
+                if let Some(text) = cell.get("text").and_then(Value::as_str).map(plain_mtext) {
+                    cell["text"] = json!(text);
+                }
+            }
             o.insert("style".into(), json!(format!("tableStyle:{}", d.record_id("tablestyle", &t.style, 0).unwrap_or(&t.style))));
         }
         EntityKind::Viewport(v) => {
