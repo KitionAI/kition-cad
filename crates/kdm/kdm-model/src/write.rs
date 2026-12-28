@@ -117,8 +117,12 @@ fn layout_data(l: &Layout) -> KdmResult<Value> {
 }
 
 /// A block's `data`: everything but its entities (serde skips them).
-fn block_data(b: &Block) -> KdmResult<Value> {
-    value_of(b)
+pub(crate) fn block_data(b: &Block) -> KdmResult<Value> {
+    let Some(path) = &b.xref_path else { return value_of(b) };
+    // Keep the original path in the drawing for a DXF save.
+    let mut block = b.clone();
+    block.xref_path = crate::workspace_path(path);
+    value_of(&block)
 }
 
 pub(crate) fn common_out(e: &Entity) -> KdmResult<Value> {

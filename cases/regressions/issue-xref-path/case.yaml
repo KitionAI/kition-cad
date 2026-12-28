@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-xref-path
+feature: cad.file.native
+intent: >-
+  An external reference keeps a path relative to the drawing in a .kcad.
+  A path on one computer stays in the original DXF.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/kdm/kdm-model/tests/xref_paths.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kdm-model, test: xref_paths }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"
