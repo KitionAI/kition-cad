@@ -229,23 +229,37 @@ fn found_in(text: &str, find: &str, case: bool, whole: bool) -> Vec<Range<usize>
     }
     let hay = if case { text.to_string() } else { text.to_lowercase() };
     let needle = if case { find.to_string() } else { find.to_lowercase() };
-    let mut start = 0;
-    while let Some(pos) = hay.get(start..).and_then(|h| h.find(&needle)).map(|p| p + start) {
-        let end = pos + needle.len();
-        let boundary = |i: usize| hay.get(..i).and_then(|s| s.chars().last()).is_none_or(|c| !c.is_alphanumeric());
-        let after = hay.get(end..).and_then(|s| s.chars().next()).is_none_or(|c| !c.is_alphanumeric());
-        if !whole || (boundary(pos) && after) {
-            found.push(pos..end);
+    // Walk the original letters once, in match order. A match must cover whole letters
+    // even when one letter becomes two in lower case.
+    let direct = case || text.is_ascii();
+    let mut letters = text.char_indices();
+    let mut lower = 0;
+    let mut original = |offset| {
+        if direct {
+            return Some(offset);
         }
-        start = end.max(pos + 1);
-        if start >= hay.len() {
-            break;
+        while lower < offset {
+            let (_, c) = letters.next()?;
+            lower += c.to_lowercase().map(char::len_utf8).sum::<usize>();
+        }
+        (lower == offset).then(|| letters.offset())
+    };
+    for (pos, matched) in hay.match_indices(&needle) {
+        let (Some(start), Some(end)) = (original(pos), original(pos + matched.len())) else { continue };
+        let before = text.get(..start).and_then(|s| s.chars().next_back());
+        let after = text.get(end..).and_then(|s| s.chars().next());
+        if !whole || (!before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)) {
+            found.push(start..end);
         }
     }
     found
 }
 
 fn replace_in(text: &str, find: &str, rep: &str, case: bool, whole: bool) -> (String, usize) {
+    if text.contains('%') || rep.contains('%') {
+        let found = found_in(&kition_cad_fonts::plain_text(text), find, case, whole);
+        return (kition_cad_fonts::replace_text(text, &found, rep), found.len());
+    }
     let found = found_in(text, find, case, whole);
     let mut out = String::new();
     let mut last = 0;
@@ -262,13 +276,19 @@ fn replace_in(text: &str, find: &str, rep: &str, case: bool, whole: bool) -> (St
 /// `matchCase`, `wholeWord`). `mtext` contents are searched as they show, without their codes.
 pub fn find_matches(text: &str, mtext: bool, p: &Value) -> bool {
     let Some(find) = str_param(p, "text") else { return false };
-    let plain = if mtext { Cow::Owned(kition_cad_fonts::plain_mtext(text)) } else { Cow::Borrowed(text) };
+    let plain = if mtext {
+        Cow::Owned(kition_cad_fonts::plain_mtext(text))
+    } else if text.contains("%%") {
+        Cow::Owned(kition_cad_fonts::plain_text(text))
+    } else {
+        Cow::Borrowed(text)
+    };
     !found_in(&plain, find, bool_or(p, "matchCase", false), bool_or(p, "wholeWord", false)).is_empty()
 }
 
 /// Whether the text of `kind` is MTEXT contents, with formatting codes, and not plain.
 pub fn holds_mtext(kind: &EntityKind) -> bool {
-    matches!(kind, EntityKind::MText(_) | EntityKind::MLeader(_) | EntityKind::Dimension(_))
+    matches!(kind, EntityKind::MText(_) | EntityKind::MLeader(_) | EntityKind::Dimension(_) | EntityKind::Table(_))
 }
 
 /// A search of FIND and REPLACE: the text and how it matches.
@@ -557,6 +577,35 @@ mod tests {
         let mut vars = serde_json::Map::new();
         vars.insert("x".into(), json!(3));
         assert_eq!(eval("x*x", &vars), Ok(9.0));
+    }
+
+    #[test]
+    fn replace_uses_the_original_letters() {
+        assert_eq!(replace_in("İ门 PIN K Pin墙", "pin", "B", false, false), ("İ门 B K B墙".into(), 2));
+        assert_eq!(replace_in("AK K İ!", "k", "bolt", false, true), ("AK bolt İ!".into(), 1));
+        assert_eq!(replace_in("İ İ", "i\u{307}", "x", false, false), ("x x".into(), 2));
+        assert!(found_in("İ", "i", false, false).is_empty());
+        assert_eq!(replace_in("ΟΣ", "ος", "x", false, true), ("x".into(), 1));
+    }
+
+    #[test]
+    fn find_and_replace_table_words() {
+        let mut s = Session::new();
+        let cell = "{\\fLabel;Pa}rts\\P10";
+        s.execute("table.add", &json!({"at":[0,0], "cells":[[cell, "Spare"]]})).unwrap();
+        let find = |s: &mut Session, text: &str| s.execute("edit.find", &json!({"text": text})).unwrap()["total"].clone();
+        assert_eq!(find(&mut s, "Label"), 0);
+        assert_eq!(find(&mut s, "Parts\n10"), 1);
+        let written = s.execute("edit.replace", &json!({"text":"Parts", "replacement":"{A}\\B"})).unwrap();
+        assert_eq!(written["replaced"], 1);
+        let cells = |s: &Session| match &s.doc().unwrap().model.last().unwrap().kind {
+            EntityKind::Table(t) => t.cells[0].iter().map(|c| c.text.clone()).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+        assert_eq!(cells(&s), ["{\\fLabel;\\{A\\}\\\\B}\\P10", "Spare"]);
+        assert_eq!(find(&mut s, "{A}\\B"), 1);
+        s.undo().unwrap();
+        assert_eq!(cells(&s), [cell, "Spare"]);
     }
 
     #[test]

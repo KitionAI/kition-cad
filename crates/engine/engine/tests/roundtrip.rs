@@ -1359,6 +1359,40 @@ fn geometric_and_dimensional_constraints_survive_save_and_reopen() {
     assert_eq!(ok(&mut again, "constraint.settings", json!({})), settings);
 }
 
+#[test]
+fn plain_percent_codes_survive_dxf() {
+    use kition_cad_doc::EntityKind;
+    use kition_cad_engine::agent;
+    let text = "45%%d %%p %%c %%065 %%uAB%%u %%%";
+    let mut s = Session::new();
+    let mut call = |command: &str, params| ok(&mut s, agent::CALL, agent::wrap(command, params));
+    let at = |x: i32, y: i32| json!({"x": x, "y": y});
+    call("text.add", json!({"at":at(0,10), "text":text}));
+    call("multilineText.add", json!({"at":at(0,0), "text":text}));
+    call("leader.add", json!({"points":[at(0,-20),at(10,-10)], "text":text}));
+    call("multileader.add", json!({"points":[at(0,-40),at(10,-30)], "text":text}));
+    call("dimension.add", json!({"type":"aligned", "p1":at(0,0), "p2":at(10,0), "at":at(0,5), "text":text}));
+    let check = |s: &Session| {
+        let d = s.doc().unwrap();
+        let shown: Vec<_> = d
+            .model
+            .iter()
+            .filter_map(|e| {
+                Some(match &e.kind {
+                    EntityKind::Text(t) => kition_cad_fonts::decode_controls(&t.value).into_iter().map(|(c, _, _)| c).collect(),
+                    EntityKind::MText(t) => kition_cad_render::layout_mtext_entity(d, t).lines.join("\n"),
+                    EntityKind::MLeader(m) => kition_cad_render::layout_mtext_entity(d, m.text.as_ref()?).lines.join("\n"),
+                    EntityKind::Dimension(dim) => kition_cad_render::dimension_in(d, dim).value,
+                    _ => return None,
+                })
+            })
+            .collect();
+        assert_eq!(shown, [text; 5]);
+    };
+    check(&s);
+    check(&reopened(&mut s, "percent-codes"));
+}
+
 /// The plain text an agent gives comes back as it was given, not only as MTEXT contents that are
 /// equal: its backslashes, braces and line ends are in the file as MTEXT writes them.
 #[test]

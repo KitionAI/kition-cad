@@ -706,7 +706,7 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
     if d.text_rotation != 0.0 && d.text_rotation.is_finite() {
         text_angle = d.text_rotation;
     }
-    g.value = decode_value(&kition_cad_fonts::plain_mtext(&g.mtext));
+    g.value = kition_cad_fonts::plain_mtext(&g.mtext);
     if !g.mtext.is_empty() {
         let l = kition_cad_fonts::layout_mtext_with(&g.mtext, &params(text_mid, text_angle));
         for p in l.pieces {
@@ -717,11 +717,6 @@ pub fn dimension_geometry_with(d: &Dimension, st: &DimStyle, dimscale: f64, font
     g.text_pos = text_mid;
     g.text_angle = text_angle;
     g
-}
-
-/// `%%` codes in the plain value become their characters (`%%c` → ⌀, `%%p` → ±, `%%d` → °).
-fn decode_value(s: &str) -> String {
-    kition_cad_fonts::decode_controls(s).into_iter().map(|(c, _, _)| c).collect()
 }
 
 #[cfg(test)]

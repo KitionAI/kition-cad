@@ -994,6 +994,22 @@ fn table(b: &mut Builder, ctx: &Ctx, t: &kition_cad_doc::Table, rgb: Ink, lw: f3
             let title = t.title && r == 0;
             let header = t.header && r == usize::from(t.title);
             let h = if title { t.text_height * 1.4 } else { t.text_height };
+            // Formatted cells use the same paragraph and attachment as the DXF table.
+            if cell.text.contains(['\\', '{', '}']) {
+                let center = title || header;
+                let x = if center { (x0 + x1) / 2.0 } else { x0 + style.margin.max(0.0) };
+                let params = kition_cad_fonts::MTextParams {
+                    attach: if center { 5 } else { 4 },
+                    font: font.clone(),
+                    width_factor: ts.width_factor,
+                    oblique: ts.oblique,
+                    ..kition_cad_fonts::MTextParams::new(p(x, (y0 + y1) / 2.0), h)
+                };
+                for piece in kition_cad_fonts::layout_mtext_with(&cell.text, &params).pieces {
+                    b.shaped(ctx, mtext_color(piece.color, rgb), lw, &piece.shaped);
+                }
+                continue;
+            }
             // Titles and headers are centred; data sits middle-left inside the cell margin.
             let params = if title || header {
                 kition_cad_fonts::TextParams::centered(p((x0 + x1) / 2.0, (y0 + y1) / 2.0), h, 0.0)

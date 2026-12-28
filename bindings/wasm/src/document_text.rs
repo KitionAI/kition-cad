@@ -20,12 +20,12 @@ pub const MODEL: &str = "Model";
 
 /// `%%d`, `%%p`, `%%c` and the other `%%` codes as their characters, underline toggles dropped.
 fn controls(text: &str) -> String {
-    kition_cad_fonts::decode_controls(text).into_iter().map(|(character, _, _)| character).collect()
+    kition_cad_fonts::plain_text(text)
 }
 
 /// MTEXT contents as plain text.
 fn mtext(contents: &str) -> String {
-    controls(&kition_cad_fonts::plain_mtext(contents))
+    kition_cad_fonts::plain_mtext(contents)
 }
 
 /// Whether an entity shows: visible itself, and its layer on and thawed. Inside a block, an

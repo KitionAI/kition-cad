@@ -33,7 +33,8 @@ fn text_members(d: &Drawing, o: &mut Map<String, Value>, t: &kition_cad_doc::Tex
     o.remove("alignPt");
     let at = t.justify_point();
     o.insert("at".into(), ids::point_json(at));
-    rename(o, "value", "text");
+    o.remove("value");
+    o.insert("text".into(), json!(kition_cad_fonts::plain_text(&t.value)));
     if o.get("verticalAlign").and_then(Value::as_str) == Some("center") {
         o.insert("verticalAlign".into(), json!("middle"));
     }

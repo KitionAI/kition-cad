@@ -11,22 +11,32 @@ use crate::{Shaped, TextFont, shape_line, text_advance, text_width};
 /// space; braces are dropped.
 pub fn plain_mtext(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
-    each_shown(s, |c, _, _| out.push(c));
+    each_shown(s, true, |c, _, _| out.push(c));
     out
 }
 
 /// Calls `f` for every character MTEXT `contents` show: the character, the bytes of `contents` that
 /// write it, and the bytes of the stack (`\S…;`) it is in. Formatting codes, their arguments and
 /// braces show nothing.
-fn each_shown(contents: &str, mut f: impl FnMut(char, Range<usize>, Option<&Range<usize>>)) {
+fn each_shown(contents: &str, multiline: bool, mut f: impl FnMut(char, Range<usize>, Option<&Range<usize>>)) {
     let chars: Vec<(usize, char)> = contents.char_indices().collect();
     let char_at = |i: usize| chars.get(i).map(|c| c.1);
     let byte = |i: usize| chars.get(i).map_or(contents.len(), |c| c.0);
     let mut after_digit = false;
+    let control = |i| crate::percent_code(contents.get(byte(i)..)?);
     let mut i = 0;
     while let Some(c) = char_at(i) {
         let start = i;
         let shown = match (c, char_at(i + 1).unwrap_or(' ')) {
+            ('%', '%') => {
+                let (len, symbol) = control(i).unwrap_or((1, Some('%')));
+                i += len;
+                symbol
+            }
+            _ if !multiline => {
+                i += 1;
+                Some(c)
+            }
             ('\\', code) => {
                 i += 2;
                 match code {
@@ -40,6 +50,11 @@ fn each_shown(contents: &str, mut f: impl FnMut(char, Range<usize>, Option<&Rang
                             let from = i;
                             i += 1;
                             let read = match ch {
+                                '%' => {
+                                    let (len, symbol) = control(from).unwrap_or((1, Some('%')));
+                                    i = from + len;
+                                    symbol
+                                }
                                 '\\' => {
                                     i += 1;
                                     char_at(from + 1)
@@ -94,7 +109,7 @@ fn each_shown(contents: &str, mut f: impl FnMut(char, Range<usize>, Option<&Rang
 /// Plain text as MTEXT contents: a backslash and a brace are escaped, so that neither is read as
 /// a formatting code, and a line end (`\n`, `\r\n` or `\r`) is `\P`.
 pub fn mtext_from_plain(text: &str) -> String {
-    line_ends(text).replace('\\', "\\\\").replace('{', "\\{").replace('}', "\\}").replace('\n', "\\P")
+    line_ends(text).replace('%', "%%%").replace('\\', "\\\\").replace('{', "\\{").replace('}', "\\}").replace('\n', "\\P")
 }
 
 /// `text` with every line end (`\r\n` or `\r`) as `\n`.
@@ -106,9 +121,45 @@ fn line_ends(text: &str) -> String {
 /// [`plain_mtext`] in order. The formatting codes stay, also those inside a range; a stack all of
 /// which is replaced stays one only for a text with a `/`.
 pub fn replace_mtext(contents: &str, found: &[Range<usize>], with: &str) -> String {
+    replace_shown(contents, found, with, true)
+}
+
+/// Replace ranges of a single line's visible text, keeping its decoration switches.
+pub fn replace_text(contents: &str, found: &[Range<usize>], with: &str) -> String {
+    replace_shown(contents, found, with, false)
+}
+
+fn replace_shown(contents: &str, found: &[Range<usize>], with: &str, multiline: bool) -> String {
+    if found.is_empty() {
+        return contents.to_owned();
+    }
+    // An edit can bring two literal percent signs together or add a digit to a short code.
+    // Give those characters their full escapes before joining the pieces.
+    let mut fixed = String::new();
+    let mut copied = 0;
+    if contents.contains('%') {
+        each_shown(contents, multiline, |c, source, _| {
+            let raw = contents.get(source.clone()).unwrap_or_default();
+            if raw == "%" || (raw.starts_with("%%") && raw.len() < 5 && raw.as_bytes().get(2).is_some_and(u8::is_ascii_digit)) {
+                fixed.push_str(contents.get(copied..source.start).unwrap_or_default());
+                if raw == "%" {
+                    fixed.push_str("%%%");
+                } else {
+                    fixed.push_str(&format!("%%{:03}", u32::from(c)));
+                }
+                copied = source.end;
+            }
+        });
+    }
+    let contents = if copied == 0 {
+        contents
+    } else {
+        fixed.push_str(contents.get(copied..).unwrap_or_default());
+        &fixed
+    };
     let mut shown: Vec<(usize, Range<usize>, Option<Range<usize>>)> = Vec::new();
     let mut at = 0;
-    each_shown(contents, |c, source, stack| {
+    each_shown(contents, multiline, |c, source, stack| {
         shown.push((at, source, stack.cloned()));
         at += c.len_utf8();
     });
@@ -135,7 +186,14 @@ pub fn replace_mtext(contents: &str, found: &[Range<usize>], with: &str) -> Stri
             }
             out.push_str(contents.get(kept..cut.start).unwrap_or_default());
             if !written {
-                out.push_str(&if into.is_some() { in_stack(with) } else { mtext_from_plain(with) });
+                let new = if !multiline {
+                    with.replace('%', "%%%")
+                } else if into.is_some() {
+                    in_stack(with)
+                } else {
+                    mtext_from_plain(with)
+                };
+                out.push_str(&new);
                 written = true;
             }
             kept = cut.end;
@@ -173,7 +231,7 @@ pub fn set_mtext(contents: &str, text: &str) -> String {
 /// Plain text inside a stack, where `/` parts top and bottom and `;` ends it.
 fn in_stack(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    for c in text.chars().filter(|c| *c != '\r') {
+    for c in text.replace('%', "%%%").chars().filter(|c| *c != '\r') {
         if matches!(c, '\\' | ';' | '^' | '#') {
             out.push('\\');
         }
@@ -604,8 +662,8 @@ fn seg_shape(seg: &Seg, f: &Fmt, x: f64) -> Shaped {
 
 fn seg_plain(seg: &Seg) -> String {
     match seg {
-        Seg::Text(t) => t.replace('\u{a0}', " "),
-        Seg::Stack(a, b, _) => format!("{a}/{b}"),
+        Seg::Text(t) => crate::plain_text(t).replace('\u{a0}', " "),
+        Seg::Stack(a, b, _) => format!("{}/{}", crate::plain_text(a), crate::plain_text(b)),
     }
 }
 
@@ -756,6 +814,21 @@ mod tests {
     fn a_dimensions_line_break_is_a_new_line() {
         assert_eq!(plain_mtext("10\\X[0.39]"), "10\n[0.39]");
         assert_eq!(lay("10\\X[0.39]", 0.0).lines, ["10", "[0.39]"]);
+    }
+
+    #[test]
+    fn literal_percent_codes() {
+        let text = "%%d %%P %%c %%uHi%%U %%o %%065 %%% %%%%";
+        let stored = mtext_from_plain(text);
+        assert_eq!(crate::decode_controls(&stored).into_iter().map(|(c, _, _)| c).collect::<String>(), text);
+        assert_eq!(plain_mtext(&stored), text);
+        assert_eq!(lay(&stored, 0.0).lines, [text]);
+        assert_eq!(plain_mtext("%%u45%%d%%u %%065"), "45° A");
+        assert_eq!(replaced("%%u45%%d%%u", "°", "X"), "%%u45X%%u");
+        assert_eq!(plain_mtext(&replaced("A %%c", "A", "%%d")), "%%d ⌀");
+        assert_eq!(replaced("{\\C1;%x%d}", "x", ""), "{\\C1;%%%%%%d}");
+        assert_eq!(plain_mtext(&replaced("%%65x2", "x", "")), "A2");
+        assert_eq!(crate::plain_text(&replace_text("xxd", &[0..1, 1..2], "%")), "%%d");
     }
 
     #[test]

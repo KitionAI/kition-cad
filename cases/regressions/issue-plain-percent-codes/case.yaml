@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-plain-percent-codes
+feature: cad.draw.text-labels
+intent: >-
+  Plain text keeps literal percent signs through a DXF save and reopen.
+  A drawing's existing symbol and underline codes still work.
+layer: gate
+dimension: conversion
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/roundtrip.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: roundtrip, filter: plain_percent_codes_survive_dxf }
+  - cargo-test: { package: kition-cad-fonts, filter: literal_percent_codes }
+  - cargo-test: { package: kition-cad-engine, test: agent_plain_text, filter: percent_codes_in_plain_edits }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

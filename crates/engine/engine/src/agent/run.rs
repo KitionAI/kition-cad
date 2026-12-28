@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kition_cad_doc::{Drawing, EntityKind, Handle, Space};
-use kition_cad_fonts::{mtext_from_plain, set_mtext};
+use kition_cad_fonts::{mtext_from_plain, plain_text, set_mtext, text_from_plain};
 use kition_cad_geom::Vec2;
 use serde_json::{Map, Value, json};
 
@@ -260,7 +260,7 @@ fn step_of(d: &Drawing, cmd: &str, p: &Value, names: bool) -> Result<Step> {
         }
         "text.add" => {
             let text = opt_str(cmd, p, "text")?.ok_or_else(|| bad(cmd, "`text` is required: the text"))?;
-            let mut e = json!({ "at": p2(pt(cmd, p, "at")?), "text": text });
+            let mut e = json!({ "at": p2(pt(cmd, p, "at")?), "text": text_from_plain(text) });
             if let Some(h) = opt_num(cmd, p, "height")? {
                 e["height"] = json!(h);
             }
@@ -1198,13 +1198,15 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
         "object.set" => {
             let value = opt_str(cmd, &p, "text")?.map(str::to_owned);
             let text_override = opt_str(cmd, &p, "textOverride")?.map(str::to_owned);
-            // A paragraph's or a dimension's new text is plain, while the engine's property command
-            // takes MTEXT codes: what they hold now, to write it into.
+            // Keep the original codes when the agent writes the same words back.
             let mut contents: BTreeMap<Handle, String> = BTreeMap::new();
             if value.is_some() || text_override.is_some() {
                 let d = s.doc()?;
                 for h in entities(d, cmd, &p, "ids")? {
                     let new = match (d.entity(h).map(|e| &e.kind), &value, &text_override) {
+                        (Some(EntityKind::Text(t) | EntityKind::AttDef(kition_cad_doc::Attrib { text: t, .. })), Some(v), _) => {
+                            if plain_text(&t.value) == *v { t.value.clone() } else { text_from_plain(v) }
+                        }
                         (Some(EntityKind::MText(t)), Some(v), _) => set_mtext(&t.contents, v),
                         (Some(EntityKind::Dimension(dm)), _, Some(v)) => set_mtext(&dm.text, v),
                         _ => continue,
@@ -1219,6 +1221,7 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
             for (h, new) in contents {
                 s.doc_mut()?
                     .modify_entity(h, |e| match &mut e.kind {
+                        EntityKind::Text(t) | EntityKind::AttDef(kition_cad_doc::Attrib { text: t, .. }) => t.value = new,
                         EntityKind::MText(t) => t.contents = new,
                         EntityKind::Dimension(dm) => dm.text = new,
                         _ => {}
@@ -1230,7 +1233,7 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
             let at = opt_pt(cmd, &p, "at")?;
             let (height, rotation, width_factor) = (opt_num(cmd, &p, "height")?, opt_num(cmd, &p, "rotation")?, opt_num(cmd, &p, "widthFactor")?);
             let invisible = opt_bool(cmd, &p, "invisible")?;
-            if at.is_some() || value.is_some() || height.is_some() || rotation.is_some() || width_factor.is_some() || invisible.is_some() {
+            if at.is_some() || height.is_some() || rotation.is_some() || width_factor.is_some() || invisible.is_some() {
                 let list = entities(s.doc()?, cmd, &p, "ids")?;
                 let d = s.doc_mut()?;
                 for h in list {
@@ -1240,9 +1243,6 @@ pub fn run(s: &mut Session, cmd: &str, p: &Value) -> Result<Value> {
                                 a.hidden = flag;
                             }
                             let t = &mut a.text;
-                            if let Some(v) = &value {
-                                t.value.clone_from(v);
-                            }
                             if let Some(x) = height.filter(|x| *x > 0.0) {
                                 t.height = x;
                             }

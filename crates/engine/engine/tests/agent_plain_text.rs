@@ -101,6 +101,25 @@ fn one_text_reads_the_same_in_every_paragraph_it_is_set_on() {
 }
 
 #[test]
+fn percent_codes_in_plain_edits() {
+    let mut s = Session::new();
+    let at = json!({"x":0,"y":0});
+    let line = call(&mut s, "text.add", json!({"at":at, "text":"A"}))["id"].clone();
+    let attr = call(&mut s, "attribute.define", json!({"at":at,"tag":"REF"}))["id"].clone();
+    s.execute("multilineText.add", &json!({"at":[0,0],"text":"{\\C1;A} %%d"})).unwrap();
+    let (para, before) = paragraphs(&mut s).remove(0);
+    assert_eq!(before, "A °");
+    let text = "%%d °";
+    call(&mut s, "object.set", json!({"ids":[line,attr,para],"text":text}));
+    for kind in ["text", "attDef", "mText"] {
+        let query = call(&mut s, "object.query", json!({"kind":kind}));
+        assert_eq!(query["entities"][0]["text"], text);
+    }
+    assert_eq!(contents(&s), ["{\\C1;%%%%%%d} %%d"]);
+    assert_eq!(s.execute("edit.find", &json!({"text":"%%d"})).unwrap()["total"], 2);
+}
+
+#[test]
 fn a_dimensions_text_is_plain_too() {
     let mut s = Session::new();
     let (p1, p2, at) = (json!({ "x": 0, "y": 0 }), json!({ "x": 10, "y": 0 }), json!({ "x": 0, "y": 5 }));

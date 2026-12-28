@@ -340,6 +340,25 @@ fn dimension_colours_by_role() {
 }
 
 #[test]
+fn table_cell_shows_its_formatted_words() {
+    let mut d = Drawing::new_metric();
+    let table = kition_cad_doc::Table {
+        cell_seed: 0,
+        insert: Vec3::ZERO,
+        column_widths: vec![60.0],
+        row_heights: vec![12.0],
+        cells: vec![vec![kition_cad_doc::TableCell { id: 0, text: "{\\C1;Parts}\\P10".into(), merged: None }]],
+        style: "Standard".into(),
+        text_height: 2.5,
+        title: false,
+        header: false,
+    };
+    d.add(&Space::Model, Common::default(), EntityKind::Table(table)).unwrap();
+    let list = build(&d, &Space::Model, &Options::default());
+    assert!(list.prims.iter().any(|p| p.color == Rgb(255, 0, 0)));
+}
+
+#[test]
 fn table_title_is_centred_and_merged() {
     let mut d = Drawing::new_imperial();
     let cell = |t: &str| kition_cad_doc::TableCell { id: 0, text: t.into(), merged: None };

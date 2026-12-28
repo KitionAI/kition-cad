@@ -19,7 +19,7 @@ use kition_cad_geom::{Bounds2, Vec2};
 
 pub use mtext::{
     MTextColor, MTextLayout, MTextParams, MTextPiece, layout_mtext, layout_mtext_with, mtext_fonts, mtext_from_plain, mtext_lines, plain_mtext,
-    replace_mtext, set_mtext,
+    replace_mtext, replace_text, set_mtext,
 };
 
 /// Name of the built-in font.
@@ -37,41 +37,63 @@ pub struct Run {
 /// per character.
 pub fn decode_controls(s: &str) -> Vec<(char, bool, bool)> {
     let mut out = Vec::with_capacity(s.len());
-    let mut under = false;
-    let mut over = false;
-    let chars: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars.get(i).copied().unwrap_or(' ');
-        if c == '%' && chars.get(i + 1) == Some(&'%') {
-            let code = chars.get(i + 2).copied().unwrap_or(' ');
-            match code.to_ascii_lowercase() {
-                'd' => out.push(('°', under, over)),
-                'p' => out.push(('±', under, over)),
-                'c' => out.push(('⌀', under, over)),
-                '%' => out.push(('%', under, over)),
-                'u' => under = !under,
-                'o' => over = !over,
-                d if d.is_ascii_digit() => {
-                    let digits: String = chars.iter().skip(i + 2).take(3).take_while(|c| c.is_ascii_digit()).collect();
-                    let n: u32 = digits.parse().unwrap_or(32);
-                    out.push((char::from_u32(n).unwrap_or('?'), under, over));
-                    i += 2 + digits.len();
-                    continue;
-                }
-                _ => {
-                    out.push(('%', under, over));
-                    i += 1;
-                    continue;
-                }
-            }
-            i += 3;
+    let (mut under, mut over) = (false, false);
+    let mut skip = 0;
+    for (at, c) in s.char_indices() {
+        if at < skip {
             continue;
         }
-        out.push((c, under, over));
-        i += 1;
+        if c == '%'
+            && let Some((len, symbol)) = s.get(at..).and_then(percent_code)
+        {
+            skip = at + len;
+            match symbol {
+                Some(ch) => out.push((ch, under, over)),
+                None if s.as_bytes().get(at + 2).is_some_and(|c| c.eq_ignore_ascii_case(&b'u')) => under = !under,
+                None => over = !over,
+            }
+        } else {
+            out.push((c, under, over));
+        }
     }
     out
+}
+
+/// A control code's length in ASCII characters and the character it shows, if any.
+fn percent_code(s: &str) -> Option<(usize, Option<char>)> {
+    let code = s.strip_prefix("%%")?.as_bytes();
+    let symbol = match code.first()?.to_ascii_lowercase() {
+        b'd' => Some('°'),
+        b'p' => Some('±'),
+        b'c' => Some('⌀'),
+        b'%' => Some('%'),
+        b'u' | b'o' => None,
+        b'0'..=b'9' => {
+            let digits = code.iter().take(3).take_while(|b| b.is_ascii_digit());
+            let mut len = 2;
+            let mut value = 0;
+            for digit in digits {
+                value = value * 10 + u32::from(*digit - b'0');
+                len += 1;
+            }
+            return Some((len, char::from_u32(value)));
+        }
+        _ => return None,
+    };
+    Some((3, symbol))
+}
+
+/// A single line as drawn, without the decoration switches.
+pub fn plain_text(text: &str) -> String {
+    if !text.contains("%%") {
+        return text.to_owned();
+    }
+    decode_controls(text).into_iter().map(|(c, _, _)| c).collect()
+}
+
+/// Two literal percent signs as two escapes. An isolated percent sign needs no escape.
+pub fn text_from_plain(text: &str) -> String {
+    text.replace("%%", "%%%%%%")
 }
 
 /// Advance width of one character at height 1 and width factor 1.
