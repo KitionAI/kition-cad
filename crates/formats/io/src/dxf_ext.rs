@@ -6,13 +6,13 @@
 //!
 //! Kition CAD's own data lives under the registered application `KITION_CAD` (xdata) and the
 //! named-object-dictionary entries `KITION_CAD_CONSTRAINTS`, `KITION_CAD_LAYERSTATES`,
-//! `KITION_CAD_PLOTSTYLES` and, in the DXF written for a DWG, `KITION_CAD_STYLEFONTS`
-//! (XRECORDs). Other readers keep or ignore them.
+//! `KITION_CAD_PLOTSTYLES`, `KITION_CAD_CURRENTCOLOR` and, in the DXF written for a DWG,
+//! `KITION_CAD_STYLEFONTS` (XRECORDs). Other readers keep or ignore them.
 
 use std::collections::HashMap;
 
-use kition_cad_color::Color;
-use kition_cad_doc::{AssocSnap, Constraint, DimAssoc, DimStyle, Handle, LayerState, Parametric, PlotStyleTable};
+use kition_cad_color::{Color, Rgb, nearest_aci};
+use kition_cad_doc::{AssocSnap, Constraint, DimAssoc, DimStyle, Handle, Header, LayerState, Parametric, PlotStyleTable};
 use kition_cad_dxf::Tag;
 use kition_cad_render::Arrowhead;
 use serde::{Deserialize, Serialize};
@@ -74,6 +74,8 @@ pub(crate) const RECORD_IDS_KEY: &str = "KITION_CAD_RECORD_IDS";
 pub(crate) const LAYER_STATES_KEY: &str = "KITION_CAD_LAYERSTATES";
 /// Named-object-dictionary key of the drawing's plot style tables XRECORD.
 pub(crate) const PLOT_STYLES_KEY: &str = "KITION_CAD_PLOTSTYLES";
+/// Named-object-dictionary key of the XRECORD with the exact colour new objects take.
+pub(crate) const CURRENT_COLOR_KEY: &str = "KITION_CAD_CURRENTCOLOR";
 /// Named-object-dictionary key of the text styles' own fonts XRECORD (DWG only).
 pub(crate) const STYLE_FONTS_KEY: &str = "KITION_CAD_STYLEFONTS";
 /// Named-object-dictionary key of the plot style names dictionary (DXF Reference): its entries
@@ -780,6 +782,34 @@ pub(crate) fn parse_plot_styles(text: &str) -> Option<Vec<PlotStyleTable>> {
         return None;
     }
     Some(p.tables.into_iter().map(PlotStyleTable::sanitized).filter(|t| !t.name.is_empty()).collect())
+}
+
+/// The exact colour new objects take, in the `KITION_CAD_CURRENTCOLOR` XRECORD: `$CECOLOR` has a
+/// place for a colour number alone.
+#[derive(Serialize, Deserialize)]
+struct CurrentColorPayload {
+    version: u32,
+    color: Color,
+}
+
+/// JSON chunks for the current colour XRECORD, or `None` when `$CECOLOR` says it all.
+pub(crate) fn current_color_chunks(header: &Header) -> Option<Vec<String>> {
+    let rgb = u32::try_from(header.get("CECOLOR_RGB")?.as_i64()?).ok()?;
+    let json = serde_json::to_string(&CurrentColorPayload { version: 1, color: Color::True(Rgb::from_u32(rgb)) }).ok()?;
+    Some(json_chunks(&json))
+}
+
+/// Parse the current colour XRECORD text; `None` when it is not a payload we understand, or
+/// `$CECOLOR` is no longer the number nearest to it: another program set the colour since.
+pub(crate) fn parse_current_color(text: &str, header: &Header) -> Option<Rgb> {
+    if text.len() > MAX_PAYLOAD {
+        return None;
+    }
+    let p: CurrentColorPayload = serde_json::from_str(text).ok()?;
+    match p.color {
+        Color::True(rgb) if p.version == 1 && header.i64("CECOLOR", 256) == i64::from(nearest_aci(rgb)) => Some(rgb),
+        _ => None,
+    }
 }
 
 /// Text styles whose font is Kition CAD's own, as (style name, font name), in the

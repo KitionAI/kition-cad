@@ -175,10 +175,11 @@ written back: entities of other types (`unknown`), header variables the kit does
 dimension's drawn block until the dimension changes, and an image's absolute path, which stays
 only in the DXF (the KDM state keeps a path inside the workspace or none). Kit data that DXF has no
 place for travels in the kit's own xdata (dimension associations, table flags) and in XRECORDs of
-the named object dictionary (the document id, the record ids, constraints and parameters, layer
-states, plot style tables). What a DXF holds that the kit does
-not read is listed in [file-format-parity.md](parity/file-format-parity.md). Comments are not
-written to a DXF: they live in the KDM state, so in a `.kcad`.
+the named object dictionary (the record ids, constraints and parameters, layer states, plot style
+tables, the exact color new objects take, of which `$CECOLOR` has the nearest number). What a DXF
+holds that the kit does not read is listed in
+[file-format-parity.md](parity/file-format-parity.md). Comments are not written to a DXF: they live
+in the KDM state, so in a `.kcad`.
 
 **`.kcad`.** The KDM state's content, kept whole: a `.kcad` opened and saved unchanged gives the
 same bytes.

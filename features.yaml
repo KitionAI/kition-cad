@@ -437,7 +437,7 @@ features:
     paths: [crates/engine/engine/src/cmd/props.rs, crates/engine/engine/src/cmd/qselect.rs, crates/engine/engine/src/cmd/inquiry.rs, crates/engine/engine/src/cmd/layer.rs]
     target: "AutoCAD"
     gap: "In the editor (cad.editor.properties): the Properties panel describes and edits colour, layer, linetype, linetype scale, lineweight and each kind's geometry, text and pattern in one undo step. Match Properties runs as a command with prompts; no case yet proves the edited properties through save and reopen."
-    cases: [cad.properties.edit/dxf-save-reopen]
+    cases: [cad.properties.edit/dxf-save-reopen, regressions/issue-dxf-exact-current-color]
     since: "2026-11-17"
   - id: cad.drawing.settings
     title: "Units, limits, drafting settings, object snaps and status-bar modes"

@@ -1872,6 +1872,11 @@ impl Objects {
         if let Some(tables) = self.xrecord_text(crate::dxf_ext::PLOT_STYLES_KEY).and_then(|t| crate::dxf_ext::parse_plot_styles(&t)) {
             d.plot_style_tables = tables;
         }
+        // The exact colour new objects take, of which `$CECOLOR` has the nearest number.
+        let color = self.xrecord_text(crate::dxf_ext::CURRENT_COLOR_KEY).and_then(|t| crate::dxf_ext::parse_current_color(&t, &d.header));
+        if let Some(rgb) = color {
+            d.header.set_i64("CECOLOR_RGB", i64::from(rgb.to_u32()));
+        }
         // Text styles' own fonts in a DXF converted from a DWG (the STYLE records lost their
         // `1000 FONT` xdata), while a style still names the `txt` written for other readers.
         let own_fonts = self.xrecord_text(crate::dxf_ext::STYLE_FONTS_KEY).and_then(|t| crate::dxf_ext::parse_style_fonts(&t));

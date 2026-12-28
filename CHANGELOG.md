@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The exact color set for new objects is there again when a DXF is opened again. The file had the
+  nearest color number alone, and new lines were drawn in that.
+
 ## 0.2.2026122801
 
 - Comments stay on their objects and layouts when you reopen a DXF.

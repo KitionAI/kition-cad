@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-dxf-exact-current-color
+feature: cad.properties.edit
+intent: >-
+  The exact color set for new objects is there again when the DXF is opened again, and the next
+  line is drawn in it. The format has a place for a color number alone, so the file had the nearest
+  one and the color was lost without a word. A program that sets the color for new objects since is
+  followed.
+layer: gate
+source: { kind: issue, from: crates/engine/engine/tests/current_color.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: current_color }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-27"

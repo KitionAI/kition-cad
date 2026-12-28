@@ -1545,6 +1545,9 @@ fn write_with(d: &Drawing, for_dwg: bool) -> String {
     if let Some(chunks) = dxf_ext::plot_style_chunks(&d.plot_style_tables) {
         xrecords.push((dxf_ext::PLOT_STYLES_KEY, w.h(), chunks));
     }
+    if let Some(chunks) = dxf_ext::current_color_chunks(&d.header) {
+        xrecords.push((dxf_ext::CURRENT_COLOR_KEY, w.h(), chunks));
+    }
     if for_dwg {
         let own: Vec<(String, String)> =
             d.text_styles.iter().filter(|s| s.font == kition_cad_fonts_name()).map(|s| (s.name.clone(), s.font.clone())).collect();
@@ -2051,8 +2054,8 @@ fn write_with(d: &Drawing, for_dwg: bool) -> String {
         w.group("ACAD_REACTORS", 330, &[&pstyle_dict]);
         w.s(330, pstyle_dict.clone());
     }
-    // Parametric constraints and parameters, saved layer states, plot style tables (Kition CAD
-    // data).
+    // Parametric constraints and parameters, saved layer states, plot style tables, the exact colour
+    // new objects take (Kition CAD data).
     for (_, h, chunks) in &xrecords {
         w.s(0, "XRECORD");
         w.s(5, h);
