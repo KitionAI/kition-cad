@@ -639,7 +639,18 @@ impl Session {
         let origin = self.origin();
         let (live, active) = (self.running.is_some(), self.active);
         for (i, st) in self.docs.iter_mut().enumerate() {
-            st.sync_kdm(&origin, false, live && i == active);
+            let run = self.running.as_mut().filter(|_| live && i == active);
+            let was = run.is_some().then(|| st.doc.clone());
+            st.sync_kdm(&origin, false, run.is_some());
+            // The first write of a drawing moves its next handle ([`DocState::fit_handseed`]): no edit of
+            // the command that began meanwhile.
+            if let (Some(run), Some(was)) = (run, was) {
+                for seen in [&mut run.since, &mut run.before] {
+                    if Arc::ptr_eq(seen, &was) {
+                        *seen = st.doc.clone();
+                    }
+                }
+            }
         }
     }
 

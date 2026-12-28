@@ -9,6 +9,7 @@
 - Percent signs in plain text written by an agent stay as typed through a DXF save.
 - Find and Replace use the words shown in table cells and keep their formatting.
 - Typing `'zoom` or `'pan` during a command returns to the same prompt and point.
+- Starting another command during the first one of a new drawing and cancelling it no longer adds an empty Undo step.
 - A polyline made from a spline follows tight bends. Trim stops at the crossings beside the pick.
 - A .kcad file keeps only relative paths for external references.
 - Replace keeps the letters around a match when changing case changes the length of a word.
