@@ -142,14 +142,14 @@ fn run_closeall(s: &mut Session, _p: &Value) -> Result<Value> {
     ok()
 }
 
-/// Write the drawing at `path`. What a DWG goes without is on the command line before the file is
+/// Write the drawing at `path`. What the file goes without is on the command line before it is
 /// written, and in the result.
 fn save_to(s: &mut Session, path: &str) -> Result<Value> {
     s.files_by_path("save")?;
     s.state()?.keeps_file(path).map_err(|e| bad("save", e))?;
     let hooks = io().ok_or_else(|| bad("save", "file formats are not available in this build"))?;
     let bytes = (hooks.write)(s.doc()?, path).map_err(|e| bad("save", e))?;
-    let lost = if is_dwg(path) { not_saved(s.doc()?) } else { NotSaved::default() };
+    let lost = not_saved(s.doc()?, path);
     lost.tell(s);
     let n = commit_save(s, path, &bytes, store)?;
     let mut r = saved(path, n);
@@ -235,29 +235,28 @@ fn run_bytes(s: &mut Session, p: &Value) -> Result<Value> {
     let name = format!("drawing.{fmt}");
     let bytes = (hooks.write)(s.doc()?, &name).map_err(|e| bad("file.bytes", e))?;
     let mut r = json!({ "data": base64_encode(&bytes), "bytes": bytes.len() });
-    if is_dwg(&name) {
-        let lost = not_saved(s.doc()?);
-        lost.tell(s);
-        lost.list_in(&mut r);
-    }
+    let lost = not_saved(s.doc()?, &name);
+    lost.tell(s);
+    lost.list_in(&mut r);
     Ok(r)
 }
 
-/// What a DWG file goes without, counted by what it is.
+/// What a drawing file goes without, counted by what it is.
 #[derive(Default)]
-struct NotSaved {
+pub(super) struct NotSaved {
     /// Entities of object types Kition CAD doesn't model (MLINE, 3DSOLID, MULTILEADER… read from other
     /// programs' files and kept in the drawing), by DXF type across model space, layouts and block
     /// definitions. A DXF writes them back with the tags they were read with; the DWG conversion can't
     /// take them.
     types: BTreeMap<String, usize>,
-    /// Of the drawing properties ([`kition_cad_io::properties_not_in_dwg`]).
+    /// Of the drawing properties ([`kition_cad_io::properties_not_in_dwg`],
+    /// [`kition_cad_io::properties_not_in_dxf`]).
     properties: BTreeMap<String, usize>,
 }
 
 impl NotSaved {
     /// Say it on the command line.
-    fn tell(&self, s: &mut Session) {
+    pub(super) fn tell(&self, s: &mut Session) {
         for (what, lost) in
             [("Not saved (Kition CAD can't write these object types yet)", &self.types), ("Not saved of the drawing properties", &self.properties)]
         {
@@ -270,7 +269,7 @@ impl NotSaved {
 
     /// List it in a command's result: the objects by type in `notSaved`, and what is told of the drawing
     /// properties in `notSavedProperties`, as an object type may have any name.
-    fn list_in(&self, r: &mut Value) {
+    pub(super) fn list_in(&self, r: &mut Value) {
         let Some(o) = r.as_object_mut() else { return };
         for (field, lost) in [("notSaved", &self.types), ("notSavedProperties", &self.properties)] {
             if !lost.is_empty() {
@@ -280,8 +279,14 @@ impl NotSaved {
     }
 }
 
-/// What a DWG written from `d` goes without.
-fn not_saved(d: &Drawing) -> NotSaved {
+/// What the file `name` written from `d` goes without. An image is no save of the drawing.
+pub(super) fn not_saved(d: &Drawing, name: &str) -> NotSaved {
+    if !is_drawing_file(name) {
+        return NotSaved::default();
+    }
+    if !is_dwg(name) {
+        return NotSaved { properties: kition_cad_io::properties_not_in_dxf(d), ..NotSaved::default() };
+    }
     let mut types: BTreeMap<String, usize> = BTreeMap::new();
     let stores = std::iter::once(&d.model).chain(d.layouts.iter().map(|l| &l.entities)).chain(d.blocks.values().map(|b| &b.entities));
     for e in stores.flat_map(|s| s.iter()) {
@@ -299,7 +304,7 @@ fn is_drawing_file(path: &str) -> bool {
     matches!(ext.as_str(), "dxf" | "dwg" | "")
 }
 
-/// Whether `path` is saved as a DWG (the one drawing file that leaves [`not_saved`] entities out).
+/// Whether `path` is saved as a DWG (the one drawing file that leaves entities out).
 fn is_dwg(path: &str) -> bool {
     std::path::Path::new(path).extension().is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case("dwg"))
 }

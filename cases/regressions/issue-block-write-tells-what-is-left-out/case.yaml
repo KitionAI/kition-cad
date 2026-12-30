@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-block-write-tells-what-is-left-out
+feature: cad.file.drawings
+intent: >-
+  Write Block to a DWG tells which objects the file goes without, as Save and Save As do: on the command
+  line and in the result. The commands file.save, file.saveAs and file.bytes tell of a drawing property that
+  holds a point when they write a DXF, which has no text for it.
+layer: gate
+dimension: data-safety
+source: { kind: synthetic, from: crates/engine/engine/tests/save_reports_not_saved.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: save_reports_not_saved, filter: a_block_written_as_dwg_lists_the_entities_the_file_does_not_keep }
+  - cargo-test: { package: kition-cad-engine, test: dwg_save_tells_first, filter: a_save_as_dxf_tells_the_property_that_holds_a_point }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-30"

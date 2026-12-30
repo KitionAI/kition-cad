@@ -149,6 +149,30 @@ fn a_property_that_holds_a_point_is_told() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A DXF has a property as text too: one that holds a point is told, by a save and with the bytes alone.
+#[test]
+fn a_save_as_dxf_tells_the_property_that_holds_a_point() {
+    let dir = folder("dxf-point");
+    let mut d = Drawing::new_metric();
+    d.header.set("TITLE", HVal::Point(Vec3::new(1.0, 2.0, 3.0)));
+    d.header.set_str("AUTHOR", "Ann");
+    let mut s = Session::empty();
+    s.open_drawing(d, "Old.dxf", None);
+    let path = dir.join("Saved.dxf");
+    let result = s.execute("file.saveAs", &json!({ "path": path.to_string_lossy() })).unwrap();
+    let lost = json!({ "point of TITLE": 1 });
+    assert_eq!(result["notSavedProperties"], lost);
+    assert!(result.get("notSaved").is_none(), "{result}");
+    assert!(s.log.iter().any(|l| l == "Not saved of the drawing properties: 1 point of TITLE"), "{:?}", s.log);
+    assert_eq!(s.execute("file.bytes", &json!({})).unwrap()["notSavedProperties"], lost);
+    let back = kition_cad_io::read(&std::fs::read(&path).unwrap(), "Saved.dxf").unwrap();
+    assert!(back.header.get("TITLE").is_none() && back.header.str("AUTHOR", "") == "Ann");
+    // What was read back holds no point any more.
+    s.open_drawing(back, "Saved.dxf", None);
+    assert!(s.execute("file.bytes", &json!({})).unwrap().get("notSavedProperties").is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// An object type may have any name, also that of what is told of a property: each has its own list.
 #[test]
 fn objects_and_properties_that_are_not_saved_are_told_apart() {

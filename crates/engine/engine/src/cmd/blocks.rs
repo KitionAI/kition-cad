@@ -295,9 +295,13 @@ fn run_wblock(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let hooks = super::file::io().ok_or_else(|| bad("block.write", "file formats are not available in this build"))?;
     let bytes = (hooks.write)(&d, &path).map_err(|e| bad("block.write", e))?;
+    let lost = super::file::not_saved(&d, &path);
+    lost.tell(s);
     #[cfg(not(target_arch = "wasm32"))]
     std::fs::write(&path, &bytes).map_err(|e| bad("block.write", format!("{path}: {e}")))?;
-    Ok(json!({ "path": path, "entities": d.model.len(), "bytes": bytes.len() }))
+    let mut written = json!({ "path": path, "entities": d.model.len(), "bytes": bytes.len() });
+    lost.list_in(&mut written);
+    Ok(written)
 }
 
 fn run_base(s: &mut Session, p: &Value) -> Result<Value> {

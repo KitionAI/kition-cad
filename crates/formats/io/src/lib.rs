@@ -124,6 +124,11 @@ pub fn properties_not_in_dwg(d: &Drawing) -> std::collections::BTreeMap<String, 
     lost
 }
 
+/// What a DXF written from `d` goes without of its drawing properties: those that hold a point.
+pub fn properties_not_in_dxf(d: &Drawing) -> std::collections::BTreeMap<String, usize> {
+    dxf_ext::properties_without_text(&d.header)
+}
+
 /// Whether `name` is written as an image (PNG, SVG, PDF), i.e. whether framing applies to it.
 pub fn is_image(name: &str) -> bool {
     matches!(ext(name).as_str(), "png" | "svg" | "pdf")
