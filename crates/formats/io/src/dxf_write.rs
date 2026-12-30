@@ -263,12 +263,18 @@ const HEADER_VARS: &[(&str, i32)] = &[
 
 /// The drawing properties a file has a variable each for, all text (R2004 variables; older readers
 /// skip them).
-const SUMMARY_VARS: &[&str] = &["TITLE", "SUBJECT", "AUTHOR", "KEYWORDS", "COMMENTS"];
+pub(crate) const SUMMARY_VARS: &[&str] = &["TITLE", "SUBJECT", "AUTHOR", "KEYWORDS", "COMMENTS", "LASTSAVEDBY", "REVISIONNUMBER", "HYPERLINKBASE"];
 
-/// The drawing properties: those with a variable of their own, then the custom ones.
+/// When the drawing was made and last saved, here and in universal time, and how long it was edited,
+/// all in days. They stay as the file has them: a save here has no clock, and `LASTSAVEDBY` is who saved
+/// the drawing at `TDUPDATE`.
+const TIME_VARS: &[&str] = &["TDCREATE", "TDUCREATE", "TDUPDATE", "TDUUPDATE", "TDINDWG"];
+
+/// The drawing properties: those with a variable of their own, then the custom ones, then the times
+/// the file has (one that is not set is 0).
 fn drawing_properties(w: &mut W, d: &Drawing) {
     for name in SUMMARY_VARS {
-        if let Some(text) = d.header.get(name).and_then(HVal::as_str) {
+        if let Some(text) = d.header.get(name).and_then(dxf_ext::property_text) {
             w.s(9, format!("${name}"));
             w.s(1, text);
         }
@@ -278,6 +284,12 @@ fn drawing_properties(w: &mut W, d: &Drawing) {
         w.s(1, name);
         w.s(9, format!("${}", dxf_ext::CUSTOM_PROPERTY));
         w.s(1, value);
+    }
+    for name in TIME_VARS {
+        if let Some(days) = d.header.get(name).and_then(HVal::as_f64).filter(|days| *days > 0.0) {
+            w.s(9, format!("${name}"));
+            w.f(40, days);
+        }
     }
 }
 

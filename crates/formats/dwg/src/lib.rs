@@ -38,6 +38,42 @@ impl Limits {
     pub const DEFAULT: Limits = Limits { max_dwg_bytes: 512 << 20, max_dxf_bytes: 1 << 30 };
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+mod properties;
+
+/// The drawing properties of a DWG to be written, each text as an ASCII DXF has it but for its `\U+XXXX`
+/// escapes: a control character is a caret and a letter.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Properties {
+    /// Those with a header variable of their own, by its name (`TITLE`).
+    pub own: Vec<(&'static str, String)>,
+    /// The custom ones in their order, each a name and a value.
+    pub custom: Vec<(String, String)>,
+}
+
+/// Whether a caret and `next` are one character of a DXF text: a control character (`^J`), or the caret
+/// itself (`^ `).
+fn caret_takes(next: char) -> bool {
+    matches!(next, ' ' | '@'..='_')
+}
+
+/// The text of a drawing property of the DXF that [`dwg_to_dxf`] gives, with a caret as `^` alone where
+/// that reads the same: a text with `2^3` is `2^ 3` in that DXF.
+pub fn property_from_dwg(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        out.push(c);
+        if c == '^'
+            && let Some(taken) = chars.next_if(|next| caret_takes(*next))
+            && (taken != ' ' || chars.peek().is_some_and(|next| caret_takes(*next)))
+        {
+            out.push(taken);
+        }
+    }
+    out
+}
+
 /// A byte count in megabytes for messages ("9.9 MB", "1024 MB").
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 fn mb(n: u64) -> String {
@@ -50,7 +86,7 @@ mod native {
     use std::io::{Cursor, Write};
     use std::panic::AssertUnwindSafe;
 
-    use super::{Limits, mb};
+    use super::{Limits, Properties, mb, properties};
 
     /// Read DWG bytes and return an ASCII DXF rendition, within [`Limits::DEFAULT`].
     pub fn dwg_to_dxf(bytes: &[u8]) -> Result<Vec<u8>, String> {
@@ -64,22 +100,25 @@ mod native {
         if bytes.len() > limits.max_dwg_bytes {
             return Err(format!("DWG: the file is {}, larger than the {} Kition CAD opens", mb(bytes.len() as u64), mb(limits.max_dwg_bytes as u64)));
         }
-        let doc = std::panic::catch_unwind(|| acadrust::DwgReader::from_stream(Cursor::new(bytes)).read())
+        let mut doc = std::panic::catch_unwind(|| acadrust::DwgReader::from_stream(Cursor::new(bytes)).read())
             .map_err(|_| "the DWG reader failed on this file".to_string())?
             .map_err(|e| format!("DWG: {e}"))?;
         let mut out = CappedWriter { buf: Vec::new(), limit: limits.max_dxf_bytes, exceeded: false };
         let written = std::panic::catch_unwind(AssertUnwindSafe(|| acadrust::DxfWriter::new(&doc).write_to_writer(&mut out)))
             .map_err(|_| "the DWG→DXF conversion failed on this file".to_string())?;
-        if out.exceeded {
-            return Err(format!(
+        let exceeded = || {
+            format!(
                 "DWG: converting this {} file produced more than {} of drawing data (the limit); \
                  the file is probably damaged, or uses objects the DWG reader misreads",
                 mb(bytes.len() as u64),
                 mb(limits.max_dxf_bytes as u64)
-            ));
+            )
+        };
+        if out.exceeded {
+            return Err(exceeded());
         }
         written.map_err(|e| format!("DWG→DXF: {e}"))?;
-        Ok(add_header_vars(out.buf, &doc.header))
+        add_header_vars(out.buf, &mut doc, limits.max_dxf_bytes).map_err(|_| exceeded())
     }
 
     /// Header variables the DWG reader fills in but acadrust's DXF writer (0.6.3) leaves out of
@@ -96,26 +135,28 @@ mod native {
         ]
     }
 
-    /// Add the [`unwritten_header_vars`] to the HEADER section of acadrust's DXF text, before its
-    /// ENDSEC; a variable the writer already wrote is left alone. Text of another layout than
-    /// acadrust's (`  0\r\nSECTION\r\n  2\r\nHEADER\r\n` … `  0\r\nENDSEC\r\n`) is returned unchanged.
-    fn add_header_vars(mut dxf: Vec<u8>, h: &acadrust::document::HeaderVariables) -> Vec<u8> {
+    /// Add the [`unwritten_header_vars`] and the drawing properties to the HEADER section of
+    /// acadrust's DXF text, before its ENDSEC; a variable the writer already wrote is left alone. Text
+    /// of another layout than acadrust's (`  0\r\nSECTION\r\n  2\r\nHEADER\r\n` … `  0\r\nENDSEC\r\n`) is returned unchanged.
+    /// What is added stops, as an error, where the DXF would grow past `limit`.
+    fn add_header_vars(mut dxf: Vec<u8>, doc: &mut acadrust::document::CadDocument, limit: usize) -> std::io::Result<Vec<u8>> {
         const START: &[u8] = b"  0\r\nSECTION\r\n  2\r\nHEADER\r\n";
         const END: &[u8] = b"\r\n  0\r\nENDSEC\r\n";
         if !dxf.starts_with(START) {
-            return dxf;
+            return Ok(dxf);
         }
-        let Some(end) = dxf.windows(END.len()).position(|w| w == END).map(|p| p + 2) else { return dxf };
+        let Some(end) = dxf.windows(END.len()).position(|w| w == END).map(|p| p + 2) else { return Ok(dxf) };
         let section = dxf.get(..end).unwrap_or_default();
-        let mut add = String::new();
-        for (name, code, value) in unwritten_header_vars(h) {
+        let mut add = CappedWriter { buf: Vec::new(), limit: limit.saturating_sub(dxf.len()), exceeded: false };
+        for (name, code, value) in unwritten_header_vars(&doc.header) {
             let written = section.windows(name.len() + 2).any(|w| w.starts_with(name.as_bytes()) && w.ends_with(b"\r\n"));
             if !written && value.parse::<f64>().is_ok_and(f64::is_finite) {
-                add.push_str(&format!("  9\r\n{name}\r\n{code:>3}\r\n{value}\r\n"));
+                write!(add, "  9\r\n{name}\r\n{code:>3}\r\n{value}\r\n")?;
             }
         }
-        dxf.splice(end..end, add.into_bytes());
-        dxf
+        properties::header_groups(doc, &mut add)?;
+        dxf.splice(end..end, add.buf);
+        Ok(dxf)
     }
 
     /// Collects the DXF text and fails the write once it would grow past `limit`.
@@ -146,6 +187,22 @@ mod native {
     /// Convert DXF bytes into a DWG file of the DXF's version, and at least the 2004 format
     /// (AC1018).
     pub fn dxf_to_dwg(dxf: &[u8]) -> Result<Vec<u8>, String> {
+        convert(dxf, None)
+    }
+
+    /// [`dxf_to_dwg`] of an R2000 DXF in the code page Windows-1252, as Kition CAD writes it, whose DWG has
+    /// `properties` too: `acadrust` skips most of them in a DXF.
+    pub fn dxf_to_dwg_with(dxf: &[u8], properties: &Properties) -> Result<Vec<u8>, String> {
+        convert(dxf, Some(properties))
+    }
+
+    /// What the DWG that [`dxf_to_dwg_with`] writes goes without of `properties`: how many bytes of which
+    /// one, how many custom ones, and how many characters [`super::property_from_dwg`] gives another way.
+    pub fn not_in_dwg(properties: &Properties) -> std::collections::BTreeMap<String, usize> {
+        properties::fit(properties).1
+    }
+
+    fn convert(dxf: &[u8], properties: Option<&Properties>) -> Result<Vec<u8>, String> {
         let data = dxf.to_vec();
         let mut doc = std::panic::catch_unwind(move || acadrust::DxfReader::from_reader(Cursor::new(data)).and_then(|r| r.read()))
             .map_err(|_| "the DXF→DWG conversion failed".to_string())?
@@ -156,12 +213,15 @@ mod native {
         if doc.version < MIN_DWG_VERSION {
             doc.version = MIN_DWG_VERSION;
         }
+        if let Some(properties) = properties {
+            properties::put(&mut doc, properties);
+        }
         acadrust::DwgWriter::write_to_vec(&doc).map_err(|e| format!("DWG write: {e}"))
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use native::{dwg_to_dxf, dwg_to_dxf_with, dxf_to_dwg};
+pub use native::{dwg_to_dxf, dwg_to_dxf_with, dxf_to_dwg, dxf_to_dwg_with, not_in_dwg};
 
 #[cfg(target_arch = "wasm32")]
 pub fn dwg_to_dxf(_bytes: &[u8]) -> Result<Vec<u8>, String> {
@@ -175,10 +235,27 @@ pub fn dwg_to_dxf_with(_bytes: &[u8], _limits: Limits) -> Result<Vec<u8>, String
 pub fn dxf_to_dwg(_dxf: &[u8]) -> Result<Vec<u8>, String> {
     Err("DWG files can't be written in the web build yet; save as DXF".into())
 }
+#[cfg(target_arch = "wasm32")]
+pub fn dxf_to_dwg_with(dxf: &[u8], _properties: &Properties) -> Result<Vec<u8>, String> {
+    dxf_to_dwg(dxf)
+}
+#[cfg(target_arch = "wasm32")]
+pub fn not_in_dwg(_properties: &Properties) -> std::collections::BTreeMap<String, usize> {
+    std::collections::BTreeMap::new()
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_caret_of_a_dwg_has_a_space_only_where_it_needs_one() {
+        for (dxf, text) in
+            [("2^ 3", "2^3"), ("^ ", "^"), ("^ J", "^ J"), ("^J", "^J"), ("^  ", "^  "), ("^^^ ^ ^ ", "^^^ ^ ^"), ("^ ^Jx", "^ ^Jx"), ("a", "a")]
+        {
+            assert_eq!(property_from_dwg(dxf), text);
+        }
+    }
 
     #[test]
     fn detects_magic() {
@@ -191,5 +268,50 @@ mod tests {
     fn garbage_is_an_error_not_a_crash() {
         assert!(dwg_to_dxf(b"AC1032 this is not a dwg file at all").is_err());
         assert!(dwg_to_dxf(b"").is_err());
+    }
+
+    /// A DXF, of text or binary, that has only a header with this link base.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn with_link_base(base: &[u8], binary: bool) -> Vec<u8> {
+        let groups: [(i16, &[u8]); 10] = [
+            (0, b"SECTION"),
+            (2, b"HEADER"),
+            (9, b"$ACADVER"),
+            (1, b"AC1015"),
+            (9, b"$DWGCODEPAGE"),
+            (3, b"ANSI_1252"),
+            (9, b"$HYPERLINKBASE"),
+            (1, base),
+            (0, b"ENDSEC"),
+            (0, b"EOF"),
+        ];
+        let mut file = if binary { b"AutoCAD Binary DXF\r\n\x1a\0".to_vec() } else { Vec::new() };
+        for (code, value) in groups {
+            if binary {
+                file.extend_from_slice(&code.to_le_bytes());
+                file.extend_from_slice(value);
+                file.push(0);
+            } else {
+                file.extend_from_slice(format!("{code:>3}\r\n").as_bytes());
+                file.extend_from_slice(value);
+                file.extend_from_slice(b"\r\n");
+            }
+        }
+        file
+    }
+
+    /// The link base of another program's DXF is read in the code page the file names, and from a binary
+    /// file too.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_link_base_of_any_dxf_is_in_the_dwg() {
+        for (base, binary, told) in [
+            (b"https://example.com/caf\xe9/".as_slice(), false, "https://example.com/caf\\U+00E9/"),
+            (b"https://example.com/site/".as_slice(), true, "https://example.com/site/"),
+        ] {
+            let dwg = dxf_to_dwg(&with_link_base(base, binary)).unwrap();
+            let dxf = String::from_utf8(dwg_to_dxf(&dwg).unwrap()).unwrap();
+            assert!(dxf.contains(&format!("$HYPERLINKBASE\r\n  1\r\n{told}\r\n")), "binary: {binary}");
+        }
     }
 }

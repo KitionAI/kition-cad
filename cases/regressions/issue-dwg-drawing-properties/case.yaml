@@ -1,0 +1,32 @@
+format: 1
+id: regressions/issue-dwg-drawing-properties
+feature: cad.file.drawings
+intent: >-
+  The drawing properties (title, subject, author, keywords, comments, who saved it last, revision, base of
+  its links and the custom ones in their order) and those of the times of a drawing that are set are in the
+  DWG and in the DXF saved from it. A DWG has 65534 bytes of a property and 256 custom ones, and none with
+  neither a name nor a value: Save and Save As tell what it goes without, which characters read back
+  another way, and which properties hold a point and no text, before the file is written. A property that
+  is set is text, also when it is all digits, and is no change where it is set to what it is. The size
+  limit of opening a DWG counts the properties while they are written.
+layer: gate
+dimension: data-safety
+source: { kind: issue, from: crates/formats/io/tests/dwg_roundtrip_losses.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-io, test: dwg_roundtrip_losses, filter: dwg_keeps_the_drawing_properties }
+  - cargo-test: { package: kition-cad-io, test: dwg_roundtrip_losses, filter: dwg_keeps_the_times_of_the_drawing }
+  - cargo-test: { package: kition-cad-io, test: dwg_roundtrip_losses, filter: dwg_keeps_the_carets_of_a_property }
+  - cargo-test: { package: kition-cad-io, test: dwg_roundtrip_losses, filter: dwg_tells_the_caret_that_a_long_property_ends_with }
+  - cargo-test: { package: kition-cad-io, test: dwg_roundtrip_losses, filter: a_property_held_as_a_number_is_saved }
+  - cargo-test: { package: kition-cad-io, test: dwg_roundtrip_losses, filter: dwg_shortens_a_property_longer_than_it_holds }
+  - cargo-test: { package: kition-cad-engine, test: dwg_save_tells_first }
+  - cargo-test: { package: kition-cad-io, test: dwg_roundtrip_losses, filter: the_properties_count_for_the_size_limit_of_a_dwg }
+  - cargo-test: { package: kition-cad-dwg, filter: the_link_base_of_any_dxf_is_in_the_dwg }
+  - cargo-test: { package: kition-cad-dwg, filter: a_text_is_cut_between_characters }
+  - cargo-test: { package: kition-cad-dwg, filter: a_caret_of_a_dwg_has_a_space_only_where_it_needs_one }
+  - cargo-test: { package: kition-cad-dwg, filter: nothing_more_is_encoded_once_there_is_no_room }
+  - cargo-test: { package: kition-cad-kit, test: custom_properties, filter: who_saved_a_dxf_and_when_are_in_the_next_save }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-29"

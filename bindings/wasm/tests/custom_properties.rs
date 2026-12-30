@@ -68,3 +68,29 @@ fn half_a_custom_property_does_not_take_the_next_ones_half() {
     let expected = pairs(&[(NAME, "Project"), (VALUE, ""), (NAME, "Client"), (VALUE, "Ann"), (NAME, ""), (VALUE, "loose")]);
     assert_eq!(properties(&doc.save(Some("Site.dxf")).unwrap()), expected);
 }
+
+/// Who saved the drawing last, its revision, the base of its links and its times stay too, also through
+/// a `.kcad`. A time that is not set is not written.
+#[test]
+fn who_saved_a_dxf_and_when_are_in_the_next_save() {
+    let texts = [("$LASTSAVEDBY", "Ben"), ("$REVISIONNUMBER", "7"), ("$HYPERLINKBASE", "https://example.com/")];
+    let times = [("$TDCREATE", "2461000.25"), ("$TDUCREATE", "2461000.5"), ("$TDUPDATE", "2461040.75"), ("$TDUUPDATE", "2461041.0")];
+    let texts = texts.map(|(name, text)| (name, "1", text));
+    let all: Vec<(&str, &str, &str)> = texts.into_iter().chain(times.map(|(name, days)| (name, "40", days))).collect();
+    let header: String = all.iter().chain(&[("$TDINDWG", "40", "0.0")]).map(|(name, code, value)| format!("9\n{name}\n{code}\n{value}\n")).collect();
+    let source =
+        format!("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n{header}0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n").into_bytes();
+    let kept = |dxf: &[u8]| {
+        let text = String::from_utf8(dxf.to_vec()).unwrap();
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        assert!(!lines.contains(&"$TDINDWG"));
+        all.iter().all(|(name, code, value)| lines.windows(3).any(|w| w == [*name, *code, *value]))
+    };
+    let mut doc = CadDocument::open("Site.dxf", &source).unwrap();
+    edit(&mut doc);
+    assert!(kept(&doc.save(Some("Site.dxf")).unwrap()));
+    let kcad = doc.save(Some("Site.kcad")).unwrap();
+    let mut native = CadDocument::open("Site.kcad", &kcad).unwrap();
+    edit(&mut native);
+    assert!(kept(&native.save(Some("Site.dxf")).unwrap()));
+}

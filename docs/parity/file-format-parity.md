@@ -6,8 +6,8 @@ items are in [gaps.md](../gaps.md); each feature's status is in
 
 **Headline (estimated):** file formats ≈ **30%** of AutoCAD's. Opening the commonest 2D DXF/DWG
 drawings works; entities Kition CAD doesn't model are written back to DXF with their own tags, but
-objects it doesn't model are dropped, output is always R2000, and no test uses a real third-party
-file.
+objects it doesn't model are dropped, a DXF is always written as R2000 and a DWG as 2004, and no test
+uses a real third-party file.
 
 ## Sources
 
@@ -24,15 +24,15 @@ file.
 AutoCAD opens every DWG version from R2.0 onward and saves 2018 (AC1032, still the current
 DWG format), 2013, 2010, 2007, 2004, 2000 and R14. Kition CAD reads DWG by converting it to DXF
 with the `acadrust` crate and reading that DXF; it saves by writing its own R2000 DXF and
-converting it to DWG.
+converting it to a DWG of 2004.
 
 | DWG version | Code | AutoCAD | Kition CAD read | Kition CAD write | Tested how |
 |---|---|---|---|---|---|
 | R1.0–R2.6, R9, R10, R11/R12 | MC0.0–AC1009 | read | **no** (`is_dwg` accepts only `AC10xx` magic; acadrust doesn't target pre-R13) | no | — |
 | R13 | AC1012 | read | acadrust claims support; untested | no | none |
 | R14 | AC1014 | read, write | acadrust claims support; untested | **no** | none |
-| 2000–2002 | AC1015 | read, write | yes via bridge | **yes, always this version** | synthetic round trips (`dwg_roundtrip_keeps_non_ascii_text`, `dwg_roundtrip_keeps_extension_data`) |
-| 2004–2006 | AC1018 | read, write | via bridge; untested | no (version list in `crates/formats/dwg` is unused) | none |
+| 2000–2002 | AC1015 | read, write | via bridge; untested | no | none |
+| 2004–2006 | AC1018 | read, write | yes via bridge | **yes, always this version** | synthetic round trips (`dwg_roundtrip_keeps_non_ascii_text`, `dwg_roundtrip_keeps_extension_data`) |
 | 2007–2009 | AC1021 | read, write | via bridge; untested | no | none |
 | 2010–2012 | AC1024 | read, write | via bridge | no | one synthetic file (`ac1024_dwg_with_many_entities_opens`, made by rewriting `$ACADVER`) |
 | 2013–2017 | AC1027 | read, write | via bridge; untested | no | none |
@@ -73,7 +73,7 @@ throughput is the open problem. **DWG ≈ 30% read, ≈ 15% write.**
 | IMAGE | partial (no IMAGEDEF, so the file path is empty) | **dropped** | |
 | WIPEOUT | yes | yes | |
 | MLINE, REGION, 3DSOLID, BODY, SURFACE, MESH, TOLERANCE, SHAPE, HELIX, UNDERLAY, OLE2FRAME, LIGHT, CAMERA, SECTION, POINTCLOUD, proxy entities | kept as Unknown (raw tags) | DXF: written back with their tags (handle kept, owner the current space, reactors and extension dictionaries left out); DWG: **dropped**, and the save lists them | the objects they point to (styles, ACIS data of R2007+ files) are not written |
-| Header variables | all read | those the kit uses and the drawing properties (title, subject, author, keywords, comments, custom) | |
+| Header variables | all read | those the kit uses, the drawing properties (title, subject, author, keywords, comments, last saved by, revision, link base, custom) and those of the times that are set | of a DWG of 2004 or later the custom properties are read up to the first that has neither a name nor a value, 256 at most; a DWG written has 65534 bytes of a property and 256 custom ones; of a property read back from a DWG, a line break is `^J` and a caret with a space is the caret |
 | Tables: LAYER (+ transparency, description), LTYPE, STYLE, DIMSTYLE, BLOCK_RECORD | yes | yes | |
 | Tables: VPORT, VIEW, UCS, APPID | **not read** | VPORT one record; VIEW and UCS empty; APPID yes | named views and UCSs lost |
 | Objects: LAYOUT, DICTIONARY, XRECORD, TABLESTYLE, DIMASSOC | yes | yes | |

@@ -187,3 +187,172 @@ fn dwg_keeps_hatch_associativity() {
     assert!(associative(assoc));
     assert!(!associative(plain));
 }
+
+/// A drawing with every property, as a DXF's header has them.
+fn with_properties(set: &[(&str, &str)]) -> Drawing {
+    let mut d = Drawing::new_metric();
+    for (name, text) in set {
+        d.header.set_str(name, text);
+    }
+    d
+}
+
+/// The drawing properties: the eight that have a header variable, and the custom ones in their order,
+/// with letters the code page does not have, an empty value, a name twice, line breaks and carets as a
+/// DXF has them, and text that reads like an escape.
+#[test]
+fn dwg_keeps_the_drawing_properties() {
+    let set = [
+        ("TITLE", "Lageplan S\u{fc}d"),
+        ("SUBJECT", "\u{603b}\u{5e73}\u{9762}\u{56fe} \u{1f600}"),
+        ("AUTHOR", "Ann"),
+        ("KEYWORDS", "site, north"),
+        ("COMMENTS", "First line^M^Jsecond, 2^3^@^@"),
+        ("LASTSAVEDBY", "Ben"),
+        ("REVISIONNUMBER", "7"),
+        ("HYPERLINKBASE", "https://example.com/\\U+0041/"),
+        ("CUSTOMPROPERTYTAG1", "Project"),
+        ("CUSTOMPROPERTY1", "\\M+5BDA8 \u{5efa}"),
+        ("CUSTOMPROPERTYTAG2", "Client"),
+        ("CUSTOMPROPERTY2", ""),
+        ("CUSTOMPROPERTYTAG3", "Project"),
+        ("CUSTOMPROPERTY3", "North wing"),
+    ];
+    let d = with_properties(&set);
+    let once = through_dwg(&d);
+    let twice = through_dwg(&once);
+    for (round, back) in [("once", &once), ("twice", &twice)] {
+        for (name, text) in set {
+            assert_eq!(back.header.str(name, "(none)"), text, "{round}: ${name}");
+        }
+        assert!(back.header.get("CUSTOMPROPERTYTAG4").is_none(), "{round}");
+    }
+    // Nobody filled one in: the DWG has them empty, and the drawing has none.
+    let plain = through_dwg(&Drawing::new_metric());
+    assert!(set.iter().all(|(name, _)| plain.header.get(name).is_none()), "{:?}", plain.header);
+}
+
+/// When the drawing was made and last saved, and how long it was edited.
+#[test]
+fn dwg_keeps_the_times_of_the_drawing() {
+    let mut d = Drawing::new_metric();
+    for (name, days) in [("TDUCREATE", 2_461_000.25), ("TDUUPDATE", 2_461_040.75), ("TDINDWG", 1.5)] {
+        d.header.set_f64(name, days);
+    }
+    let back = through_dwg(&d);
+    for (name, days) in [("TDUCREATE", 2_461_000.25), ("TDUUPDATE", 2_461_040.75), ("TDINDWG", 1.5)] {
+        let got = back.header.f64(name, 0.0);
+        assert!((got - days).abs() < 1e-6, "${name} came back as {got}");
+    }
+}
+
+/// A caret comes back as it was, alone or with what follows it. A line break that is one itself comes back
+/// as `^J`, and `^ ` as the caret it is where that reads the same: both are told, once.
+#[test]
+fn dwg_keeps_the_carets_of_a_property() {
+    let told = |what: &str| format!("characters of {what} that read back another way (control characters, spaces after ^)");
+    for (text, read, changed) in [
+        ("2^3", "2^3", 0),
+        ("2^ 3", "2^3", 1),
+        ("^", "^", 0),
+        ("^ ", "^", 1),
+        ("^J", "^J", 0),
+        ("^ J", "^ J", 0),
+        ("one\ntwo", "one^Jtwo", 1),
+        ("^^^ ^ ^", "^^^ ^ ^", 0),
+        ("^^^^", "^^^^", 0),
+    ] {
+        let d = with_properties(&[("TITLE", text), ("CUSTOMPROPERTYTAG1", "Formula"), ("CUSTOMPROPERTY1", text)]);
+        let back = through_dwg(&d);
+        for name in ["TITLE", "CUSTOMPROPERTY1"] {
+            assert_eq!(back.header.str(name, "(none)"), read, "{name} {text:?}");
+        }
+        let lost: Vec<(String, usize)> = kition_cad_io::properties_not_in_dwg(&d).into_iter().collect();
+        let expected = [(told("TITLE"), changed), (told("the custom property Formula"), changed)];
+        assert_eq!(lost, if changed == 0 { &[][..] } else { &expected[..] }, "{text:?}");
+        assert!(kition_cad_io::properties_not_in_dwg(&back).is_empty(), "{text:?}");
+    }
+}
+
+/// A caret at the end of what the DWG holds of a longer property reads back without its space, whatever
+/// letter followed: the byte and the space are both told.
+#[test]
+fn dwg_tells_the_caret_that_a_long_property_ends_with() {
+    let filled = "a".repeat(65_533);
+    let d = with_properties(&[("TITLE", &format!("{filled}^ J"))]);
+    let told: Vec<(String, usize)> = kition_cad_io::properties_not_in_dwg(&d).into_iter().collect();
+    let changed = "characters of TITLE that read back another way (control characters, spaces after ^)";
+    assert_eq!(told, [("bytes of TITLE".to_owned(), 1), (changed.to_owned(), 1)]);
+    assert!(through_dwg(&d).header.str("TITLE", "") == format!("{filled}^"));
+}
+
+/// A drawing may hold a property as a number: a DXF and a DWG have its text.
+#[test]
+fn a_property_held_as_a_number_is_saved() {
+    let mut d =
+        with_properties(&[("CUSTOMPROPERTYTAG1", "Job"), ("CUSTOMPROPERTYTAG2", "Scale"), ("CUSTOMPROPERTY3", "low"), ("CUSTOMPROPERTY4", "high")]);
+    d.header.set_f64("CUSTOMPROPERTYTAG3", -0.0);
+    d.header.set_f64("CUSTOMPROPERTYTAG4", 0.0);
+    d.header.set_i64("TITLE", 2026);
+    d.header.set_f64("REVISIONNUMBER", 7.5);
+    d.header.set_i64("CUSTOMPROPERTY1", 12);
+    d.header.set_f64("CUSTOMPROPERTY2", 0.25);
+    let dxf = kition_cad_io::write(&d, "x.dxf").unwrap();
+    for back in [through_dwg(&d), kition_cad_io::read(&dxf, "x.dxf").unwrap()] {
+        for (name, text) in [
+            ("TITLE", "2026"),
+            ("REVISIONNUMBER", "7.5"),
+            ("CUSTOMPROPERTY1", "12"),
+            ("CUSTOMPROPERTY2", "0.25"),
+            ("CUSTOMPROPERTYTAG3", "-0"),
+            ("CUSTOMPROPERTYTAG4", "0"),
+        ] {
+            assert_eq!(back.header.str(name, "(none)"), text, "{name}");
+        }
+    }
+}
+
+/// A file has a custom property by its number, which a drawing may hold with a zero before it: one value,
+/// also of a drawing that holds both.
+#[test]
+fn a_custom_property_is_saved_by_its_number() {
+    let zero = [("CUSTOMPROPERTYTAG01", "Job"), ("CUSTOMPROPERTY01", "new")];
+    let both = [("CUSTOMPROPERTYTAG01", "Job"), ("CUSTOMPROPERTY1", "old"), ("CUSTOMPROPERTY01", "new")];
+    for (d, text) in [(with_properties(&zero), "new"), (with_properties(&both), "old")] {
+        let dxf = kition_cad_io::write(&d, "x.dxf").unwrap();
+        for back in [through_dwg(&d), kition_cad_io::read(&dxf, "x.dxf").unwrap()] {
+            for (name, text) in [("CUSTOMPROPERTYTAG1", "Job"), ("CUSTOMPROPERTY1", text), ("CUSTOMPROPERTYTAG2", "(none)")] {
+                assert_eq!(back.header.str(name, "(none)"), text, "{name}");
+            }
+        }
+    }
+}
+
+/// A DWG holds 65534 bytes of a property: of a longer one the beginning, and what follows it is whole.
+/// What is told is what the DWG goes without, also where a text takes more bytes than it has letters.
+#[test]
+fn dwg_shortens_a_property_longer_than_it_holds() {
+    let long = "\u{56fe}".repeat(10_000);
+    let filled = "a".repeat(65_528);
+    let escape = format!("{filled}\\U+0041");
+    let d = with_properties(&[("TITLE", &escape), ("HYPERLINKBASE", &long), ("CUSTOMPROPERTYTAG1", "Project"), ("CUSTOMPROPERTY1", "North wing")]);
+    let told: Vec<(String, usize)> = kition_cad_io::properties_not_in_dwg(&d).into_iter().collect();
+    assert_eq!(told, [("bytes of HYPERLINKBASE".to_owned(), 4_466), ("bytes of TITLE".to_owned(), 13)]);
+    let back = through_dwg(&d);
+    assert!(back.header.str("TITLE", "") == filled);
+    assert!(back.header.str("HYPERLINKBASE", "") == "\u{56fe}".repeat(9_362));
+    assert_eq!(back.header.str("CUSTOMPROPERTY1", ""), "North wing");
+    assert!(kition_cad_io::properties_not_in_dwg(&back).is_empty());
+}
+
+/// The size limit of a conversion counts all of the DXF, its properties too.
+#[test]
+fn the_properties_count_for_the_size_limit_of_a_dwg() {
+    let d = with_properties(&[("COMMENTS", &"a".repeat(60_000))]);
+    let dwg = kition_cad_io::write(&d, "x.dwg").unwrap();
+    let all = kition_cad_dwg::dwg_to_dxf(&dwg).unwrap().len();
+    let within = |max_dxf_bytes| kition_cad_dwg::dwg_to_dxf_with(&dwg, kition_cad_dwg::Limits { max_dxf_bytes, ..kition_cad_dwg::Limits::DEFAULT });
+    assert_eq!(within(all).unwrap().len(), all);
+    let error = within(all - 1).unwrap_err();
+    assert!(error.contains("of drawing data (the limit)"), "{error}");
+}

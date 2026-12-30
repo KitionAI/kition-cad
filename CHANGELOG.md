@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Who saved a DXF last, its revision, the base of its links and those of its times that are
+  set stay in the DXF saved from it.
+- A DWG written by the engine's native build has the title, subject, author, keywords, comments, custom
+  properties and times of the drawing. Save and Save As tell what the DWG goes without of the
+  properties, and which objects Kition CAD does not know, before they write the file.
+- A drawing property set with `variable.set` is text, also when it is all digits.
+
 ## 0.2.2026122913
 
 - Changes since 0.2.2026122801.

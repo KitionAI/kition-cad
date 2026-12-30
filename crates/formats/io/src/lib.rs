@@ -11,9 +11,10 @@ mod loss;
 pub mod pdf;
 pub mod svg;
 
-use kition_cad_doc::{Drawing, Space};
+use kition_cad_doc::{Drawing, HVal, Space};
 use kition_cad_geom::Bounds2;
 
+pub use dxf_ext::property_text;
 pub use loss::{Loss, list as list_losses};
 pub use pdf::{PdfOptions, pdf, plot};
 
@@ -58,7 +59,14 @@ pub fn read(bytes: &[u8], name: &str) -> Result<Drawing> {
 pub fn read_file(bytes: &[u8], name: &str) -> Result<FileRead> {
     if kition_cad_dwg::is_dwg(bytes) {
         let dxf = kition_cad_dwg::dwg_to_dxf(bytes).map_err(IoError::Format)?;
-        let read = dxf_read::read(&dxf).map_err(|e| IoError::Format(format!("{e} (in the DXF converted from this DWG)")))?;
+        let mut read = dxf_read::read(&dxf).map_err(|e| IoError::Format(format!("{e} (in the DXF converted from this DWG)")))?;
+        for (name, value) in &mut read.drawing.header.vars {
+            if let HVal::Str(text) = value
+                && drawing_property(name).is_some()
+            {
+                *text = kition_cad_dwg::property_from_dwg(text);
+            }
+        }
         // The objects and classes of that DXF are the converter's.
         return Ok(FileRead { not_kept: Vec::new(), ..read });
     }
@@ -87,12 +95,33 @@ pub fn write_framed(d: &Drawing, name: &str, window: Option<Bounds2>) -> Result<
     }
     match ext(name).as_str() {
         "dxf" | "" => Ok(dxf_write::write(d).into_bytes()),
-        "dwg" => kition_cad_dwg::dxf_to_dwg(dxf_write::write_for_dwg(d).as_bytes()).map_err(IoError::Format),
+        "dwg" => kition_cad_dwg::dxf_to_dwg_with(dxf_write::write_for_dwg(d).as_bytes(), &properties(d)).map_err(IoError::Format),
         "svg" => Ok(svg::export_window(d, &Space::Model, window).into_bytes()),
         "png" => png_framed(d, &Space::Model, 2400, 1600, window),
         "pdf" => pdf::pdf(d, &Space::Model, &PdfOptions { compress: true, window, ..PdfOptions::default() }),
         e => Err(IoError::Unsupported(e.to_string())),
     }
+}
+
+/// The drawing properties as [`dxf_write`] writes them.
+fn properties(d: &Drawing) -> kition_cad_dwg::Properties {
+    let own = dxf_write::SUMMARY_VARS.iter().filter_map(|name| Some((*name, dxf_ext::property_text(d.header.get(name)?)?)));
+    kition_cad_dwg::Properties { own: own.collect(), custom: dxf_ext::custom_properties(&d.header) }
+}
+
+/// The header variable of the drawing property that `name` means, with or without its `$` and in any
+/// case, or `None` for another variable. All of them are text ([`property_text`]).
+pub fn drawing_property(name: &str) -> Option<String> {
+    let name = name.trim().trim_start_matches('$').to_ascii_uppercase();
+    (dxf_write::SUMMARY_VARS.contains(&name.as_str()) || dxf_ext::custom_property(&name).is_some()).then_some(name)
+}
+
+/// What a DWG written from `d` goes without of its drawing properties: how many bytes of which one, how
+/// many custom ones, how many characters read back another way, and which hold a point.
+pub fn properties_not_in_dwg(d: &Drawing) -> std::collections::BTreeMap<String, usize> {
+    let mut lost = kition_cad_dwg::not_in_dwg(&properties(d));
+    lost.extend(dxf_ext::properties_without_text(&d.header));
+    lost
 }
 
 /// Whether `name` is written as an image (PNG, SVG, PDF), i.e. whether framing applies to it.

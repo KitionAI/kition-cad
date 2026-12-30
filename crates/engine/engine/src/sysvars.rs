@@ -98,6 +98,9 @@ pub fn get(s: &Session, name: &str) -> Option<Value> {
         }
         _ => {
             let d = s.doc().ok()?;
+            if let Some(text) = kition_cad_io::drawing_property(&n).and_then(|p| kition_cad_io::property_text(d.header.get(&p)?)) {
+                return Some(json!(text));
+            }
             // DIMSCALE reads the person's own scale when they have one (`Drawing::my_dim_var`).
             match d.my_dim_var(&n) {
                 Some(h) => header_value(h),
@@ -169,6 +172,23 @@ pub fn set(s: &mut Session, name: &str, v: &Value) -> Result<()> {
     // nothing: a readout written back leaves the drawing and the settings as they are, even where
     // reading converts (degrees from radians, the person's own DIMSCALE).
     if get(s, &n).as_ref() == Some(v) {
+        return Ok(());
+    }
+    // A drawing property is text, whatever it looks like.
+    if let Some(property) = kition_cad_io::drawing_property(&n) {
+        let text = match v {
+            Value::String(t) => t.clone(),
+            Value::Number(x) => x.as_f64().filter(|_| x.is_f64()).map_or_else(|| x.to_string(), |real| real.to_string()),
+            Value::Bool(b) => b.to_string(),
+            _ => return Err(bad()),
+        };
+        let held = get(s, &property);
+        let held = held.as_ref().and_then(Value::as_str);
+        // Zero is one number, with a sign or without.
+        let is_zero = v.as_f64() == Some(0.0) && matches!(held, Some("0" | "-0"));
+        if held != Some(text.as_str()) && !is_zero {
+            s.doc_mut()?.header.set_str(&property, &text);
+        }
         return Ok(());
     }
     // SETVAR DIMSCALE sets the drawing's (shared) DIMSCALE, which the person then draws with

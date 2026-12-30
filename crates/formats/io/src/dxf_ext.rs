@@ -74,21 +74,47 @@ pub(crate) fn named_record(kind: &str, tags: &[Tag], names: &std::collections::H
 pub(crate) const CUSTOM_PROPERTY_TAG: &str = "CUSTOMPROPERTYTAG";
 pub(crate) const CUSTOM_PROPERTY: &str = "CUSTOMPROPERTY";
 
+/// The number of the custom property the header variable `key` belongs to, and whether it is its name.
+pub(crate) fn custom_property(key: &str) -> Option<(u32, bool)> {
+    let tag = key.strip_prefix(CUSTOM_PROPERTY_TAG);
+    let number = tag.or_else(|| key.strip_prefix(CUSTOM_PROPERTY))?.parse().ok()?;
+    Some((number, tag.is_some()))
+}
+
+/// The text of a drawing property, which a drawing may hold as a number. A point has none.
+pub fn property_text(value: &HVal) -> Option<String> {
+    match value {
+        HVal::Str(text) => Some(text.clone()),
+        HVal::Int(n) => Some(n.to_string()),
+        HVal::Real(n) => Some(n.to_string()),
+        HVal::Point(_) => None,
+    }
+}
+
+/// The drawing properties of a header that have no text, counted by what they are: a drawing may hold a
+/// point there, which no file has. A custom one is told by its number too, for two may begin alike.
+pub(crate) fn properties_without_text(header: &Header) -> BTreeMap<String, usize> {
+    let mut found = BTreeMap::new();
+    for (key, _) in header.vars.iter().filter(|(key, value)| matches!(value, HVal::Point(_)) && crate::drawing_property(key).is_some()) {
+        let name = key.strip_prefix(CUSTOM_PROPERTY).and_then(|number| property_text(header.get(&format!("{CUSTOM_PROPERTY_TAG}{number}"))?));
+        let what = match name.filter(|name| !name.is_empty()) {
+            Some(name) => format!("point of {key} ({})", name.chars().take(40).collect::<String>()),
+            None => format!("point of {key}"),
+        };
+        let n = found.entry(what).or_insert(0_usize);
+        *n = n.saturating_add(1);
+    }
+    found
+}
+
 /// The custom drawing properties of a header in their order, each a name and a value.
 pub(crate) fn custom_properties(header: &Header) -> Vec<(String, String)> {
     let mut found: BTreeMap<u32, (String, String)> = BTreeMap::new();
     for (key, value) in &header.vars {
-        let Some(rest) = key.strip_prefix(CUSTOM_PROPERTY) else { continue };
-        let tag = key.strip_prefix(CUSTOM_PROPERTY_TAG);
-        let Ok(number) = tag.unwrap_or(rest).parse::<u32>() else { continue };
-        let text = match value {
-            HVal::Str(text) => text.clone(),
-            HVal::Int(n) => n.to_string(),
-            HVal::Real(n) => n.to_string(),
-            HVal::Point(_) => continue,
-        };
+        let Some((number, is_name)) = custom_property(key) else { continue };
+        let Some(text) = property_text(value) else { continue };
         let property = found.entry(number).or_default();
-        if tag.is_some() {
+        if is_name {
             property.0 = text;
         } else {
             property.1 = text;

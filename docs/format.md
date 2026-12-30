@@ -137,13 +137,13 @@ text is `#rrggbb`. Otherwise a drawing keeps its domain's units, not points and 
 
 ## Kept members
 
-Members the kit keeps for the DXF and writes back unchanged:
+Members the kit keeps for the DXF and writes back unchanged, but for what the table says of them:
 
 | Where | What |
 | --- | --- |
 | `Entity.kind` of kind `unknown` | an entity the kit does not model: its DXF type (`dxfType`) and its groups (`tags`) as read |
 | a dimension's `block` | the anonymous block holding the dimension as the file drew it; regenerated, and the member dropped, when the dimension changes |
-| `Drawing.header` | the drawing properties, as the file gave them: `TITLE`, `SUBJECT`, `AUTHOR`, `KEYWORDS`, `COMMENTS` and the custom ones by their number (`CUSTOMPROPERTYTAG1` a name, `CUSTOMPROPERTY1` its value) |
+| `Drawing.header` | the drawing properties, as the file gave them: `TITLE`, `SUBJECT`, `AUTHOR`, `KEYWORDS`, `COMMENTS`, `LASTSAVEDBY`, `REVISIONNUMBER`, `HYPERLINKBASE` and the custom ones by their number (`CUSTOMPROPERTYTAG1` a name, `CUSTOMPROPERTY1` its value; a file takes `CUSTOMPROPERTY01` for number 1 too, and holds one value of a number); and the times it was made, last saved and edited for (`TDCREATE`, `TDUCREATE`, `TDUPDATE`, `TDUUPDATE`, `TDINDWG`). A save sets none of them, writes a line break in a property as a space, and leaves out a time that is 0 or less, as one that is not set is |
 | a linetype element's `shape` and its `style` | a shape from a shape file, by number, which the kit does not draw |
 
 Every other member is read: a hatch's `patternLines`, the pattern a file defined for itself, draw

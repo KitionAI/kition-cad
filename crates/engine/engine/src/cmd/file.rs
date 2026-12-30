@@ -2,6 +2,7 @@
 //! registered by the host (desktop/CLI) via [`crate::cmd::file::set_io`]. On the web, where there is
 //! no file system, saved files reach the user through the host's [`crate::cmd::file::set_deliver`].
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use kition_cad_doc::Drawing;
@@ -59,8 +60,8 @@ pub fn specs() -> Vec<CommandSpec> {
             .noundo(),
         CommandSpec::new("file.close", "Close", run_close).menu(&["File", "Close"]).key("Cmd+W").params("{index?}").noundo(),
         CommandSpec::new("file.closeAll", "Close All", run_closeall).menu(&["File", "Close All"]).enabled(always).noundo(),
-        CommandSpec::new("file.save", "Save", run_qsave_reporting).menu(&["File", "Save"]).key("Cmd+S").alias(&["save"]).params("{path?}").noundo(),
-        CommandSpec::new("file.saveAs", "Save As...", run_saveas_reporting)
+        CommandSpec::new("file.save", "Save", run_save).menu(&["File", "Save"]).key("Cmd+S").alias(&["save"]).params("{path?}").noundo(),
+        CommandSpec::new("file.saveAs", "Save As...", run_saveas)
             .menu(&["File", "Save As..."])
             .key("Cmd+Shift+S")
             .params("{path, format?: dxf|dwg}")
@@ -141,12 +142,19 @@ fn run_closeall(s: &mut Session, _p: &Value) -> Result<Value> {
     ok()
 }
 
-pub(crate) fn save_to(s: &mut Session, path: &str) -> Result<usize> {
+/// Write the drawing at `path`. What a DWG goes without is on the command line before the file is
+/// written, and in the result.
+fn save_to(s: &mut Session, path: &str) -> Result<Value> {
     s.files_by_path("save")?;
     s.state()?.keeps_file(path).map_err(|e| bad("save", e))?;
     let hooks = io().ok_or_else(|| bad("save", "file formats are not available in this build"))?;
     let bytes = (hooks.write)(s.doc()?, path).map_err(|e| bad("save", e))?;
-    commit_save(s, path, &bytes, store)
+    let lost = if is_dwg(path) { not_saved(s.doc()?) } else { NotSaved::default() };
+    lost.tell(s);
+    let n = commit_save(s, path, &bytes, store)?;
+    let mut r = saved(path, n);
+    lost.list_in(&mut r);
+    Ok(r)
 }
 
 /// Put saved bytes where the user gets them: natively the file at `path` (written atomically); on
@@ -202,14 +210,12 @@ fn run_save(s: &mut Session, p: &Value) -> Result<Value> {
         Some(p) => p.to_string(),
         None => s.state()?.path.clone().ok_or_else(|| bad("save", "drawing has no file name yet; use saveas {path}"))?,
     };
-    let n = save_to(s, &path)?;
-    Ok(saved(&path, n))
+    save_to(s, &path)
 }
 
 fn run_saveas(s: &mut Session, p: &Value) -> Result<Value> {
     let path = str_param(p, "path").ok_or_else(|| bad("file.saveAs", "`path` is required"))?.to_string();
-    let n = save_to(s, &path)?;
-    Ok(saved(&path, n))
+    save_to(s, &path)
 }
 
 fn run_switch(s: &mut Session, p: &Value) -> Result<Value> {
@@ -226,38 +232,65 @@ fn run_switch(s: &mut Session, p: &Value) -> Result<Value> {
 fn run_bytes(s: &mut Session, p: &Value) -> Result<Value> {
     let hooks = io().ok_or_else(|| bad("file.bytes", "file formats are not available in this build"))?;
     let fmt = str_param(p, "format").unwrap_or("dxf");
-    let lost = not_saved(s.doc()?);
-    let bytes = (hooks.write)(s.doc()?, &format!("drawing.{fmt}")).map_err(|e| bad("file.bytes", e))?;
+    let name = format!("drawing.{fmt}");
+    let bytes = (hooks.write)(s.doc()?, &name).map_err(|e| bad("file.bytes", e))?;
     let mut r = json!({ "data": base64_encode(&bytes), "bytes": bytes.len() });
-    if is_dwg(&format!("drawing.{fmt}")) {
-        report_not_saved(s, &mut r, &lost);
+    if is_dwg(&name) {
+        let lost = not_saved(s.doc()?);
+        lost.tell(s);
+        lost.list_in(&mut r);
     }
     Ok(r)
 }
 
-/// Entities a DWG file doesn't keep: those of object types Kition CAD doesn't model (MLINE,
-/// 3DSOLID, MULTILEADER… read from other programs' files and kept in the drawing). A DXF writes
-/// them back with the tags they were read with; the DWG conversion can't take them. Counted by
-/// DXF type across model space, layouts and block definitions.
-pub fn not_saved(d: &Drawing) -> std::collections::BTreeMap<String, usize> {
-    let mut out: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+/// What a DWG file goes without, counted by what it is.
+#[derive(Default)]
+struct NotSaved {
+    /// Entities of object types Kition CAD doesn't model (MLINE, 3DSOLID, MULTILEADER… read from other
+    /// programs' files and kept in the drawing), by DXF type across model space, layouts and block
+    /// definitions. A DXF writes them back with the tags they were read with; the DWG conversion can't
+    /// take them.
+    types: BTreeMap<String, usize>,
+    /// Of the drawing properties ([`kition_cad_io::properties_not_in_dwg`]).
+    properties: BTreeMap<String, usize>,
+}
+
+impl NotSaved {
+    /// Say it on the command line.
+    fn tell(&self, s: &mut Session) {
+        for (what, lost) in
+            [("Not saved (Kition CAD can't write these object types yet)", &self.types), ("Not saved of the drawing properties", &self.properties)]
+        {
+            if !lost.is_empty() {
+                let list: Vec<String> = lost.iter().map(|(t, n)| format!("{n} {t}")).collect();
+                s.echo(format!("{what}: {}", list.join(", ")));
+            }
+        }
+    }
+
+    /// List it in a command's result: the objects by type in `notSaved`, and what is told of the drawing
+    /// properties in `notSavedProperties`, as an object type may have any name.
+    fn list_in(&self, r: &mut Value) {
+        let Some(o) = r.as_object_mut() else { return };
+        for (field, lost) in [("notSaved", &self.types), ("notSavedProperties", &self.properties)] {
+            if !lost.is_empty() {
+                o.insert(field.into(), json!(lost));
+            }
+        }
+    }
+}
+
+/// What a DWG written from `d` goes without.
+fn not_saved(d: &Drawing) -> NotSaved {
+    let mut types: BTreeMap<String, usize> = BTreeMap::new();
     let stores = std::iter::once(&d.model).chain(d.layouts.iter().map(|l| &l.entities)).chain(d.blocks.values().map(|b| &b.entities));
     for e in stores.flat_map(|s| s.iter()) {
         if let kition_cad_doc::EntityKind::Unknown(u) = &e.kind {
-            let n = out.entry(u.dxf_type.clone()).or_insert(0);
+            let n = types.entry(u.dxf_type.clone()).or_insert(0);
             *n = n.saturating_add(1);
         }
     }
-    out
-}
-
-/// The command-line warning for [`not_saved`] entities, or `None` when the file keeps everything.
-pub fn not_saved_message(lost: &std::collections::BTreeMap<String, usize>) -> Option<String> {
-    if lost.is_empty() {
-        return None;
-    }
-    let list: Vec<String> = lost.iter().map(|(t, n)| format!("{n} {t}")).collect();
-    Some(format!("Not saved (Kition CAD can't write these object types yet): {}", list.join(", ")))
+    NotSaved { types, properties: kition_cad_io::properties_not_in_dwg(d) }
 }
 
 /// Whether `path` is saved as a drawing (DXF, DWG) rather than exported as an image.
@@ -269,33 +302,6 @@ fn is_drawing_file(path: &str) -> bool {
 /// Whether `path` is saved as a DWG (the one drawing file that leaves [`not_saved`] entities out).
 fn is_dwg(path: &str) -> bool {
     std::path::Path::new(path).extension().is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case("dwg"))
-}
-
-/// Say on the command line what the file couldn't keep, and list it in the result's `notSaved`.
-fn report_not_saved(s: &mut Session, r: &mut Value, lost: &std::collections::BTreeMap<String, usize>) {
-    let Some(msg) = not_saved_message(lost) else { return };
-    s.echo(msg);
-    if let Some(o) = r.as_object_mut() {
-        o.insert("notSaved".into(), json!(lost));
-    }
-}
-
-/// Save, then report the entities a DWG couldn't keep (nothing is dropped silently).
-fn save_reporting(s: &mut Session, p: &Value, run: fn(&mut Session, &Value) -> Result<Value>) -> Result<Value> {
-    let lost = s.doc().map(not_saved).unwrap_or_default();
-    let mut r = run(s, p)?;
-    if r.get("path").and_then(Value::as_str).is_some_and(is_dwg) {
-        report_not_saved(s, &mut r, &lost);
-    }
-    Ok(r)
-}
-
-fn run_qsave_reporting(s: &mut Session, p: &Value) -> Result<Value> {
-    save_reporting(s, p, run_save)
-}
-
-fn run_saveas_reporting(s: &mut Session, p: &Value) -> Result<Value> {
-    save_reporting(s, p, run_saveas)
 }
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
