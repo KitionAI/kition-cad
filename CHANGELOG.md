@@ -5,6 +5,7 @@
 - Write Block to a DWG tells the types and the number of the objects it leaves out, as Save does.
 - The commands `file.save`, `file.saveAs` and `file.bytes` tell of a drawing property that holds a point
   when they write a DXF, which has no text for it.
+- Path Array by spacing no longer places an extra copy at the start of a closed path.
 
 ## 0.2.2026123007
 

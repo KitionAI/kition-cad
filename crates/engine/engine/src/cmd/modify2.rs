@@ -2235,7 +2235,19 @@ pub(crate) fn arraypath(
         return Err(other("Select objects to array."));
     }
     let (n, step) = match (count, spacing) {
-        (_, Some(sp)) if sp.is_finite() && sp > 0.0 => (((l / sp).floor() as usize).saturating_add(1), sp),
+        (_, Some(sp)) if sp.is_finite() && sp > 0.0 => {
+            let intervals = l / sp;
+            // The last point of a closed path is the original. Allow for roundoff
+            // when the length is a whole number of intervals (e.g. 0.28 / 0.04).
+            let n = if c.closed {
+                let whole = intervals.round();
+                let count = if (intervals - whole).abs() <= f64::EPSILON * intervals { whole } else { intervals.ceil() };
+                (count as usize).max(1)
+            } else {
+                (intervals.floor() as usize).saturating_add(1)
+            };
+            (n, sp)
+        }
         (Some(n), _) => {
             let n = n.max(1);
             (n, if c.closed { l / n as f64 } else { l / (n.max(2) - 1) as f64 })

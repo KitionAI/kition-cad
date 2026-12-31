@@ -1,6 +1,6 @@
 format: 1
 kit: cad
-updated: "2026-12-27"
+updated: "2026-12-31"
 gate_budget_s: 600
 protected: []
 features:
@@ -383,7 +383,7 @@ features:
     paths: [crates/engine/engine/src/cmd/array.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/cmd/modify2.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [cad.modify.array/dxf-save-reopen]
+    cases: [cad.modify.array/dxf-save-reopen, regressions/issue-18]
     since: "2026-11-17"
   - id: cad.modify.order-groups
     title: "Draw order and groups"
