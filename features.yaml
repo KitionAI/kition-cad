@@ -1,6 +1,6 @@
 format: 1
 kit: cad
-updated: "2026-12-27"
+updated: "2026-12-31"
 gate_budget_s: 600
 protected: []
 features:
@@ -317,7 +317,7 @@ features:
     paths: [crates/engine/engine/src/cmd/annotate.rs, crates/engine/engine/src/cmd/props.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [cad.dimension.edit/dxf-save-reopen]
+    cases: [cad.dimension.edit/dxf-save-reopen, regressions/issue-22]
     since: "2026-11-17"
   - id: cad.dimension.styles
     title: "Dimension styles"

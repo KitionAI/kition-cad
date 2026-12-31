@@ -6,6 +6,8 @@
 - The commands `file.save`, `file.saveAs` and `file.bytes` tell of a drawing property that holds a point
   when they write a DXF, which has no text for it.
 
+- Explode keeps literal backslashes, braces and percent signs in dimension text.
+
 ## 0.2.2026123007
 
 - Who saved a DXF last, its revision, the base of its links and those of its times that are
