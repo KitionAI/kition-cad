@@ -349,6 +349,58 @@ fn tables_and_table_styles_survive_save_and_reopen() {
 }
 
 #[test]
+fn mirrored_dimension_linear_keeps_its_projection() {
+    let mut s = Session::new();
+    let id = handle(&ok(&mut s, "dimension.addLinear", json!({ "p1": [0, 2], "p2": [4, 6], "at": [1, 5], "rotation": 45 })));
+    let original = dimension(&s, &id);
+    let copy = handle(&ok(&mut s, "object.mirror", json!({ "ids": [id], "p1": [0, 0], "p2": [1, 0] })));
+    assert_eq!(dimension(&s, &id), original);
+    let measured = |s: &Session| kition_cad_render::dimension_in(s.doc().unwrap(), &dimension(s, &copy)).measured;
+    let length = 4.0_f64.hypot(4.0);
+    assert!(near(measured(&s), length), "mirrored length: {}", measured(&s));
+
+    // A second reflection in the same line restores the axis as well as the points.
+    ok(&mut s, "object.mirror", json!({ "ids": [copy], "p1": [0, 0], "p2": [1, 0], "erase": true }));
+    assert_eq!(dimension(&s, &copy), original);
+    // Grip Mirror across y = x - 3 sends (x, y) to (y + 3, x - 3).
+    ok(&mut s, "grip.mirror", json!({ "ids": [copy], "base": [3, 0], "to": [4, 1] }));
+    let reflected = dimension(&s, &copy);
+    assert!(near(reflected.p13.x, 5.0) && near(reflected.p13.y, -3.0));
+    assert!(near(reflected.p14.x, 9.0) && near(reflected.p14.y, 1.0));
+    assert!(near(measured(&s), length));
+    survives_save_and_reopen(&mut s, "mirrored-linear");
+}
+
+#[test]
+fn mirrored_dimension_arc_keeps_its_sweep() {
+    let mut s = Session::new();
+    let arc = handle(&ok(&mut s, "arc.add", json!({ "center": [0, 2], "radius": 2, "start": 0, "end": 90 })));
+    let id = handle(&ok(&mut s, "dimension.addArcLength", json!({ "id": arc, "at": [2, 4] })));
+    let original = dimension(&s, &id);
+    let copies = ids(&ok(&mut s, "object.mirror", json!({ "ids": [arc, id], "p1": [0, 0], "p2": [1, 0] })));
+    assert_eq!(dimension(&s, &id), original);
+    let reflected = dimension(&s, &copies[1]);
+    let length = kition_cad_render::dimension_in(s.doc().unwrap(), &reflected).measured;
+    assert!(near(length, std::f64::consts::PI), "mirrored arc length: {length}");
+    survives_save_and_reopen(&mut s, "mirrored-arc");
+}
+
+#[test]
+fn mirrored_dimension_follows_the_major_arc() {
+    let mut s = Session::new();
+    let arc = handle(&ok(&mut s, "arc.add", json!({ "center": [0, 2], "radius": 2, "start": 0, "end": 270 })));
+    let id = handle(&ok(&mut s, "dimension.addArcLength", json!({ "id": arc, "at": [-2, 4] })));
+    let original = dimension(&s, &id);
+    for _ in 0..2 {
+        ok(&mut s, "grip.mirror", json!({ "ids": [id, arc], "base": [7, 1], "to": [8, 3] }));
+        let dm = dimension(&s, &id);
+        assert!(near(kition_cad_render::dimension_in(s.doc().unwrap(), &dm).measured, 3.0 * std::f64::consts::PI));
+        assert_eq!(dm.assoc, original.assoc);
+        assert_eq!(dm.p16, original.p16); // No fourth definition point is stored for an arc length.
+    }
+}
+
+#[test]
 fn dimensions_of_every_kind_survive_save_and_reopen() {
     use kition_cad_doc::DimKind;
     let mut s = Session::new();

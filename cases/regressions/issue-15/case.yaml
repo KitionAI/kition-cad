@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-15
+feature: cad.modify.transform
+intent: >-
+  A mirrored linear dimension measures along the reflected axis. A mirrored arc length
+  dimension measures the same sweep as its arc. Copies leave the originals intact,
+  and saving and reopening a DXF keeps the reflected dimensions. Grip Mirror keeps
+  the links to a major arc without moving unused definition points.
+layer: gate
+dimension: function
+source: { kind: issue, from: crates/engine/engine/tests/roundtrip.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: roundtrip, filter: mirrored_dimension_ }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-31"
