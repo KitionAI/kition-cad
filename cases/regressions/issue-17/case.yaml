@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-17
+feature: cad.modify.shape
+intent: >-
+  Exploding a closed 3D polyline keeps the line from the last vertex back to the first
+  with both elevations. An open polyline stays open and an explicit return to the first
+  point does not get an extra zero-length line.
+layer: gate
+dimension: function
+source: { kind: issue, from: crates/engine/engine/tests/roundtrip.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: roundtrip, filter: explode_3d_polyline }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-31"

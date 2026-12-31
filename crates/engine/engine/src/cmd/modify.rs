@@ -1235,15 +1235,17 @@ pub(crate) fn explode_kind(d: &kition_cad_doc::Drawing, e: &Entity) -> Option<Ve
                     .collect(),
             )
         }
-        EntityKind::Polyline3d(p) => Some(
-            p.points
-                .windows(2)
-                .filter_map(|w| {
-                    let kind = EntityKind::Line(kition_cad_doc::Line { a: *w.first()?, b: *w.get(1)? });
-                    Some(Entity { handle: Handle(0), common: e.common.clone(), kind })
-                })
-                .collect(),
-        ),
+        EntityKind::Polyline3d(p) => {
+            let closing = p.points.first().filter(|first| p.closed && Some(*first) != p.points.last());
+            let ends = p.points.iter().skip(1).chain(closing);
+            Some(
+                p.points
+                    .iter()
+                    .zip(ends)
+                    .map(|(&a, &b)| Entity { handle: Handle(0), common: e.common.clone(), kind: EntityKind::Line(kition_cad_doc::Line { a, b }) })
+                    .collect(),
+            )
+        }
         EntityKind::MText(m) => Some(
             kition_cad_fonts::plain_mtext(&m.contents)
                 .split('\n')
