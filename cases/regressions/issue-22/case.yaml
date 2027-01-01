@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-22
+feature: cad.dimension.edit
+intent: >-
+  A dimension exploded into its parts shows the same text as before, including
+  literal backslashes, braces, and percent signs alongside the measured value.
+layer: gate
+dimension: function
+source: { kind: issue, from: crates/engine/engine/tests/dim_explode_text.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: dim_explode_text, filter: exploded_dimension_keeps }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-31"

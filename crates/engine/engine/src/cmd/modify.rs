@@ -1310,7 +1310,7 @@ pub(crate) fn explode_kind(d: &kition_cad_doc::Drawing, e: &Entity) -> Option<Ve
                         attach: 5,
                         rotation: g.text_angle,
                         style: style.text_style.clone(),
-                        contents: g.value.clone(),
+                        contents: g.mtext,
                         line_spacing: 1.0,
                         line_spacing_exact: false,
                     }),

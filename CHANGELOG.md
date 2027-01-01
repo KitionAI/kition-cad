@@ -9,6 +9,8 @@
   when they write a DXF, which has no text for it.
 - Path Array by spacing no longer places an extra copy at the start of a closed path.
 
+- Explode keeps literal backslashes, braces and percent signs in dimension text.
+
 ## 0.2.2026123007
 
 - Who saved a DXF last, its revision, the base of its links and those of its times that are

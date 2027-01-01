@@ -43,3 +43,24 @@ fn exploded_dimension_text_matches_the_drawn_text() {
     assert!(near(a, std::f64::consts::FRAC_PI_2) && near(m.rotation, a), "drawn {a}, exploded {}", m.rotation);
     assert_eq!(m.contents, "30.0000");
 }
+
+#[test]
+fn exploded_dimension_keeps_literal_text_and_the_measurement() {
+    use kition_cad_engine::agent;
+    let mut s = Session::new();
+    let p = json!({"type":"aligned", "p1":{"x":0,"y":0}, "p2":{"x":8,"y":0}, "at":{"x":4,"y":1}, "text":r"C:\Parts {A} <> %%d"});
+    let id = s.execute(agent::CALL, &agent::wrap("dimension.add", p)).unwrap()["id"].clone();
+    let d = s.doc().unwrap();
+    let EntityKind::Dimension(dm) = &d.model.last().unwrap().kind else { panic!("missing dimension") };
+    let drawn = kition_cad_engine::render::dimension_in(d, dm);
+    assert_eq!(drawn.value, r"C:\Parts {A} 8.0000 %%d");
+    s.execute(agent::CALL, &agent::wrap("object.explode", json!({"ids":[id]}))).unwrap();
+    let check = |d: &kition_cad_doc::Drawing| {
+        let EntityKind::MText(m) = &d.model.last().unwrap().kind else { panic!("missing text") };
+        assert_eq!(kition_cad_fonts::plain_mtext(&m.contents), drawn.value);
+        assert_eq!(m.contents, drawn.mtext);
+    };
+    check(s.doc().unwrap());
+    let bytes = kition_cad_io::write(s.doc().unwrap(), "label.dxf").unwrap();
+    check(&kition_cad_io::read_file(&bytes, "label.dxf").unwrap().drawing);
+}
