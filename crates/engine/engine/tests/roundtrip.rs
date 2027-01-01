@@ -688,6 +688,39 @@ fn moved_copied_stretched_and_aligned_objects_survive_save_and_reopen() {
 }
 
 #[test]
+fn explode_3d_polyline_keeps_the_closing_edge() {
+    use kition_cad_doc::EntityKind;
+    use kition_cad_geom::Vec3;
+
+    let a = Vec3::new(0.0, 0.0, 2.0);
+    let b = Vec3::new(4.0, 0.0, 5.0);
+    let c = Vec3::new(4.0, 3.0, 7.0);
+    for (closed, explicit) in [(true, false), (false, false), (true, true)] {
+        let mut s = Session::new();
+        let mut points = vec![[0, 0, 2], [4, 0, 5], [4, 3, 7]];
+        if explicit {
+            points.push(points[0]);
+        }
+        let id = handle(&ok(&mut s, "polyline.add3d", json!({ "points": points, "closed": closed })));
+        let original = entity(&s, &id);
+        let parts = ids(&ok(&mut s, "object.explode", json!({ "ids": [id] })));
+        let lines: Vec<_> = parts
+            .iter()
+            .map(|h| match entity(&s, h) {
+                EntityKind::Line(l) => (l.a, l.b),
+                k => panic!("expected a line, got {k:?}"),
+            })
+            .collect();
+        assert_eq!(s.doc().unwrap().model.len(), parts.len());
+        assert_eq!(lines, if closed { vec![(a, b), (b, c), (c, a)] } else { vec![(a, b), (b, c)] });
+        s.undo().unwrap();
+        assert_eq!(entity(&s, &id), original);
+        s.redo().unwrap();
+        survives_save_and_reopen(&mut s, "exploded-3d-polyline");
+    }
+}
+
+#[test]
 fn offset_trimmed_filleted_and_edited_objects_survive_save_and_reopen() {
     use kition_cad_doc::EntityKind;
     let line = |s: &Session, id: &Value| match entity(s, id) {

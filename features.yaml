@@ -372,7 +372,7 @@ features:
     paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/machines.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [cad.modify.shape/dxf-save-reopen, regressions/issue-spline-and-polyline-trim]
+    cases: [cad.modify.shape/dxf-save-reopen, regressions/issue-spline-and-polyline-trim, regressions/issue-17]
     since: "2026-11-17"
   - id: cad.modify.array
     title: "Rectangular, polar and path arrays"
