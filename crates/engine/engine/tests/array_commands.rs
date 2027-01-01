@@ -199,3 +199,35 @@ fn arrays_over_maxarray_are_refused_not_shrunk() {
     assert!(s.current_prompt().is_none(), "{}", prompt(&s));
     assert_eq!(circle_centers(&s).len(), 2000);
 }
+
+#[test]
+fn path_array_spacing_visits_the_first_corner_only_once() {
+    let mut s = Session::new();
+    let path = s.execute("polyline.add", &json!({"vertices": [[0,0],[4,0],[4,4],[0,4]], "closed": true})).unwrap()["id"].clone();
+    let dot = s.execute("circle.add", &json!({"center": [0,0], "radius": 0.25})).unwrap()["id"].clone();
+    let params = json!({"ids": [dot], "path": path, "spacing": 4, "align": false});
+    let copies = s.execute("object.arrayPath", &params).unwrap();
+    assert_eq!(copies["ids"].as_array().unwrap().len(), 3);
+    assert_eq!(circle_centers(&s), [Vec2::ZERO, Vec2::new(4.0, 0.0), Vec2::new(4.0, 4.0), Vec2::new(0.0, 4.0)]);
+    s.undo().unwrap();
+    assert_eq!(circle_centers(&s), [Vec2::ZERO]);
+    s.settings.maxarray = 4;
+    s.execute("object.arrayPath", &params).unwrap();
+    s.execute("object.move", &json!({"ids": [dot], "delta": [1,1]})).unwrap();
+    assert!(!has(&circle_centers(&s), 0.0, 0.0));
+}
+
+#[test]
+fn path_array_spacing_keeps_distinct_endpoints() {
+    // A closed square has perimeter 4 * side. Leave off the last side for an open path.
+    for (side, closed, spacing, total) in [(4.0, true, 5.0, 4), (4.0, true, 16.0, 1), (4.0, false, 4.0, 4), (0.07, true, 0.04, 7)] {
+        let mut s = Session::new();
+        let vertices = [[0.0, 0.0], [side, 0.0], [side, side], [0.0, side]];
+        let path = s.execute("polyline.add", &json!({"vertices": vertices, "closed": closed})).unwrap()["id"].clone();
+        let dot = s.execute("circle.add", &json!({"center": [0,0], "radius": 0.01})).unwrap()["id"].clone();
+        s.execute("object.array", &json!({"kind":"path", "ids": [dot], "path": path, "spacing": spacing})).unwrap();
+        let centers = circle_centers(&s);
+        assert_eq!(centers.len(), total, "{centers:?}");
+        assert!(!has(&centers[1..], 0.0, 0.0));
+    }
+}
