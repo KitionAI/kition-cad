@@ -1,0 +1,15 @@
+format: 1
+id: regressions/issue-21
+feature: cad.draw.shapes
+intent: >-
+  The lines and arcs made by exploding an elevated lightweight polyline stay in its
+  original plane, including after DXF save and reopen.
+layer: gate
+dimension: function
+source: { kind: issue, from: crates/engine/engine/tests/roundtrip.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-cad-engine, test: roundtrip, filter: explode_elevated_rectangle }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-31"

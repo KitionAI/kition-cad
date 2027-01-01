@@ -1683,3 +1683,35 @@ fn center_marks_and_center_lines_survive_save_and_reopen() {
     assert!(d.linetype("CENTER").is_some());
     survives_save_and_reopen(&mut s, "centers");
 }
+
+#[test]
+fn explode_elevated_rectangle_keeps_lines_and_arcs_in_plane() {
+    use kition_cad_doc::EntityKind;
+    for elevation in [3.0, -2.0, 0.0] {
+        let mut s = Session::new();
+        let p = json!({"p1": [0, 0], "p2": [8, 5], "fillet": 1, "elevation": elevation});
+        let id = handle(&ok(&mut s, "rectangle.add", p));
+        let original = entity(&s, &id);
+        let parts = ids(&ok(&mut s, "object.explode", json!({"ids": [id]})));
+        let (mut lines, mut arcs) = (0, 0);
+        for part in parts {
+            match entity(&s, &part) {
+                EntityKind::Line(l) => {
+                    lines += 1;
+                    assert_eq!((l.a.z, l.b.z), (elevation, elevation));
+                }
+                EntityKind::Arc(a) => {
+                    arcs += 1;
+                    assert_eq!(a.center.z, elevation);
+                    assert!(near(a.radius, 1.0));
+                }
+                other => panic!("unexpected part: {other:?}"),
+            }
+        }
+        assert_eq!((lines, arcs), (4, 4));
+        s.undo().unwrap();
+        assert_eq!(entity(&s, &id), original);
+        s.redo().unwrap();
+        survives_save_and_reopen(&mut s, "exploded-elevated");
+    }
+}

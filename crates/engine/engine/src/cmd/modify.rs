@@ -1207,8 +1207,13 @@ pub(crate) fn explode_kind(d: &kition_cad_doc::Drawing, e: &Entity) -> Option<Ve
                     .into_iter()
                     .map(|s| {
                         let k = match s {
-                            Segment::Line(l) => line(l.a, l.b),
-                            Segment::Arc { arc: a, .. } => arc(&a),
+                            Segment::Line(l) => EntityKind::Line(kition_cad_doc::Line { a: l.a.to3(p.elevation), b: l.b.to3(p.elevation) }),
+                            Segment::Arc { arc: a, .. } => EntityKind::Arc(kition_cad_doc::Arc {
+                                center: a.center.to3(p.elevation),
+                                radius: a.radius,
+                                start: a.start,
+                                end: a.end,
+                            }),
                         };
                         Entity { handle: Handle(0), common: e.common.clone(), kind: k }
                     })

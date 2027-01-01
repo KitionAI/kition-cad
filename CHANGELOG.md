@@ -7,6 +7,7 @@
 
 - Write Block to a DWG tells the types and the number of the objects it leaves out, as Save does.
 - Explode keeps the closing edge of a closed 3D polyline, including both endpoint elevations.
+- Explode keeps the elevation of a lightweight polyline on the lines and arcs it produces.
 - The commands `file.save`, `file.saveAs` and `file.bytes` tell of a drawing property that holds a point
   when they write a DXF, which has no text for it.
 - Path Array by spacing no longer places an extra copy at the start of a closed path.
