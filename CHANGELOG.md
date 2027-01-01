@@ -13,6 +13,7 @@
 - Path Array by spacing no longer places an extra copy at the start of a closed path.
 
 - Explode keeps literal backslashes, braces and percent signs in dimension text.
+- `cad_create` takes no `size`, and refuses one: a drawing has no size of its own. It took a size and made the same file without it.
 
 ## 0.2.2026123007
 

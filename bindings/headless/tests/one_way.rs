@@ -1413,3 +1413,17 @@ async fn a_kept_write_with_basis_holds_what_it_reads_by_its_typed_id() {
         }
     }
 }
+
+/// regressions/issue-create-takes-no-size: a drawing has no size of its own, so `cad_create` lists no
+/// `size` and refuses one (`agent.createSize: false`); it took one and made the same file.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_drawing_takes_no_size() {
+    let w = Workspace::new();
+    let create = tools::offered(&w.kits).into_iter().find(|tool| tool.name == "cad_create").unwrap();
+    assert!(create.input_schema["properties"].get("size").is_none(), "{}", create.input_schema);
+    let refused = message(&w.refused("cad_create", json!({ "path": "Wide.dxf", "size": { "width": 1280, "height": 720 } })).await);
+    assert!(refused.contains("no size of their own") && refused.contains("Nothing was created"), "{refused}");
+    assert!(!w.dir.path().join("Wide.dxf").exists());
+    w.new_drawing("Wide.dxf").await;
+    w.stop().await;
+}
