@@ -121,3 +121,30 @@ fn json_form_takes_leader_type_and_block() {
         assert!(s.execute("multileader.add", &bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn scaled_multileader_keeps_its_proportions() {
+    let mut s = Session::new();
+    let id = s.execute("multileader.add", &json!({"points": [[0, 0], [1, 1]], "text": "A"})).unwrap()["id"].clone();
+    let original = last_mleader(&s);
+    s.execute("object.scale", &json!({"ids": [id], "base": [0, 0], "factor": 4, "copy": true})).unwrap();
+    let scaled = last_mleader(&s);
+    assert_eq!(scaled.arrow_size, 4.0 * original.arrow_size);
+    assert_eq!(scaled.dogleg, 4.0 * original.dogleg);
+    assert_eq!(scaled.text.unwrap().height, 4.0 * original.text.as_ref().unwrap().height);
+    s.undo().unwrap();
+    assert_eq!(last_mleader(&s), original);
+}
+
+#[test]
+fn scaled_multileader_stays_connected_to_a_block() {
+    let mut s = with_block();
+    let p = json!({"points": [[0, 0], [10, 5]], "block": "tag", "blockAttach": "insertion"});
+    let id = s.execute("multileader.add", &p).unwrap()["id"].clone();
+    let original = last_mleader(&s);
+    s.execute("object.scale", &json!({"ids": [id], "base": [3, 1], "factor": 0.5})).unwrap();
+    let scaled = last_mleader(&s);
+    let end = scaled.landing.xy() + Vec2::new(scaled.dogleg, 0.0);
+    assert!(scaled.block.unwrap().insert.xy().near(end, 1e-9));
+    assert_eq!(scaled.arrow_size, 0.5 * original.arrow_size);
+}

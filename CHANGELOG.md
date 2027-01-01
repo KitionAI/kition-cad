@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Mirror and Grip Mirror keep the measurements of rotated linear dimensions and arc lengths.
+- Scale changes a multileader’s arrowhead and landing line in proportion to its text or block.
+
 - Write Block to a DWG tells the types and the number of the objects it leaves out, as Save does.
 - Explode keeps the closing edge of a closed 3D polyline, including both endpoint elevations.
 - The commands `file.save`, `file.saveAs` and `file.bytes` tell of a drawing property that holds a point
