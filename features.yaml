@@ -1,6 +1,6 @@
 format: 1
 kit: cad
-updated: "2026-12-27"
+updated: "2026-12-31"
 gate_budget_s: 600
 protected: []
 features:
@@ -361,7 +361,7 @@ features:
     paths: [crates/engine/engine/src/cmd/modify.rs, crates/engine/engine/src/cmd/modify2.rs, crates/engine/engine/src/cmd/draw2.rs, crates/engine/engine/src/cmd/gripcmds.rs]
     target: "AutoCAD"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [cad.modify.transform/dxf-save-reopen, regressions/issue-copy-options]
+    cases: [cad.modify.transform/dxf-save-reopen, regressions/issue-copy-options, regressions/issue-15]
     since: "2026-11-17"
   - id: cad.modify.shape
     title: "Offset, trim, extend, fillet, chamfer, break, join, lengthen, blend and reverse"

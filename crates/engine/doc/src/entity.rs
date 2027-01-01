@@ -1161,11 +1161,24 @@ impl EntityKind {
                 i.row_spacing *= s;
             }
             EntityKind::Dimension(d) => {
-                for p in [&mut d.defpt, &mut d.text_mid, &mut d.p13, &mut d.p14, &mut d.p15, &mut d.p16] {
+                for p in [&mut d.defpt, &mut d.text_mid, &mut d.p13, &mut d.p14] {
                     t3(p);
                 }
-                if let DimKind::Linear { rotation } = &mut d.kind {
-                    *rotation = kition_cad_geom::norm_angle(*rotation + rot);
+                match &mut d.kind {
+                    DimKind::Linear { rotation } => {
+                        *rotation = kition_cad_geom::norm_angle(if mirror { rot - *rotation } else { rot + *rotation });
+                    }
+                    DimKind::ArcLength => {
+                        t3(&mut d.p15); // centre
+                        // The sweep runs counter-clockwise from p13 to p14, just like the arc itself.
+                        if mirror {
+                            std::mem::swap(&mut d.p13, &mut d.p14);
+                        }
+                    }
+                    _ => {
+                        t3(&mut d.p15);
+                        t3(&mut d.p16);
+                    }
                 }
                 d.block = None;
             }
