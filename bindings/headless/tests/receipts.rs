@@ -28,6 +28,18 @@ async fn receipt_mode(doc: &CadDocument, steps: Value, all: bool) -> Value {
     answer["changes"].clone()
 }
 
+/// The receipt of `ops` in one `cad_batch`, as it is answered by default.
+async fn batch_receipt(doc: &CadDocument, ops: Value) -> Value {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(FILE), doc.save(Some(FILE)).unwrap()).unwrap();
+    let kit = KitDefinition::from_manifest_text(include_str!("../../../kit.json")).unwrap();
+    let kits = KitManager::new(Some(dir.path().into()), vec![(kit, Some(PathBuf::from(env!("CARGO_BIN_EXE_kition-cad"))))]);
+    let input = json!({"path":FILE,"ops":ops});
+    let answer = tools::call_as_environment(&kits, "cad_batch", &input, CallOptions::default(), "agent-me").await.unwrap().unwrap().output;
+    kits.shutdown().await;
+    answer["changes"].clone()
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn offsets_use_footprints_and_a_cap_states_its_omissions() {
     let (d, ids) = drawing(200);
@@ -35,9 +47,17 @@ async fn offsets_use_footprints_and_a_cap_states_its_omissions() {
     println!("BYTES default-offset-200: {}", compact.to_string().len());
     assert_eq!(compact["footprint"][0]["ids"].as_array().unwrap().len(), 200, "{compact}");
     assert!(compact.get("truncated").is_none(), "{compact}");
-    let steps: Vec<_> =
-        typed(&ids).iter().enumerate().map(|(i, id)| json!({"command":"object.move","params":{"ids":[id],"delta":{"x":0,"y":i+1}}})).collect();
-    let capped = receipt_mode(&d, json!(steps), false).await;
+    // What `object.move` writes for 200 lines, each moved by its own distance, one op a line: a run
+    // takes at most 50 steps, a batch 200 ops.
+    let moves: Vec<_> = typed(&ids)
+        .iter()
+        .enumerate()
+        .map(|(i, id)| {
+            let line = json!({"kind":"line","a":{"x":i,"y":i+1,"z":0},"b":{"x":i,"y":i+11,"z":0}});
+            json!({"op":"set","target":id,"field":"kind","value":line})
+        })
+        .collect();
+    let capped = batch_receipt(&d, json!(moves)).await;
     assert_eq!(capped["changed"].as_array().unwrap().len(), 50);
     assert_eq!(capped["truncated"]["changed"], 151, "200 entities plus the drawing's derived bounds: {capped}");
     println!("BYTES distinct-offsets-200 capped: {}; omitted changed: {}", capped.to_string().len(), capped["truncated"]["changed"]);
