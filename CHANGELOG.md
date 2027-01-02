@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2027010117
+
 - Mirror and Grip Mirror keep the measurements of rotated linear dimensions and arc lengths.
 - Scale changes a multileader’s arrowhead and landing line in proportion to its text or block.
 
