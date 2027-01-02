@@ -7,7 +7,6 @@ import {
   fileTab,
   createKitStrings,
   kitLeases,
-  registerCommandIcons,
   toast,
   useEngineBackdrop,
   useEngineTools,
@@ -44,7 +43,6 @@ import { ConstraintLease, constraintLeaseScope, withConstraintLease } from './co
 import { CadCursor } from './cursor'
 import { DraftingStatus, LayoutTabs } from './StatusBar'
 import { useKeyboardHome } from './keyboardHome'
-import { DRAWING_UTILITIES_ICON } from './commandIcons'
 import { LOSS_NOTICE_MS, lossNotice } from './lossNotice'
 import { drawingPathFor, otherFormat } from './saveAs'
 import { useCadViewState } from './viewState'
@@ -225,9 +223,7 @@ export function App({ host, phrase }: { host: HostConnection; phrase: Phrases })
         const rows = submenus.get(menu[1]) ?? []
         if (!rows.length) {
           submenus.set(menu[1], rows)
-          own.push({ label: phrase(menu[1]), rows })
-          // A submenu's icon is keyed by its path, which is its label in the person's language.
-          if (menu[1] === 'Drawing Utilities') registerCommandIcons({ [`File/${phrase(menu[1])}`]: DRAWING_UTILITIES_ICON })
+          own.push({ menu: menu[1], label: phrase(menu[1]), rows })
         }
         rows.push(row)
       } else own.push(row)
